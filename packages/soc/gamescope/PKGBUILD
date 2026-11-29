@@ -19,7 +19,7 @@ depends=('wayland' 'libdrm' 'libinput' 'libxkbcommon' 'pixman' 'systemd-libs' 'l
          'luajit' 'libdecor' 'libx11' 'libxext' 'libxfixes' 'libxdamage' 'libxcomposite'
          'libxrender' 'libxxf86vm' 'libxtst' 'libxi' 'libxcursor' 'libxmu' 'libxres'
          'libxcb' 'xcb-util-wm' 'seatd' 'hwdata' 'sdl2' 'pipewire' 'vulkan-icd-loader'
-         'glslang' 'xorg-xwayland' 'libdisplay-info' 'libei')
+         'glslang' 'xorg-xwayland' 'libdisplay-info' 'libei' 'lcms2')
 makedepends=('git' 'meson' 'ninja' 'cmake' 'pkgconf' 'glslang' 'vulkan-headers'
              'wayland-protocols' 'python' 'libxkbcommon' 'wayland'
              # wlroots subproject build-deps (else meson tries to build them itself):
