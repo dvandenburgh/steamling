@@ -5,7 +5,7 @@
 pkgname=fex-emu
 _commit=4f9c1f1e36443d22d7655477e34f51b95b685bf1
 pkgver=2611.1
-pkgrel=2
+pkgrel=3
 pkgdesc="Fast usermode x86/x86-64 emulator for AArch64, built with host+guest thunks"
 arch=('aarch64')
 url="https://github.com/FEX-Emu/FEX"
@@ -37,6 +37,12 @@ source=("fex::git+https://github.com/FEX-Emu/FEX.git#commit=${_commit}"
         '0001-CPUID-Fixes-for-CPU-count.patch'
         '0002-CPUID-Fixes-ApicIdSize.patch'
         '0003-CMake-Drop-DEPENDS-from-the-guest-libs-install-calls.patch'
+        '0004-WINE-Fixes-race-on-TerminateProcess.patch'
+        '0005-Wow64-Fixes-incorrect-zext-on-syscalls.patch'
+        '0006-FEXCore-Ensure-BSF-BSR-works-with-repne-prefix.patch'
+        '0007-Linux-Fixes-bugs-in-guest-management.patch'
+        '0008-Fix-some-seccomp-issues-over-code.patch'
+        '0009-Seccomp-fix-for-TSYNC-mode-when-threads-were-not-call-prctl.patch'
         "fexsysroot-glibc.pkg.tar.zst::${_arch}/g/glibc/glibc-${_glibc}-x86_64.pkg.tar.zst"
         "fexsysroot-lib32-glibc.pkg.tar.zst::${_arch}/l/lib32-glibc/lib32-glibc-${_glibc}-x86_64.pkg.tar.zst"
         "fexsysroot-gcc.pkg.tar.zst::${_arch}/g/gcc/gcc-${_gcc}-x86_64.pkg.tar.zst"
@@ -52,7 +58,7 @@ noextract=('fexsysroot-glibc.pkg.tar.zst'
 # The sysroot files are pinned by checksum too, so make publish-sources can keep copies of them
 # (the archive is the only other place they live). Moving _glibc, _gcc or _apihdr means new sums.
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP'
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             '2c20828b3a571b272697671c90b1e3a8c426d6a7e7fb99a242099373f2710fe1'
             '23180e188d93640712c7e3ba81c08eb517011454f4b2a389354f6338e3a0d831'
             '80ecc89c7ca567a2c1d460803e1efa434040861f824c34d8fe7000bf27ad82c0'
