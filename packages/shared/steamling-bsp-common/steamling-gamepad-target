@@ -31,15 +31,37 @@ kind_of() {
 usage() { echo "usage: steamling-gamepad-target <kind>|--apply" >&2; exit 2; }
 
 PROFILE=/etc/steamling/gamepad-profile.json
+STOCK_PROFILE=/usr/share/inputplumber/profiles/default.yaml
+# Governor's "follow the letters" option: the same mapping with the face buttons swapped, for
+# Steam's menus only. MENU_ACTIVE marks it as the one loaded, so a replay keeps it.
+MENU_PROFILE=/etc/steamling/gamepad-menu-profile.json
+MENU_ACTIVE=/run/steamling/gamepad-menu
 
-# Governor's back-paddle mapping is an InputPlumber profile, and InputPlumber starts
-# every composite on its stock one, so it is loaded again here.
+# Governor's mappings are InputPlumber profiles, and InputPlumber starts every composite on its
+# stock one, so they are loaded again here.
 load_profile() {
-  [ -r "${PROFILE}" ] || return 0
   for path in $(composites); do
-    busctl --system call "${SERVICE}" "${path}" "${IFACE}" LoadProfilePath s "${PROFILE}" >/dev/null 2>&1 \
-      || echo "steamling-gamepad-target: failed to load ${PROFILE} on ${path}" >&2
+    busctl --system call "${SERVICE}" "${path}" "${IFACE}" LoadProfilePath s "$1" >/dev/null 2>&1 \
+      || echo "steamling-gamepad-target: failed to load $1 on ${path}" >&2
   done
+}
+
+# Which profile this call should leave loaded, "" for none to change. A replay keeps whatever was
+# loaded before. The session's own deck-uhid pad means Steam's menus (Steam starting, or a game
+# with its own pad pick ending), so the menu layout goes on if one is set; any other pad means a
+# game or the desktop, which get the buttons where they are.
+want_profile() {
+  if [ "${1:-}" = --apply ]; then
+    if [ -e "${MENU_ACTIVE}" ] && [ -r "${MENU_PROFILE}" ]; then echo "${MENU_PROFILE}"
+    elif [ -r "${PROFILE}" ]; then echo "${PROFILE}"
+    fi
+  elif [ "${KIND}" = deck-uhid ] && [ -r "${MENU_PROFILE}" ]; then
+    : > "${MENU_ACTIVE}" 2>/dev/null || true
+    echo "${MENU_PROFILE}"
+  elif [ -e "${MENU_ACTIVE}" ]; then
+    rm -f "${MENU_ACTIVE}" 2>/dev/null || true
+    if [ -r "${PROFILE}" ]; then echo "${PROFILE}"; else echo "${STOCK_PROFILE}"; fi
+  fi
 }
 
 case "${1:-}" in
@@ -52,7 +74,8 @@ case "${1:-}" in
     mkdir -p /run/steamling 2>/dev/null || true
     printf '%s\n' "${KIND}" > "${STATE}" 2>/dev/null || true ;;
 esac
-[ -n "${KIND}" ] || [ -r "${PROFILE}" ] || exit 0
+LOAD="$(want_profile "${1:-}")"
+[ -n "${KIND}" ] || [ -n "${LOAD}" ] || exit 0
 
 # Composites appear a moment after the bus name does (udev enumeration), so ordering behind
 # inputplumber.service is not enough to find one.
@@ -63,7 +86,7 @@ while [ -z "$(composites)" ]; do
   sleep 0.1
 done
 
-[ "${1:-}" = --apply ] && load_profile
+[ -n "${LOAD}" ] && load_profile "${LOAD}"
 [ -n "${KIND}" ] || exit 0
 
 targets_of() {
