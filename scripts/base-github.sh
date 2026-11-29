@@ -86,10 +86,16 @@ gh_upload_missing() {
   done
   [ "${#todo[@]}" -gt 0 ] || return 0
   log "uploading ${#todo[@]} file(s) to ${GH_REPO} release ${tag}"
-  local i
-  for ((i = 0; i < ${#todo[@]}; i += 50)); do
-    gh release upload "${tag}" --repo "${GH_REPO}" --clobber "${todo[@]:i:50}" >/dev/null \
-      || die "upload to ${tag} failed; run the same command again to carry on"
+  # One file per call, each tried a few times: a large file (fex-rootfs, by far the largest) is
+  # the one a stalled connection kills (HTTP 408, "timed out due to inactivity"), and a batch
+  # would have to start over from its first file.
+  local try
+  for f in "${todo[@]}"; do
+    for try in 1 2 3; do
+      gh release upload "${tag}" --repo "${GH_REPO}" --clobber "${f}" >/dev/null && continue 2
+      [ "${try}" -lt 3 ] && { warn "upload of $(basename "${f}") failed, trying again (${try}/3)"; sleep $((try * 10)); }
+    done
+    die "upload of $(basename "${f}") to ${tag} failed; run the same command again to carry on"
   done
 }
 
