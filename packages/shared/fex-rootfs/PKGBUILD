@@ -62,6 +62,7 @@ sha256sums=('cb059973b7953ad9165845529655189b96f9a174b14a6a149c87ec884b0c5e90'
 # readelf reads x86 ELF files on this aarch64 host just fine.
 _fits_rootfs() {
   local root="${srcdir}/rootfs/usr/lib" lib ver fits=0
+  [ -f "$1" ] || { echo "  ${1##*/} is missing" >&2; return 1; }
   for lib in $(readelf -dW "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
     [ -e "${root}/${lib}" ] && continue
     echo "  ${1##*/} links ${lib}, which the image lacks" >&2; fits=1
@@ -88,11 +89,21 @@ package() {
     -C "${srcdir}/rootfs" 'usr/lib/libdisplay-info.so*'
   tar --zstd --wildcards -xf "${srcdir}/xcb-util-keysyms-0.4.1-5-x86_64.pkg.tar.zst" \
     -C "${srcdir}/rootfs" 'usr/lib/libxcb-keysyms.so*'
+  # These come from Arch builds newer than the image, so they must prove they load in it. The
+  # default x86 Turnip is every x86 game's GPU driver: rather no package than one without it.
+  local lib
+  for lib in "${srcdir}"/rootfs/usr/lib/{libvulkan_freedreno.so,libdisplay-info.so.?,libxcb-keysyms.so.?}; do
+    _fits_rootfs "${lib}" && continue
+    error "${lib##*/} from a newer Arch build can't load in the ${_rootfsdate} image"
+    return 1
+  done
 
   # gamescope's Vulkan WSI layer, x86_64 build. It is the piece that offers a game the HDR10 and
   # scRGB swapchain formats and passes its HDR metadata on to gamescope. The host's layer is
-  # aarch64 and the CDN image has no gamescope at all, so without this an x86 game (every Proton
-  # game) is never offered HDR, whatever DXVK_HDR and Steam's switch say. It only switches on
+  # aarch64 and the CDN image has no gamescope at all, so without this an x86 game (an x86 Proton
+  # such as Proton-GE or proton-cachyos, or a native x86 Linux game) is never offered HDR,
+  # whatever DXVK_HDR and Steam's switch say. Valve's ARM Protons run Vulkan natively and use the
+  # host's aarch64 layer. It only switches on
   # under gamescope, which sets ENABLE_GAMESCOPE_WSI=1 for its clients. _gsver is the build
   # Arch had when the image was made, so it was compiled with the image's own GCC: newer ones
   # need a libstdc++ the image doesn't have. It speaks version 1 of the gamescope-swapchain
@@ -112,8 +123,11 @@ package() {
   fi
 
   # Same payload layout + icd rewrite as steamling-turnip-x86; the paths must resolve identically
-  # in the rootfs and on the host.
+  # in the rootfs and on the host. A payload that can't load in the image is left out, and out of
+  # vk-x86-container.list, so a game pinned to it falls back to the default driver at launch
+  # instead of starting with no Vulkan at all.
   local full ver vkdir
+  local -a embedded=()
   for full in "${_vkvers[@]}"; do
     ver="${full%-*}"
     vkdir="${srcdir}/rootfs/usr/share/steamling/vk-x86/${ver}"
@@ -121,6 +135,12 @@ package() {
     tar --zstd -xOf "${srcdir}/vulkan-freedreno-${full}-x86_64.pkg.tar.zst" \
       usr/lib/libvulkan_freedreno.so > "${vkdir}/libvulkan_freedreno.so"
     chmod 0755 "${vkdir}/libvulkan_freedreno.so"
+    if ! _fits_rootfs "${vkdir}/libvulkan_freedreno.so"; then
+      warning "x86 Turnip ${ver} can't load in the ${_rootfsdate} image; leaving it out"
+      rm -rf "${vkdir}"
+      continue
+    fi
+    embedded+=("${ver}")
     tar --zstd -xOf "${srcdir}/vulkan-freedreno-${full}-x86_64.pkg.tar.zst" \
       --wildcards 'usr/share/vulkan/icd.d/freedreno_icd*.json' \
       | sed -E "s|\"library_path\": *\"[^\"]*\"|\"library_path\": \"/usr/share/steamling/vk-x86/${ver}/libvulkan_freedreno.so\"|" \
@@ -140,6 +160,6 @@ package() {
   install -d "${pkgdir}/usr/share/fex-emu"
   ln -s /usr/lib/libvulkan_freedreno.so "${pkgdir}/usr/share/fex-emu/libvulkan_freedreno.so"
 
-  printf '%s\n' "${_vkvers[@]%-*}" > "${srcdir}/vk-x86-container.list"
+  printf '%s\n' "${embedded[@]}" > "${srcdir}/vk-x86-container.list"
   install -Dm644 "${srcdir}/vk-x86-container.list" "${pkgdir}/usr/share/fex-emu/vk-x86-container.list"
 }
