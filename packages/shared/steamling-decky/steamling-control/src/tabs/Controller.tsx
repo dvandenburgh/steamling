@@ -67,7 +67,7 @@ function StickLights({ config, setConfig, reload }: TabProps) {
         <PanelSectionRow>
           <ToggleField
             label={t("Link Left & Right")}
-            description={t("Match both sticks to the same color.")}
+            description={t("Match both sticks to the same color")}
             checked={led.linked}
             disabled={!led.enabled}
             onChange={(value) =>
@@ -81,7 +81,7 @@ function StickLights({ config, setConfig, reload }: TabProps) {
           <PanelSectionRow>
             <ToggleField
               label={t("Side Lights")}
-              description={t("Match the side lighting to the sticks.")}
+              description={t("Match the side lighting to the sticks")}
               checked={led.sides}
               disabled={!led.enabled}
               onChange={(value) =>

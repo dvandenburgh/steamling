@@ -78,7 +78,7 @@ export function SystemMonitor() {
     <PanelSection title={t("SYSTEM MONITOR")}>
       <PanelSectionRow>
         <ToggleField
-          label={t("Show live readings")}
+          label={t("Show Live Readings")}
           description={t("Updates every 2 seconds while this menu is open")}
           checked={show}
           onChange={(on: boolean) => {

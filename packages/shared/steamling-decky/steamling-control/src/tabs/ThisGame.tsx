@@ -74,7 +74,7 @@ export function ThisGame({ config, setConfig, reload }: {
   const setSelectedGame = (appid: any) => {
     const id = String(appid);
     if (!id) {
-      setConfig((current) => (current ? { ...current, selectedGame: { appid: "", name: "Default" } } : current));
+      setConfig((current) => (current ? { ...current, selectedGame: { appid: "", name: t("Default") } } : current));
       return;
     }
     const saved = games.find((candidate) => candidate.appid === id);
@@ -105,7 +105,7 @@ export function ThisGame({ config, setConfig, reload }: {
       ) : null}
       {showFields ? (
         <PanelSection title={t("GAME TWEAKS")}>
-          <div className="steamling-note">{t("Changes apply on next game launch")}</div>
+          <div className="steamling-note">{t("Most changes apply the next time the game starts.")}</div>
           {editingDefault ? (
             <>
               <SelectEdit

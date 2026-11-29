@@ -17,6 +17,7 @@ import { System } from "./tabs/System";
 import { ThisGame } from "./tabs/ThisGame";
 import type { Config } from "./types";
 import { errorText } from "./lib/util";
+import { t } from "./i18n";
 
 // A loader whose API lacks the hook gets the old behaviour (always treated as open) instead of
 // a crash; the choice is fixed per load, so hook order stays stable.
@@ -25,7 +26,7 @@ const useVisible: () => boolean = typeof useQuickAccessVisible === "function" ? 
 export function Content() {
   const [tab, setTab] = useState("ThisGame");
   const [config, setConfig] = useState<Config | null>(null);
-  const [message, setMessage] = useState("Loading");
+  const [message, setMessage] = useState(t("Loading…"));
   const savedTweaksSnapshot = useRef("");
   const visible = useVisible();
   const configRef = useRef(config);

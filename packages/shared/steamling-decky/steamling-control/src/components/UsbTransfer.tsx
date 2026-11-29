@@ -49,17 +49,17 @@ export function UsbTransfer() {
 
   const summary = () => {
     if (status) return status;
-    if (!usb) return readError || "Checking…";
-    if (usb.on) return "On - plug into a computer with a USB-C cable and open \"Steamling\" like a phone. Controllers and hubs on the port stop working until you turn this off.";
-    return "Off";
+    if (!usb) return readError || t("Checking…");
+    if (usb.on) return t("On: plug into a computer with a USB-C cable and open \"Steamling\" like a phone. Controllers and hubs on the port stop working until you turn this off.");
+    return t("Off");
   };
 
   return (
     <PanelSection title={t("USB FILE TRANSFER")}>
-      <Field label={t("Transfer over USB")} description={summary()} />
+      <Field label={t("USB Transfer")} description={summary()} />
       <PanelSectionRow>
         <ToggleField
-          label={t("Show up on a computer")}
+          label={t("Show Up on a Computer")}
           description={t("Copy files over a cable, no network needed. Stays on until you restart.")}
           checked={!!usb?.on}
           disabled={busy || !usb}

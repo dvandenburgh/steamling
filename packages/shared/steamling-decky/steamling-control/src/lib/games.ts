@@ -1,9 +1,10 @@
 import { Router } from "@decky/ui";
 import type { Config, DropdownChoice, GameRef } from "../types";
+import { t } from "../i18n";
 
 function gameDisplayName(game: GameRef | null | undefined): string {
   if (!game?.appid) return "";
-  return game.name || `App ${game.appid}`;
+  return game.name || t("App {appid}", { appid: game.appid });
 }
 
 // The backend lists every appmanifest in steamapps, tools included. app_type 4 = tool in
@@ -40,7 +41,7 @@ export function nonSteamShortcuts(): GameRef[] {
         name = window.appStore?.GetAppOverviewByAppID?.(Number(appid))?.display_name || "";
       } catch (error) {
       }
-      shortcuts.push({ appid, name: name || `App ${appid}`, nonSteam: true });
+      shortcuts.push({ appid, name: name || t("App {appid}", { appid: appid }), nonSteam: true });
     }
     return shortcuts;
   } catch (error) {
@@ -52,7 +53,7 @@ export function availableGames(config: Config): GameRef[] {
   const games = new Map<string, GameRef>();
   for (const game of config.installedGames || []) {
     if (game?.appid && isGame(String(game.appid), game.name || "")) {
-      games.set(String(game.appid), { appid: String(game.appid), name: game.name || `App ${game.appid}` });
+      games.set(String(game.appid), { appid: String(game.appid), name: game.name || t("App {appid}", { appid: game.appid }) });
     }
   }
   for (const shortcut of nonSteamShortcuts()) {
@@ -62,7 +63,7 @@ export function availableGames(config: Config): GameRef[] {
   // per-game config can never become unreachable.
   for (const [appid, game] of Object.entries(config.tweaks?.games || {})) {
     if (game && typeof game === "object" && !games.has(String(appid))) {
-      games.set(String(appid), { appid: String(appid), name: game.name || `App ${appid}`, nonSteam: Number(appid) >= 0x80000000 });
+      games.set(String(appid), { appid: String(appid), name: game.name || t("App {appid}", { appid: appid }), nonSteam: Number(appid) >= 0x80000000 });
     }
   }
   return Array.from(games.values()).sort(
@@ -72,7 +73,7 @@ export function availableGames(config: Config): GameRef[] {
 
 export function editTargetOptions(games: GameRef[]): DropdownChoice[] {
   return [
-    { data: "", label: "Default" },
+    { data: "", label: t("Default") },
     ...games.map((game) => ({
       data: game.appid,
       label: game.nonSteam ? `${gameDisplayName(game)} · non-Steam` : gameDisplayName(game),
@@ -91,5 +92,5 @@ export function currentGame(): GameRef | null {
     name = details?.strDisplayName || details?.strName || details?.name || name;
   } catch (error) {
   }
-  return { appid: id, name: name || `App ${id}` };
+  return { appid: id, name: name || t("App {appid}", { appid: id }) };
 }

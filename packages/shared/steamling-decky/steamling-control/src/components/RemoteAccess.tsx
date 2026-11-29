@@ -22,10 +22,10 @@ function SshConfirmModal({ onConfirm, closeModal }: { onConfirm: () => Promise<v
       strTitle={t("Allow SSH Logins")}
       strDescription={
         running
-          ? "Starting…"
-          : "Anyone on the same network can then log in with an account password, and Steamling ships a well-known default one. If you have not changed it yet, do that first: open Konsole in desktop mode and run passwd. It stays on, across reboots, until you turn it off here."
+          ? t("Starting…")
+          : t("Anyone on the same network can then log in with an account password, and Steamling ships a well-known default one. If you have not changed it yet, do that first: open Konsole in desktop mode and run passwd. It stays on, across reboots, until you turn it off here.")
       }
-      strOKButtonText={running ? "Starting…" : "Turn On SSH"}
+      strOKButtonText={running ? t("Starting…") : t("Turn On SSH")}
       bDestructiveWarning={true}
       bOKDisabled={running}
       bCancelDisabled={running}
@@ -82,10 +82,10 @@ export function RemoteAccess() {
 
   const summary = () => {
     if (status) return status;
-    if (!ssh) return readError || "Checking…";
-    if (!ssh.on) return "Off - the device does not accept SSH logins";
-    if (ssh.addresses.length === 0) return "On - connect to Wi-Fi to reach it";
-    return `On - ${ssh.addresses.map((a) => `ssh deck@${a}`).join(" or ")}`;
+    if (!ssh) return readError || t("Checking…");
+    if (!ssh.on) return t("Off: the device doesn't accept SSH logins");
+    if (ssh.addresses.length === 0) return t("On: connect to Wi-Fi to reach it");
+    return t("On: {commands}", { commands: ssh.addresses.map((a) => `ssh deck@${a}`).join(t(" or ")) });
   };
 
   return (
@@ -93,7 +93,7 @@ export function RemoteAccess() {
       <Field label={t("SSH")} description={summary()} />
       <PanelSectionRow>
         <ToggleField
-          label={t("Allow SSH logins")}
+          label={t("Allow SSH Logins")}
           description={t("Log in from another computer's terminal")}
           checked={!!ssh?.on}
           disabled={busy || !ssh}

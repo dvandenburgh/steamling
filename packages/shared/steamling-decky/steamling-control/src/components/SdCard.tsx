@@ -7,12 +7,12 @@ import { t } from "../i18n";
 import { errorText } from "../lib/util";
 
 function cardSummary(card: SdcardInfo | null) {
-  if (!card) return "Checking…";
-  if (!card.present) return "No SD card detected";
-  if (card.bootDisk) return "Booted from this card - formatting disabled";
+  if (!card) return t("Checking…");
+  if (!card.present) return t("No SD card detected");
+  if (card.bootDisk) return t("Running from this card, so it can't be formatted");
   const size = card.sizeBytes ? `${(card.sizeBytes / 1e9).toFixed(1)} GB` : "";
-  const state = card.fstype === "ext4" ? (card.mountpoint ? "mounted" : "") : "not formatted for Steam";
-  return [card.label || "unlabeled", size, card.fstype || "no filesystem", state].filter(Boolean).join(" · ");
+  const state = card.fstype === "ext4" ? (card.mountpoint ? t("mounted") : "") : t("not formatted for Steam");
+  return [card.label || t("unlabeled"), size, card.fstype || t("no filesystem"), state].filter(Boolean).join(" · ");
 }
 
 // closeModal must not be forwarded to ConfirmModal: its OK handler would close the dialog
@@ -35,10 +35,10 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: strin
       strTitle={t("Format SD Card")}
       strDescription={
         running
-          ? "Formatting… This can take a minute. Do not remove the card."
-          : `This erases ALL data on the card (${summary}) and formats it for Steam. Type "format" and press Enter to confirm.`
+          ? t("Formatting. This can take a minute; don't remove the card.")
+          : t("This erases ALL data on the card ({summary}) and formats it for Steam. Type \"format\" and press Enter to confirm.", { summary })
       }
-      strOKButtonText={running ? "Formatting…" : "Erase and Format"}
+      strOKButtonText={running ? t("Formatting…") : t("Erase and Format")}
       bDestructiveWarning={true}
       bOKDisabled={!armedRef.current || running}
       bCancelDisabled={running}
@@ -124,10 +124,10 @@ export function SdCard() {
       </PanelSectionRow>
       <PanelSectionRow>
         <ButtonItem layout="below" disabled={!card?.present || busy || !!card?.bootDisk} onClick={confirmFormat}>
-          {busy ? "Formatting…" : "Format SD Card"}
+          {busy ? t("Formatting…") : t("Format SD Card")}
         </ButtonItem>
       </PanelSectionRow>
-      {status ? <Field label="" description={status} /> : null}
+      {status ? <Field label={t("Error")} description={status} /> : null}
     </PanelSection>
   );
 }

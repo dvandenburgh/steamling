@@ -36,7 +36,7 @@ export function Rumble() {
       {rumble.canSwitch ? (
         <PanelSectionRow>
           <ToggleField
-            label={t("Enable rumble")}
+            label={t("Enable Rumble")}
             checked={rumble.enabled}
             onChange={(on: boolean) => save(on, rumble.strength)}
           />

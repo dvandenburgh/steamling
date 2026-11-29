@@ -57,8 +57,8 @@ export function BackPaddles() {
         <PanelSection title={t("FACE BUTTONS")}>
           <PanelSectionRow>
             <ToggleField
-              label={t("Steam menus follow the letters")}
-              description={t("In Steam's menus the button printed A confirms and B goes back. Games get the buttons by position, as Steam and their controller layouts expect, and emulators keep their own A on the right.")}
+              label={t("Menus Follow the Letters")}
+              description={t("In Steam's menus the printed A confirms and B goes back. Games and emulators keep the layout they expect")}
               checked={status.unified}
               onChange={unify}
             />
@@ -66,8 +66,8 @@ export function BackPaddles() {
         </PanelSection>
       )}
       <PanelSection title={t("BACK PADDLES")}>
-        <SelectEdit label={t("Left paddle")} value={status.left} options={options("left")} onChange={(v) => save(String(v), status.right)} />
-        <SelectEdit label={t("Right paddle")} value={status.right} options={options("right")} onChange={(v) => save(status.left, String(v))} />
+        <SelectEdit label={t("Left Paddle")} value={status.left} options={options("left")} onChange={(v) => save(String(v), status.right)} />
+        <SelectEdit label={t("Right Paddle")} value={status.right} options={options("right")} onChange={(v) => save(status.left, String(v))} />
         <div className="steamling-note">
           {error ||
             t("Remaps the paddles for everything, desktop mode and emulators included. Leave them as back buttons to map them per game in Steam Input instead.")}

@@ -31,8 +31,8 @@ function ExportNameModal({ game, base, onDone, closeModal }: {
   return (
     <ConfirmModal
       strTitle={t("Config Already Exists")}
-      strDescription={`${base}.steamling.json exists. Change the name to save a new config (e.g. ${base}-2 or ${base}-fast), or keep it to overwrite.`}
-      strOKButtonText={busy ? "Saving…" : overwriting ? "Overwrite" : "Save New"}
+      strDescription={t("{base}.steamling.json exists. Change the name to save a new config (e.g. {base}-2 or {base}-fast), or keep it to overwrite.", { base })}
+      strOKButtonText={busy ? t("Saving…") : overwriting ? t("Overwrite") : t("Save New")}
       bOKDisabled={busy || !value.trim()}
       onCancel={() => closeModal?.()}
       onOK={submit}
@@ -65,10 +65,10 @@ function ImportModal({ path, preview, game, onDone, closeModal }: {
         if (resolved.tool) {
           setCompatTool(game.appid, resolved.tool);
           if (resolved.fallback) {
-            toaster.toast({ title: t("Proton fallback"), body: `${result.protonTool} not available, using ${resolved.tool}` });
+            toaster.toast({ title: t("Proton fallback"), body: t("{tool} isn't available, using {other}", { tool: result.protonTool, other: resolved.tool }) });
           }
         } else {
-          toaster.toast({ title: t("Proton pick skipped"), body: `${result.protonTool} not available here` });
+          toaster.toast({ title: t("Proton pick skipped"), body: t("{tool} isn't available here", { tool: result.protonTool }) });
         }
       }
       toaster.toast({ title: t("Config applied"), body: game.name || game.appid });
@@ -81,8 +81,8 @@ function ImportModal({ path, preview, game, onDone, closeModal }: {
   return (
     <ConfirmModal
       strTitle={t("Import Game Config")}
-      strDescription={(from ? `Exported from ${from}. ` : "") + `Settings for ${game.name || game.appid} will be overwritten.`}
-      strOKButtonText={busy ? "Applying…" : "Apply"}
+      strDescription={(from ? t("Exported from {from}.", { from }) + " " : "") + t("Settings for {name} will be overwritten.", { name: game.name || game.appid })}
+      strOKButtonText={busy ? t("Applying…") : t("Apply")}
       bOKDisabled={busy || !source}
       onCancel={() => closeModal?.()}
       onOK={submit}

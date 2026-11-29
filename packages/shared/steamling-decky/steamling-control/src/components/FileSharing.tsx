@@ -20,13 +20,13 @@ function ShareConfirmModal({ onConfirm, closeModal }: { onConfirm: () => Promise
   };
   return (
     <ConfirmModal
-      strTitle={t("Share Files Over The Network")}
+      strTitle={t("Share Files over the Network")}
       strDescription={
         running
-          ? "Starting…"
-          : "Anyone on the same network can read and write every file in your home folder - games, saves and emulator settings, but also your Steam login and SSH keys. There is no password. Only turn this on at home."
+          ? t("Starting…")
+          : t("Anyone on the same network can read and write every file in your home folder: games, saves and emulator settings, but also your Steam login and SSH keys. There is no password. Only turn this on at home.")
       }
-      strOKButtonText={running ? "Starting…" : "Turn On Sharing"}
+      strOKButtonText={running ? t("Starting…") : t("Turn On Sharing")}
       bDestructiveWarning={true}
       bOKDisabled={running}
       bCancelDisabled={running}
@@ -86,25 +86,25 @@ export function FileSharing() {
 
   const summary = () => {
     if (status) return status;
-    if (!share) return readError || "Checking…";
-    if (!share.installed) return "Samba is not installed (7.4 MB download)";
-    if (share.on) return "On - open smb://steamling.local and connect as Guest";
-    return "Off - your home folder is not shared";
+    if (!share) return readError || t("Checking…");
+    if (!share.installed) return t("Samba isn't installed (a 7.4 MB download)");
+    if (share.on) return t("On: open smb://steamling.local and connect as Guest");
+    return t("Off: your home folder isn't shared");
   };
 
   return (
     <PanelSection title={t("FILE SHARING")}>
-      <Field label={t("Network share")} description={summary()} />
+      <Field label={t("Network Share")} description={summary()} />
       {share && !share.installed ? (
         <PanelSectionRow>
           <ButtonItem layout="below" disabled={busy} onClick={() => run(installSamba)}>
-            {busy ? "Installing…" : "Install Samba"}
+            {busy ? t("Installing…") : t("Install Samba")}
           </ButtonItem>
         </PanelSectionRow>
       ) : (
         <PanelSectionRow>
           <ToggleField
-            label={t("Share my home folder")}
+            label={t("Share My Home Folder")}
             description={t("Drag files straight onto the device from another computer")}
             checked={!!share?.on}
             disabled={busy || !share?.installed}

@@ -12,7 +12,8 @@ import { errorText } from "../lib/util";
 
 const SHOWN_UPDATES = 8;
 
-const gib = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
+// Decimal gigabytes, the unit the SD card's size and every storage label use.
+const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
 
 // Snapshot metadata stores ISO-8601 UTC; shown in local time, with the month as a word so the
 // day and month can't be read the wrong way round.
@@ -129,11 +130,12 @@ export function System() {
       <ConfirmModal
         strTitle={t("Roll Back Last Update")}
         strDescription={
-          `Restores the system to before the update of ${fmtDate(lastSnapshot.created)}` +
-          (lastSnapshot.targets ? ` (${lastSnapshot.targets})` : "") +
-          `. Games, saves and settings are kept.` +
-          (lastSnapshot.kernel ? " The previous kernel is restored too." : "") +
-          ` Restart after it completes.`
+          t("Restores the system to how it was before the update of {date}{targets}. Games, saves and settings are kept.", {
+            date: fmtDate(lastSnapshot.created),
+            targets: lastSnapshot.targets ? ` (${lastSnapshot.targets})` : "",
+          }) +
+          (lastSnapshot.kernel ? " " + t("The previous kernel is restored too.") : "") +
+          " " + t("Restart after it completes.")
         }
         strOKButtonText={t("Roll Back")}
         onOK={rollBack}
@@ -144,10 +146,12 @@ export function System() {
 
   const finished = !running && status?.exitCode !== null && status?.exitCode !== undefined;
   const summary = updates === null
-    ? "Not checked yet"
+    ? t("Not checked yet")
     : updates.length === 0
-      ? "System is up to date"
-      : `${updates.length} update${updates.length === 1 ? "" : "s"} available`;
+      ? t("System is up to date")
+      : updates.length === 1
+        ? t("1 update available")
+        : t("{n} updates available", { n: updates.length });
 
   return (
     <>
@@ -158,12 +162,12 @@ export function System() {
             {updates.slice(0, SHOWN_UPDATES).map((update) => (
               <div key={update.name}>{`${update.name} ${update.current} → ${update.latest}`}</div>
             ))}
-            {updates.length > SHOWN_UPDATES ? <div>{`… and ${updates.length - SHOWN_UPDATES} more`}</div> : null}
+            {updates.length > SHOWN_UPDATES ? <div>{t("…and {n} more", { n: updates.length - SHOWN_UPDATES })}</div> : null}
           </div>
         ) : null}
         <PanelSectionRow>
           <ButtonItem layout="below" disabled={busyRef.current} onClick={check}>
-            {checking ? "Checking…" : "Check for Updates"}
+            {checking ? t("Checking…") : t("Check for Updates")}
           </ButtonItem>
         </PanelSectionRow>
         {!running && updates && updates.length > 0 ? (
@@ -174,8 +178,8 @@ export function System() {
         {running ? <Field label={t("Updating…")} description={t("Safe to close this menu. Do not power off.")} /> : null}
         {finished ? (
           <Field
-            label={status!.exitCode === 0 ? "Update complete" : `Update failed (code ${status!.exitCode})`}
-            description={status!.exitCode === 0 ? "Restart to finish applying updates." : "See the log below."}
+            label={status!.exitCode === 0 ? t("Update Complete") : t("Update Failed (code {code})", { code: status!.exitCode ?? "" })}
+            description={status!.exitCode === 0 ? t("Restart to finish applying updates") : t("See the log below")}
           />
         ) : null}
         {finished && status!.exitCode === 0 ? (
@@ -192,33 +196,34 @@ export function System() {
         <PanelSection title={t("ROLLBACK")}>
           {snap.rolledBack && !rollbackDone ? (
             <Field
-              label={t("System was rolled back")}
-              description={`Restored from snapshot ${snap.rolledBack.fromSnapshot} (${fmtDate(snap.rolledBack.ts)}).${onLastSnapshot ? " Rollback will be available again after the next update." : ""}`}
+              label={t("System Was Rolled Back")}
+              description={t("Restored from snapshot {id} ({date}).", { id: snap.rolledBack.fromSnapshot, date: fmtDate(snap.rolledBack.ts) }) +
+                (onLastSnapshot ? " " + t("Rollback will be available again after the next update.") : "")}
             />
           ) : null}
           {rollbackDone ? (
             <>
-              <Field label={t("Rolled back")} description={t("Restart to finish switching to the restored system.")} />
+              <Field label={t("Rolled Back")} description={t("Restart to finish switching to the restored system")} />
               <PanelSectionRow>
                 <ButtonItem layout="below" onClick={reboot}>{t("Restart Now")}</ButtonItem>
               </PanelSectionRow>
             </>
           ) : onLastSnapshot ? null : lastSnapshot ? (
             <>
-              <Field label={t("Last snapshot")} description={`${fmtDate(lastSnapshot.created)}${lastSnapshot.targets ? ` — ${lastSnapshot.targets}` : ""}`} />
+              <Field label={t("Last Snapshot")} description={`${fmtDate(lastSnapshot.created)}${lastSnapshot.targets ? ` (${lastSnapshot.targets})` : ""}`} />
               <PanelSectionRow>
                 <ButtonItem layout="below" disabled={busyRef.current} onClick={confirmRollback}>
-                  {rollingBack ? "Rolling back…" : "Roll Back Last Update"}
+                  {rollingBack ? t("Rolling back…") : t("Roll Back Last Update")}
                 </ButtonItem>
               </PanelSectionRow>
             </>
           ) : (
-            <Field label={t("No snapshots yet")} description={t("A snapshot is taken automatically before every update.")} />
+            <Field label={t("No Snapshots Yet")} description={t("One is taken automatically before every update")} />
           )}
-          {rollbackError ? <Field label={t("Rollback error")} description={rollbackError} /> : null}
+          {rollbackError ? <Field label={t("Rollback Error")} description={rollbackError} /> : null}
           <Field
             label={t("Storage")}
-            description={`${gib(snap.freeBytes)} GB free${snap.lowSpace ? " — LOW: snapshots may be skipped" : ""}`}
+            description={t("{n} GB free", { n: gb(snap.freeBytes) }) + (snap.lowSpace ? ". " + t("Running low, so snapshots may be skipped") : "")}
           />
         </PanelSection>
       ) : null}

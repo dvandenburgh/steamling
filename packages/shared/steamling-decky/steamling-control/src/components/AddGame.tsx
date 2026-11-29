@@ -25,7 +25,7 @@ function AddGameModal({ path, closeModal }: { path: string; closeModal?: () => v
     <ConfirmModal
       strTitle={t("Add Non-Steam Game")}
       strDescription={path}
-      strOKButtonText={busy ? "Adding…" : "Add to Library"}
+      strOKButtonText={busy ? t("Adding…") : t("Add to Library")}
       bOKDisabled={busy || !name.trim()}
       onCancel={() => closeModal?.()}
       onOK={submit}
@@ -57,7 +57,7 @@ export function AddGameSection() {
       <PanelSectionRow>
         <ButtonItem layout="below" onClick={pick}>{t("Add Non-Steam Game")}</ButtonItem>
       </PanelSectionRow>
-      <div className="steamling-note">{t("Pick an executable to add it to your Steam library")}</div>
+      <div className="steamling-note">{t("Pick an executable to add it to your Steam library.")}</div>
     </PanelSection>
   );
 }
