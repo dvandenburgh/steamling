@@ -571,6 +571,17 @@ else
   note "Governor unit tests" "skipped (no python3)"
 fi
 
+# The build scripts stay clean at ShellCheck's warning level, the same run GitHub's lint job
+# makes, so a warning shows up here before it shows up there.
+if command -v shellcheck >/dev/null; then
+  if _out="$(cd "${STEAMLING_ROOT}" && shellcheck -S warning scripts/*.sh 2>&1)"; then
+    note "shellcheck scripts/" "ok"
+  else
+    note "shellcheck scripts/" "WARNINGS"; printf '%s\n' "${_out}" | grep -E '^In |SC[0-9]{4}' | head -20 | sed 's/^/    /'; fail=1
+  fi
+else
+  note "shellcheck scripts/" "skipped (not installed)"
+fi
 
 # A device package's root/ is copied as is, so the git mode is the installed mode: a script
 # committed 644 installs 644 and never runs.
