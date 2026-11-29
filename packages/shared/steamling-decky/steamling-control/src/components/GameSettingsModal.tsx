@@ -6,6 +6,7 @@ import type { Config } from "../types";
 import { ConfigSection } from "./ConfigSection";
 import { PerfFields, TweakFields } from "./GameFields";
 import { t } from "../i18n";
+import { ModalTitle } from "./widgets";
 
 /** Standalone per-game settings, opened from the library context menu. Saves on each change
  *  (no QAM debounce lifecycle here; the modal has an explicit close). */
@@ -35,7 +36,7 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
 
   return (
     <ModalRoot closeModal={closeModal}>
-      <div style={{ fontWeight: 600, marginBottom: "8px" }}>{name || `App ${appid}`}</div>
+      <ModalTitle>{name || t("App {appid}", { appid })}</ModalTitle>
       <ToggleField
         label={t("Use Per-Game Settings")}
         checked={enabled}

@@ -4,6 +4,11 @@ import type { DropdownChoice } from "../types";
 
 type Option = string | DropdownChoice;
 
+/** The heading of a hand-built modal, matching the size Steam's own ConfirmModal titles use. */
+export function ModalTitle({ children }: { children: ReactNode }) {
+  return <div style={{ fontSize: "20px", fontWeight: 600, marginBottom: "8px" }}>{children}</div>;
+}
+
 export function SelectEdit({ label, value, options, onChange }: {
   label?: ReactNode;
   value: any;

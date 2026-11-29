@@ -3,17 +3,18 @@ import { useEffect, useRef, useState } from "react";
 import { calibrationCancel, calibrationReset, calibrationSave, calibrationStart, calibrationStatus } from "../backend";
 import type { CalibrationLive, CalibrationStatus } from "../types";
 import { t } from "../i18n";
+import { ModalTitle } from "./widgets";
 import { errorText } from "../lib/util";
 
 function instruction(s: CalibrationStatus) {
   if (s.kind === "trigger") {
     return s.stage === "release"
-      ? `Let go of the ${s.control?.toLowerCase()} and keep your hands off`
-      : `Press the ${s.control?.toLowerCase()} all the way in and hold it`;
+      ? t("Let go of the {control} and keep your hands off", { control: s.control?.toLowerCase() ?? "" })
+      : t("Press the {control} all the way in and hold it", { control: s.control?.toLowerCase() ?? "" });
   }
   return s.stage === "release"
-    ? `Let go of the ${s.control?.toLowerCase()} and keep your hands off`
-    : `Push the ${s.control?.toLowerCase()} fully ${s.direction} and hold it there`;
+    ? t("Let go of the {control} and keep your hands off", { control: s.control?.toLowerCase() ?? "" })
+    : t("Push the {control} fully {direction} and hold it there", { control: s.control?.toLowerCase() ?? "", direction: s.direction ?? "" });
 }
 
 function Bar({ label, value, signed }: { label: string; value: number; signed?: boolean }) {
@@ -35,12 +36,12 @@ function LiveBars({ live }: { live?: CalibrationLive }) {
   if (!live) return null;
   return (
     <div style={{ margin: "8px 0" }}>
-      <Bar label={t("Left stick X")} value={live.lx} signed />
-      <Bar label={t("Left stick Y")} value={live.ly} signed />
-      <Bar label={t("Right stick X")} value={live.rx} signed />
-      <Bar label={t("Right stick Y")} value={live.ry} signed />
-      <Bar label={t("Left trigger")} value={live.lt} />
-      <Bar label={t("Right trigger")} value={live.rt} />
+      <Bar label={t("Left Stick X")} value={live.lx} signed />
+      <Bar label={t("Left Stick Y")} value={live.ly} signed />
+      <Bar label={t("Right Stick X")} value={live.rx} signed />
+      <Bar label={t("Right Stick Y")} value={live.ry} signed />
+      <Bar label={t("Left Trigger")} value={live.lt} />
+      <Bar label={t("Right Trigger")} value={live.rt} />
     </div>
   );
 }
@@ -94,7 +95,7 @@ function CalibrationModal({ closeModal }: { closeModal?: () => void }) {
   const error = message || status?.error || "";
   return (
     <ModalRoot closeModal={phase === "capture" ? undefined : closeModal} bDisableBackgroundDismiss={phase !== "idle"}>
-      <div style={{ fontWeight: 600, fontSize: "18px", marginBottom: "8px" }}>{t("Controller Calibration")}</div>
+      <ModalTitle>{t("Controller Calibration")}</ModalTitle>
       {!status ? (
         <div>{t("Loading…")}</div>
       ) : !status.available ? (
@@ -102,7 +103,7 @@ function CalibrationModal({ closeModal }: { closeModal?: () => void }) {
       ) : phase === "capture" ? (
         <>
           <div style={{ fontSize: "12px", opacity: 0.7 }}>
-            Step {status.step + 1} of {status.steps} · the controller is paused for Steam until this finishes
+            {t("Step {n} of {total}. The controller is paused for Steam until this finishes.", { n: status.step + 1, total: status.steps })}
           </div>
           <div style={{ fontSize: "20px", margin: "16px 0" }}>{instruction(status)}</div>
           <ProgressBar nProgress={Math.round(status.progress * 100)} nTransitionSec={0} />
@@ -125,8 +126,8 @@ function CalibrationModal({ closeModal }: { closeModal?: () => void }) {
       ) : (
         <>
           <div>
-            {status.saved ? "A saved calibration is in use." : "Using the driver defaults."} Start walks each stick
-            and trigger to its edge and back. The controller is paused for Steam while it runs; Cancel works by touch.
+            {status.saved ? t("A saved calibration is in use.") : t("Using the driver defaults.")}{" "}
+            {t("Start walks each stick and trigger to its edge and back. The controller is paused for Steam while it runs; Cancel works by touch.")}
           </div>
           <LiveBars live={status.live} />
           <Focusable style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
@@ -152,7 +153,7 @@ export function Calibration() {
   if (!available) return null;
   return (
     <PanelSection title={t("CALIBRATION")}>
-      <Field label={t("Sticks and triggers")} description={t("Stick centre and range, trigger travel")} />
+      <Field label={t("Sticks and Triggers")} description={t("Stick center and range, trigger travel")} />
       <PanelSectionRow>
         <ButtonItem layout="below" onClick={() => showModal(<CalibrationModal />)}>
           {t("Calibrate Controller")}

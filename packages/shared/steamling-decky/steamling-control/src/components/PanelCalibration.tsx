@@ -4,6 +4,7 @@ import { panelCalibrate, panelReset, panelStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { PanelStatus } from "../types";
 import { t } from "../i18n";
+import { ModalTitle } from "./widgets";
 import { errorText } from "../lib/util";
 
 // Panels leave the factory a touch fast or slow, and emulators that pace to the display drift
@@ -34,19 +35,19 @@ function PanelModal({ initial, onChange, closeModal }: { initial: PanelStatus; o
   const result = status.result;
   return (
     <ModalRoot closeModal={busy ? undefined : closeModal} bDisableBackgroundDismiss={busy}>
-      <div style={{ fontSize: "20px", fontWeight: "bold", marginBottom: "8px" }}>{t("Display Refresh Calibration")}</div>
+      <ModalTitle>{t("Display Refresh Calibration")}</ModalTitle>
       <div>
         {busy
-          ? "Measuring… this takes up to a minute. Leave the device on this screen until it finishes."
-          : `${status.saved ? "A saved calibration is in use." : "Using the panel's factory timing."} Calibrate measures the refresh rate and trims it to exactly the nominal rate, which keeps emulator audio and video in step.`}
+          ? t("Measuring. This takes up to a minute; leave the device on this screen until it finishes.")
+          : `${status.saved ? t("A saved calibration is in use.") : t("Using the panel's factory timing.")} ${t("Calibrate measures the refresh rate and trims it to exactly the nominal rate, which keeps emulator audio and video in step.")}`}
       </div>
       {result && !busy ? (
         <div style={{ marginTop: "8px" }}>
-          {`${result.rate} Hz: measured ${result.before.toFixed(2)} Hz, now ${result.after.toFixed(2)} Hz.`}
+          {t("{rate} Hz: measured {before} Hz, now {after} Hz.", { rate: result.rate, before: result.before.toFixed(2), after: result.after.toFixed(2) })}
         </div>
       ) : null}
       <Focusable style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
-        <DialogButton disabled={busy} onClick={() => run(panelCalibrate)}>{busy ? "Calibrating…" : "Calibrate"}</DialogButton>
+        <DialogButton disabled={busy} onClick={() => run(panelCalibrate)}>{busy ? t("Calibrating…") : t("Calibrate")}</DialogButton>
         <DialogButton disabled={busy || !status.saved} onClick={() => run(panelReset)}>{t("Reset to Factory")}</DialogButton>
         <DialogButton disabled={busy} onClick={() => closeModal?.()}>{t("Close")}</DialogButton>
       </Focusable>
@@ -72,7 +73,7 @@ export function PanelCalibration() {
   if (!status?.available) return null;
   return (
     <PanelSection title={t("DISPLAY")}>
-      <Field label={t("Refresh rate")} description={status.saved ? "Calibrated" : "Factory timing"} />
+      <Field label={t("Refresh Rate")} description={status.saved ? t("Calibrated") : t("Factory timing")} />
       <PanelSectionRow>
         <ButtonItem layout="below" onClick={() => showModal(<PanelModal initial={status} onChange={setStatus} />)}>
           {t("Calibrate Display")}
