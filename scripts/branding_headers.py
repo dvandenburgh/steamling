@@ -156,15 +156,6 @@ def head_profile(look=(10, 6), mood="calm"):
             + mouth)
 
 
-def head_back():
-    """Seen from behind: horns and a round head, the light on the other side of it."""
-    return (ink("Ivory", horn(184, 86, -10, flip=True) + horn(296, 86, 10))
-            + horn_shine(296, 86, 10)
-            + ink("Red", '<ellipse cx="240" cy="168" rx="112" ry="100" fill="url(#redSkin)"/>')
-            + '<ellipse cx="272" cy="112" rx="44" ry="19" transform="rotate(14 272 112)" fill="url(#sheenG)"/>'
-            '<ellipse cx="240" cy="250" rx="60" ry="14" fill="#7E1220" fill-opacity="0.35" filter="url(#soft)"/>')
-
-
 def wings(spread=0.0):
     """The stubby wings behind the shoulders; spread lifts them (0 = folded as in the figure)."""
     a = -28 * spread
