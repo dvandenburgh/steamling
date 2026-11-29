@@ -150,10 +150,13 @@ def apply_fex(settings, game_id, profiles, tool):
 
     config_dir = fex_config_dir()
     config_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    cutoff = time.time() - 86400
+    # Each launch writes <game>.<pid>.json and FEX re-reads it in every process the game starts,
+    # so a file goes only once the launch that wrote it is gone; a session running past a day
+    # used to lose its config for anything it started after that.
     for old in config_dir.glob("*.json"):
+        pid = old.stem.rpartition(".")[2]
         try:
-            if old.stat().st_mtime < cutoff:
+            if not (pid.isdigit() and os.path.exists(f"/proc/{pid}")) and old.stat().st_mtime < time.time() - 3600:
                 old.unlink()
         except OSError:
             pass
