@@ -129,7 +129,9 @@ setup_chroot() {
     if [ "${have_base}" != "${want_base}" ] && base_keeps_chroot "${have_base}"; then
       log "base ${want_base} changes nothing this chroot has from ${have_base}: keeping the chroot and the packages it built"
       mkdir -p "${BUILT_BASE_DIR}"
-      { printf '%s\n' "${have_base}"; cat "$(base_compat_file "${have_base}")" 2>/dev/null; } \
+      # The old id has a compat list of its own only if it was itself an extension; a first
+      # extension has none, and a failed cat would end the build here, silently, under set -e.
+      { printf '%s\n' "${have_base}"; cat "$(base_compat_file "${have_base}")" 2>/dev/null || true; } \
         >> "$(base_compat_file "${want_base}")"
       sort -u -o "$(base_compat_file "${want_base}")" "$(base_compat_file "${want_base}")"
       _progress_own "${BUILT_BASE_DIR}" "$(base_compat_file "${want_base}")"
