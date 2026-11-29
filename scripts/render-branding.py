@@ -156,6 +156,10 @@ def main():
         if shutil.which("rsvg-convert"):
             subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), str(DOCS / f"{name}.svg"),
                             "-o", str(DOCS / f"{name}.png")], check=True)
+            # rsvg-convert writes its PNGs unoptimised; oxipng shrinks them by about a fifth with
+            # no change to a single pixel, which every docs page view downloads less of.
+            if shutil.which("oxipng"):
+                subprocess.run(["oxipng", "-q", "-o", "4", "--strip", "safe", str(DOCS / f"{name}.png")], check=True)
             print(f"wrote docs/images/{name}.png")
         else:
             print(f"rsvg-convert not found: docs/images/{name}.png not refreshed")
