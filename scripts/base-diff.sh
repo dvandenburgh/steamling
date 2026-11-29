@@ -68,6 +68,7 @@ hits=0
 while read -r pat tracker why; do
   case "${pat}" in ''|'#'*) continue ;; esac
   moved=()
+  # shellcheck disable=SC2053  # ${pat} is a glob, matched unquoted on purpose
   for n in "${changed[@]}"; do [[ "$n" == ${pat} ]] && moved+=("$n"); done
   [ "${#moved[@]}" -gt 0 ] || continue
   why="${why#\# }"

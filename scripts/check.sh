@@ -102,6 +102,7 @@ note "device" "${DEVICE} (${DEVICE_PRETTY:-?}) on ${SOC}"
 # Prints "<field>=<entry>" for each replaces=/conflicts= entry in PKGBUILD $1. Shared PKGBUILDs
 # run nothing at top level and have no split bodies, so sourcing reads them exactly.
 pkg_relations() {
+  # shellcheck disable=SC1090,SC2154  # a PKGBUILD, which sets replaces/conflicts itself
   ( set +eu; . "$1" >/dev/null 2>&1
     printf 'replaces=%s\n' "${replaces[@]}"; printf 'conflicts=%s\n' "${conflicts[@]}" ) | grep -v '=$' || true
 }
@@ -402,9 +403,11 @@ check_boards() {  # $1 = SoC, $2 = boards dir
     n="${f##*/}"; b="${n%.conf}"
     [ "${n}" = family.conf ] && continue
     # Reachable = a models row, or sourced by another board (variants source their base).
+    others=()
+    for o in "${boards}"/*.conf; do [ "${o}" = "${f}" ] || others+=("${o}"); done
     grep -q "^${b}|" <<< "${rows}" ||
-      grep -qsE "^[[:space:]]*\. /usr/lib/steamling/boards/${n//./\\.}([[:space:]]|\$)" \
-        $(ls "${boards}"/*.conf | grep -v "/${n}\$") || echo "${n} is in no models row and sourced by no board"
+      { [ "${#others[@]}" -gt 0 ] && grep -qsE "^[[:space:]]*\. /usr/lib/steamling/boards/${n//./\\.}([[:space:]]|\$)" \
+        "${others[@]}"; } || echo "${n} is in no models row and sourced by no board"
     grep -qx "STEAMLING_DEVICE=${b}" "${f}" || echo "${n} must set STEAMLING_DEVICE=${b} itself"
     r="$(resolve_keys "${REQUIRED_KEYS}" "${t}/${n}")" || { echo "${n} fails to source"; continue; }
     m="${r%%|*}"; [ -z "${m}" ] || echo "${n} lacks ${m% }"
@@ -567,6 +570,7 @@ if command -v python3 >/dev/null; then
 else
   note "Governor unit tests" "skipped (no python3)"
 fi
+
 
 # A device package's root/ is copied as is, so the git mode is the installed mode: a script
 # committed 644 installs 644 and never runs.

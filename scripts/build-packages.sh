@@ -267,9 +267,10 @@ build_one() {
   # for when a package's sources can't be downloaded (archive.archlinux.org down) and every
   # attempt would sit waiting on it. PKG= still rebuilds them.
   if [ "${force}" -eq 0 ] && [[ " ${STEAMLING_KEEP_PKGS:-} " == *" ${name} "* ]]; then
-    local kept
-    kept="$(ls -1 "${repo_dir}/${name}"-[0-9]*.pkg.tar.* "${repo_dir}/${name}"-*:*.pkg.tar.* 2>/dev/null \
-      | grep -v '\.sig$' | head -1)"
+    local kept="" f
+    for f in "${repo_dir}/${name}"-[0-9]*.pkg.tar.* "${repo_dir}/${name}"-*:*.pkg.tar.*; do
+      [ -e "${f}" ] && [ "${f%.sig}" = "${f}" ] && { kept="${f}"; break; }
+    done
     if [ -n "${kept}" ]; then
       warn "keep: ${name} not rebuilt (STEAMLING_KEEP_PKGS), $(basename "${kept}") ships as it is"
       return 0

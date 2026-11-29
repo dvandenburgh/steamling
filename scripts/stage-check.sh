@@ -24,7 +24,10 @@ mkdir -p "${DBCACHE}"
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp}"' EXIT
 
 fail=0; warned=0
+# The colours come from lib.sh, sourced above.
+# shellcheck disable=SC2154
 FAIL() { printf '  %sFAIL%s %s\n' "$_c_red" "$_c_rst" "$*"; fail=1; }
+# shellcheck disable=SC2154
 WARN() { printf '  %swarn%s %s\n' "$_c_yel" "$_c_rst" "$*"; warned=1; }
 note() { printf '  %-10s %s\n' "$1" "$2"; }
 

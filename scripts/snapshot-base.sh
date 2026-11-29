@@ -348,7 +348,7 @@ cp -f "${CACHE_DIR}/${ALARM_TARBALL}" "${CACHE_DIR}/${DATED_TARBALL}" 2>/dev/nul
 # pacman would resolve to entries that 404. LC_ALL=C: quiet bsdtar locale warns.
 log "building ${BASE_DB} (repo-add over ${#want[@]} packages)"
 ( cd "${OUT}" && rm -f "${BASE_DB}" "${BASE_REPO}.db" "${BASE_REPO}".files* \
-  && ls *.pkg.tar.* | grep -v '\.sig$' | LC_ALL=C xargs repo-add -q "${BASE_DB}" ) \
+  && printf '%s\n' *.pkg.tar.* | grep -v '\.sig$' | LC_ALL=C xargs repo-add -q "${BASE_DB}" ) \
   || die "repo-add failed"
 
 # --- our packages against the new base ------------------------------------------

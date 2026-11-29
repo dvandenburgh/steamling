@@ -129,7 +129,7 @@ if [ -n "${STEAMLING_REPO_GITHUB}" ] && [ "${serve}" -eq 0 ]; then
       || die "gpg sign failed for ${f}"
   done
   log "building the signed ${REPO_NAME} database"
-  ( cd "${PUB}" && ls *.pkg.tar.* | grep -v '\.sig$' | LC_ALL=C xargs repo-add --sign --key "${STEAMLING_REPO_GPG_KEY}" -q "${REPO_DB}" ) \
+  ( cd "${PUB}" && printf '%s\n' *.pkg.tar.* | grep -v '\.sig$' | LC_ALL=C xargs repo-add --sign --key "${STEAMLING_REPO_GPG_KEY}" -q "${REPO_DB}" ) \
     || die "repo-add --sign failed"
   rm -f "${PUB}"/*.old "${PUB}"/*.old.sig
   gpg --export --armor "${STEAMLING_REPO_GPG_KEY}" > "${PUB}/steamling-repo.gpg"

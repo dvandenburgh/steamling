@@ -3,11 +3,15 @@
 #   source "$(dirname "$0")/lib.sh"
 # It resolves STEAMLING_ROOT, loads config/steamling.conf, and defines utilities.
 
+# Every script sources this file, and most of what it sets is for them, not for this file, so
+# "assigned but unused" is noise here.
+# shellcheck disable=SC2034
 set -euo pipefail
 
 # --- locate project root (parent of scripts/) ------------------------------
 _lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export STEAMLING_ROOT="$(cd "${_lib_dir}/.." && pwd)"
+STEAMLING_ROOT="$(cd "${_lib_dir}/.." && pwd)"
+export STEAMLING_ROOT
 
 # Your own settings first (config/local.conf, never committed): steamling.conf only fills in
 # what's still unset, so anything there wins. config/local.conf.example says what goes in it.
@@ -68,11 +72,14 @@ profile_defaults() {
   : "${DEVICE_META_PKG:=steamling-device-${SOC}}"
   : "${KERNEL_PKG:=linux-steamling-${SOC}}"
 }
+# shellcheck source=/dev/null  # picked per device at run time
 source "${STEAMLING_ROOT}/devices/${DEVICE}/profile.conf"
 profile_defaults
+# shellcheck source=/dev/null  # picked per device at run time
 source "${STEAMLING_ROOT}/kernel/${SOC}/kernel.conf"
 # Per-SoC userspace compiler tuning: the tuned packages/soc PKGBUILDs read these
 # (build-packages.sh injects them into every packages/soc makepkg environment).
+# shellcheck source=/dev/null  # picked per device at run time
 source "${STEAMLING_ROOT}/devices/${DEVICE}/tuning.conf"
 
 # Paths derived from the profile (must come after it):
@@ -105,6 +112,7 @@ archive_sources() {  # $1 = package dir
   (
     set +eu
     cd "$1" 2>/dev/null && . ./PKGBUILD >/dev/null 2>&1 || exit 0
+    # shellcheck disable=SC2154  # source=() comes from the PKGBUILD sourced above
     for i in "${!source[@]}"; do
       s="${source[$i]}" sum="${sha256sums[$i]:-SKIP}"
       case "${s#*::}" in https://archive.archlinux.org/*) ;; *) continue ;; esac

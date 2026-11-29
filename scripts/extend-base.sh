@@ -163,7 +163,9 @@ fi
 if [ -n "${STEAMLING_BASE_GITHUB}" ]; then
   WHERE="GitHub ${STEAMLING_BASE_GITHUB}"
   log "publishing the extension -> ${WHERE}"
-  gh_publish_extension "${OUT}" "${STEAMLING_BASE_REPO}" $(for x in "$@"; do base_file_name "${x_file[${x}]}"; echo; done)
+  names=()
+  for x in "$@"; do names+=("$(base_file_name "${x_file[${x}]}")"); done
+  gh_publish_extension "${OUT}" "${STEAMLING_BASE_REPO}" "${names[@]}"
 else
   WHERE="${RCLONE_DEST}"
   log "publishing the extension -> ${WHERE}"
