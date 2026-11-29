@@ -10,21 +10,29 @@ unset LD_PRELOAD LD_LIBRARY_PATH
 [ -r /etc/steamling/device.conf ] && . /etc/steamling/device.conf
 refresh="${STEAMLING_PANEL_REFRESH:-120}"
 si=$(( refresh / 60 )); [ "${si}" -lt 1 ] && si=1
-# Black frame insertion and shader subframes (the user's call) both need every vblank.
+# RetroArch runs with vsync off and three swapchain images, paced by its audio. Gamescope already
+# syncs every frame it shows to the display, so RetroArch's own vsync only stacked a second queue
+# on top: on the RP6 that stuttered from NES to GBA, and a 60 Hz TV on the dock got interval 2's
+# 30 fps. Off with three images ran every system tested smoothly, and it is how the standalone
+# emulators are seeded already (PCSX2, Cemu and Eden's mailbox).
+vsync=false images=3
+# Black frame insertion and shader subframes (the user's call) both need every vblank, so turning
+# either on brings vsync back, at interval 1 and with two images as before.
 racfg="${HOME}/.config/retroarch/retroarch.cfg"
 bfi="$(sed -n 's/^video_black_frame_insertion = "\([0-9]*\)"/\1/p' "${racfg}" 2>/dev/null)"
 sub="$(sed -n 's/^video_shader_subframes = "\([0-9]*\)"/\1/p' "${racfg}" 2>/dev/null)"
-if [ "${bfi:-0}" -gt 0 ] 2>/dev/null || [ "${sub:-1}" -gt 1 ] 2>/dev/null; then si=1; fi
+if [ "${bfi:-0}" -gt 0 ] 2>/dev/null || [ "${sub:-1}" -gt 1 ] 2>/dev/null; then si=1 vsync=true images=2; fi
 
-# GL+vsync under gamescope paces at an irregular ~47fps; audio-paced GL without vsync holds 60.
-# glcore, not gl: gl loads only GLSL presets and ours are slang.
-driver=vulkan; vsync=true
+# GL+vsync under gamescope paces at an irregular ~47fps; audio-paced GL without vsync holds 60,
+# so GL cores never take the vsync above. glcore, not gl: gl loads only GLSL presets and ours
+# are slang.
+driver=vulkan
 core=""; prev=""
 for a in "$@"; do [ "${prev}" = "-L" ] && core="${a}"; prev="${a}"; done
 if [ -n "${core}" ]; then
   name="$(basename "${core}" .so)"; info="/usr/share/libretro/info/${name}.info"
   if grep -q '^required_hw_api' "${info}" 2>/dev/null && ! grep -q '^required_hw_api.*Vulkan' "${info}"; then
-    driver=glcore; vsync=false
+    driver=glcore; vsync=false images=3
   fi
   case "${name}" in
     # The info file lists GL only, but ParaLLEl-RDP (the seeded default) renders through Vulkan;
@@ -32,9 +40,7 @@ if [ -n "${core}" ]; then
     mupen64plus_next_libretro)
       opt="${HOME}/.config/retroarch/config/Mupen64Plus-Next/Mupen64Plus-Next.opt"
       if grep -q '^mupen64plus-rdp-plugin = "gliden64"$' "${opt}" 2>/dev/null; then
-        driver=glcore; vsync=false
-      else
-        driver=vulkan; vsync=true
+        driver=glcore; vsync=false images=3
       fi ;;
     # "OpenGL" here makes RetroArch switch the whole session to GL; only that value is healed
     # ("Auto" follows Vulkan, "Software" is deliberate).
@@ -50,11 +56,11 @@ video_driver = "${driver}"
 video_vsync = "${vsync}"
 video_refresh_rate = "${refresh}.000000"
 video_swap_interval = "${si}"
-video_max_swapchain_images = "2"
+video_max_swapchain_images = "${images}"
 CFG
-# Without vsync, BFI and subframes have no vblank to hang on and flicker or halve speed; off for
-# this launch only.
-if [ "${vsync}" = false ]; then
+# A GL core runs without vsync even with BFI or subframes on, and those have no vblank to hang
+# on without it (they flicker or halve speed), so they're off for that launch only.
+if [ "${vsync}" = false ] && [ "${driver}" = glcore ]; then
   printf 'video_black_frame_insertion = "0"\nvideo_shader_subframes = "1"\n' >> "${frag}"
 fi
 
