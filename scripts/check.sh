@@ -225,6 +225,10 @@ else note "code comments" "STALE"; printf '%s\n' "${out}" | sed 's/^/    /'; fai
 if out="$(python3 "${STEAMLING_ROOT}/scripts/render-branding.py" --check 2>&1)"; then note "branding images" "ok"
 else note "branding images" "STALE"; printf '%s\n' "${out}" | sed 's/^/    /'; fail=1; fi
 
+# --- the guides on the handheld: steamling-docs carries a text-only copy of docs/ -------------
+if out="$(python3 "${STEAMLING_ROOT}/scripts/render-os-docs.py" --check 2>&1)"; then note "handheld guide copy" "ok"
+else note "handheld guide copy" "STALE"; printf '%s\n' "${out}" | sed 's/^/    /'; fail=1; fi
+
 # --- SoC families: what a new SoC or board must carry (all SoCs, not just DEVICE) ----
 # An unreferenced board never loads.
 # devices/README.md's key table as "<key> required|optional" (the Absent column says "required"
