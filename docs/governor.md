@@ -28,9 +28,11 @@ no fan, no fan curve; a gamepad driver that can't be calibrated, no calibration;
 
 ## This Game
 
+![The This Game tab with Default picked: every game without settings of its own uses these, then Game Tweaks](images/governor-this-game.jpeg)
+
 ### Game tweaks
 
-![The This Game tab's Game Tweaks: FEX preset, audio buffer, Xalia and the touchscreen](images/governor-games.jpeg)
+![Game Tweaks for the Default: audio buffer, Disable Xalia on, Disable Touchscreen off, and no environment variables set](images/governor-games.jpeg)
 
 Tweaks can be set globally (the **Default** entry in the **Game** dropdown) or per game.
 Every installed Steam game is listed, and so are non-Steam shortcuts (marked `· non-Steam`).
@@ -150,7 +152,7 @@ draw) or **Everything**. It's the same overlay as Steam's own **Performance Over
 the quick access menu, so changing either one changes it. The level you pick here stays from
 game to game (Steam's own setting resets with every game it starts).
 
-![The Performance tab: the overlay on the Compact bar, then the CPU scheduler and fan curve](images/governor-overlay.jpeg)
+![The Performance tab: the overlay on the Compact bar, then the CPU scheduler on Autopilot and the fan curve on Moderate](images/governor-overlay.jpeg)
 
 ### CPU scheduler and fan curve
 
@@ -171,7 +173,7 @@ For numbers on top of the game itself, use the performance overlay above.
 
 ## Controller
 
-![The Controller tab: Calibrate Controller, then Stick Response](images/governor-controller.jpeg)
+![The Controller tab: Calibrate Controller, then Stick Response with both sticks on their calibrated dead zone and full tilt at the edge](images/governor-controller.jpeg)
 
 - **Calibration**: **Calibrate Controller**, then **Start**, walks each stick and trigger to its edge and back, then
   shows live readings to check (a full push reads 100 at the edge, 0 at rest). **Save** keeps
@@ -209,9 +211,9 @@ For numbers on top of the game itself, use the performance overlay above.
 
   ![Rumble on at 50% strength, then Stick Lights, still switched off](images/governor-rumble.jpeg)
 
-  ![The left stick's hue, saturation and brightness](images/governor-stick-lights.jpeg)
+  ![Link Left & Right off: the left stick's saturation and brightness, then the right stick's own sliders](images/governor-stick-lights.jpeg)
 
-  ![Link Left & Right on: one set of sliders for both sticks](images/governor-stick-lights-linked.jpeg)
+  ![Stick Lights on with Link Left & Right on: one set of sliders, Both Sticks, for the two](images/governor-stick-lights-linked.jpeg)
 
 ## Files
 
@@ -244,6 +246,8 @@ The same toggle is in **Steamling Tools** on the desktop side.
 
 **Allow SSH Logins** lets you log in from another computer's terminal, and shows the exact
 `ssh deck@...` line to type once it's on. It's the same switch as in **Steamling Tools**.
+
+![The Files tab: Samba not installed yet, then Remote Access with SSH on and the line to type](images/governor-remote-access.jpeg)
 
 > Every Steamling image ships with the same default password. Change yours first: open Konsole
 > in desktop mode and run `passwd`.
@@ -312,7 +316,7 @@ target right away, and cards formatted here also work in a real Steam Deck (and 
 
 ## System
 
-![The System tab: three updates from the package repo listed with their old and new versions, Check for Updates and Install Updates, then Rollback](images/governor-updater.jpeg)
+![The System tab: up to date, Check for Updates, then Rollback with the last snapshot and the packages that update changed](images/governor-updater.jpeg)
 
 System updates, without leaving game mode:
 
@@ -348,7 +352,7 @@ The result is kept across reboots; **Reset to Factory** puts the panel's own tim
 access menu 100 or 200 pixels wider, Steam's own pages and other plugins included, so text wraps
 less on these small screens.
 
-![Refresh rate on Factory timing with the Calibrate Display button, then the menu width set to Wide](images/governor-display.jpeg)
+![The Display section: Calibrate Display on the factory timing, then Menu Width set to Wide](images/governor-display.jpeg)
 
 ### About
 
