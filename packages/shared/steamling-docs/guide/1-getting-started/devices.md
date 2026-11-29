@@ -74,6 +74,26 @@ Steam remembers the resolution and refresh rate you pick for each TV in its disp
 If the dock also charges the handheld, the power profile runs full clocks while it's connected
 (see [Governor](../2-playing/governor.md#on-a-charger)).
 
+### Playing with a controller while docked
+
+Plug in or pair a controller while the handheld is driving a TV, and it becomes player 1. The
+built-in controller steps aside for as long as you're docked with that controller connected, so
+games and emulators answer to the controller in your hands rather than the one sitting by the
+TV. Unplug the TV, or turn the controller off, and the built-in controls come straight back.
+The volume buttons keep working the whole time.
+
+If you'd rather keep the built-in controller as a second player while docked, create an empty
+file called `/etc/steamling/keep-builtin-pad-docked` (in Konsole: `sudo touch
+/etc/steamling/keep-builtin-pad-docked`). Steam's **Reorder Controllers**, in the controller
+settings while a game runs, then picks who is player 1.
+
+Controllers that work as soon as they're connected include Xbox, PlayStation, Switch Pro and
+8BitDo pads. The 8BitDo Ultimate 2C Wireless, for example, works all three ways:
+
+- **2.4G adapter:** plug the adapter into the dock or the handheld and turn the controller on.
+- **Cable:** connect it with a USB-C cable.
+- **Bluetooth:** pair it from Steam's Bluetooth settings like any other controller.
+
 ## Gyro
 
 On the Retroid Pocket 6 the gyro and accelerometer show up in Steam as part of the built-in
