@@ -109,6 +109,11 @@ def figure_defs():
     return text[text.index("<defs>") + len("<defs>"):text.index("</defs>")].strip()
 
 
+def short_numbers(text):
+    """Two decimals is far finer than a pixel at banner size; the float noise only adds bytes."""
+    return re.sub(r"(\d\.\d\d)\d+", r"\1", text)
+
+
 def header(name):
     """One docs header banner (see branding_headers.py)."""
     branding_headers.reset_ids()
@@ -119,7 +124,7 @@ def header(name):
             '     scripts/render-branding.py, which also writes the PNG beside it. -->\n'
             '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300">\n'
             f'<defs>\n{figure_defs()}\n{branding_headers.EXTRA_DEFS}\n</defs>\n'
-            + branding_headers.SCENES[name]() + "\n</svg>\n")
+            + short_numbers(branding_headers.SCENES[name]()) + "\n</svg>\n")
 
 
 HEADERS = DOCS / "headers"

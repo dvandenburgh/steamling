@@ -371,15 +371,6 @@ def hardhat(x, y, s=1.0, angle=0):
             '</g>')
 
 
-def magnifier(x, y, s=1.0, angle=0):
-    return (f'<g transform="translate({x},{y}) rotate({angle}) scale({s})">'
-            + ink("Dark", '<rect x="-7" y="34" width="14" height="56" rx="7" fill="#6B3A1E"/>')
-            + ink("Silver", '<circle r="40" fill="none" stroke="url(#steelG)" stroke-width="10"/>')
-            + '<circle r="35" fill="#A6E4FF" fill-opacity="0.22"/>'
-            '<path d="M-22,-18 A28,28 0 0 1 2,-30" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="5" fill="none" stroke-linecap="round"/>'
-            '</g>')
-
-
 def bug(x, y, s=1.0):
     """A small round beetle, the software kind."""
     return (f'<g transform="translate({x},{y}) scale({s})">'
@@ -442,15 +433,6 @@ def panel(x, y, w=220, h=210):
         out += [f'<rect x="{xx}" y="{yy}" width="56" height="28" rx="14" fill="{"#D7262E" if on else "#3E424C"}"/>',
                 f'<circle cx="{xx + (42 if on else 14)}" cy="{yy + 14}" r="11" fill="#FBFBF7"/>']
     return "".join(out)
-
-
-def refresh(x, y, r=60, color="#5FB0E6"):
-    """Two chasing arrows: an update going round."""
-    return (f'<g transform="translate({x},{y})" fill="none" stroke="{color}" stroke-width="12" stroke-linecap="round">'
-            f'<path d="M{-r},0 A{r},{r} 0 0 1 {r * .7},{-r * .7}"/><path d="M{r},0 A{r},{r} 0 0 1 {-r * .7},{r * .7}"/>'
-            f'<path d="M{r * .7 - 26},{-r * .7 - 8} L{r * .7 + 4},{-r * .7 + 2} L{r * .7 - 4},{-r * .7 + 32}" stroke-linejoin="round"/>'
-            f'<path d="M{-r * .7 + 26},{r * .7 + 8} L{-r * .7 - 4},{r * .7 - 2} L{-r * .7 + 4},{r * .7 - 32}" stroke-linejoin="round"/>'
-            '</g>')
 
 
 def check(x, y, r=26):
