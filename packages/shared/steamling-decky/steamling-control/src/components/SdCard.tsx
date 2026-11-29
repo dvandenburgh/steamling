@@ -118,7 +118,7 @@ export function SdCard() {
         <TextField
           label={t("Label")}
           value={label}
-          disabled={busy || !!card?.bootDisk}
+          disabled={busy || !card?.present || !!card?.bootDisk}
           onChange={(event) => setLabel(event.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16))}
         />
       </PanelSectionRow>
