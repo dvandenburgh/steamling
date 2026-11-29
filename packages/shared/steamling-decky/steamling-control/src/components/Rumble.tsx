@@ -11,9 +11,15 @@ export function Rumble() {
   const [rumble, setRumbleState] = useState<RumbleStatus | null>(null);
   const [error, setError] = useState("");
   const timer = useRef<number | undefined>(undefined);
+  // The setting still waiting for the slider to settle, so closing the menu mid-drag saves it.
+  const pending = useRef<{ enabled: boolean; strength: number } | null>(null);
 
   useEffect(() => {
     rumbleStatus().then(setRumbleState).catch((err) => setError(errorText(err)));
+    return () => {
+      window.clearTimeout(timer.current);
+      if (pending.current) setRumble(pending.current.enabled, pending.current.strength).catch(() => {});
+    };
   }, []);
 
   if (!rumble || (!rumble.canSwitch && !rumble.canScale)) return null;
@@ -22,8 +28,10 @@ export function Rumble() {
   const save = (enabled: boolean, strength: number) => {
     setError("");
     setRumbleState({ ...rumble, enabled, strength });
+    pending.current = { enabled, strength };
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
+      pending.current = null;
       setRumble(enabled, strength)
         .then(setRumbleState)
         .catch((err) => setError(errorText(err)));
