@@ -8,6 +8,9 @@ BindsTo=inputplumber.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/bin/steamling-gamepad-target --apply
+# Booting docked with a controller already connected: the hotplug events for both came before
+# InputPlumber was up, so the hand-off is decided here.
+ExecStart=/usr/bin/steamling-gamepad-target --dock
 
 [Install]
 WantedBy=inputplumber.service
