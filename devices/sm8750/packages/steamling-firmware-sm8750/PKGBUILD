@@ -8,6 +8,10 @@ pkgdesc="SM8750 handheld vendor firmware (wifi, bluetooth, ADSP/CDSP, GPU zap, a
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('custom:qcom-firmware')   # Qualcomm vendor blobs
+# The rest of what these boards load comes from Arch's linux-firmware, the Adreno 830's GPU firmware (gen80000 sqe and gmu) among it.
+# The image gets linux-firmware from the base tarball, as dependencies of the kernel it replaces,
+# so nothing would keep it once orphans are cleared; naming the parts here does.
+depends=('linux-firmware-qcom' 'linux-firmware-atheros')
 # firmware blobs must ship byte-identical; some parse as ELF and strip would alter them
 options=('!strip')
 
