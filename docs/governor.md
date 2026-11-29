@@ -19,7 +19,7 @@ The plugin is split into five tabs - switch between them with **L1/R1** or by ta
 |---|---|
 | This Game (a cartridge) | One game's settings, or the Default for every game: suggested settings, per-game performance, game tweaks, the shader cache |
 | Performance (a gauge) | The performance overlay, the CPU scheduler and fan curve, a live system monitor |
-| Controller (a gamepad) | Stick and trigger calibration, stick dead zone and full tilt, back paddles, rumble, stick lights |
+| Controller (a gamepad) | Stick and trigger calibration, stick dead zone and full tilt, face button letters, back paddles, rumble, stick lights |
 | Files (a folder) | Add non-Steam games, share your files over the network or a USB cable, sync emulator saves with a PC, format a microSD card for Steam |
 | System (a gear) | System updates and rollback, SSH, display refresh calibration, the menu width, your versions, restart game mode |
 
@@ -43,7 +43,7 @@ CPU scheduler and fan curve are on the [Performance](#performance) tab. A game's
 also reachable from its library page: **Manage → Governor Settings**.
 
 **Performance** (per game only): the CPU scheduler and fan curve to use while this game runs,
-or **Use global** to follow the Performance tab.
+or **Same as Performance tab** to follow the Performance tab.
 
 **Game Tweaks**
 
@@ -163,7 +163,7 @@ Both apply right away, to everything. A game with its own Performance settings o
 
 ### System monitor
 
-Turn on **Show live readings** to see what the handheld is doing while the menu is open: how busy
+Turn on **Show Live Readings** to see what the handheld is doing while the menu is open: how busy
 the CPU is and each core cluster's clock, the GPU clock, CPU, GPU and battery temperatures, the
 battery level and how much power it's drawing or taking in, memory use and the fan. It reads
 every 2 seconds and only while switched on and the menu is open, so it costs nothing otherwise.
@@ -185,12 +185,18 @@ For numbers on top of the game itself, use the performance overlay above.
   on top of the calibration, so recalibrating keeps them, and they apply everywhere, desktop
   mode included. For a response curve, use Steam Input's per-game controller settings: the
   drivers here don't do curves.
+- **Face Buttons** (handhelds lettered the Nintendo way, like the Retroid Pocket 6): Steam's
+  menus go by position, so out of the box the button printed B confirms and A goes back.
+  **Menus Follow the Letters** swaps them while Steam's own menus are up, so the printed A
+  confirms and B goes back. As soon as a game starts the buttons go back to where Steam and the
+  game expect them, so a Steam game gets A at the bottom and the emulators keep their A on the
+  right. The in-game overlay keeps the game's layout too.
 - **Back Paddles** (handhelds with back buttons): make a paddle press another button (A, B, X,
   Y, a bumper, a stick click, Select or Start) everywhere: in game mode, desktop mode and
   emulators started outside Steam. Left as **Back button** (the default), Steam sees them as
   the Steam Deck's L4/R4 and you can map them per game in Steam Input instead, which is usually
   the better choice for Steam games.
-- **Rumble**: **Enable rumble** switches vibration on or off for every game, and **Strength**
+- **Rumble**: **Enable Rumble** switches vibration on or off for every game, and **Strength**
   sets it to 25, 50, 75 or 100%. Each shows only on handhelds whose drivers support it (the
   Retroid Pocket 6 has both). The choice is kept across reboots.
 - **Stick Lights** (boards with stick LEDs): **Enable**, **Link Left & Right** to give both
@@ -221,7 +227,7 @@ Steam's own **Add a Non-Steam Game** dialog does not work on Steamling, so add t
 
 ### File sharing
 
-**Share my home folder** turns the device into a network share, so you can drag ROMs, BIOS files
+**Share My Home Folder** turns the device into a network share, so you can drag ROMs, BIOS files
 and emulator firmware onto it from another computer. The first time, it offers a small download.
 The same toggle is in **Steamling Tools** on the desktop side.
 
@@ -232,7 +238,7 @@ The same toggle is in **Steamling Tools** on the desktop side.
 
 ### Save sync
 
-**Sync emulator saves** keeps your RetroArch saves and save states (`~/Emulation/Saves` and
+**Sync Emulator Saves** keeps your RetroArch saves and save states (`~/Emulation/Saves` and
 `~/Emulation/States`) the same on the handheld and your PC, using
 [Syncthing](https://syncthing.net). Save on one, carry on from the same spot on the other. It
 works over your home network, and over the internet when the two aren't on the same one.
@@ -243,7 +249,7 @@ Nothing leaves the handheld until you pair it with a device yourself.
 To pair it with your PC:
 
 1. Install Syncthing on the PC and open its web page (it opens at `http://127.0.0.1:8384`).
-2. On the handheld, turn on **Sync emulator saves**. Its device ID appears underneath.
+2. On the handheld, turn on **Sync Emulator Saves**. Its device ID appears underneath.
 3. On the PC, choose **Add Remote Device** and type in the handheld's device ID.
 4. Within a minute, an **Accept** button with the PC's name shows up on the handheld. Press it.
 5. Back on the PC, Syncthing asks whether to add the two save folders. Say yes, and pick where
@@ -260,7 +266,7 @@ From a terminal, `steamling-sync status` shows the same information, and
 
 ### USB file transfer
 
-**Show up on a computer** turns the USB-C port into a media device, the way a phone works: plug
+**Show Up on a Computer** turns the USB-C port into a media device, the way a phone works: plug
 the handheld into a PC or Mac and open **Steamling** to copy ROMs, BIOS files or screenshots
 over the cable. Your home folder is there, and so is the microSD card when you've installed
 Steamling to internal storage. No network, no drivers on Windows or Linux (a Mac needs an MTP
@@ -319,7 +325,7 @@ saves and settings are untouched. To go back further, or when game mode itself i
 
 ### Remote access
 
-**Allow SSH logins** lets you log in from another computer's terminal, and shows the exact
+**Allow SSH Logins** lets you log in from another computer's terminal, and shows the exact
 `ssh deck@...` line to type once it's on. It's the same switch as in **Steamling Tools**.
 
 > Every Steamling image ships with the same default password. Change yours first: open Konsole

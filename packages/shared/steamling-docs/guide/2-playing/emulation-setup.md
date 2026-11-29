@@ -141,7 +141,7 @@ Finder, Windows Explorer and Linux file managers - no extra software on either e
 
 Turn it on in either place:
 
-- **Game Mode**: Quick Access Menu → **Governor** → **Files** → *Share my home folder*
+- **Game Mode**: Quick Access Menu → **Governor** → **Files** → *Share My Home Folder*
 - **Desktop**: **Steamling Tools** → *File sharing (SMB) is off - turn it on...*
 
 The first time, you will be offered a small download (Samba is not shipped in the image, so
