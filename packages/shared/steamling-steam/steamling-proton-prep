@@ -45,6 +45,17 @@ restore_slr() { # <runtime dir>
   fi
 }
 
+# One symlink to the constant tool dir, so pacman updates flow through without a re-link.
+mirror_tools() {
+  local sysd name
+  [ -d "${STEAM}/compatibilitytools.d" ] || mkdir -p "${STEAM}/compatibilitytools.d"
+  for sysd in /usr/share/steam/compatibilitytools.d/*/; do
+    [ -d "${sysd}" ] || continue
+    name="${sysd%/}"; name="${name##*/}"
+    [ -e "${STEAM}/compatibilitytools.d/${name}" ] || ln -sfn "${sysd%/}" "${STEAM}/compatibilitytools.d/${name}"
+  done
+}
+
 apply() {
   prune_legacy_tools
   local common slr_dir
@@ -54,15 +65,7 @@ apply() {
       [ -d "${slr_dir}" ] && restore_slr "${slr_dir}"
     done
   done < <(library_commons | sort -u)
-
-  # One symlink to the constant tool dir, so pacman updates flow through without a re-link.
-  local sysd name
-  [ -d "${STEAM}/compatibilitytools.d" ] || mkdir -p "${STEAM}/compatibilitytools.d"
-  for sysd in /usr/share/steam/compatibilitytools.d/*/; do
-    [ -d "${sysd}" ] || continue
-    name="${sysd%/}"; name="${name##*/}"
-    [ -e "${STEAM}/compatibilitytools.d/${name}" ] || ln -sfn "${sysd%/}" "${STEAM}/compatibilitytools.d/${name}"
-  done
+  mirror_tools
 }
 
 # Fixups other packages need in place before the client starts (one pass each); they own
@@ -82,7 +85,20 @@ case "${1:-}" in
     # sleep does the waiting.
     { exec {TICK}<> <(:); } 2>/dev/null || exec {TICK}</dev/null
     tick() { read -r -t "$1" -u "${TICK}" && return; [ $? -gt 128 ] || sleep "$1"; }
-    while :; do apply; tick 20; done
+    # One full pass, then only what a mid-session install or removal of a system tool changes,
+    # and only when it changed: the tool dir's mtime moves when pacman adds or removes a tool,
+    # and test's -nt compares it with a stamp file without starting a process. The SLR and
+    # legacy-dir undo is for an older release and needs no second pass.
+    apply
+    stamp="${XDG_RUNTIME_DIR:-/tmp}/steamling-proton-prep.stamp"
+    : > "${stamp}"
+    while :; do
+      tick 20
+      [ /usr/share/steam/compatibilitytools.d -nt "${stamp}" ] || continue
+      : > "${stamp}"
+      prune_legacy_tools
+      mirror_tools
+    done
     ;;
   *)
     apply
