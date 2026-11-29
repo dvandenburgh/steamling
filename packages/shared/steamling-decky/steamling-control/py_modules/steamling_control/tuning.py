@@ -1,3 +1,4 @@
+import threading
 from pathlib import Path
 
 from . import calibration
@@ -12,6 +13,8 @@ STICKS = {"left": ("axis_leftx", "axis_lefty"), "right": ("axis_rightx", "axis_r
 DEADZONES = (50, 75, 100, 150, 200, 300)
 OUTERS = (100, 95, 90, 85, 80)
 DEFAULT = {"deadzone": 100, "outer": 100}
+# Both sticks share one file: two quick changes must not each write back the other's old value.
+_lock = threading.Lock()
 
 
 def load(path=TUNING):
@@ -68,11 +71,12 @@ def tuning_status():
 def set_tuning(stick, deadzone, outer):
     if stick not in STICKS or deadzone not in DEADZONES or outer not in OUTERS:
         raise ValueError("unsupported stick setting")
-    current = load()
-    current[stick] = {"deadzone": deadzone, "outer": outer}
-    lines = ["# Written by Governor: stick response, in percent of the calibrated values."]
-    for name, values in current.items():
-        lines += [f"{name}_deadzone={values['deadzone']}", f"{name}_outer={values['outer']}"]
-    atomically_write(TUNING, "\n".join(lines) + "\n", 0o644)
-    apply(current)
+    with _lock:
+        current = load()
+        current[stick] = {"deadzone": deadzone, "outer": outer}
+        lines = ["# Written by Governor: stick response, in percent of the calibrated values."]
+        for name, values in current.items():
+            lines += [f"{name}_deadzone={values['deadzone']}", f"{name}_outer={values['outer']}"]
+        atomically_write(TUNING, "\n".join(lines) + "\n", 0o644)
+        apply(current)
     return tuning_status()
