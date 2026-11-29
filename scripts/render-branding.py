@@ -124,7 +124,7 @@ def header(name):
             '     scripts/render-branding.py, which also writes the PNG beside it. -->\n'
             '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300">\n'
             f'<defs>\n{figure_defs()}\n{branding_headers.EXTRA_DEFS}\n</defs>\n'
-            + short_numbers(branding_headers.SCENES[name]()) + "\n</svg>\n")
+            + short_numbers(branding_headers.frame(branding_headers.SCENES[name]())) + "\n</svg>\n")
 
 
 HEADERS = DOCS / "headers"

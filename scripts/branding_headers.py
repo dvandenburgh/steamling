@@ -408,14 +408,26 @@ def cursor(x, y, s=1.0, angle=0):
             + '</g>')
 
 
-def window(x, y, w, h, accent="#D7262E"):
-    return (ink("Silver", f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="#2B2D34" stroke="#55585F" stroke-width="2"/>')
-            + f'<rect x="{x}" y="{y}" width="{w}" height="22" rx="10" fill="#3B3E46"/>'
-            f'<rect x="{x}" y="{y + 12}" width="{w}" height="10" fill="#3B3E46"/>'
-            f'<circle cx="{x + w - 16}" cy="{y + 11}" r="5" fill="{accent}"/>'
-            f'<circle cx="{x + w - 32}" cy="{y + 11}" r="5" fill="#5B6070"/>'
-            + "".join(f'<rect x="{x + 14}" y="{y + 36 + i * 18}" width="{(w - 28) * (0.9 - 0.2 * (i % 3))}" height="8" rx="4" fill="#5B6070"/>'
-                      for i in range(max(1, int((h - 44) / 18)))))
+def window(x, y, w, h, accent="#D7262E", tiles=False):
+    """A desktop window: title bar with its buttons, then lines of text, or a grid of app tiles."""
+    out = (ink("Silver", f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="#2B2D34" stroke="#55585F" stroke-width="2"/>')
+           + f'<rect x="{x}" y="{y}" width="{w}" height="22" rx="10" fill="#3B3E46"/>'
+           f'<rect x="{x}" y="{y + 12}" width="{w}" height="10" fill="#3B3E46"/>'
+           f'<circle cx="{x + w - 16}" cy="{y + 11}" r="5" fill="{accent}"/>'
+           f'<circle cx="{x + w - 32}" cy="{y + 11}" r="5" fill="#5B6070"/>'
+           f'<rect x="{x + 12}" y="{y + 8}" width="{w * .3:.0f}" height="6" rx="3" fill="#5B6070"/>')
+    if tiles:
+        colors = ("#D7262E", "#3F6FB5", "#E0A23A", "#5BA36A", "#8A5BC4", "#5FB0E6")
+        size, gap = 40, 14
+        cols = int((w - 28 + gap) / (size + gap))
+        for i in range(cols * 2):
+            tx, ty = x + 16 + (i % cols) * (size + gap), y + 36 + (i // cols) * (size + gap + 8)
+            out += (f'<rect x="{tx}" y="{ty}" width="{size}" height="{size}" rx="10" fill="{colors[i % len(colors)]}" fill-opacity="0.9"/>'
+                    f'<rect x="{tx + 6}" y="{ty + 5}" width="{size - 12}" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.25"/>'
+                    f'<rect x="{tx + 4}" y="{ty + size + 4}" width="{size - 8}" height="4" rx="2" fill="#5B6070"/>')
+        return out
+    return out + "".join(f'<rect x="{x + 14}" y="{y + 36 + i * 18}" width="{(w - 28) * (0.9 - 0.2 * (i % 3)):.0f}" height="8" rx="4" fill="#5B6070"/>'
+                         for i in range(max(1, int((h - 44) / 18))))
 
 
 def panel(x, y, w=220, h=210):
@@ -450,7 +462,7 @@ def box(x, y, s=1.0, angle=0):
 
 
 def star(x, y, r=10, color="#FFE7A0"):
-    return (f'<path d="M{x},{y - r} Q{x + r * .18},{y - r * .18} {x + r},{y} Q{x + r * .18},{y + r * .18} {x},{y + r} '
+    return (f'<path filter="url(#starGlow)" d="M{x},{y - r} Q{x + r * .18},{y - r * .18} {x + r},{y} Q{x + r * .18},{y + r * .18} {x},{y + r} '
             f'Q{x - r * .18},{y + r * .18} {x - r},{y} Q{x - r * .18},{y - r * .18} {x},{y - r} Z" fill="{color}"/>')
 
 
@@ -471,6 +483,16 @@ EXTRA_DEFS = (
     '<stop offset="0" stop-color="#D7262E" stop-opacity="0.28"/><stop offset="1" stop-color="#D7262E" stop-opacity="0"/></radialGradient>'
     '<linearGradient id="iceG" x1="0" y1="0" x2="0" y2="1">'
     '<stop offset="0" stop-color="#E4F4FF"/><stop offset="1" stop-color="#9CC9E8"/></linearGradient>'
+    '<linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.34"/></linearGradient>'
+    '<radialGradient id="vignette" cx="0.5" cy="0.45" r="0.75">'
+    '<stop offset="0.55" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.45"/></radialGradient>'
+    '<linearGradient id="topLight" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.07"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>'
+    '<filter id="groundBlur" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="6"/></filter>'
+    '<filter id="starGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2" result="b"/>'
+    '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+    '<clipPath id="card"><rect width="1200" height="300" rx="22"/></clipPath>'
     '<radialGradient id="spotBlue" cx="0.5" cy="0.5" r="0.5">'
     '<stop offset="0" stop-color="#5FB0E6" stop-opacity="0.22"/><stop offset="1" stop-color="#5FB0E6" stop-opacity="0"/></radialGradient>'
 )
@@ -527,6 +549,16 @@ def parachute(x, y, s=1.0, angle=0):
             + box(0, 40, s=0.8) + '</g>')
 
 
+def closed_book(x, y, w=150, h=26, color="#7E1220", band="#E0A23A", angle=0):
+    """A book lying flat, seen side on: cover, pages and a band on the spine."""
+    return (f'<g transform="translate({x},{y}) rotate({angle})">'
+            + ink("Dark", f'<rect x="{-w / 2}" y="{-h / 2}" width="{w}" height="{h}" rx="5" fill="{color}"/>')
+            + f'<rect x="{-w / 2 + 10}" y="{-h / 2 + 5}" width="{w - 14}" height="{h - 10}" rx="2" fill="#F0EEE6"/>'
+            f'<path d="M{-w / 2 + 14},{-h / 2 + 9} h{w - 22} M{-w / 2 + 14},{h / 2 - 9} h{w - 22}" stroke="#C9C4B5" stroke-width="1.5"/>'
+            f'<rect x="{-w / 2 + 20}" y="{-h / 2}" width="10" height="{h}" fill="{band}"/>'
+            '</g>')
+
+
 def checklist(x, y, w=230, rows=(True, True, False, True)):
     """A card of results: green ticks, and one red cross to look into."""
     h = 34 + len(rows) * 34
@@ -552,13 +584,34 @@ def at(x, y, s, inner):
     return f'<g transform="translate({x},{y}) scale({s}) translate(-240,-224)">{inner}</g>'
 
 
-def field(glow_x=300, blue=False):
+def field(glow_x=300, props_x=840):
+    """The backdrop every banner shares: the dark field, a warm glow behind the steamling and a
+    cool one behind the props, the same faint specks, and a floor that darkens towards the
+    bottom so things have somewhere to stand."""
     return ('<rect width="1200" height="300" fill="url(#field)"/>'
-            f'<ellipse cx="{glow_x}" cy="170" rx="300" ry="220" fill="url(#spot)"/>'
-            + (f'<ellipse cx="{1200 - glow_x}" cy="150" rx="320" ry="220" fill="url(#spotBlue)"/>' if blue else '')
+            f'<ellipse cx="{glow_x}" cy="175" rx="290" ry="210" fill="url(#spot)"/>'
+            f'<ellipse cx="{props_x}" cy="150" rx="340" ry="210" fill="url(#spotBlue)"/>'
+            '<rect y="196" width="1200" height="104" fill="url(#floor)"/>'
             + "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#FFFFFF" fill-opacity="{o}"/>'
-                      for x, y, r, o in ((80, 40, 2, .25), (1130, 60, 2.5, .2), (640, 30, 1.6, .2), (980, 260, 2, .15),
-                                         (420, 270, 1.6, .15), (1060, 140, 1.4, .2), (180, 250, 1.8, .15))))
+                      for x, y, r, o in ((80, 40, 2, .25), (1130, 60, 2.5, .2), (640, 30, 1.6, .2), (980, 268, 2, .12),
+                                         (520, 274, 1.6, .12), (1060, 140, 1.4, .18), (170, 254, 1.8, .12))))
+
+
+def frame(content):
+    """Clip a banner to a rounded card and finish it: a little light from above and a vignette
+    that keeps the eye in the middle. The corners read as a card on GitHub's light and dark
+    themes alike."""
+    return (f'<g clip-path="url(#card)">{content}'
+            '<rect width="1200" height="300" fill="url(#topLight)"/>'
+            '<rect width="1200" height="300" fill="url(#vignette)"/></g>'
+            '<rect x="0.75" y="0.75" width="1198.5" height="298.5" rx="21.5" fill="none" '
+            'stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.5"/>')
+
+
+def ground(cx=240, cy=398, rx=118, opacity=0.5):
+    """A soft contact shadow, in figure space under his feet or in banner space under a prop."""
+    return (f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{rx * .14:.1f}" fill="#000000" '
+            f'fill-opacity="{opacity}" filter="url(#groundBlur)"/>')
 
 
 # --- dragons in poses -------------------------------------------------------------------------
@@ -566,7 +619,7 @@ def field(glow_x=300, blue=False):
 def sitting_three_quarter(arms, look=(8, 6), mood="calm"):
     """Sitting, turned a little to his left (our right); `arms` is markup for both arms and
     whatever they hold, drawn over the belly."""
-    return (tail("M262,384 C226,402 168,398 146,372 C132,354 136,334 146,324", puff=(150, 300))
+    return (ground() + tail("M262,384 C226,402 168,398 146,372 C132,354 136,334 146,324", puff=(150, 300))
             + wings(0.15)
             + body() + feet()
             + arms
@@ -582,8 +635,8 @@ def install():
     scene = (handheld(800, 186, w=320, screen="steam", angle=-3)
              + '<path d="M610,150 q22,-16 44,-6" stroke="#FBFBF7" stroke-opacity="0.45" stroke-width="5" fill="none" stroke-linecap="round"/>'
              + '<path d="M612,176 q20,-8 36,0" stroke="#FBFBF7" stroke-opacity="0.3" stroke-width="5" fill="none" stroke-linecap="round"/>'
-             + check(1080, 92) + star(1010, 56, 9) + star(1128, 220, 6) + star(600, 250, 6))
-    return field(400, blue=True) + at(380, 158, 0.72, dragon) + scene
+             + check(946, 112, r=24) + star(1060, 70, 9) + star(1100, 220, 6) + star(600, 250, 6))
+    return field(400) + at(380, 158, 0.72, dragon) + scene
 
 
 def devices():
@@ -598,7 +651,7 @@ def devices():
     scene = (shelf + handheld(590, 190, w=200, angle=0) + clamshell(790, 200, w=130)
              + dualscreen(960, 168, w=140) + handheld(1104, 196, w=140, screen="blank", angle=0)
              + star(560, 70, 8) + star(860, 60, 10) + star(1130, 90, 7))
-    return field(330, blue=True) + scene + at(320, 160, 0.72, dragon)
+    return field(330) + scene + at(320, 160, 0.72, dragon)
 
 
 def updating():
@@ -613,7 +666,7 @@ def updating():
     scene = (trail + parachute(560, 112, s=0.82, angle=-8)
              + handheld(930, 176, w=300, screen="progress", angle=-3)
              + star(1110, 70, 10) + star(1010, 52, 8) + star(760, 250, 6) + star(1150, 236, 7))
-    return field(380, blue=True) + at(360, 166, 0.72, dragon) + scene
+    return field(380) + at(360, 166, 0.72, dragon) + scene
 
 
 def governor():
@@ -622,7 +675,7 @@ def governor():
     paws = paw(116, 258) + paw(364, 258, claws="left")
     scene = panel(620, 40, w=250, h=220) + gear(980, 110, r=46, angle=8) + gear(1056, 186, r=30, color="#5B6070")
     edge = '<rect x="0" y="276" width="1200" height="24" fill="#17181C"/><rect x="0" y="276" width="1200" height="3" fill="#3B3E46"/>'
-    return field(360, blue=True) + scene + at(360, 250, 0.8, head) + edge + at(360, 250, 0.8, paws)
+    return field(360) + scene + at(360, 250, 0.8, head) + edge + at(360, 250, 0.8, paws)
 
 
 def emulation():
@@ -634,14 +687,14 @@ def emulation():
     beans = ('<g fill="#FF9AA6" stroke="#C9505E" stroke-width="1.2">'
              '<circle cx="400" cy="208" r="4.6"/><circle cx="416" cy="198" r="4.6"/><circle cx="432" cy="190" r="4.6"/>'
              '<circle cx="470" cy="236" r="4.6"/><circle cx="487" cy="231" r="4.6"/><circle cx="504" cy="228" r="4.6"/></g>')
-    dragon = (tail("M462,306 C512,312 548,296 556,268 C560,250 552,236 542,230", puff=(544, 208))
+    dragon = (ground(330, 352, 200, 0.45) + tail("M462,306 C512,312 548,296 556,268 C560,250 552,236 542,230", puff=(544, 208))
               + feet_up + beans
               + ink("Red", '<ellipse cx="340" cy="306" rx="130" ry="50" fill="url(#redSkin)"/>')
               + ink("Dark", '<path d="M330,262 C340,236 366,228 384,236 C376,246 378,256 386,260 Z" fill="url(#wingG)"/>')
               + f'<g transform="translate(-20,34)">{head_front(look=(-2, 12), mood="excited")}</g>'
               + paw(150, 322) + paw(306, 326, claws="left")
               + handheld(228, 334, w=170, angle=0))
-    scene = (cartridge(800, 170, s=1.0, angle=-12) + cartridge(900, 190, s=0.9, angle=10, label="#5FB0E6")
+    scene = (ground(960, 262, 210, 0.4) + cartridge(800, 170, s=1.0, angle=-12) + cartridge(900, 190, s=0.9, angle=10, label="#5FB0E6")
              + disc(1024, 156, r=52) + cartridge(1120, 204, s=0.75, angle=-6, label="#E0A23A")
              + star(710, 80, 9) + star(960, 60, 7))
     return field(380) + at(330, 146, 0.72, dragon) + scene
@@ -653,15 +706,15 @@ def apps():
         arm("M180,288 C168,296 162,304 160,312") + arm("M300,290 C334,282 356,258 368,236")
         + paw(158, 316) + paw(372, 232, claws="left"),
         look=(12, -6), mood="calm")
-    scene = (window(640, 46, 270, 160) + window(830, 104, 280, 156, accent="#5FB0E6")
+    scene = (window(640, 46, 270, 160) + window(830, 104, 280, 156, accent="#5FB0E6", tiles=True)
              + cursor(760, 150, s=0.9, angle=-8))
-    return field(400, blue=True) + scene + at(380, 160, 0.72, dragon)
+    return field(400) + scene + at(380, 160, 0.72, dragon)
 
 
 def troubleshooting():
     """Known issues: in profile, leaning in with a magnifying glass over a little bug, the bug
     big in the lens; a results card and a warning on a handheld behind."""
-    dragon = (tail("M180,370 C130,388 96,372 92,340 C90,320 100,306 112,300", puff=(110, 276))
+    dragon = (ground(230, 398, 120) + tail("M180,370 C130,388 96,372 92,340 C90,320 100,306 112,300", puff=(110, 276))
               + arm("M292,306 C318,314 340,318 358,318")
               + wings(0.1) + body(dx=26) + feet()
               + head_profile(look=(16, 10)))
@@ -680,27 +733,26 @@ def troubleshooting():
               '<text x="334" y="30" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="bold" '
               'fill="#FFE7A0" fill-opacity="0.7" transform="rotate(12 334 30)">?</text>')
     scene = (checklist(780, 50, w=230) + handheld(1086, 196, w=170, screen="warn", angle=4)
-             + '<rect x="430" y="262" width="260" height="6" rx="3" fill="#3B3E46"/>'
-             + bug(612, 244, s=0.7))
+             + ground(612, 266, 34, 0.55) + bug(612, 244, s=0.7))
     return (field(330) + scene + at(380, 160, 0.72, dragon) + lens
             + at(380, 160, 0.72, paw(362, 318, claws="left")) + puzzle)
 
 
 def benchmarking():
     """Benchmarking: in profile, holding a stopwatch out in front, beside a bar chart."""
-    dragon = (tail("M180,370 C130,388 96,372 92,340 C90,320 100,306 112,300", puff=(110, 276))
+    dragon = (ground(230, 398, 120) + tail("M180,370 C130,388 96,372 92,340 C90,320 100,306 112,300", puff=(110, 276))
               + arm("M290,306 C312,308 334,304 352,294")
               + wings(0.1) + body(dx=26) + feet()
               + head_profile(look=(14, 4))
               + stopwatch(404, 280, s=0.75, angle=14) + paw(356, 292, claws="left"))
     scene = (bars(660, 250, [70, 110, 90, 150, 190]) + '<path d="M650,252 H880" stroke="#5B6070" stroke-width="4" stroke-linecap="round"/>'
              + handheld(1030, 160, w=230, screen="steam"))
-    return field(360, blue=True) + at(330, 160, 0.72, dragon) + scene
+    return field(360) + at(330, 160, 0.72, dragon) + scene
 
 
 def building():
     """Building Steamling: hard hat on, wrench up, among gears and packages."""
-    dragon = (tail("M288,381 C330,392 380,382 392,350 C398,334 392,318 384,312", puff=(386, 300))
+    dragon = (ground() + tail("M288,381 C330,392 380,382 392,350 C398,334 392,318 384,312", puff=(386, 300))
               + wings(0.2) + body() + feet()
               + arm("M180,288 C150,280 128,260 118,236")
               + arm("M300,288 C312,296 318,304 320,312")
@@ -708,6 +760,7 @@ def building():
               + hardhat(240, 92, s=1.05)
               + wrench(100, 180, s=1.1, angle=-24) + paw(114, 232) + paw(320, 316, claws="left"))
     scene = (gear(760, 120, r=60, angle=10) + gear(850, 200, r=40, color="#5B6070", angle=4)
+             + ground(1030, 262, 110, 0.5)
              + box(980, 220, s=1.0, angle=-4) + box(1080, 226, s=0.8, angle=6) + box(1030, 150, s=0.8, angle=-10))
     return field(380) + at(380, 160, 0.72, dragon) + scene
 
@@ -721,22 +774,26 @@ def about():
               + head_front(look=(4, 4), mood="happy", tilt=8)
               + paw(108, 216) + paw(320, 316, claws="left")
               + '<path d="M70,180 q-14,22 -4,46 M52,196 q-8,14 -2,30" stroke="#FFE7A0" stroke-width="5" fill="none" stroke-linecap="round"/>')
-    trail = puffs([(366, 262, 10), (328, 274, 8), (296, 282, 6), (268, 288, 4.5)])
-    scene = (heart(820, 120, 2.2) + heart(900, 200, 1.4, "#D7262E") + star(980, 90, 12) + star(1080, 180, 9)
-             + star(760, 230, 7))
-    return field(540) + trail + at(560, 146, 0.7, dragon) + scene
+    trail = puffs([(250, 236, 16), (200, 250, 12), (160, 260, 9), (128, 266, 6.5), (104, 270, 4.5)])
+    scene = (heart(760, 110, 2.4) + heart(850, 190, 1.5, "#D7262E") + heart(960, 140, 1.1, "#FFB3C1")
+             + star(1040, 80, 12) + star(1100, 200, 9) + star(690, 230, 7))
+    return field(420, 860) + trail + at(430, 140, 0.7, ground(240, 436, 80, 0.22) + dragon) + scene
 
 
 def docs():
     """The docs index: sitting face-on like the logo, but reading a book instead of playing."""
-    dragon = (tail() + wings(0) + body() + feet()
+    dragon = (ground() + tail() + wings(0) + body() + feet()
               + head_front(look=(0, 14))
               + arm("M180,288 C168,296 162,304 160,312") + arm("M300,288 C312,296 318,304 320,312")
               + book(240, 316, s=0.95)
               + paw(154, 320) + paw(326, 320, claws="left"))
-    scene = (book(800, 150, s=0.8, angle=-10) + book(960, 196, s=0.7, angle=8)
-             + star(700, 70, 9) + star(1100, 90, 11) + star(1060, 250, 6) + star(880, 60, 6))
-    return field(400, blue=True) + at(400, 160, 0.72, dragon) + scene
+    stack = (ground(880, 252, 120, 0.55)
+             + closed_book(880, 236, 190, 30, "#3F6FB5", "#FFE7A0")
+             + closed_book(872, 206, 170, 28, "#7E1220", "#E0A23A", angle=-2)
+             + closed_book(888, 178, 150, 26, "#5BA36A", "#FBFBF7", angle=3)
+             + book(880, 118, s=0.62, angle=-6))
+    scene = stack + star(700, 80, 9) + star(1060, 70, 11) + star(1040, 230, 6)
+    return field(380, 880) + at(380, 160, 0.72, dragon) + scene
 
 
 def packages():
@@ -751,22 +808,24 @@ def packages():
              + seal(860, 146, s=0.8) + handheld(1060, 190, w=190, screen="steam")
              + '<path d="M940,200 q24,-14 48,0" stroke="#FBFBF7" stroke-opacity="0.4" stroke-width="5" fill="none" stroke-linecap="round"/>'
              + star(700, 70, 9) + star(1120, 80, 8) + star(980, 50, 6))
-    return field(380, blue=True) + at(370, 160, 0.72, dragon) + scene
+    return field(380) + at(370, 160, 0.72, dragon) + scene
 
 
 def base():
     """The frozen base: in profile, perched on a stack of ice blocks and keeping warm."""
-    dragon = (tail("M180,370 C130,388 96,372 92,340 C90,320 100,306 112,300", puff=(110, 276))
+    dragon = (ground(240, 398, 100, 0.35) + tail("M180,370 C130,388 96,372 92,340 C90,320 100,306 112,300", puff=(110, 276))
               + arm("M290,304 C306,306 318,302 330,298")
               + wings(0.2) + body(dx=26) + feet()
               + head_profile(look=(14, 4), mood="happy")
               + paw(332, 296, claws="left"))
-    blocks = (ice_block(250, 240, 150, 60) + ice_block(410, 240, 150, 60) + ice_block(330, 184, 150, 56))
-    scene = (ice_block(700, 216, 140, 84) + ice_block(850, 216, 140, 84) + ice_block(1000, 216, 140, 84)
-             + ice_block(775, 140, 140, 74) + ice_block(925, 140, 140, 74) + ice_block(850, 70, 140, 68)
-             + snowflake(640, 80, 14) + snowflake(1120, 100, 18) + snowflake(700, 160, 9) + snowflake(1150, 40, 10)
-             + snowflake(560, 60, 10))
-    return field(400, blue=True) + scene + blocks + at(400, 100, 0.5, dragon)
+    blocks = (ground(400, 300, 190, 0.5) + ice_block(255, 244, 140, 56) + ice_block(405, 244, 140, 56)
+              + ice_block(330, 190, 140, 52))
+    scene = (ground(880, 290, 200, 0.45)
+             + ice_block(750, 214, 120, 66) + ice_block(880, 214, 120, 66) + ice_block(1010, 214, 120, 66)
+             + ice_block(815, 152, 120, 60) + ice_block(945, 152, 120, 60) + ice_block(880, 94, 120, 56)
+             + snowflake(660, 90, 13) + snowflake(1150, 110, 16) + snowflake(700, 170, 8) + snowflake(1110, 46, 9)
+             + snowflake(580, 64, 9))
+    return field(400, 880) + scene + blocks + at(400, 104, 0.52, dragon)
 
 
 SCENES = {
