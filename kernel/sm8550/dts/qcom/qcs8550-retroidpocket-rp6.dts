@@ -509,3 +509,13 @@
 &wcd938x {
 	qcom,ground-jack-type-normally-closed;
 };
+
+/*
+ * Let the USB-C DisplayPort link run up to HBR3 (8.1 Gb/s per lane): without the list the
+ * driver stops at HBR2. A dock that also carries USB 3 leaves DisplayPort two lanes, where HBR2
+ * tops out around 1440p60 and 4K30; HBR3 adds 1440p120. Link training still falls back to a
+ * lower rate when the dock or cable can't take it.
+ */
+&mdss_dp0_out {
+	link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000 8100000000>;
+};
