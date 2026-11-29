@@ -2,7 +2,7 @@
 # /usr/share/doc/steamling, so they can be read with no connection. guide/ is a text-only copy of
 # docs/ written by scripts/render-os-docs.py; edit docs/, then run that, never this copy.
 pkgname=steamling-docs
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=1
 pkgdesc="Steamling's user and build guides, readable offline on the handheld"
 arch=('any')

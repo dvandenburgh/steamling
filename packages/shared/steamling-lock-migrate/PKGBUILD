@@ -3,8 +3,8 @@
 # stable across snapshots, so a bumped base never has to repoint devices; when the build does
 # move to another base, the upgrade's prepare swaps the device's section over.
 pkgname=steamling-lock-migrate
-pkgver=0.1.1
-pkgrel=3
+pkgver=0.1.2
+pkgrel=1
 pkgdesc="One-shot migration of a rolling steamling device onto the locked base snapshot"
 arch=('any')
 url="https://github.com/Steamling/steamling"
