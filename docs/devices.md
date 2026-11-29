@@ -74,6 +74,9 @@ handheld's own screen. A headset plugged into the handheld still gets the sound 
 
 Steam remembers the resolution and refresh rate you pick for each TV in its display settings.
 Its **Display** page names the TV you're on, with that screen's scaling settings under it.
+HDR works on the handheld's own screen only: a TV gets a normal SDR picture even when it
+supports HDR and Steam shows its HDR switch. The USB-C video driver can't send a TV the signal
+that turns its HDR mode on yet.
 
 ![Steam's Display settings while docked: the TV's own scaling section, Automatically Set Resolution on and Maximum Game Resolution at Native (1920x1080)](images/steam-settings-display-docked.jpeg)
 

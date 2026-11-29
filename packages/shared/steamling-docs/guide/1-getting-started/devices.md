@@ -72,6 +72,9 @@ handheld's own screen. A headset plugged into the handheld still gets the sound 
 
 Steam remembers the resolution and refresh rate you pick for each TV in its display settings.
 Its **Display** page names the TV you're on, with that screen's scaling settings under it.
+HDR works on the handheld's own screen only: a TV gets a normal SDR picture even when it
+supports HDR and Steam shows its HDR switch. The USB-C video driver can't send a TV the signal
+that turns its HDR mode on yet.
 
 If the dock also charges the handheld, the power profile runs full clocks while it's connected
 (see [Governor](../2-playing/governor.md#on-a-charger)).
