@@ -1,4 +1,3 @@
-import { PanelSection } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { applyToSteamWindow, getMenuWidth, onMenuWidth, panelCss, setMenuWidth } from "../lib/menuWidth";
@@ -15,6 +14,7 @@ export function MenuWidthStyle() {
   return css ? <style>{css}</style> : null;
 }
 
+/** The menu-width row of the System tab's DISPLAY section. */
 export function MenuWidthSetting() {
   const [width, setWidth] = useState<Width>(getMenuWidth);
   useEffect(() => onMenuWidth(setWidth), []);
@@ -24,9 +24,9 @@ export function MenuWidthSetting() {
     { data: "wider", label: t("Wider") },
   ];
   return (
-    <PanelSection title={t("QUICK ACCESS MENU")}>
-      <SelectEdit label={t("Width")} value={width} options={options} onChange={(value) => setMenuWidth(value as Width)} />
+    <>
+      <SelectEdit label={t("Menu Width")} value={width} options={options} onChange={(value) => setMenuWidth(value as Width)} />
       <div className="steamling-note">{t("Widens this menu for every page in it, so text wraps less.")}</div>
-    </PanelSection>
+    </>
   );
 }

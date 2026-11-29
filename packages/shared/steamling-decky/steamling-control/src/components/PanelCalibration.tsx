@@ -1,4 +1,4 @@
-import { ButtonItem, DialogButton, Field, Focusable, ModalRoot, PanelSection, PanelSectionRow, showModal } from "@decky/ui";
+import { ButtonItem, DialogButton, Focusable, ModalRoot, PanelSectionRow, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { panelCalibrate, panelReset, panelStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
@@ -56,6 +56,7 @@ function PanelModal({ initial, onChange, closeModal }: { initial: PanelStatus; o
   );
 }
 
+/** The refresh-rate row of the System tab's DISPLAY section; nothing on panels it can't trim. */
 export function PanelCalibration() {
   const [status, setStatus] = useState<PanelStatus | null>(null);
   const visible = useQamVisible();
@@ -72,13 +73,14 @@ export function PanelCalibration() {
 
   if (!status?.available) return null;
   return (
-    <PanelSection title={t("DISPLAY")}>
-      <Field label={t("Refresh Rate")} description={status.saved ? t("Calibrated") : t("Factory timing")} />
-      <PanelSectionRow>
-        <ButtonItem layout="below" onClick={() => showModal(<PanelModal initial={status} onChange={setStatus} />)}>
-          {t("Calibrate Display")}
-        </ButtonItem>
-      </PanelSectionRow>
-    </PanelSection>
+    <PanelSectionRow>
+      <ButtonItem
+        layout="below"
+        description={status.saved ? t("Refresh rate: calibrated") : t("Refresh rate: factory timing")}
+        onClick={() => showModal(<PanelModal initial={status} onChange={setStatus} />)}
+      >
+        {t("Calibrate Display")}
+      </ButtonItem>
+    </PanelSectionRow>
   );
 }

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { About } from "../components/About";
 import { MenuWidthSetting } from "../components/MenuWidth";
 import { PanelCalibration } from "../components/PanelCalibration";
-import { RemoteAccess } from "../components/RemoteAccess";
 import { checkUpdates, rebootSystem, snapshotStatus, startRollback, startUpdate, updateStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { SnapshotStatus, UpdateInfo, UpdateStatus } from "../types";
@@ -23,8 +22,8 @@ const fmtDate = (iso: string) => {
   return d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
-// Occasional upkeep: updates and rollback, remote access, the set-once screen and menu
-// settings, and what is installed.
+// Occasional upkeep: updates and rollback, the set-once screen and menu settings, and what is
+// installed.
 export function System() {
   const [updates, setUpdates] = useState<UpdateInfo[] | null>(null);
   const [checking, setChecking] = useState(false);
@@ -227,9 +226,10 @@ export function System() {
           />
         </PanelSection>
       ) : null}
-      <RemoteAccess />
-      <PanelCalibration />
-      <MenuWidthSetting />
+      <PanelSection title={t("DISPLAY")}>
+        <PanelCalibration />
+        <MenuWidthSetting />
+      </PanelSection>
       <About />
     </>
   );
