@@ -73,6 +73,10 @@ Steam moves to the big screen, with sound following it. Unplug it and Steam come
 handheld's own screen. A headset plugged into the handheld still gets the sound while docked.
 
 Steam remembers the resolution and refresh rate you pick for each TV in its display settings.
+Its **Display** page names the TV you're on, with that screen's scaling settings under it.
+
+![Steam's Display settings while docked: the TV's own scaling section, Automatically Set Resolution on and Maximum Game Resolution at Native (1920x1080)](images/steam-settings-display-docked.jpeg)
+
 If the dock also charges the handheld, the power profile runs full clocks while it's connected
 (see [Governor](governor.md#on-a-charger)).
 
@@ -95,6 +99,8 @@ Controllers that work as soon as they're connected include Xbox, PlayStation, Sw
 - **2.4G adapter:** plug the adapter into the dock or the handheld and turn the controller on.
 - **Cable:** connect it with a USB-C cable.
 - **Bluetooth:** pair it from Steam's Bluetooth settings like any other controller.
+
+![Steam's Controller settings while docked: the 8BitDo Ultimate 2C Wireless Controller connected over USB, as the only controller](images/steam-settings-controller-8bitdo.jpeg)
 
 ## Gyro
 

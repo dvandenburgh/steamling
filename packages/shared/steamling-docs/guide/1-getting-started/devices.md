@@ -71,6 +71,8 @@ Steam moves to the big screen, with sound following it. Unplug it and Steam come
 handheld's own screen. A headset plugged into the handheld still gets the sound while docked.
 
 Steam remembers the resolution and refresh rate you pick for each TV in its display settings.
+Its **Display** page names the TV you're on, with that screen's scaling settings under it.
+
 If the dock also charges the handheld, the power profile runs full clocks while it's connected
 (see [Governor](../2-playing/governor.md#on-a-charger)).
 
