@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { ConfigSection } from "../components/ConfigSection";
 import { ShaderCache } from "../components/ShaderCache";
 import { Suggestion } from "../components/Suggestion";
-import { EnvVarsButton, PerfFields, hw, TouchField, TweakFields, XaliaToggle, audioLatencyOptions } from "../components/GameFields";
+import { PerfFields, hw, TweakFields } from "../components/GameFields";
 import { SelectEdit } from "../components/widgets";
 import { availableGames, editTargetOptions } from "../lib/games";
 import { clone } from "../lib/util";
@@ -81,54 +81,42 @@ export function ThisGame({ config, setConfig, reload }: {
     setConfig((current) => (current ? { ...current, selectedGame: saved || null } : current));
   };
 
-  const presets = config.fexProfiles || {};
-  const storedProfile = values.fexProfile as string | undefined;
-  const fexValue = storedProfile && presets[storedProfile] ? storedProfile : "default";
-  const fexOptions = Object.entries(presets).map(([id, profile]) => ({ data: id, label: profile.label }));
-  const storedLatency = String(values.audioLatency ?? "");
-  const audioValue = audioLatencyOptions.some((option) => option.data === storedLatency) ? storedLatency : "";
-
   const showFields = editingDefault || perGameEnabled;
   const has = hw(config);
   const showPerf = !editingDefault && perGameEnabled && (has.fan || has.scheduler);
+  // Most used first: which game, its settings, then the occasional jobs (shader cache, sharing).
   return (
     <>
       <PanelSection title={t("THIS GAME")}>
         <SelectEdit label={t("Game")} value={game?.appid || ""} options={targetOptions} onChange={setSelectedGame} />
-        {!editingDefault ? <ToggleField label={t("Use Per-Game Settings")} checked={perGameEnabled} onChange={setPerGameEnabled} /> : null}
+        {editingDefault ? (
+          <div className="steamling-note">{t("Every game without settings of its own uses these.")}</div>
+        ) : (
+          <ToggleField
+            label={t("Use Per-Game Settings")}
+            description={perGameEnabled ? t("This game keeps its own settings, below.") : t("Off: this game uses the Default settings.")}
+            checked={perGameEnabled}
+            onChange={setPerGameEnabled}
+          />
+        )}
       </PanelSection>
       {!editingDefault ? <Suggestion config={config} appid={game!.appid} apply={applySuggestion} /> : null}
+      {showFields ? (
+        <PanelSection title={t("GAME TWEAKS")}>
+          <div className="steamling-note">{t("Most changes apply the next time the game starts.")}</div>
+          <TweakFields config={config} appid={editingDefault ? "" : game!.appid} values={values} patch={patchSettings} />
+        </PanelSection>
+      ) : null}
       {showPerf ? (
         <PanelSection title={t("PERFORMANCE")}>
           <PerfFields config={config} values={values} patch={patchSettings} />
         </PanelSection>
       ) : null}
-      {showFields ? (
-        <PanelSection title={t("GAME TWEAKS")}>
-          <div className="steamling-note">{t("Most changes apply the next time the game starts.")}</div>
-          {editingDefault ? (
-            <>
-              <SelectEdit
-                label={t("FEX Preset")}
-                value={fexValue}
-                options={fexOptions}
-                onChange={(id) => patchSettings({ fexProfile: id })}
-              />
-              <SelectEdit label={t("Audio Buffer")} value={audioValue} options={audioLatencyOptions} onChange={(id) => patchSettings({ audioLatency: id })} />
-              <XaliaToggle values={values} patch={patchSettings} />
-              {has.touchscreen ? <TouchField values={values} patch={patchSettings} /> : null}
-              <EnvVarsButton value={String(values.envVars ?? "")} onSave={(next) => patchSettings({ envVars: next })} />
-            </>
-          ) : (
-            <TweakFields config={config} appid={game!.appid} values={values} patch={patchSettings} />
-          )}
-        </PanelSection>
+      {!editingDefault ? (
+        <ShaderCache appid={game!.appid} name={game!.name || ""} running={runtimeGame?.appid === game!.appid} />
       ) : null}
       {!editingDefault && perGameEnabled ? (
         <ConfigSection game={{ appid: game!.appid, name: game!.name || "" }} reload={reload} />
-      ) : null}
-      {!editingDefault ? (
-        <ShaderCache appid={game!.appid} name={game!.name || ""} running={runtimeGame?.appid === game!.appid} />
       ) : null}
     </>
   );

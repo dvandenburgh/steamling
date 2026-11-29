@@ -44,7 +44,7 @@ function EnvVarsModal({ initial, onSave, closeModal }: { initial: string; onSave
   );
 }
 
-export function EnvVarsButton({ value, onSave }: { value: string; onSave: (next: string) => void }) {
+function EnvVarsButton({ value, onSave }: { value: string; onSave: (next: string) => void }) {
   return (
     <PanelSectionRow>
       <ButtonItem
@@ -58,7 +58,7 @@ export function EnvVarsButton({ value, onSave }: { value: string; onSave: (next:
   );
 }
 
-export function XaliaToggle({ values, patch }: {
+function XaliaToggle({ values, patch }: {
   values: Record<string, any>;
   patch: (patch: Record<string, any>) => void;
 }) {
@@ -75,7 +75,7 @@ export function XaliaToggle({ values, patch }: {
 }
 
 /** Applies live: the backend re-syncs the running game's touchscreen on every save. */
-export function TouchField({ values, patch }: { values: Record<string, any>; patch: (patch: Record<string, any>) => void }) {
+function TouchField({ values, patch }: { values: Record<string, any>; patch: (patch: Record<string, any>) => void }) {
   return (
     <PanelSectionRow>
       <ToggleField
@@ -134,7 +134,9 @@ function GamepadTypeField({ values, patch }: { values: Record<string, any>; patc
   );
 }
 
-/** The per-game tweak controls, shared by the This Game tab and the library context-menu modal. */
+/** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
+ * is the Default every game starts from: the Proton pick, Mesa pin and controller type are a
+ * single game's choices, so only the rest show there. */
 export function TweakFields({ config, appid, values, patch }: {
   config: Config;
   appid: string;
@@ -179,15 +181,17 @@ export function TweakFields({ config, appid, values, patch }: {
 
   return (
     <>
-      <SelectEdit
-        label={t("Proton Version")}
-        value={compatValue}
-        options={compatOptions}
-        onChange={(name) => {
-          setCurrentTool(String(name));
-          setCompatTool(appid, String(name));
-        }}
-      />
+      {appid ? (
+        <SelectEdit
+          label={t("Proton Version")}
+          value={compatValue}
+          options={compatOptions}
+          onChange={(name) => {
+            setCurrentTool(String(name));
+            setCompatTool(appid, String(name));
+          }}
+        />
+      ) : null}
       <SelectEdit
         label={t("FEX Preset")}
         value={fexValue}
@@ -195,12 +199,12 @@ export function TweakFields({ config, appid, values, patch }: {
         onChange={(id) => patch({ fexProfile: id })}
       />
       <SelectEdit label={t("Audio Buffer")} value={audioValue} options={audioLatencyOptions} onChange={(id) => patch({ audioLatency: id })} />
-      {(config.mesaVersions || []).length > 0 ? (
+      {appid && (config.mesaVersions || []).length > 0 ? (
         <SelectEdit label={t("Mesa Version")} value={mesaValue} options={mesaOptions} onChange={(id) => patch({ mesaVersion: id })} />
       ) : null}
       <XaliaToggle values={values} patch={patch} />
       {hw(config).touchscreen ? <TouchField values={values} patch={patch} /> : null}
-      {hw(config).padSwitch ? <GamepadTypeField values={values} patch={patch} /> : null}
+      {appid && hw(config).padSwitch ? <GamepadTypeField values={values} patch={patch} /> : null}
       <EnvVarsButton value={String(values.envVars ?? "")} onSave={(next) => patch({ envVars: next })} />
     </>
   );
