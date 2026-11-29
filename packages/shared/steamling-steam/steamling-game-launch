@@ -177,7 +177,7 @@ def apply_audio_latency(settings):
         os.environ["PULSE_LATENCY_MSEC"] = value
 
 
-def apply_mesa_version(settings, tool, args):
+def apply_mesa_version(settings, tool):
     # Per-game Turnip pick: a SERIES value ("25.2") resolves to the installed point release for
     # the Proton's arch (ARM Proton = native ARM Vulkan stack -> vk-arm; x86 Proton loads an x86
     # driver under FEX -> vk-x86). VK_DRIVER_FILES replaces ICD enumeration, so a wrong-arch icd
@@ -325,7 +325,7 @@ def main():
     except Exception as exc:
         log(f"failed to apply FEX config: {exc}")
     for step in (lambda: apply_audio_latency(settings),
-                 lambda: apply_mesa_version(settings, tool, args),
+                 lambda: apply_mesa_version(settings, tool),
                  lambda: apply_env_vars(settings),
                  lambda: apply_xalia(settings),
                  lambda: apply_game_modes(settings),
