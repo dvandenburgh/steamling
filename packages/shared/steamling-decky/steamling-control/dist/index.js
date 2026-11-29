@@ -219,6 +219,7 @@ function MenuWidthStyle() {
     const css = panelCss(width);
     return css ? SP_JSX.jsx("style", { children: css }) : null;
 }
+/** The menu-width row of the System tab's DISPLAY section. */
 function MenuWidthSetting() {
     const [width, setWidth] = SP_REACT.useState(getMenuWidth);
     SP_REACT.useEffect(() => onMenuWidth(setWidth), []);
@@ -227,7 +228,7 @@ function MenuWidthSetting() {
         { data: "wide", label: t("Wide") },
         { data: "wider", label: t("Wider") },
     ];
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("QUICK ACCESS MENU"), children: [SP_JSX.jsx(SelectEdit, { label: t("Width"), value: width, options: options, onChange: (value) => setMenuWidth(value) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Widens this menu for every page in it, so text wraps less.") })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Menu Width"), value: width, options: options, onChange: (value) => setMenuWidth(value) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Widens this menu for every page in it, so text wraps less.") })] }));
 }
 
 function useDebouncedSave(options) {
@@ -291,9 +292,9 @@ const tabIcons = {
     Performance: (SP_JSX.jsx(Icon, { path: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("path", { d: "M3.34 19a10 10 0 1 1 17.32 0" }), SP_JSX.jsx("path", { d: "M6 14h1.5" }), SP_JSX.jsx("path", { d: "M12 6.5V8" }), SP_JSX.jsx("path", { d: "M16.5 14H18" }), SP_JSX.jsx("path", { d: "m12 14 4.5-4.5" }), SP_JSX.jsx("circle", { cx: "12", cy: "14", r: "1.5", fill: "currentColor" })] }) })),
     // The gamepad: calibration, stick response, paddles and rumble all live under this tab.
     Controller: (SP_JSX.jsx(Icon, { path: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("line", { x1: "6", x2: "10", y1: "11", y2: "11" }), SP_JSX.jsx("line", { x1: "8", x2: "8", y1: "9", y2: "13" }), SP_JSX.jsx("line", { x1: "15", x2: "15.01", y1: "12", y2: "12" }), SP_JSX.jsx("line", { x1: "18", x2: "18.01", y1: "10", y2: "10" }), SP_JSX.jsx("path", { d: "M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z" })] }) })),
-    // Files: a folder, for adding games and moving files on and off the handheld.
+    // Files: a folder, for adding games, moving files on and off the handheld, and SSH.
     Files: (SP_JSX.jsx(Icon, { path: SP_JSX.jsx("path", { d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" }) })),
-    // System: a gear, for updates, remote access, the set-once screen settings and versions.
+    // System: a gear, for updates, the set-once screen settings and versions.
     System: (SP_JSX.jsx(Icon, { path: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("path", { d: "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" }), SP_JSX.jsx("circle", { cx: "12", cy: "12", r: "3" })] }) })),
 };
 /** Governor's own icon: a flyball governor, the spinning regulator that holds a steam engine's speed.
@@ -380,7 +381,7 @@ function editTargetOptions(games) {
         { data: "", label: t("Default") },
         ...games.map((game) => ({
             data: game.appid,
-            label: game.nonSteam ? `${gameDisplayName(game)} · non-Steam` : gameDisplayName(game),
+            label: game.nonSteam ? t("{name} · non-Steam", { name: gameDisplayName(game) }) : gameDisplayName(game),
         })),
     ];
 }
@@ -389,7 +390,10 @@ function currentGame() {
     const appid = running?.appid;
     if (!appid)
         return null;
-    const id = String(appid);
+    // Unsigned, like every other appid here: a shortcut's can come in the signed-int32 form.
+    const id = String(Number(appid) >>> 0);
+    if (id === "0")
+        return null;
     let name = running?.display_name || running?.displayName || "";
     try {
         const details = window.appDetailsStore?.GetAppDetails?.(Number(id));
@@ -651,7 +655,7 @@ function Calibration() {
     }, []);
     if (!available)
         return null;
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("CALIBRATION"), children: [SP_JSX.jsx(DFL.Field, { label: t("Sticks and Triggers"), description: t("Stick center and range, trigger travel") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.showModal(SP_JSX.jsx(CalibrationModal, {})), children: t("Calibrate Controller") }) })] }));
+    return (SP_JSX.jsx(DFL.PanelSection, { title: t("CALIBRATION"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Stick center and range, trigger travel"), onClick: () => DFL.showModal(SP_JSX.jsx(CalibrationModal, {})), children: t("Calibrate Controller") }) }) }));
 }
 
 // SliderField has only onChange, so commits are debounced. The pending value lives in
@@ -728,8 +732,15 @@ function Rumble() {
     const [rumble, setRumbleState] = SP_REACT.useState(null);
     const [error, setError] = SP_REACT.useState("");
     const timer = SP_REACT.useRef(undefined);
+    // The setting still waiting for the slider to settle, so closing the menu mid-drag saves it.
+    const pending = SP_REACT.useRef(null);
     SP_REACT.useEffect(() => {
         rumbleStatus().then(setRumbleState).catch((err) => setError(errorText(err)));
+        return () => {
+            window.clearTimeout(timer.current);
+            if (pending.current)
+                setRumble(pending.current.enabled, pending.current.strength).catch(() => { });
+        };
     }, []);
     if (!rumble || (!rumble.canSwitch && !rumble.canScale))
         return null;
@@ -737,8 +748,10 @@ function Rumble() {
     const save = (enabled, strength) => {
         setError("");
         setRumbleState({ ...rumble, enabled, strength });
+        pending.current = { enabled, strength };
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => {
+            pending.current = null;
             setRumble(enabled, strength)
                 .then(setRumbleState)
                 .catch((err) => setError(errorText(err)));
@@ -1123,6 +1136,91 @@ function FileSharing() {
                     } }) }))] }));
 }
 
+// Same warning the Steamling Tools menu shows: every image ships the same default password.
+function SshConfirmModal({ onConfirm, closeModal }) {
+    const [running, setRunning] = SP_REACT.useState(false);
+    const runningRef = SP_REACT.useRef(false);
+    runningRef.current = running;
+    const start = async () => {
+        if (runningRef.current)
+            return;
+        setRunning(true);
+        await onConfirm();
+        closeModal?.();
+    };
+    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Allow SSH Logins"), strDescription: running
+            ? t("Starting…")
+            : t("Anyone on the same network can then log in with an account password, and Steamling ships a well-known default one. If you have not changed it yet, do that first: open Konsole in desktop mode and run passwd. It stays on, across reboots, until you turn it off here."), strOKButtonText: running ? t("Starting…") : t("Turn On SSH"), bDestructiveWarning: true, bOKDisabled: running, bCancelDisabled: running, bDisableBackgroundDismiss: true, onCancel: () => {
+            if (!runningRef.current)
+                closeModal?.();
+        }, onOK: start }));
+}
+function RemoteAccess() {
+    const [ssh, setSshState] = SP_REACT.useState(null);
+    const [busy, setBusy] = SP_REACT.useState(false);
+    const [status, setStatus] = SP_REACT.useState("");
+    const [readError, setReadError] = SP_REACT.useState("");
+    const busyRef = SP_REACT.useRef(false);
+    busyRef.current = busy;
+    const visible = useQamVisible();
+    // Read once per open: nothing else flips it while the menu is up, and each read is a transient unit.
+    SP_REACT.useEffect(() => {
+        if (!visible)
+            return;
+        let cancelled = false;
+        sshStatus()
+            .then((next) => {
+            if (cancelled || busyRef.current)
+                return;
+            setSshState(next);
+            setReadError("");
+        })
+            .catch((error) => {
+            if (!cancelled)
+                setReadError(errorText(error));
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [visible]);
+    const run = async (on) => {
+        if (busyRef.current)
+            return;
+        setBusy(true);
+        setStatus("");
+        try {
+            setSshState(await setSsh(on));
+        }
+        catch (error) {
+            setStatus(errorText(error));
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    if (ssh && !ssh.available)
+        return null;
+    const summary = () => {
+        if (status)
+            return status;
+        if (!ssh)
+            return readError || t("Checking…");
+        if (!ssh.on)
+            return t("Off: the device doesn't accept SSH logins");
+        if (ssh.addresses.length === 0)
+            return t("On: connect to Wi-Fi to reach it");
+        return t("On: {commands}", { commands: ssh.addresses.map((a) => `ssh deck@${a}`).join(t(" or ")) });
+    };
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("REMOTE ACCESS"), children: [SP_JSX.jsx(DFL.Field, { label: t("SSH"), description: summary() }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Allow SSH Logins"), description: t("Log in from another computer's terminal"), checked: !!ssh?.on, disabled: busy || !ssh, onChange: (on) => {
+                        if (busyRef.current)
+                            return;
+                        if (on)
+                            DFL.showModal(SP_JSX.jsx(SshConfirmModal, { onConfirm: () => run(true) }));
+                        else
+                            run(false);
+                    } }) })] }));
+}
+
 // Syncthing pairing from a handheld: typing a 63-character device id with a gamepad is no fun,
 // so the id is shown here for the PC side, and the PC's request shows up here to accept.
 function SaveSync() {
@@ -1286,7 +1384,7 @@ function SdCard() {
         }
     };
     const confirmFormat = () => DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), onConfirm: runFormat }));
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [SP_JSX.jsx(DFL.Field, { label: t("Card"), description: card ? cardSummary(card) : readError || cardSummary(card) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: t("Label"), value: label, disabled: busy || !!card?.bootDisk, onChange: (event) => setLabel(event.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16)) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: !card?.present || busy || !!card?.bootDisk, onClick: confirmFormat, children: busy ? t("Formatting…") : t("Format SD Card") }) }), status ? SP_JSX.jsx(DFL.Field, { label: t("Error"), description: status }) : null] }));
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [SP_JSX.jsx(DFL.Field, { label: t("Card"), description: card ? cardSummary(card) : readError || cardSummary(card) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: t("Label"), value: label, disabled: busy || !card?.present || !!card?.bootDisk, onChange: (event) => setLabel(event.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16)) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: !card?.present || busy || !!card?.bootDisk, onClick: confirmFormat, children: busy ? t("Formatting…") : t("Format SD Card") }) }), status ? SP_JSX.jsx(DFL.Field, { label: t("Error"), description: status }) : null] }));
 }
 
 function UsbTransfer() {
@@ -1345,10 +1443,11 @@ function UsbTransfer() {
     return (SP_JSX.jsxs(DFL.PanelSection, { title: t("USB FILE TRANSFER"), children: [SP_JSX.jsx(DFL.Field, { label: t("USB Transfer"), description: summary() }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Show Up on a Computer"), description: t("Copy files over a cable, no network needed. Stays on until you restart."), checked: !!usb?.on, disabled: busy || !usb, onChange: (on) => run(on) }) })] }));
 }
 
-// Getting games and files onto the handheld. SD card last: formatting is the only destructive
-// action, kept away from the casual toggles.
+// Getting games and files onto the handheld, and reaching it from another computer: the network
+// ways first (both share the same at-home warning), then the cable, then the SD card, last
+// because formatting is the only destructive action here.
 function Files() {
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AddGameSection, {}), SP_JSX.jsx(FileSharing, {}), SP_JSX.jsx(SaveSync, {}), SP_JSX.jsx(UsbTransfer, {}), SP_JSX.jsx(SdCard, {})] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AddGameSection, {}), SP_JSX.jsx(FileSharing, {}), SP_JSX.jsx(RemoteAccess, {}), SP_JSX.jsx(SaveSync, {}), SP_JSX.jsx(UsbTransfer, {}), SP_JSX.jsx(SdCard, {})] }));
 }
 
 // Drives the same state as Steam's own per-game compatibility dropdown (SpecifyCompatTool +
@@ -1534,7 +1633,9 @@ function GamepadTypeField({ values, patch }) {
     const value = options.some((option) => option.data === stored) ? stored : "";
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Controller Type"), value: value, options: options, onChange: (id) => patch({ gamepadType: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("What the game sees while it runs. Only matters with Steam Input turned off for the game.") })] }));
 }
-/** The per-game tweak controls, shared by the This Game tab and the library context-menu modal. */
+/** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
+ * is the Default every game starts from: the Proton pick, Mesa pin and controller type are a
+ * single game's choices, so only the rest show there. */
 function TweakFields({ config, appid, values, patch }) {
     // Proton pick is Steam's own per-game compat setting (see lib/compat.ts) — read live and
     // written straight back to Steam, so it mirrors the game-properties dropdown both ways.
@@ -1573,10 +1674,10 @@ function TweakFields({ config, appid, values, patch }) {
     const mesaOptions = [{ data: "", label: t("System default") }, ...(config.mesaVersions || [])];
     const storedMesa = String(values.mesaVersion ?? "");
     const mesaValue = mesaOptions.some((option) => option.data === storedMesa) ? storedMesa : "";
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Proton Version"), value: compatValue, options: compatOptions, onChange: (name) => {
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [appid ? (SP_JSX.jsx(SelectEdit, { label: t("Proton Version"), value: compatValue, options: compatOptions, onChange: (name) => {
                     setCurrentTool(String(name));
                     setCompatTool(appid, String(name));
-                } }), SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
+                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
 }
 
 function PerformanceOverlay() {
@@ -1782,6 +1883,7 @@ function PanelModal({ initial, onChange, closeModal }) {
                     ? t("Measuring. This takes up to a minute; leave the device on this screen until it finishes.")
                     : `${status.saved ? t("A saved calibration is in use.") : t("Using the panel's factory timing.")} ${t("Calibrate measures the refresh rate and trims it to exactly the nominal rate, which keeps emulator audio and video in step.")}` }), result && !busy ? (SP_JSX.jsx("div", { style: { marginTop: "8px" }, children: t("{rate} Hz: measured {before} Hz, now {after} Hz.", { rate: result.rate, before: result.before.toFixed(2), after: result.after.toFixed(2) }) })) : null, SP_JSX.jsxs(DFL.Focusable, { style: { display: "flex", gap: "8px", marginTop: "12px" }, children: [SP_JSX.jsx(DFL.DialogButton, { disabled: busy, onClick: () => run(panelCalibrate), children: busy ? t("Calibrating…") : t("Calibrate") }), SP_JSX.jsx(DFL.DialogButton, { disabled: busy || !status.saved, onClick: () => run(panelReset), children: t("Reset to Factory") }), SP_JSX.jsx(DFL.DialogButton, { disabled: busy, onClick: () => closeModal?.(), children: t("Close") })] }), error ? SP_JSX.jsx("div", { style: { marginTop: "8px", color: "#ff8080" }, children: error }) : null] }));
 }
+/** The refresh-rate row of the System tab's DISPLAY section; nothing on panels it can't trim. */
 function PanelCalibration() {
     const [status, setStatus] = SP_REACT.useState(null);
     const visible = useQamVisible();
@@ -1798,92 +1900,7 @@ function PanelCalibration() {
     }, [visible]);
     if (!status?.available)
         return null;
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("DISPLAY"), children: [SP_JSX.jsx(DFL.Field, { label: t("Refresh Rate"), description: status.saved ? t("Calibrated") : t("Factory timing") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.showModal(SP_JSX.jsx(PanelModal, { initial: status, onChange: setStatus })), children: t("Calibrate Display") }) })] }));
-}
-
-// Same warning the Steamling Tools menu shows: every image ships the same default password.
-function SshConfirmModal({ onConfirm, closeModal }) {
-    const [running, setRunning] = SP_REACT.useState(false);
-    const runningRef = SP_REACT.useRef(false);
-    runningRef.current = running;
-    const start = async () => {
-        if (runningRef.current)
-            return;
-        setRunning(true);
-        await onConfirm();
-        closeModal?.();
-    };
-    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Allow SSH Logins"), strDescription: running
-            ? t("Starting…")
-            : t("Anyone on the same network can then log in with an account password, and Steamling ships a well-known default one. If you have not changed it yet, do that first: open Konsole in desktop mode and run passwd. It stays on, across reboots, until you turn it off here."), strOKButtonText: running ? t("Starting…") : t("Turn On SSH"), bDestructiveWarning: true, bOKDisabled: running, bCancelDisabled: running, bDisableBackgroundDismiss: true, onCancel: () => {
-            if (!runningRef.current)
-                closeModal?.();
-        }, onOK: start }));
-}
-function RemoteAccess() {
-    const [ssh, setSshState] = SP_REACT.useState(null);
-    const [busy, setBusy] = SP_REACT.useState(false);
-    const [status, setStatus] = SP_REACT.useState("");
-    const [readError, setReadError] = SP_REACT.useState("");
-    const busyRef = SP_REACT.useRef(false);
-    busyRef.current = busy;
-    const visible = useQamVisible();
-    // Read once per open: nothing else flips it while the menu is up, and each read is a transient unit.
-    SP_REACT.useEffect(() => {
-        if (!visible)
-            return;
-        let cancelled = false;
-        sshStatus()
-            .then((next) => {
-            if (cancelled || busyRef.current)
-                return;
-            setSshState(next);
-            setReadError("");
-        })
-            .catch((error) => {
-            if (!cancelled)
-                setReadError(errorText(error));
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [visible]);
-    const run = async (on) => {
-        if (busyRef.current)
-            return;
-        setBusy(true);
-        setStatus("");
-        try {
-            setSshState(await setSsh(on));
-        }
-        catch (error) {
-            setStatus(errorText(error));
-        }
-        finally {
-            setBusy(false);
-        }
-    };
-    if (ssh && !ssh.available)
-        return null;
-    const summary = () => {
-        if (status)
-            return status;
-        if (!ssh)
-            return readError || t("Checking…");
-        if (!ssh.on)
-            return t("Off: the device doesn't accept SSH logins");
-        if (ssh.addresses.length === 0)
-            return t("On: connect to Wi-Fi to reach it");
-        return t("On: {commands}", { commands: ssh.addresses.map((a) => `ssh deck@${a}`).join(t(" or ")) });
-    };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("REMOTE ACCESS"), children: [SP_JSX.jsx(DFL.Field, { label: t("SSH"), description: summary() }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Allow SSH Logins"), description: t("Log in from another computer's terminal"), checked: !!ssh?.on, disabled: busy || !ssh, onChange: (on) => {
-                        if (busyRef.current)
-                            return;
-                        if (on)
-                            DFL.showModal(SP_JSX.jsx(SshConfirmModal, { onConfirm: () => run(true) }));
-                        else
-                            run(false);
-                    } }) })] }));
+    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: status.saved ? t("Refresh rate: calibrated") : t("Refresh rate: factory timing"), onClick: () => DFL.showModal(SP_JSX.jsx(PanelModal, { initial: status, onChange: setStatus })), children: t("Calibrate Display") }) }));
 }
 
 const SHOWN_UPDATES = 8;
@@ -1897,8 +1914,8 @@ const fmtDate = (iso) => {
         return iso;
     return d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
-// Occasional upkeep: updates and rollback, remote access, the set-once screen and menu
-// settings, and what is installed.
+// Occasional upkeep: updates and rollback, the set-once screen and menu settings, and what is
+// installed.
 function System() {
     const [updates, setUpdates] = SP_REACT.useState(null);
     const [checking, setChecking] = SP_REACT.useState(false);
@@ -2016,7 +2033,7 @@ function System() {
                 ? t("1 update available")
                 : t("{n} updates available", { n: updates.length });
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("SYSTEM UPDATES"), children: [!running ? SP_JSX.jsx(DFL.Field, { label: t("Status"), description: summary }) : null, !running && updates && updates.length > 0 ? (SP_JSX.jsxs("div", { className: "steamling-note", children: [updates.slice(0, SHOWN_UPDATES).map((update) => (SP_JSX.jsx("div", { children: `${update.name} ${update.current} → ${update.latest}` }, update.name))), updates.length > SHOWN_UPDATES ? SP_JSX.jsx("div", { children: t("…and {n} more", { n: updates.length - SHOWN_UPDATES }) }) : null] })) : null, SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busyRef.current, onClick: check, children: checking ? t("Checking…") : t("Check for Updates") }) }), !running && updates && updates.length > 0 ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busyRef.current, onClick: confirmStart, children: t("Install Updates") }) })) : null, running ? SP_JSX.jsx(DFL.Field, { label: t("Updating…"), description: t("Safe to close this menu. Do not power off.") }) : null, finished ? (SP_JSX.jsx(DFL.Field, { label: status.exitCode === 0 ? t("Update Complete") : t("Update Failed (code {code})", { code: status.exitCode ?? "" }), description: status.exitCode === 0 ? t("Restart to finish applying updates") : t("See the log below") })) : null, finished && status.exitCode === 0 ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: reboot, children: t("Restart Now") }) })) : null, (running || (finished && status.exitCode !== 0)) && status?.log ? (SP_JSX.jsx("div", { className: "steamling-note steamling-log", children: status.log })) : null, error ? SP_JSX.jsx(DFL.Field, { label: t("Error"), description: error }) : null] }), snap?.supported ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("ROLLBACK"), children: [snap.rolledBack && !rollbackDone ? (SP_JSX.jsx(DFL.Field, { label: t("System Was Rolled Back"), description: t("Restored from snapshot {id} ({date}).", { id: snap.rolledBack.fromSnapshot, date: fmtDate(snap.rolledBack.ts) }) +
-                            (onLastSnapshot ? " " + t("Rollback will be available again after the next update.") : "") })) : null, rollbackDone ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.Field, { label: t("Rolled Back"), description: t("Restart to finish switching to the restored system") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: reboot, children: t("Restart Now") }) })] })) : onLastSnapshot ? null : lastSnapshot ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.Field, { label: t("Last Snapshot"), description: `${fmtDate(lastSnapshot.created)}${lastSnapshot.targets ? ` (${lastSnapshot.targets})` : ""}` }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busyRef.current, onClick: confirmRollback, children: rollingBack ? t("Rolling back…") : t("Roll Back Last Update") }) })] })) : (SP_JSX.jsx(DFL.Field, { label: t("No Snapshots Yet"), description: t("One is taken automatically before every update") })), rollbackError ? SP_JSX.jsx(DFL.Field, { label: t("Rollback Error"), description: rollbackError }) : null, SP_JSX.jsx(DFL.Field, { label: t("Storage"), description: t("{n} GB free", { n: gb(snap.freeBytes) }) + (snap.lowSpace ? ". " + t("Running low, so snapshots may be skipped") : "") })] })) : null, SP_JSX.jsx(RemoteAccess, {}), SP_JSX.jsx(PanelCalibration, {}), SP_JSX.jsx(MenuWidthSetting, {}), SP_JSX.jsx(About, {})] }));
+                            (onLastSnapshot ? " " + t("Rollback will be available again after the next update.") : "") })) : null, rollbackDone ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.Field, { label: t("Rolled Back"), description: t("Restart to finish switching to the restored system") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: reboot, children: t("Restart Now") }) })] })) : onLastSnapshot ? null : lastSnapshot ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.Field, { label: t("Last Snapshot"), description: `${fmtDate(lastSnapshot.created)}${lastSnapshot.targets ? ` (${lastSnapshot.targets})` : ""}` }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busyRef.current, onClick: confirmRollback, children: rollingBack ? t("Rolling back…") : t("Roll Back Last Update") }) })] })) : (SP_JSX.jsx(DFL.Field, { label: t("No Snapshots Yet"), description: t("One is taken automatically before every update") })), rollbackError ? SP_JSX.jsx(DFL.Field, { label: t("Rollback Error"), description: rollbackError }) : null, SP_JSX.jsx(DFL.Field, { label: t("Storage"), description: t("{n} GB free", { n: gb(snap.freeBytes) }) + (snap.lowSpace ? ". " + t("Running low, so snapshots may be skipped") : "") })] })) : null, SP_JSX.jsxs(DFL.PanelSection, { title: t("DISPLAY"), children: [SP_JSX.jsx(PanelCalibration, {}), SP_JSX.jsx(MenuWidthSetting, {})] }), SP_JSX.jsx(About, {})] }));
 }
 
 function ExportNameModal({ game, base, onDone, closeModal }) {
@@ -2071,7 +2088,7 @@ function ImportModal({ path, preview, game, onDone, closeModal }) {
         closeModal?.();
         onDone();
     };
-    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Import Game Config"), strDescription: (from ? t("Exported from {from}.", { from }) + " " : "") + t("Settings for {name} will be overwritten.", { name: game.name || game.appid }), strOKButtonText: busy ? t("Applying…") : t("Apply"), bOKDisabled: busy || !source, onCancel: () => closeModal?.(), onOK: submit, children: profiles.length > 1 ? (SP_JSX.jsx(SelectEdit, { label: t("Profile"), value: source, options: profileOptions, onChange: (id) => setSource(String(id)) })) : (SP_JSX.jsxs("div", { className: "steamling-note", children: ["Profile: ", profiles[0]?.name || profiles[0]?.appid] })) }));
+    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Import Game Config"), strDescription: (from ? t("Exported from {from}.", { from }) + " " : "") + t("Settings for {name} will be overwritten.", { name: game.name || game.appid }), strOKButtonText: busy ? t("Applying…") : t("Apply"), bOKDisabled: busy || !source, onCancel: () => closeModal?.(), onOK: submit, children: profiles.length > 1 ? (SP_JSX.jsx(SelectEdit, { label: t("Profile"), value: source, options: profileOptions, onChange: (id) => setSource(String(id)) })) : (SP_JSX.jsx("div", { className: "steamling-note", children: t("Profile: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" }) })) }));
 }
 /** Per-game config export/import; rendered only when a game's per-game settings are enabled. */
 function ConfigSection({ game, reload }) {
@@ -2109,7 +2126,7 @@ function ConfigSection({ game, reload }) {
             toaster.toast({ title: t("Import failed"), body: errorText(error) });
         }
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("CONFIG"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doExport, children: t("Export Game Config") }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doImport, children: t("Import Game Config") }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Per-game tweaks and Proton pick; fan settings and defaults stay local") })] }));
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SHARE SETTINGS"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doExport, children: t("Export Game Config") }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doImport, children: t("Import Game Config") }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Saves this game's tweaks and Proton pick to a file in ~/SteamlingGameConfigs, for another handheld or a friend. The fan curve and the Default settings stay on this one.") })] }));
 }
 
 function ShaderCache({ appid, name, running }) {
@@ -2292,16 +2309,11 @@ function ThisGame({ config, setConfig, reload }) {
         const saved = games.find((candidate) => candidate.appid === id);
         setConfig((current) => (current ? { ...current, selectedGame: saved || null } : current));
     };
-    const presets = config.fexProfiles || {};
-    const storedProfile = values.fexProfile;
-    const fexValue = storedProfile && presets[storedProfile] ? storedProfile : "default";
-    const fexOptions = Object.entries(presets).map(([id, profile]) => ({ data: id, label: profile.label }));
-    const storedLatency = String(values.audioLatency ?? "");
-    const audioValue = audioLatencyOptions.some((option) => option.data === storedLatency) ? storedLatency : "";
     const showFields = editingDefault || perGameEnabled;
     const has = hw(config);
     const showPerf = !editingDefault && perGameEnabled && (has.fan || has.scheduler);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("THIS GAME"), children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), value: game?.appid || "", options: targetOptions, onChange: setSelectedGame }), !editingDefault ? SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), checked: perGameEnabled, onChange: setPerGameEnabled }) : null] }), !editingDefault ? SP_JSX.jsx(Suggestion, { config: config, appid: game.appid, apply: applySuggestion }) : null, showPerf ? (SP_JSX.jsx(DFL.PanelSection, { title: t("PERFORMANCE"), children: SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patchSettings }) })) : null, showFields ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("GAME TWEAKS"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Most changes apply the next time the game starts.") }), editingDefault ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patchSettings({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patchSettings({ audioLatency: id }) }), SP_JSX.jsx(XaliaToggle, { values: values, patch: patchSettings }), has.touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patchSettings }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patchSettings({ envVars: next }) })] })) : (SP_JSX.jsx(TweakFields, { config: config, appid: game.appid, values: values, patch: patchSettings }))] })) : null, !editingDefault && perGameEnabled ? (SP_JSX.jsx(ConfigSection, { game: { appid: game.appid, name: game.name || "" }, reload: reload })) : null, !editingDefault ? (SP_JSX.jsx(ShaderCache, { appid: game.appid, name: game.name || "", running: runtimeGame?.appid === game.appid })) : null] }));
+    // Most used first: which game, its settings, then the occasional jobs (shader cache, sharing).
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("THIS GAME"), children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), value: game?.appid || "", options: targetOptions, onChange: setSelectedGame }), editingDefault ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("Every game without settings of its own uses these.") })) : (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: perGameEnabled ? t("This game keeps its own settings, below.") : t("Off: this game uses the Default settings."), checked: perGameEnabled, onChange: setPerGameEnabled }))] }), !editingDefault ? SP_JSX.jsx(Suggestion, { config: config, appid: game.appid, apply: applySuggestion }) : null, showFields ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("GAME TWEAKS"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Most changes apply the next time the game starts.") }), SP_JSX.jsx(TweakFields, { config: config, appid: editingDefault ? "" : game.appid, values: values, patch: patchSettings })] })) : null, showPerf ? (SP_JSX.jsx(DFL.PanelSection, { title: t("PERFORMANCE"), children: SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patchSettings }) })) : null, !editingDefault ? (SP_JSX.jsx(ShaderCache, { appid: game.appid, name: game.name || "", running: runtimeGame?.appid === game.appid })) : null, !editingDefault && perGameEnabled ? (SP_JSX.jsx(ConfigSection, { game: { appid: game.appid, name: game.name || "" }, reload: reload })) : null] }));
 }
 
 // A loader whose API lacks the hook gets the old behaviour (always treated as open) instead of
@@ -2397,6 +2409,9 @@ function Content() {
  *  (no QAM debounce lifecycle here; the modal has an explicit close). */
 function GameSettingsModal({ appid, name, closeModal }) {
     const [config, setConfig] = SP_REACT.useState(null);
+    const [error, setError] = SP_REACT.useState("");
+    // Saves go out one after another, so a slow one can't land after a newer one and undo it.
+    const saving = SP_REACT.useRef(Promise.resolve());
     SP_REACT.useEffect(() => {
         getConfig()
             .then(setConfig)
@@ -2411,17 +2426,20 @@ function GameSettingsModal({ appid, name, closeModal }) {
         const next = clone(config);
         mutate(next);
         setConfig(next);
-        saveTweaks(next.tweaks).catch(() => { });
+        setError("");
+        saving.current = saving.current
+            .then(() => saveTweaks(next.tweaks))
+            .catch((err) => setError(errorText(err)));
     };
     const patch = (fields) => update((next) => {
         const existing = next.tweaks.games[appid] || {};
         next.tweaks.games[appid] = { ...existing, enabled: true, name, ...fields };
     });
-    return (SP_JSX.jsxs(DFL.ModalRoot, { closeModal: closeModal, children: [SP_JSX.jsx(ModalTitle, { children: name || t("App {appid}", { appid }) }), SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), checked: enabled, onChange: (on) => {
+    return (SP_JSX.jsxs(DFL.ModalRoot, { closeModal: closeModal, children: [SP_JSX.jsx(ModalTitle, { children: name || t("App {appid}", { appid }) }), SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: enabled ? t("This game keeps its own settings, below.") : t("Off: this game uses the Default settings."), checked: enabled, onChange: (on) => {
                     update((next) => {
                         next.tweaks.games[appid] = { ...(next.tweaks.games[appid] || {}), enabled: on, name };
                     });
-                } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), SP_JSX.jsx(ConfigSection, { game: { appid, name }, reload: () => getConfig().then(setConfig).catch(() => { }) })] })) : null] }));
+                } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), SP_JSX.jsx(ConfigSection, { game: { appid, name }, reload: () => getConfig().then(setConfig).catch(() => { }) })] })) : null, error ? SP_JSX.jsx("div", { style: { marginTop: "8px", color: "#ff8080" }, children: t("Not saved: {error}", { error }) }) : null] }));
 }
 
 // LibraryContextMenu is not a module export, so it is reached by classname marker ->
@@ -2469,7 +2487,7 @@ function patchLibraryContextMenu() {
                     return ret;
                 if (children.some((child) => child?.key === "steamling-settings"))
                     return ret;
-                children.push(SP_JSX.jsx(DFL.MenuItem, { onSelected: () => DFL.showModal(SP_JSX.jsx(GameSettingsModal, { appid: String(appid), name: String(overview?.display_name ?? "") })), children: "Governor Settings" }, "steamling-settings"));
+                children.push(SP_JSX.jsx(DFL.MenuItem, { onSelected: () => DFL.showModal(SP_JSX.jsx(GameSettingsModal, { appid: String(appid), name: String(overview?.display_name ?? "") })), children: t("Governor Settings") }, "steamling-settings"));
             }
             catch (error) { }
             return ret;
