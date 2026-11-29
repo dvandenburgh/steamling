@@ -52,7 +52,7 @@ options=(!lto)
 # turns off LRZ writes for a stencil feedback loop too (main).
 # 0037/0038 make Turnip's occlusion queries wait for the GPU's late result writes: availability is
 # written after the accumulated result, and a reset can't be overwritten by a write still in flight
-# (main; 0037 rebased onto 26.3.1's epilogue_cs).
+# (main; 0037 rebased by hand onto the stable branch's epilogue_cs).
 # 0039 caps the combined image samplers Turnip preloads per stage at 16 on the A6xx (SM8250), where a
 # large array cost two packets per element on every rebind for no gain (main).
 # 0040 links a Turnip pipeline with rasterizer discard and no fragment shader library, which DXVK
