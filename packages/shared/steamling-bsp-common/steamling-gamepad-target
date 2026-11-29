@@ -91,6 +91,10 @@ STOCK_PROFILE=/usr/share/inputplumber/profiles/default.yaml
 # Steam's menus only. MENU_ACTIVE marks it as the one loaded, so a replay keeps it.
 MENU_PROFILE=/etc/steamling/gamepad-menu-profile.json
 MENU_ACTIVE=/run/steamling/gamepad-menu
+# Paddles set to Confirm or Back on a Nintendo-lettered pad press the printed A and B while a
+# non-Steam shortcut (ES-DE, an emulator) runs; Governor loads this profile then and marks it.
+SHORTCUT_PROFILE=/etc/steamling/gamepad-shortcut-profile.json
+SHORTCUT_ACTIVE=/run/steamling/gamepad-shortcut
 
 # Governor's mappings are InputPlumber profiles, and InputPlumber starts every composite on its
 # stock one, so they are loaded again here.
@@ -103,18 +107,21 @@ load_profile() {
 
 # Which profile this call should leave loaded, "" for none to change. A replay keeps whatever was
 # loaded before. The session's own deck-uhid pad means Steam's menus (Steam starting, or a game
-# with its own pad pick ending), so the menu layout goes on if one is set; any other pad means a
-# game or the desktop, which get the buttons where they are.
+# with its own pad pick ending), so the menu layout goes on if one is set, and a shortcut's
+# layout comes off; any other pad means a game or the desktop, which get the buttons where
+# they are. Governor puts a shortcut's layout on once the game has started.
 want_profile() {
   if [ "${1:-}" = --apply ]; then
     if [ -e "${MENU_ACTIVE}" ] && [ -r "${MENU_PROFILE}" ]; then echo "${MENU_PROFILE}"
+    elif [ -e "${SHORTCUT_ACTIVE}" ] && [ -r "${SHORTCUT_PROFILE}" ]; then echo "${SHORTCUT_PROFILE}"
     elif [ -r "${PROFILE}" ]; then echo "${PROFILE}"
     fi
   elif [ "${KIND}" = deck-uhid ] && [ -r "${MENU_PROFILE}" ]; then
+    rm -f "${SHORTCUT_ACTIVE}" 2>/dev/null || true
     : > "${MENU_ACTIVE}" 2>/dev/null || true
     echo "${MENU_PROFILE}"
-  elif [ -e "${MENU_ACTIVE}" ]; then
-    rm -f "${MENU_ACTIVE}" 2>/dev/null || true
+  elif [ -e "${MENU_ACTIVE}" ] || { [ "${KIND}" = deck-uhid ] && [ -e "${SHORTCUT_ACTIVE}" ]; }; then
+    rm -f "${MENU_ACTIVE}" "${SHORTCUT_ACTIVE}" 2>/dev/null || true
     if [ -r "${PROFILE}" ]; then echo "${PROFILE}"; else echo "${STOCK_PROFILE}"; fi
   fi
 }
