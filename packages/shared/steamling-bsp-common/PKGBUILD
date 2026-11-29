@@ -3,7 +3,7 @@
 # live in devices/<name>/packages/steamling-bsp-<name>, which depends on this package.
 pkgname=steamling-bsp-common
 pkgver=0.1.2
-pkgrel=1
+pkgrel=2
 pkgdesc="steamling shared board support: sleep.d dispatcher, suspend hooks, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -24,13 +24,13 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         'inputplumber-sleep-pre' 'inputplumber-sleep-post'
         'usb-role-sleep-pre' 'usb-role-sleep-post'
         '20-steamling-powerkey.conf'
-        '90-steamling-backlight.rules' '60-steamling-controllers.rules'
+        '90-steamling-backlight.rules' '60-steamling-controllers.rules' '61-steamling-dock-pads.rules'
         '10-steamling-wheel'
         'steamling-fancontrol' 'steamling-fan-mode' 'steamling-lavd-mode'
         'steamling-fancontrol.service' 'steamling-lavd.service' 'steamling-game-mode.conf'
         'steamling-update-abl' '52-steamling-abl.rules'
         'steamling-refresh-abl-kit'
-        'steamling-gamepad-target' 'steamling-gamepad-target.service'
+        'steamling-gamepad-target' 'steamling-gamepad-target.service' 'steamling-dock-pads.service'
         'iwd-wait-wlan0.conf'
         'steamling-perfd' 'steamling_perf.py' 'steamling-perf' 'steamling-perfd.service'
         'org.steamling.Perf.service' 'org.steamling.Perf.conf' 'power-profiles.conf'
@@ -53,7 +53,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         '61-steamling-power.rules' '61-steamling-usb-writeback.rules'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log' 'steamling-power-log.service' 'steamling-power-report')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, one per panel, whichever family carries it: each matches on
@@ -128,6 +128,10 @@ package() {
   install -Dm755 "${srcdir}/steamling-gamepad-target" "${pkgdir}/usr/bin/steamling-gamepad-target"
   install -Dm644 "${srcdir}/steamling-gamepad-target.service" \
     "${pkgdir}/usr/lib/systemd/system/steamling-gamepad-target.service"
+  install -Dm644 "${srcdir}/steamling-dock-pads.service" \
+    "${pkgdir}/usr/lib/systemd/system/steamling-dock-pads.service"
+  install -Dm644 "${srcdir}/61-steamling-dock-pads.rules" \
+    "${pkgdir}/usr/lib/udev/rules.d/61-steamling-dock-pads.rules"
   install -d "${pkgdir}/usr/lib/systemd/system/inputplumber.service.wants"
   ln -sf "../steamling-gamepad-target.service" \
     "${pkgdir}/usr/lib/systemd/system/inputplumber.service.wants/steamling-gamepad-target.service"

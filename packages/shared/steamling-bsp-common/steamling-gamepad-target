@@ -28,7 +28,62 @@ kind_of() {
     | sed -n 's/^s "\(.*\)"$/\1/p'
 }
 
-usage() { echo "usage: steamling-gamepad-target <kind>|--apply" >&2; exit 2; }
+targets_of() {
+  busctl --system get-property "${SERVICE}" "$1" "${IFACE}" TargetDevices 2>/dev/null \
+    | grep -o '"[^"]*"' | tr -d '"'
+}
+
+# The kinds of a composite's targets other than its pad, always with the keyboard.
+non_pad_targets() {
+  npt_keep="keyboard"
+  for npt_t in $(targets_of "$1"); do
+    npt_k="$(kind_of "${npt_t}")"
+    [ -n "${npt_k}" ] || continue
+    is_pad_kind "${npt_k}" && continue
+    case " ${npt_keep} " in *" ${npt_k} "*) ;; *) npt_keep="${npt_keep} ${npt_k}" ;; esac
+  done
+  echo "${npt_keep}"
+}
+
+usage() { echo "usage: steamling-gamepad-target <kind>|--apply|--dock" >&2; exit 2; }
+
+# Docked with a controller plugged in, the built-in pad is out of reach, yet it stays player 1
+# and games and emulators listen to it instead of the controller in your hands. So while the
+# handheld drives an external display and another gamepad is connected, the built-in pad's
+# virtual controller is taken away (keyboard and volume keys stay). DOCKED lists the composites
+# it was taken from, so undocking or unplugging puts back exactly those. --dock (run on every
+# controller or display hotplug) decides; every other call here keeps to what it says.
+# /etc/steamling/keep-builtin-pad-docked turns the hand-off off.
+DOCKED=/run/steamling/builtin-pad-docked
+KEEP_BUILTIN=/etc/steamling/keep-builtin-pad-docked
+
+# Any display other than the built-in panel (DSI, or eDP on a few boards) lit up.
+external_display() {
+  for ed_s in /sys/class/drm/card*-*/status; do
+    case "${ed_s}" in *-DSI-*|*-eDP-*|*-Writeback-*) continue ;; esac
+    [ "$(cat "${ed_s}" 2>/dev/null)" = connected ] && return 0
+  done
+  return 1
+}
+
+# Real gamepads that aren't InputPlumber's own sources: not virtual (Steam's and InputPlumber's
+# uinput pads), not Valve's (the uhid Deck pad), not one of the built-in pad's source nodes.
+external_pad() {
+  sources=""
+  for p in $(composites); do
+    sources="${sources} $(busctl --system get-property "${SERVICE}" "${p}" "${IFACE}" SourceDevicePaths 2>/dev/null \
+      | grep -o '"[^"]*"' | tr -d '"' | sed 's|.*/||')"
+  done
+  for ev in /sys/class/input/event*; do
+    [ -e "${ev}" ] || continue
+    udevadm info -q property -p "${ev}" 2>/dev/null | grep -qx 'ID_INPUT_JOYSTICK=1' || continue
+    case "$(readlink -f "${ev}")" in /sys/devices/virtual/input/*) continue ;; esac
+    [ "$(cat "${ev}/device/id/vendor" 2>/dev/null)" = 28de ] && continue
+    case " ${sources} " in *" ${ev##*/} "*) continue ;; esac
+    return 0
+  done
+  return 1
+}
 
 PROFILE=/etc/steamling/gamepad-profile.json
 STOCK_PROFILE=/usr/share/inputplumber/profiles/default.yaml
@@ -65,6 +120,26 @@ want_profile() {
 }
 
 case "${1:-}" in
+  --dock)
+    want=0
+    [ -e "${KEEP_BUILTIN}" ] || { external_display && external_pad && want=1; }
+    if [ "${want}" = 1 ] && [ ! -e "${DOCKED}" ]; then
+      mkdir -p /run/steamling 2>/dev/null || true
+      : > "${DOCKED}"
+      echo "steamling-gamepad-target: docked with a controller, handing player 1 to it" >&2
+      exec "$0" --apply
+    elif [ "${want}" = 0 ] && [ -e "${DOCKED}" ]; then
+      echo "steamling-gamepad-target: built-in pad back" >&2
+      KIND="$(cat "${STATE}" 2>/dev/null)" || KIND=""
+      for path in $(cat "${DOCKED}"); do
+        # shellcheck disable=SC2046  # the kinds are single words
+        set -- "${KIND:-deck-uhid}" $(non_pad_targets "${path}")
+        busctl --system call "${SERVICE}" "${path}" "${IFACE}" SetTargetDevices as "$#" "$@" >/dev/null 2>&1 \
+          || echo "steamling-gamepad-target: failed to give ${path} its pad back" >&2
+      done
+      rm -f "${DOCKED}"
+    fi
+    exit 0 ;;
   --apply)
     KIND="$(cat "${STATE}" 2>/dev/null)" || KIND="" ;;
   -*|"")
@@ -75,7 +150,7 @@ case "${1:-}" in
     printf '%s\n' "${KIND}" > "${STATE}" 2>/dev/null || true ;;
 esac
 LOAD="$(want_profile "${1:-}")"
-[ -n "${KIND}" ] || [ -n "${LOAD}" ] || exit 0
+[ -n "${KIND}" ] || [ -n "${LOAD}" ] || [ -e "${DOCKED}" ] || exit 0
 
 # Composites appear a moment after the bus name does (udev enumeration), so ordering behind
 # inputplumber.service is not enough to find one.
@@ -87,12 +162,7 @@ while [ -z "$(composites)" ]; do
 done
 
 [ -n "${LOAD}" ] && load_profile "${LOAD}"
-[ -n "${KIND}" ] || exit 0
-
-targets_of() {
-  busctl --system get-property "${SERVICE}" "$1" "${IFACE}" TargetDevices 2>/dev/null \
-    | grep -o '"[^"]*"' | tr -d '"'
-}
+[ -n "${KIND}" ] || [ -e "${DOCKED}" ] || exit 0
 
 for path in $(composites); do
   # InputPlumber creates a composite's targets one by one after the composite itself, so
@@ -118,6 +188,16 @@ for path in $(composites); do
     fi
   done
   [ "${have_pad}" = 1 ] || continue
+
+  # Docked with a controller: leave the pad out, and remember where it came from.
+  if [ -e "${DOCKED}" ]; then
+    grep -qx "${path}" "${DOCKED}" 2>/dev/null || { echo "${path}" >> "${DOCKED}"; } 2>/dev/null || true
+    # shellcheck disable=SC2086  # the kinds are single words
+    set -- ${keep}
+    busctl --system call "${SERVICE}" "${path}" "${IFACE}" SetTargetDevices as "$#" "$@" >/dev/null 2>&1 \
+      || echo "steamling-gamepad-target: failed to take the pad off ${path}" >&2
+    continue
+  fi
 
   set -- "${KIND}" ${keep}
   busctl --system call "${SERVICE}" "${path}" "${IFACE}" SetTargetDevices as "$#" "$@" >/dev/null 2>&1 \

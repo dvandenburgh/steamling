@@ -1,0 +1,6 @@
+# Docked with a controller plugged in, hand player 1 to that controller (steamling-gamepad-target
+# --dock decides). Re-checked whenever a real gamepad comes or goes and whenever a display is
+# plugged or pulled. Virtual pads (Steam's, InputPlumber's) and Valve's own are left out, so the
+# built-in pad coming and going on our own account doesn't start it again.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_JOYSTICK}=="1", DEVPATH!="/devices/virtual/input/*", ACTION=="add|remove", RUN+="/usr/bin/systemctl --no-block start steamling-dock-pads.service"
+SUBSYSTEM=="drm", ACTION=="change", ENV{HOTPLUG}=="1", RUN+="/usr/bin/systemctl --no-block start steamling-dock-pads.service"

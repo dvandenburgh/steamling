@@ -1,0 +1,13 @@
+[Unit]
+Description=Hand player 1 to a plugged-in controller while docked
+# See steamling-gamepad-target --dock. A display or controller can still be settling when the
+# event fires, hence the short wait and the second look.
+After=inputplumber.service
+Requisite=inputplumber.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 1
+ExecStart=/usr/bin/steamling-gamepad-target --dock
+ExecStart=/usr/bin/sleep 2
+ExecStart=/usr/bin/steamling-gamepad-target --dock
