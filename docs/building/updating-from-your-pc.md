@@ -1,3 +1,5 @@
+![The steamling in a yellow hard hat holding a wrench, beside gears and packages](../images/headers/building.png)
+
 # Updating a handheld from your own build
 
 Handhelds normally update from Steamling's package repo ([Updating Steamling](../updating.md)).

@@ -1,3 +1,5 @@
+![The steamling in profile holding a stopwatch, beside a bar chart and a handheld](images/headers/benchmarking.png)
+
 # Measuring changes
 
 `steamling-bench` takes the same few measurements on the handheld before and after a change: a

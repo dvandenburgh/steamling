@@ -1,3 +1,5 @@
+![The steamling lying on his belly with a handheld, feet kicking, beside game cartridges and a disc](images/headers/emulation.png)
+
 # Emulation
 
 Steamling offers **ES-DE** as the frontend, with RetroArch and a few standalone emulators doing

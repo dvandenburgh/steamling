@@ -1,3 +1,5 @@
+![The steamling in a yellow hard hat holding a wrench, beside gears and packages](../images/headers/building.png)
+
 # Building Steamling
 
 This guide takes you from nothing to a Steamling SD card image you can flash. You don't need to

@@ -1,3 +1,5 @@
+![The steamling seen from behind, looking over a shelf of different handhelds](images/headers/devices.png)
+
 # Supported devices
 
 Steamling runs on Qualcomm Snapdragon handhelds. One image covers every handheld on the same

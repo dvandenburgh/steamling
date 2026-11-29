@@ -1,3 +1,5 @@
+![The steamling peeking up over the edge at a panel of sliders and switches](images/headers/governor.png)
+
 # Governor
 
 **Governor** is Steamling's built-in Decky plugin: a control panel inside the Steam

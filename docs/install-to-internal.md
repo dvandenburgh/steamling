@@ -1,3 +1,5 @@
+![The steamling holding out a microSD card towards a handheld](images/headers/install.png)
+
 # Install Steamling to internal storage (and uninstall)
 
 > **Install OpenABL first** if you have not already: see the [install guide](install.md).

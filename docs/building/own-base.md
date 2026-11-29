@@ -1,3 +1,5 @@
+![The steamling in a yellow hard hat holding a wrench, beside gears and packages](../images/headers/building.png)
+
 # Your own base
 
 Steamling installs two kinds of packages: the ones we build (the kernel, Mesa, gamescope, our

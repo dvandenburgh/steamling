@@ -1,3 +1,5 @@
+![The steamling holding out a microSD card towards a handheld](images/headers/install.png)
+
 # Install Steamling
 
 These steps are written for the Retroid Pocket 6. On the other handhelds (all untested ports,

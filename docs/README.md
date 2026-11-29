@@ -1,3 +1,5 @@
+![The steamling sitting with an open book in his lap](images/headers/docs.png)
+
 # Steamling docs
 
 User guides for Steamling. New here? Start with the [project README](../README.md).

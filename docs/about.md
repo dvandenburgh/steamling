@@ -1,8 +1,6 @@
-# About Steamling
+![The steamling flying with his wings out, waving hello](images/headers/about.png)
 
-<p align="center">
-  <img src="images/steamling-logo.svg" alt="Steamling logo" width="220">
-</p>
+# About Steamling
 
 ## Why it exists
 

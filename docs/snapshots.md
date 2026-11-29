@@ -1,3 +1,5 @@
+![The steamling in profile carrying a parcel, beside circling update arrows and a green tick](images/headers/updating.png)
+
 # Snapshots and rolling back an update
 
 Before every update, Steamling saves a copy of the system called a snapshot. If an update breaks

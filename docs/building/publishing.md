@@ -1,3 +1,5 @@
+![The steamling in a yellow hard hat holding a wrench, beside gears and packages](../images/headers/building.png)
+
 # Publishing packages and images
 
 This page is for whoever puts out Steamling releases. Building for your own handheld doesn't need

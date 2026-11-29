@@ -1,3 +1,5 @@
+![The steamling pointing up at open desktop windows and a mouse pointer](images/headers/apps.png)
+
 # Heroic Games Launcher
 
 [Heroic](https://heroicgameslauncher.com) plays your **Epic**, **GOG** and **Amazon** games. It

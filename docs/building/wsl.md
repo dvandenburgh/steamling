@@ -1,3 +1,5 @@
+![The steamling in a yellow hard hat holding a wrench, beside gears and packages](../images/headers/building.png)
+
 # Building on Windows with WSL2
 
 WSL2 runs a real Linux kernel, so a Windows 10/11 PC builds Steamling the same way an x86_64 Linux

@@ -1,3 +1,5 @@
+![The steamling in a yellow hard hat holding a wrench, beside gears and packages](../images/headers/building.png)
+
 # Building Steamling: the details
 
 Everything about the build, for when the [step-by-step guide](README.md) isn't enough: how it

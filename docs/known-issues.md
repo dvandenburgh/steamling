@@ -1,3 +1,5 @@
+![A puzzled steamling peering through a magnifying glass at a little bug](images/headers/troubleshooting.png)
+
 # Known issues
 
 Things that are known not to work, or not to work well yet. Something missing from this list?

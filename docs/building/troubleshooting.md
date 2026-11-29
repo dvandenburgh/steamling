@@ -1,3 +1,5 @@
+![The steamling in a yellow hard hat holding a wrench, beside gears and packages](../images/headers/building.png)
+
 # Build troubleshooting
 
 The errors a build host is most likely to hit, by the message you see. Start with `make check`:

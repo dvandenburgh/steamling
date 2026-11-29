@@ -1,3 +1,5 @@
+![The steamling flying with his wings out, waving hello](images/headers/about.png)
+
 # Licensing
 
 Original Steamling work is licensed **GPL-2.0-or-later**. See [LICENSE.md](../LICENSE.md)

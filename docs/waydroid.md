@@ -1,3 +1,5 @@
+![The steamling pointing up at open desktop windows and a mouse pointer](images/headers/apps.png)
+
 # Android apps (Waydroid)
 
 Steamling can run Android apps through **Waydroid**. Each app opens as its own fullscreen

@@ -1,3 +1,5 @@
+![The steamling in a yellow hard hat holding a wrench, beside gears and packages](../images/headers/building.png)
+
 # Building on a Linux host
 
 Any recent x86_64 or aarch64 Linux works as a build host. You need root (the build uses chroots and

@@ -1,3 +1,5 @@
+![The steamling in profile carrying a parcel, beside circling update arrows and a green tick](images/headers/updating.png)
+
 # Updating Steamling
 
 Steamling updates over the internet from its own package repo, the same way it gets everything

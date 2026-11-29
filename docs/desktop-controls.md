@@ -1,3 +1,5 @@
+![The steamling pointing up at open desktop windows and a mouse pointer](images/headers/apps.png)
+
 # Using the controller in desktop mode
 
 In game mode Steam owns the controller. In desktop mode, KWin's game controller support turns it
