@@ -6,9 +6,9 @@ import type { PaddleStatus } from "../types";
 import { SelectEdit } from "./widgets";
 import { errorText } from "../lib/util";
 
-function options(side: "left" | "right") {
-  return [
-    { data: "", label: side === "left" ? t("Back button L4 (default)") : t("Back button R4 (default)") },
+function options(side: "left" | "right", fallback: string) {
+  const choices = [
+    { data: "", label: side === "left" ? t("Back button L4") : t("Back button R4") },
     { data: "Confirm", label: t("Confirm") },
     { data: "Back", label: t("Back") },
     { data: "South", label: t("A") },
@@ -22,6 +22,8 @@ function options(side: "left" | "right") {
     { data: "Select", label: t("Select / View") },
     { data: "Start", label: t("Start / Menu") },
   ];
+  // The board's own pick for this paddle, what it does until someone changes it.
+  return choices.map((c) => (c.data === fallback ? { ...c, label: t("{label} (default)", { label: c.label }) } : c));
 }
 
 export function BackPaddles() {
@@ -68,8 +70,8 @@ export function BackPaddles() {
         </PanelSection>
       )}
       <PanelSection title={t("BACK PADDLES")}>
-        <SelectEdit label={t("Left Paddle")} value={status.left} options={options("left")} onChange={(v) => save(String(v), status.right)} />
-        <SelectEdit label={t("Right Paddle")} value={status.right} options={options("right")} onChange={(v) => save(status.left, String(v))} />
+        <SelectEdit label={t("Left Paddle")} value={status.left} options={options("left", status.defaults?.left ?? "")} onChange={(v) => save(String(v), status.right)} />
+        <SelectEdit label={t("Right Paddle")} value={status.right} options={options("right", status.defaults?.right ?? "")} onChange={(v) => save(status.left, String(v))} />
         <div className="steamling-note">
           {error ||
             t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back follow the app: Steam's A and B in Steam and its games, the buttons printed A and B in ES-DE, emulators and other non-Steam games. Leave them as back buttons to map them per game in Steam Input instead.")}

@@ -47,11 +47,13 @@ class FaceSwapTest(unittest.TestCase):
 
 class SyncCase(TempDirCase):
     LETTERS = ""
+    DEFAULTS = {"left": "", "right": ""}
 
     def setUp(self):
         super().setUp()
         self.saved = {k: getattr(paddles, k) for k in ("PROFILE", "MENU_PROFILE", "MENU_ACTIVE", "SHORTCUT_PROFILE",
-                                                      "SHORTCUT_ACTIVE", "_pads", "_load_profile", "pad_letters")}
+                                                      "SHORTCUT_ACTIVE", "_pads", "_load_profile", "pad_letters",
+                                                      "paddle_defaults")}
         paddles.PROFILE = self.tmp / "profile.json"
         paddles.MENU_PROFILE = self.tmp / "menu.json"
         paddles.MENU_ACTIVE = self.tmp / "run" / "menu"
@@ -61,6 +63,7 @@ class SyncCase(TempDirCase):
         paddles._pads = lambda: ["/pad0"]
         paddles._load_profile = lambda pad, path: self.loaded.append(path) or True
         paddles.pad_letters = lambda paths=None: self.LETTERS
+        paddles.paddle_defaults = lambda paths=None: dict(self.DEFAULTS)
 
     def tearDown(self):
         for key, value in self.saved.items():
@@ -74,7 +77,7 @@ class FaceSyncTest(SyncCase):
         self.assertEqual(self.loaded[-1], str(paddles.MENU_PROFILE))
         self.assertTrue(paddles.MENU_ACTIVE.exists())
         paddles.sync_layout("12345")
-        self.assertEqual(self.loaded[-1], paddles.STOCK_PROFILE)
+        self.assertEqual(self.loaded[-1], str(paddles.PROFILE))
         self.assertFalse(paddles.MENU_ACTIVE.exists())
         paddles.sync_layout(None)
         self.assertEqual(self.loaded[-1], str(paddles.MENU_PROFILE))
@@ -146,6 +149,41 @@ class MeaningTest(SyncCase):
     def test_plain_buttons_need_no_shortcut_profile(self):
         paddles.set_paddles("South", "East")
         self.assertFalse(paddles.SHORTCUT_PROFILE.exists())
+
+
+class DefaultsTest(SyncCase):
+    LETTERS = "nintendo"
+    DEFAULTS = {"left": "Back", "right": "Confirm"}
+
+    def test_shown_before_anything_is_written(self):
+        self.assertEqual(paddles.load(), self.DEFAULTS)
+        self.assertFalse(paddles.PROFILE.exists())
+
+    def test_first_sync_writes_and_loads_them(self):
+        paddles.sync_layout(None)
+        self.assertEqual(self.loaded, [str(paddles.PROFILE)])
+        main = json.loads(paddles.PROFILE.read_text())
+        self.assertEqual(targets(main, "RightPaddle1"), [[{"gamepad": {"button": "South"}}]])
+        self.assertTrue(paddles.SHORTCUT_PROFILE.exists())
+        paddles.sync_layout(None)  # once only
+        self.assertEqual(len(self.loaded), 1)
+
+    def test_back_buttons_chosen_by_hand_stay(self):
+        paddles.set_paddles("", "")
+        paddles.sync_layout(None)
+        self.assertEqual(paddles.load(), {"left": "", "right": ""})
+        self.assertEqual(targets(json.loads(paddles.PROFILE.read_text()), "RightPaddle1"), [])
+
+
+class BoardKeysTest(TempDirCase):
+    def test_defaults_come_through_the_dispatcher(self):
+        board = self.write("rp6.conf", "STEAMLING_PADDLE_LEFT=Back\nSTEAMLING_PADDLE_RIGHT=Confirm\n")
+        dispatcher = self.write("device.conf", f". {board}\n")
+        self.assertEqual(paddles.paddle_defaults((dispatcher,)), {"left": "Back", "right": "Confirm"})
+
+    def test_unknown_default_is_a_back_button(self):
+        board = self.write("odd.conf", "STEAMLING_PADDLE_LEFT=Turbo\n")
+        self.assertEqual(paddles.paddle_defaults((board,)), {"left": "", "right": ""})
 
 
 class XboxLettersTest(SyncCase):

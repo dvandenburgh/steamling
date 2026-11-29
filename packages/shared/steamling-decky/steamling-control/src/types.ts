@@ -276,4 +276,6 @@ export type PaddleStatus = {
   unified: boolean;
   /** the board's STEAMLING_PAD_LETTERS: "nintendo" when A is printed on the right */
   letters: string;
+  /** the board's STEAMLING_PADDLE_LEFT/RIGHT, what the paddles do until someone picks */
+  defaults?: { left: string; right: string };
 };

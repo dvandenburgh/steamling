@@ -97,8 +97,11 @@ def build_profile(left, right, swap_face=False, printed=False):
 
 
 def load(path=None):
+    """The paddle choices: the profile's, or before anyone has picked, the board's defaults."""
     try:
         data = json.loads((path or PROFILE).read_text())
+    except FileNotFoundError:
+        return paddle_defaults() if path is None else {"left": "", "right": ""}
     except (OSError, ValueError):
         return {"left": "", "right": ""}
     return load_from(data)
@@ -149,13 +152,38 @@ def _load_profile(path, profile_path):
     return proc is not None and proc.returncode == 0
 
 
-def pad_letters(paths=DEVICE_CONF):
-    """The board's STEAMLING_PAD_LETTERS. device.conf only picks the board file and sources it, so
-    it is sourced the way the shell scripts do it, with /etc/steamling/device.conf last to win."""
-    script = ('for f in "$@"; do [ -r "$f" ] && . "$f" >/dev/null 2>&1; done; '
-              'printf %s "${STEAMLING_PAD_LETTERS:-}"')
+def board_pad(paths=DEVICE_CONF):
+    """The board's pad keys. device.conf only picks the board file and sources it, so it is
+    sourced the way the shell scripts do it, with /etc/steamling/device.conf last to win."""
+    script = ('for f in "$@"; do [ -r "$f" ] && . "$f" >/dev/null 2>&1; done; printf "%s\\n%s\\n%s\\n" '
+              '"${STEAMLING_PAD_LETTERS:-}" "${STEAMLING_PADDLE_LEFT:-}" "${STEAMLING_PADDLE_RIGHT:-}"')
     proc = run_cmd(["sh", "-c", script, "sh", *map(str, paths)])
-    return proc.stdout.strip() if proc is not None and proc.returncode == 0 else ""
+    lines = proc.stdout.split("\n") if proc is not None and proc.returncode == 0 else []
+    letters, left, right = (lines + ["", "", ""])[:3]
+    return {"letters": letters.strip(), "left": left.strip(), "right": right.strip()}
+
+
+def pad_letters(paths=DEVICE_CONF):
+    """The board's STEAMLING_PAD_LETTERS: "nintendo" when A is printed on the right."""
+    return board_pad(paths)["letters"]
+
+
+def paddle_defaults(paths=DEVICE_CONF):
+    """What the paddles do until someone picks: STEAMLING_PADDLE_LEFT/RIGHT, else back buttons."""
+    pad = board_pad(paths)
+    return {side: pad[side] if pad[side] in TARGETS else "" for side in PADDLES}
+
+
+def _seed_defaults():
+    """Write the board's defaults out the first time, so they reach InputPlumber (and desktop
+    mode, through steamling-gamepad-target) like a choice made in Governor."""
+    if PROFILE.exists():
+        return False
+    defaults = paddle_defaults()
+    if not (defaults["left"] or defaults["right"]):
+        return False
+    _write_profiles(defaults["left"], defaults["right"], face_unified())
+    return True
 
 
 def face_unified():
@@ -171,10 +199,8 @@ def _write(path, profile):
 
 
 def _write_profiles(left, right, unified):
-    if left or right:
-        _write(PROFILE, build_profile(left, right))
-    else:
-        PROFILE.unlink(missing_ok=True)
+    # Written even with both paddles left as back buttons, so the choice outlasts the defaults.
+    _write(PROFILE, build_profile(left, right))
     if unified:
         _write(MENU_PROFILE, build_profile(left, right, swap_face=True))
     else:
@@ -226,7 +252,7 @@ def _apply(running_appid):
 
 def paddle_status():
     return {"available": bool(_pads()), **load(), "unified": face_unified(),
-            "letters": pad_letters()}
+            "letters": pad_letters(), "defaults": paddle_defaults()}
 
 
 def set_paddles(left, right, running_appid=None):
@@ -257,8 +283,9 @@ def sync_layout(running_appid):
     """Called whenever a game starts or stops, and when Steam's UI (re)loads the plugin: Steam's
     menus, a Steam game and a non-Steam shortcut can each want their own profile."""
     with _lock:
+        seeded = _seed_defaults()
         path = _wanted_path(running_appid)
-        if path == _loaded_path():
+        if not seeded and path == _loaded_path():
             return path
         failed = _apply(running_appid)
     if failed:
