@@ -24,14 +24,14 @@ export const lavdOptions = [
   { data: "autopilot", label: t("Autopilot") },
   { data: "performance", label: t("Performance") },
 ];
-const globalChoice = { data: "", label: t("Use global") };
+const globalChoice = { data: "", label: t("Same as Performance tab") };
 
 function EnvVarsModal({ initial, onSave, closeModal }: { initial: string; onSave: (value: string) => void; closeModal?: () => void }) {
   const [value, setValue] = useState(initial);
   return (
     <ConfirmModal
       strTitle={t("Environment Variables")}
-      strDescription={'Space-separated KEY=VALUE pairs; quote values with spaces, e.g. DXVK_CONFIG="dxgi.customDeviceDesc = GTX 480". Steam launch options win over these.'}
+      strDescription={t('Space-separated KEY=VALUE pairs; quote values with spaces, e.g. DXVK_CONFIG="dxgi.customDeviceDesc = GTX 480". Steam launch options win over these.')}
       strOKButtonText={t("Save")}
       onCancel={() => closeModal?.()}
       onOK={() => {
@@ -49,7 +49,7 @@ export function EnvVarsButton({ value, onSave }: { value: string; onSave: (next:
     <PanelSectionRow>
       <ButtonItem
         layout="below"
-        description={value ? value : "None set"}
+        description={value ? value : t("None set")}
         onClick={() => showModal(<EnvVarsModal initial={value} onSave={onSave} />)}
       >
         {t("Environment Variables")}
@@ -113,13 +113,15 @@ export function PerfFields({ config, values, patch }: {
 }
 
 /** Applies live, like the touchscreen: the backend switches the pad when the game starts or stops. */
+export const gamepadTypeOptions = () => [
+  { data: "", label: t("Steam Deck (default)") },
+  { data: "xb360", label: t("Xbox 360") },
+  { data: "xbox-series", label: t("Xbox Series") },
+  { data: "ds5", label: t("DualSense") },
+];
+
 function GamepadTypeField({ values, patch }: { values: Record<string, any>; patch: (patch: Record<string, any>) => void }) {
-  const options = [
-    { data: "", label: t("Steam Deck (default)") },
-    { data: "xb360", label: t("Xbox 360") },
-    { data: "xbox-series", label: t("Xbox Series") },
-    { data: "ds5", label: t("DualSense") },
-  ];
+  const options = gamepadTypeOptions();
   const stored = String(values.gamepadType ?? "");
   const value = options.some((option) => option.data === stored) ? stored : "";
   return (
