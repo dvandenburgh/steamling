@@ -90,7 +90,7 @@ function ImportModal({ path, preview, game, onDone, closeModal }: {
       {profiles.length > 1 ? (
         <SelectEdit label={t("Profile")} value={source} options={profileOptions} onChange={(id) => setSource(String(id))} />
       ) : (
-        <div className="steamling-note">Profile: {profiles[0]?.name || profiles[0]?.appid}</div>
+        <div className="steamling-note">{t("Profile: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" })}</div>
       )}
     </ConfirmModal>
   );
@@ -138,14 +138,16 @@ export function ConfigSection({ game, reload }: {
     }
   };
   return (
-    <PanelSection title={t("CONFIG")}>
+    <PanelSection title={t("SHARE SETTINGS")}>
       <PanelSectionRow>
         <ButtonItem layout="below" onClick={doExport}>{t("Export Game Config")}</ButtonItem>
       </PanelSectionRow>
       <PanelSectionRow>
         <ButtonItem layout="below" onClick={doImport}>{t("Import Game Config")}</ButtonItem>
       </PanelSectionRow>
-      <div className="steamling-note">{t("Per-game tweaks and Proton pick; fan settings and defaults stay local")}</div>
+      <div className="steamling-note">
+        {t("Saves this game's tweaks and Proton pick to a file in ~/SteamlingGameConfigs, for another handheld or a friend. The fan curve and the Default settings stay on this one.")}
+      </div>
     </PanelSection>
   );
 }
