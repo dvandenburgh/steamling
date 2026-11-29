@@ -193,9 +193,13 @@ For numbers on top of the game itself, use the performance overlay above.
   right. The in-game overlay keeps the game's layout too.
 - **Back Paddles** (handhelds with back buttons): make a paddle press another button (A, B, X,
   Y, a bumper, a stick click, Select or Start) everywhere: in game mode, desktop mode and
-  emulators started outside Steam. Left as **Back button** (the default), Steam sees them as
-  the Steam Deck's L4/R4 and you can map them per game in Steam Input instead, which is usually
-  the better choice for Steam games.
+  emulators started outside Steam. **Confirm** and **Back** press whichever button confirms or
+  goes back in the app you're in. In Steam's menus and Steam games that's Steam's A and B. In
+  ES-DE, the emulators and other non-Steam games it's the buttons printed A and B, which on the
+  Retroid Pocket 6 sit the other way round. On the Retroid Pocket 6 the right paddle is Confirm
+  and the left one is Back out of the box. Set as **Back button** (the default on other
+  handhelds), Steam sees them as the Steam Deck's L4/R4 and you can map them per game in Steam
+  Input instead, which is usually the better choice for Steam games.
 - **Rumble**: **Enable Rumble** switches vibration on or off for every game, and **Strength**
   sets it to 25, 50, 75 or 100%. Each shows only on handhelds whose drivers support it (the
   Retroid Pocket 6 has both). The choice is kept across reboots.
