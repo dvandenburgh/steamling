@@ -1,0 +1,82 @@
+From 1fbf071f2e1a4ee0fb273543c66e72e3b138329e Mon Sep 17 00:00:00 2001
+From: Caio Oliveira <caio.oliveira@intel.com>
+Date: Thu, 26 Nov 2026 20:59:48 -0800
+Subject: [PATCH] nir: Ignore unsized arrays when checking dereference bounds
+
+An unsized array has no known bound.  Do not treat its zero length as
+proof that a constant index is out of bounds.
+
+Adapt nir_opt_find_array_copies() that depended on the previous
+behavior of the helper.  It now checks for unsizeds arrays explicitly.
+
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46689>
+---
+ src/compiler/nir/nir_deref.c                 |  1 +
+ src/compiler/nir/nir_opt_find_array_copies.c | 18 ++++++++++++++++++
+ 2 files changed, 19 insertions(+)
+
+diff --git a/src/compiler/nir/nir_deref.c b/src/compiler/nir/nir_deref.c
+index c0d67a3a0d80..d2aae0e0bb4a 100644
+--- a/src/compiler/nir/nir_deref.c
++++ b/src/compiler/nir/nir_deref.c
+@@ -145,6 +145,7 @@ nir_deref_instr_is_known_out_of_bounds(nir_deref_instr *instr)
+    for (; instr; instr = nir_deref_instr_parent(instr)) {
+       if (instr->deref_type == nir_deref_type_array &&
+           nir_src_is_const(instr->arr.index) &&
++          !glsl_type_is_unsized_array(nir_deref_instr_parent(instr)->type) &&
+           nir_src_as_uint(instr->arr.index) >=
+              glsl_get_length(nir_deref_instr_parent(instr)->type))
+          return true;
+diff --git a/src/compiler/nir/nir_opt_find_array_copies.c b/src/compiler/nir/nir_opt_find_array_copies.c
+index 47920ca3a0eb..759043393e08 100644
+--- a/src/compiler/nir/nir_opt_find_array_copies.c
++++ b/src/compiler/nir/nir_opt_find_array_copies.c
+@@ -392,6 +392,17 @@ try_match_deref(nir_deref_path *base_path, int *path_array_idx,
+    return *path_array_idx > 0;
+ }
+ 
++static bool
++deref_has_unsized_array(nir_deref_instr *deref)
++{
++   for (; deref; deref = nir_deref_instr_parent(deref)) {
++      if (glsl_type_is_unsized_array(deref->type))
++         return true;
++   }
++
++   return false;
++}
++
+ static void
+ handle_read(nir_deref_instr *src, struct match_state *state)
+ {
+@@ -399,6 +410,7 @@ handle_read(nir_deref_instr *src, struct match_state *state)
+     * an array copy. Hence no indirects or indexing into a vector.
+     */
+    if (nir_deref_instr_has_indirect(src) ||
++       deref_has_unsized_array(src) ||
+        nir_deref_instr_is_known_out_of_bounds(src) ||
+        (src->deref_type == nir_deref_type_array &&
+         glsl_type_is_vector(nir_src_as_deref(src->parent)->type)))
+@@ -427,6 +439,11 @@ handle_write(nir_deref_instr *dst, nir_deref_instr *src,
+    nir_deref_path dst_path;
+    nir_deref_path_init(&dst_path, dst, state->dead_ctx);
+ 
++   if (deref_has_unsized_array(dst)) {
++      foreach_aliasing_node(&dst_path, clobber, state);
++      return false;
++   }
++
+    unsigned idx = 0;
+    for (nir_deref_instr **instr = dst_path.path; *instr; instr++, idx++) {
+       if ((*instr)->deref_type != nir_deref_type_array)
+@@ -615,6 +632,7 @@ opt_find_array_copies_block(nir_builder *b, nir_block *block,
+        */
+       if (src_deref &&
+           (nir_deref_instr_has_indirect(src_deref) ||
++           deref_has_unsized_array(src_deref) ||
+            nir_deref_instr_is_known_out_of_bounds(src_deref) ||
+            nir_deref_instr_has_indirect(dst_deref) ||
+            !glsl_type_is_vector_or_scalar(src_deref->type) ||
+-- 
+2.34.1
+

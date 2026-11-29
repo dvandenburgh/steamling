@@ -1,0 +1,55 @@
+From 497c9e9ef42bea19889b77930016b0c2bb3b1498 Mon Sep 17 00:00:00 2001
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Date: Thu, 26 Nov 2026 14:00:04 +0100
+Subject: [PATCH] tu: Use the empty FS when linking without a fragment shader
+ library
+
+The Vulkan spec says:
+
+   "A complete graphics pipeline always includes pre-rasterization
+    shader state, with other subsets included depending on that state
+    as specified in the above sections."
+
+For fragment shader state, the spec says:
+
+   "If a pipeline specifies pre-rasterization state either directly or
+    by including it as a pipeline library and rasterizerDiscardEnable is
+    VK_FALSE or VK_DYNAMIC_STATE_RASTERIZER_DISCARD_ENABLE is used, this
+    state must be specified to create a complete graphics pipeline."
+
+Thus, if rasterizer discard is enabled and is not dynamic, the app can
+link a complete pipeline without a fragment shader library.
+
+Latest DXVK does this for stream output pipelines when GPL is enabled.
+
+Fixes: e9f5de11d40 ("tu: Initial implementation of VK_EXT_graphics_pipeline_library")
+Assisted-by: LLM
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46779>
+---
+ src/freedreno/vulkan/tu_pipeline.cc | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/src/freedreno/vulkan/tu_pipeline.cc b/src/freedreno/vulkan/tu_pipeline.cc
+index 3bf8677bcd0..82a6e252c5d 100644
+--- a/src/freedreno/vulkan/tu_pipeline.cc
++++ b/src/freedreno/vulkan/tu_pipeline.cc
+@@ -2142,6 +2142,15 @@ done:
+       }
+    }
+ 
++   /* A complete pipeline may not have FS at all, which is allowed when rasterizer discard is statically enabled. */
++   if (pipeline->type == TU_PIPELINE_GRAPHICS && !shaders[MESA_SHADER_FRAGMENT]) {
++      assert(builder->graphics_state.rs && builder->graphics_state.rs->rasterizer_discard_enable &&
++             !BITSET_TEST(builder->graphics_state.dynamic, MESA_VK_DYNAMIC_RS_RASTERIZER_DISCARD_ENABLE));
++      shaders[MESA_SHADER_FRAGMENT] =
++         builder->fragment_density_map ? builder->device->empty_fs_fdm : builder->device->empty_fs;
++      vk_pipeline_cache_object_ref(&shaders[MESA_SHADER_FRAGMENT]->base);
++   }
++
+    if (shaders[MESA_SHADER_VERTEX]) {
+       const struct ir3_shader_variant *vs =
+          shaders[MESA_SHADER_VERTEX]->variant;
+-- 
+2.34.1
+

@@ -1,0 +1,33 @@
+From bf93cae2c99844aa58b8895094bd7c07241f6958 Mon Sep 17 00:00:00 2001
+From: Kajal Kajal <kkajal@qti.qualcomm.com>
+Date: Tue, 24 Nov 2026 15:35:46 +0530
+Subject: [PATCH] freedreno: don't check stride when importing buffers
+
+Buffers have no pitch, but buffer imports still compare the layout pitch
+against winsys_handle::stride. Since frontends typically pass a stride
+of 0 for buffers, dma-buf imports can fail incorrectly.
+Only validate pitch for imported textures.
+
+Assisted-by: LLM
+Signed-off-by: Kajal Kajal <kkajal@qti.qualcomm.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46793>
+---
+ src/gallium/drivers/freedreno/freedreno_resource.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/gallium/drivers/freedreno/freedreno_resource.c b/src/gallium/drivers/freedreno/freedreno_resource.c
+index 2b498f6baf1..104072a3066 100644
+--- a/src/gallium/drivers/freedreno/freedreno_resource.c
++++ b/src/gallium/drivers/freedreno/freedreno_resource.c
+@@ -1601,7 +1601,7 @@ fd_resource_from_handle(struct pipe_screen *pscreen,
+       goto fail;
+    }
+ 
+-   if (rsc->layout.pitch0 != handle->stride) {
++   if (tmpl->target != PIPE_BUFFER && rsc->layout.pitch0 != handle->stride) {
+       if (FD_DBG(LAYOUT))
+          mesa_loge("invalid pitch (%u vs %u) for: %" PRSC_FMT, rsc->layout.pitch0,
+                    handle->stride, PRSC_ARGS(tmpl));
+-- 
+2.34.1
+

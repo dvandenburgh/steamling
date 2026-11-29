@@ -1,0 +1,47 @@
+From 175382d00f4373699122258d684a1c7171fcc591 Mon Sep 17 00:00:00 2001
+From: Ali Milhim <alimilhim5@gmail.com>
+Date: Thu, 26 Nov 2026 01:30:19 +0200
+Subject: [PATCH] ir3/cf: check each use against the original opcode
+
+all_uses_safe_conv() passed each use the opcode left by the previous use.
+If an earlier use swapped the signedness (add.u -> add.s), a later use
+whose type matches the original opcode returns early without looking at
+the opcode, so the conflict is missed and the conversion is folded with
+the wrong signedness.
+
+For example:
+
+   uint16_t s = a + b;
+   out[0] = uint(s);                // u2u32 -> cov.u16u32
+   out[1] = uint(int(int16_t(s)));  // i2i32 -> cov.s16s32
+
+can be folded into a single 32-bit add.s, so out[0] gets 0xffff8000
+instead of 0x00008000 for s = 0x8000. Whether this happens depends on
+the order of the ssa use set, which is pointer-keyed, so the same shader
+compiles differently from run to run.
+
+Pass every use the original opcode instead.
+
+Fixes: e894e83e478c ("ir3/cf: Rewrite pass")
+Reviewed-by: Job Noorman <jnoorman@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46754>
+---
+ src/freedreno/ir3/ir3_cf.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/freedreno/ir3/ir3_cf.c b/src/freedreno/ir3/ir3_cf.c
+index c32f7d84356e..1874701ca5a5 100644
+--- a/src/freedreno/ir3/ir3_cf.c
++++ b/src/freedreno/ir3/ir3_cf.c
+@@ -85,7 +85,7 @@ all_uses_safe_conv(struct ir3_instruction *conv_src, type_t src_type)
+    opc_t opc = conv_src->opc;
+    bool first = true;
+    foreach_ssa_use (use, conv_src) {
+-      opc_t new_opc = opc;
++      opc_t new_opc = conv_src->opc;
+       if (!is_safe_conv(use, src_type, &new_opc, conv_src))
+          return false;
+       /* Check if multiple uses have conflicting requirements on the opcode.
+-- 
+2.34.1
+

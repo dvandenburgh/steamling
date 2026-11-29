@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.1
 _srcver=${pkgver}
-pkgrel=8
+pkgrel=9
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -55,6 +55,15 @@ options=(!lto)
 # (main; 0037 rebased onto 26.3.1's epilogue_cs).
 # 0039 caps the combined image samplers Turnip preloads per stage at 16 on the A6xx (SM8250), where a
 # large array cost two packets per element on every rebind for no gain (main).
+# 0040 links a Turnip pipeline with rasterizer discard and no fragment shader library, which DXVK
+# builds for stream output with graphics pipeline libraries (main).
+# 0041 makes freedreno GL grow its A6xx primitive stream when it overflows, instead of mistaking it
+# for the draw stream (main).
+# 0042 keeps dual-source blend outputs apart when NIR vectorises fragment outputs (main).
+# 0043 stops ir3 folding a conversion with the wrong signedness, which depended on pointer order
+# and so changed from run to run (main).
+# 0044 lets freedreno GL import dma-buf buffers, which carry no stride (main).
+# 0045 stops NIR treating an unsized array's zero length as proof an index is out of bounds (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -88,7 +97,13 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0036-vulkan-runtime-Return-both-aspects-in-DS-feedback-loops-helper.patch'
         '0037-tu-Write-occlusion-query-availability-after-the-accumulated-result.patch'
         '0038-tu-Wait-for-pending-occlusion-query-writes-before-resetting-the-query.patch'
-        '0039-tu-a6xx-Limit-combined-image-sampler-preload-to-16-per-stage.patch')
+        '0039-tu-a6xx-Limit-combined-image-sampler-preload-to-16-per-stage.patch'
+        '0040-tu-Use-the-empty-FS-when-linking-without-a-fragment-shader-library.patch'
+        '0041-freedreno-a6xx-Fix-VSC-prim-stream-overflow-tag.patch'
+        '0042-nir-opt_vectorize_io-Compare-dual-source-blend-index.patch'
+        '0043-ir3-cf-check-each-use-against-the-original-opcode.patch'
+        '0044-freedreno-dont-check-stride-when-importing-buffers.patch'
+        '0045-nir-Ignore-unsized-arrays-when-checking-dereference-bounds.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -122,7 +137,13 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '671a523acbbda050df211a92ab4c0c898f219e89b70d4381df9f6bafaee4bcb0'
             '83285343ed4af5728ac21ebf11373551df1103f1192a41f8fe94966c2e3dc91a'
             '31e4edb3ab4b5ad568e50ef95cb3ff9a284789cad842d6c90d0d1a6695e1f9ae'
-            'b8278b519c806954182baaf905854d13ccac14bac0df297ff6355d5a7ebb4246')
+            'b8278b519c806954182baaf905854d13ccac14bac0df297ff6355d5a7ebb4246'
+            '8a88769121a807612d829b4552aec4f9cea87e4058ebc5fb32ac1020055259b3'
+            'ee012969f902a9ff299febacdad1c13c4f7747fa80e98fce115bf9a8a7d2fd86'
+            '8b0ea639b1f22531000db48dca552083219e034e7a7735d0fdcf2b128df83345'
+            '157d9a35310e6fc59c52e408210043a7dfbb593c7013dcd6c9b460ee47788a08'
+            '588fe7bb28f74beb9e37ec5452cf4bb134ca79e2aa5ae96ebe9fb9b95359fa88'
+            '943ed2737e417556bba7dfbfeb8da76e9506e3b8eb40eb37f539e1b835dd2c89')
 
 prepare() {
   cd "mesa-${_srcver}"
