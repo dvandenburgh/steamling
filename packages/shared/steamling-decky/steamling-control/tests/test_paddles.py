@@ -45,50 +45,115 @@ class FaceSwapTest(unittest.TestCase):
         self.assertEqual(targets(paddles.build_profile("", ""), "South"), [])
 
 
-class FaceSyncTest(TempDirCase):
+class SyncCase(TempDirCase):
+    LETTERS = ""
+
     def setUp(self):
         super().setUp()
-        self.saved = (paddles.PROFILE, paddles.MENU_PROFILE, paddles.MENU_ACTIVE, paddles._pads, paddles._load_profile)
+        self.saved = {k: getattr(paddles, k) for k in ("PROFILE", "MENU_PROFILE", "MENU_ACTIVE", "SHORTCUT_PROFILE",
+                                                      "SHORTCUT_ACTIVE", "_pads", "_load_profile", "pad_letters")}
         paddles.PROFILE = self.tmp / "profile.json"
         paddles.MENU_PROFILE = self.tmp / "menu.json"
         paddles.MENU_ACTIVE = self.tmp / "run" / "menu"
+        paddles.SHORTCUT_PROFILE = self.tmp / "shortcut.json"
+        paddles.SHORTCUT_ACTIVE = self.tmp / "run" / "shortcut"
         self.loaded = []
         paddles._pads = lambda: ["/pad0"]
         paddles._load_profile = lambda pad, path: self.loaded.append(path) or True
+        paddles.pad_letters = lambda paths=None: self.LETTERS
 
     def tearDown(self):
-        (paddles.PROFILE, paddles.MENU_PROFILE, paddles.MENU_ACTIVE, paddles._pads, paddles._load_profile) = self.saved
+        for key, value in self.saved.items():
+            setattr(paddles, key, value)
         super().tearDown()
 
+
+class FaceSyncTest(SyncCase):
     def test_menu_then_game_then_menu(self):
-        paddles.set_face_unified(True, in_menu=True)
+        paddles.set_face_unified(True)
         self.assertEqual(self.loaded[-1], str(paddles.MENU_PROFILE))
         self.assertTrue(paddles.MENU_ACTIVE.exists())
-        paddles.sync_face("12345")
+        paddles.sync_layout("12345")
         self.assertEqual(self.loaded[-1], paddles.STOCK_PROFILE)
         self.assertFalse(paddles.MENU_ACTIVE.exists())
-        paddles.sync_face(None)
+        paddles.sync_layout(None)
         self.assertEqual(self.loaded[-1], str(paddles.MENU_PROFILE))
 
     def test_nothing_to_do_when_off(self):
-        self.assertIsNone(paddles.sync_face(None))
+        paddles.sync_layout(None)
+        paddles.sync_layout("12345")
+        paddles.sync_layout(str(0x80000001))
         self.assertEqual(self.loaded, [])
 
     def test_turning_off_goes_back_to_the_paddle_profile(self):
         paddles.set_paddles("East", "")
-        paddles.set_face_unified(True, in_menu=True)
-        paddles.set_face_unified(False, in_menu=True)
+        paddles.set_face_unified(True)
+        paddles.set_face_unified(False)
         self.assertEqual(self.loaded[-1], str(paddles.PROFILE))
         self.assertFalse(paddles.MENU_PROFILE.exists())
         self.assertFalse(paddles.MENU_ACTIVE.exists())
 
     def test_paddle_change_in_the_menu_keeps_the_swap(self):
-        paddles.set_face_unified(True, in_menu=True)
+        paddles.set_face_unified(True)
         paddles.set_paddles("North", "")
         self.assertEqual(self.loaded[-1], str(paddles.MENU_PROFILE))
         menu = json.loads(paddles.MENU_PROFILE.read_text())
         self.assertEqual(targets(menu, "South"), [[{"gamepad": {"button": "East"}}]])
         self.assertEqual(targets(menu, "LeftPaddle1"), [[{"gamepad": {"button": "North"}}]])
+
+
+class MeaningTest(SyncCase):
+    LETTERS = "nintendo"
+    SHORTCUT = str(0x80000001)
+
+    def test_steam_buttons_in_steam(self):
+        paddles.set_paddles("Back", "Confirm")
+        main = json.loads(paddles.PROFILE.read_text())
+        self.assertEqual(targets(main, "RightPaddle1"), [[{"gamepad": {"button": "South"}}]])
+        self.assertEqual(targets(main, "LeftPaddle1"), [[{"gamepad": {"button": "East"}}]])
+        self.assertEqual(paddles.load(), {"left": "Back", "right": "Confirm"})
+
+    def test_printed_letters_in_a_shortcut(self):
+        paddles.set_paddles("Back", "Confirm")
+        shortcut = json.loads(paddles.SHORTCUT_PROFILE.read_text())
+        self.assertEqual(targets(shortcut, "RightPaddle1"), [[{"gamepad": {"button": "East"}}]])
+        self.assertEqual(targets(shortcut, "LeftPaddle1"), [[{"gamepad": {"button": "South"}}]])
+        # the face buttons themselves stay where they are
+        self.assertEqual(targets(shortcut, "South"), [])
+        self.assertEqual(paddles.load_from(shortcut), {"left": "Back", "right": "Confirm"})
+
+    def test_switches_with_the_app(self):
+        paddles.set_paddles("Back", "Confirm")
+        paddles.sync_layout(self.SHORTCUT)
+        self.assertEqual(self.loaded[-1], str(paddles.SHORTCUT_PROFILE))
+        self.assertTrue(paddles.SHORTCUT_ACTIVE.exists())
+        paddles.sync_layout(None)
+        self.assertEqual(self.loaded[-1], str(paddles.PROFILE))
+        self.assertFalse(paddles.SHORTCUT_ACTIVE.exists())
+        paddles.sync_layout("12345")  # a Steam game keeps Steam's buttons: nothing to load
+        self.assertEqual(len(self.loaded), 3)
+
+    def test_menus_following_the_letters_keep_steams_confirm(self):
+        paddles.set_face_unified(True)
+        paddles.set_paddles("Back", "Confirm")
+        menu = json.loads(paddles.MENU_PROFILE.read_text())
+        self.assertEqual(targets(menu, "RightPaddle1"), [[{"gamepad": {"button": "South"}}]])
+
+    def test_change_inside_a_shortcut_applies_at_once(self):
+        paddles.set_paddles("Back", "Confirm", self.SHORTCUT)
+        self.assertEqual(self.loaded[-1], str(paddles.SHORTCUT_PROFILE))
+
+    def test_plain_buttons_need_no_shortcut_profile(self):
+        paddles.set_paddles("South", "East")
+        self.assertFalse(paddles.SHORTCUT_PROFILE.exists())
+
+
+class XboxLettersTest(SyncCase):
+    def test_no_shortcut_profile(self):
+        paddles.set_paddles("Back", "Confirm")
+        self.assertFalse(paddles.SHORTCUT_PROFILE.exists())
+        paddles.sync_layout(str(0x80000001))
+        self.assertEqual(self.loaded[-1], str(paddles.PROFILE))
 
 
 class LettersTest(TempDirCase):

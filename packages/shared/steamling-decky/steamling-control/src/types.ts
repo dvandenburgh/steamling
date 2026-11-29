@@ -268,7 +268,8 @@ export type TuningStatus = {
 export type PaddleStatus = {
   /** a pad with back paddles is connected */
   available: boolean;
-  /** InputPlumber button name the paddle sends instead, "" = stays a back button */
+  /** InputPlumber button name the paddle sends instead, "" = stays a back button; "Confirm" and
+   * "Back" press whatever confirms or goes back in the app in front */
   left: string;
   right: string;
   /** Steam's menus follow the printed letters; games and emulators still get the pad as is */

@@ -13,13 +13,22 @@ PROFILE = Path("/etc/steamling/gamepad-profile.json")
 MENU_PROFILE = Path("/etc/steamling/gamepad-menu-profile.json")
 # Present while the menu profile is the one loaded, so an InputPlumber restart can put it back.
 MENU_ACTIVE = Path("/run/steamling/gamepad-menu")
+# A paddle set to Confirm or Back presses whichever button confirms or goes back in the app in
+# front. Steam's menus and Steam games use Steam's (A at the bottom, B on the right), but ES-DE,
+# RetroArch and the emulators follow the print, which on a Nintendo-lettered pad puts A on the
+# right. This profile has the paddles on the printed letters, for non-Steam shortcuts; it exists
+# only when it differs from the main one. SHORTCUT_ACTIVE marks it as the one loaded.
+SHORTCUT_PROFILE = Path("/etc/steamling/gamepad-shortcut-profile.json")
+SHORTCUT_ACTIVE = Path("/run/steamling/gamepad-shortcut")
 DEVICE_CONF = (Path("/usr/lib/steamling/device.conf"), Path("/etc/steamling/device.conf"))
 STOCK_PROFILE = "/usr/share/inputplumber/profiles/default.yaml"
 SERVICE = "org.shadowblip.InputPlumber"
 IFACE = "org.shadowblip.Input.CompositeDevice"
 
 # "" keeps the paddle as the Steam Deck back button (L4/R4), what game mode expects by default.
-TARGETS = ("", "South", "East", "West", "North", "LeftBumper", "RightBumper",
+# Confirm and Back are meanings rather than buttons; see SHORTCUT_PROFILE.
+MEANINGS = {"Confirm": "South", "Back": "East"}
+TARGETS = ("", *MEANINGS, "South", "East", "West", "North", "LeftBumper", "RightBumper",
            "LeftStick", "RightStick", "Select", "Start")
 PADDLES = {"left": "LeftPaddle1", "right": "RightPaddle1"}
 # Some controllers report their back buttons as LeftTop/RightTop, which InputPlumber's stock
@@ -53,7 +62,20 @@ STOCK_MAPPINGS = [
 ]
 
 
-def build_profile(left, right, swap_face=False):
+def button_for(choice, printed=False):
+    """The button a paddle choice presses. Confirm and Back are Steam's A and B; printed, they are
+    the buttons lettered A and B on a Nintendo-lettered pad, which sit the other way round."""
+    if choice not in MEANINGS:
+        return choice
+    return FACE_SWAP[MEANINGS[choice]] if printed else MEANINGS[choice]
+
+
+def _paddle_name(source, choice):
+    # A meaning goes in the mapping's name, as the button alone can't tell Confirm from A.
+    return f"Steamling {source} as {choice}" if choice in MEANINGS else f"Steamling {source}"
+
+
+def build_profile(left, right, swap_face=False, printed=False):
     remap = {"left": left, "right": right}
     mappings = []
     if swap_face:
@@ -69,8 +91,8 @@ def build_profile(left, right, swap_face=False):
         if not target:
             continue
         for source in (PADDLES[side], TOP_ALIASES[side]):
-            mappings.append({"name": f"Steamling {source}", "source_event": _button(source),
-                             "target_events": [_button(target)]})
+            mappings.append({"name": _paddle_name(source, target), "source_event": _button(source),
+                             "target_events": [_button(button_for(target, printed))]})
     return {"version": 1, "kind": "DeviceProfile", "name": "Steamling", "mapping": mappings}
 
 
@@ -85,10 +107,14 @@ def load(path=None):
 def load_from(data):
     out = {"left": "", "right": ""}
     for mapping in data.get("mapping", []) if isinstance(data, dict) else []:
+        name = mapping.get("name", "")
         for side, paddle in PADDLES.items():
-            if mapping.get("name") == f"Steamling {paddle}":
+            if name == f"Steamling {paddle}":
                 target = (mapping.get("target_events") or [{}])[0].get("gamepad", {}).get("button", "")
                 out[side] = target if target in TARGETS else ""
+            elif name.startswith(f"Steamling {paddle} as "):
+                meaning = name.rsplit(" ", 1)[-1]
+                out[side] = meaning if meaning in MEANINGS else ""
     return out
 
 
@@ -140,28 +166,61 @@ def _positional_path():
     return str(PROFILE) if PROFILE.exists() else STOCK_PROFILE
 
 
+def _write(path, profile):
+    atomically_write(path, json.dumps(profile, indent=2) + "\n", 0o644)
+
+
 def _write_profiles(left, right, unified):
     if left or right:
-        atomically_write(PROFILE, json.dumps(build_profile(left, right), indent=2) + "\n", 0o644)
+        _write(PROFILE, build_profile(left, right))
     else:
         PROFILE.unlink(missing_ok=True)
     if unified:
-        atomically_write(MENU_PROFILE, json.dumps(build_profile(left, right, True), indent=2) + "\n", 0o644)
+        _write(MENU_PROFILE, build_profile(left, right, swap_face=True))
     else:
         MENU_PROFILE.unlink(missing_ok=True)
-
-
-def _wanted_path(in_menu):
-    return str(MENU_PROFILE) if in_menu and MENU_PROFILE.exists() else _positional_path()
-
-
-def _apply(in_menu):
-    path = _wanted_path(in_menu)
-    if path == str(MENU_PROFILE):
-        MENU_ACTIVE.parent.mkdir(parents=True, exist_ok=True)
-        MENU_ACTIVE.touch()
+    if pad_letters() == "nintendo" and (left in MEANINGS or right in MEANINGS):
+        _write(SHORTCUT_PROFILE, build_profile(left, right, printed=True))
     else:
-        MENU_ACTIVE.unlink(missing_ok=True)
+        SHORTCUT_PROFILE.unlink(missing_ok=True)
+
+
+def is_shortcut(appid):
+    """Non-Steam shortcuts (ES-DE, emulators, games added by hand) have appids from 2^31 up."""
+    try:
+        return int(appid) >= 0x80000000
+    except (TypeError, ValueError):
+        return False
+
+
+def _wanted_path(running_appid):
+    if not running_appid:
+        return str(MENU_PROFILE) if MENU_PROFILE.exists() else _positional_path()
+    if is_shortcut(running_appid) and SHORTCUT_PROFILE.exists():
+        return str(SHORTCUT_PROFILE)
+    return _positional_path()
+
+
+def _loaded_path():
+    if MENU_ACTIVE.exists():
+        return str(MENU_PROFILE)
+    if SHORTCUT_ACTIVE.exists():
+        return str(SHORTCUT_PROFILE)
+    return _positional_path()
+
+
+def _flag(path, on):
+    if on:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    else:
+        path.unlink(missing_ok=True)
+
+
+def _apply(running_appid):
+    path = _wanted_path(running_appid)
+    _flag(MENU_ACTIVE, path == str(MENU_PROFILE))
+    _flag(SHORTCUT_ACTIVE, path == str(SHORTCUT_PROFILE))
     return [p for p in _pads() if not _load_profile(p, path)]
 
 
@@ -170,39 +229,38 @@ def paddle_status():
             "letters": pad_letters()}
 
 
-def set_paddles(left, right):
+def set_paddles(left, right, running_appid=None):
     if left not in TARGETS or right not in TARGETS:
         raise ValueError("unsupported paddle mapping")
     with _lock:
         _write_profiles(left, right, face_unified())
-        failed = _apply(MENU_ACTIVE.exists())
+        failed = _apply(running_appid)
     if failed:
         raise RuntimeError("InputPlumber did not take the new mapping; it applies after a restart")
     return paddle_status()
 
 
-def set_face_unified(unified, in_menu):
+def set_face_unified(unified, running_appid=None):
     """Follow the letters in Steam's menus. Games still get the pad positionally (A at the
     bottom, as every Steam game and its Steam Input layout expect), and so do emulators,
     whose seeds already place Nintendo's A on the right."""
     with _lock:
         current = load()
         _write_profiles(current["left"], current["right"], bool(unified))
-        failed = _apply(in_menu)
+        failed = _apply(running_appid)
     if failed:
         raise RuntimeError("InputPlumber did not take the new mapping; it applies after a restart")
     return paddle_status()
 
 
-def sync_face(running_appid):
-    """Called whenever a game starts or stops, and when Steam's UI (re)loads the plugin."""
-    if not MENU_PROFILE.exists() and not MENU_ACTIVE.exists():
-        return None
-    in_menu = not running_appid
-    if MENU_ACTIVE.exists() == (in_menu and MENU_PROFILE.exists()):
-        return in_menu
+def sync_layout(running_appid):
+    """Called whenever a game starts or stops, and when Steam's UI (re)loads the plugin: Steam's
+    menus, a Steam game and a non-Steam shortcut can each want their own profile."""
     with _lock:
-        failed = _apply(in_menu)
+        path = _wanted_path(running_appid)
+        if path == _loaded_path():
+            return path
+        failed = _apply(running_appid)
     if failed:
-        print("steamling-control: could not switch the face-button layout")
-    return in_menu
+        print("steamling-control: could not switch the controller layout")
+    return path

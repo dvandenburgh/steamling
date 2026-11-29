@@ -523,6 +523,8 @@ function errorText(error) {
 function options(side) {
     return [
         { data: "", label: side === "left" ? t("Back button L4 (default)") : t("Back button R4 (default)") },
+        { data: "Confirm", label: t("Confirm") },
+        { data: "Back", label: t("Back") },
         { data: "South", label: t("A") },
         { data: "East", label: t("B") },
         { data: "West", label: t("X") },
@@ -560,7 +562,7 @@ function BackPaddles() {
     // Only worth offering where the print and Steam disagree, or to turn it back off.
     const showFace = status.letters === "nintendo" || status.unified;
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [showFace && (SP_JSX.jsx(DFL.PanelSection, { title: t("FACE BUTTONS"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Menus Follow the Letters"), description: t("In Steam's menus the printed A confirms and B goes back. Games and emulators keep the layout they expect"), checked: status.unified, onChange: unify }) }) })), SP_JSX.jsxs(DFL.PanelSection, { title: t("BACK PADDLES"), children: [SP_JSX.jsx(SelectEdit, { label: t("Left Paddle"), value: status.left, options: options("left"), onChange: (v) => save(String(v), status.right) }), SP_JSX.jsx(SelectEdit, { label: t("Right Paddle"), value: status.right, options: options("right"), onChange: (v) => save(status.left, String(v)) }), SP_JSX.jsx("div", { className: "steamling-note", children: error ||
-                            t("Remaps the paddles for everything, desktop mode and emulators included. Leave them as back buttons to map them per game in Steam Input instead.") })] })] }));
+                            t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back follow the app: Steam's A and B in Steam and its games, the buttons printed A and B in ES-DE, emulators and other non-Steam games. Leave them as back buttons to map them per game in Steam Input instead.") })] })] }));
 }
 
 function instruction(s) {

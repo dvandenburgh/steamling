@@ -9,6 +9,8 @@ import { errorText } from "../lib/util";
 function options(side: "left" | "right") {
   return [
     { data: "", label: side === "left" ? t("Back button L4 (default)") : t("Back button R4 (default)") },
+    { data: "Confirm", label: t("Confirm") },
+    { data: "Back", label: t("Back") },
     { data: "South", label: t("A") },
     { data: "East", label: t("B") },
     { data: "West", label: t("X") },
@@ -70,7 +72,7 @@ export function BackPaddles() {
         <SelectEdit label={t("Right Paddle")} value={status.right} options={options("right")} onChange={(v) => save(status.left, String(v))} />
         <div className="steamling-note">
           {error ||
-            t("Remaps the paddles for everything, desktop mode and emulators included. Leave them as back buttons to map them per game in Steam Input instead.")}
+            t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back follow the app: Steam's A and B in Steam and its games, the buttons printed A and B in ES-DE, emulators and other non-Steam games. Leave them as back buttons to map them per game in Steam Input instead.")}
         </div>
       </PanelSection>
     </>
