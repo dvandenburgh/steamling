@@ -124,6 +124,8 @@ class Plugin:
         await asyncio.to_thread(save_tweaks, data)
         await asyncio.to_thread(sync_touch, self._running_appid)
         await asyncio.to_thread(sync_gamepad, self._running_appid)
+        # A pad switch makes steamling-gamepad-target pick a layout of its own: put ours back.
+        await asyncio.to_thread(sync_layout, self._running_appid)
         return {"tweaks": await asyncio.to_thread(load_tweaks)}
 
     async def export_config(self, appid, name, basename, allow_overwrite):
