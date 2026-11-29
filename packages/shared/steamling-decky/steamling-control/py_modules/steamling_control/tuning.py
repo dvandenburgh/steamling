@@ -24,9 +24,10 @@ def load(path=TUNING):
         values = {}
     out = {}
     for stick in STICKS:
-        dz = values.get(f"{stick}_deadzone", 100)
-        outer = values.get(f"{stick}_outer", 100)
-        out[stick] = {"deadzone": dz if dz in DEADZONES else 100, "outer": outer if outer in OUTERS else 100}
+        dz = values.get(f"{stick}_deadzone")
+        outer = values.get(f"{stick}_outer")
+        out[stick] = {"deadzone": dz if dz in DEADZONES else DEFAULT["deadzone"],
+                      "outer": outer if outer in OUTERS else DEFAULT["outer"]}
     return out
 
 
