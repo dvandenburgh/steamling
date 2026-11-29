@@ -1,0 +1,29 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] DRMBackend: apply GAMESCOPE_FAKE_OUTPUT_MM to the built-in panel only
+
+GAMESCOPE_FAKE_OUTPUT_MM stands in for the physical size of a built-in
+panel that reports a wrong one. It was applied to whichever connector
+gamescope picked, so a docked 65" TV was announced to Steam as a 177 mm
+wide screen, and Steam's UI scales from that size. External displays
+now report their own size.
+---
+ src/Backends/DRMBackend.cpp | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
+--- a/src/Backends/DRMBackend.cpp
++++ b/src/Backends/DRMBackend.cpp
+@@ -1477,8 +1477,11 @@
+ 	// Don't allow rollback of mode_id after connector change
+ 	drm->current.mode_id = drm->pending.mode_id;
+ 
+-	int physW = 0, physH = 0;
+-	get_wl_output_phys_mm( (int) best->GetModeConnector()->mmWidth, (int) best->GetModeConnector()->mmHeight, &physW, &physH );
++	int physW = (int) best->GetModeConnector()->mmWidth, physH = (int) best->GetModeConnector()->mmHeight;
++	// GAMESCOPE_FAKE_OUTPUT_MM describes the built-in panel. A TV or monitor reports its own size,
++	// which Steam's UI picks its scale from, so it keeps its own.
++	if ( best->GetScreenType() == gamescope::GAMESCOPE_SCREEN_TYPE_INTERNAL )
++		get_wl_output_phys_mm( physW, physH, &physW, &physH );
+ 	const struct wlserver_output_info wlserver_output_info = {
+ 		.description = description,
+ 		.phys_width = physW,
