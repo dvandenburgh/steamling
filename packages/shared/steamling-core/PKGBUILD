@@ -2,7 +2,7 @@
 # layers stay out, or `pacman -Rs <layer>` becomes impossible.
 pkgname=steamling-core
 pkgver=0.1.1
-pkgrel=1
+pkgrel=2
 pkgdesc="steamling mandatory layer: GPU stack, input, storage, base/update tooling"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -19,7 +19,8 @@ depends=('mesa'                     # epoch-2 trimmed/tuned freedreno build ([st
          'steamling-tools'
          'steamling-branding'         # plymouthd.conf names its theme on every device
          'steamling-gamepad-calibration'  # boot replay of Governor's calibration; every family's pad driver takes one
-         'steamling-session')
+         'steamling-session'
+         'steamling-docs')            # the guides, readable offline in /usr/share/doc/steamling
 
 package() {
   :
