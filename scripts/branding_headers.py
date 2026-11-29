@@ -587,15 +587,18 @@ def install():
 
 
 def devices():
-    """Devices: from behind, looking over a line-up of handhelds."""
-    dragon = (tail("M240,384 C268,410 320,404 336,378 C346,360 340,344 330,334", puff=(334, 308))
-              + body(belly=False) + feet(beans=False)
-              + head_back() + wings(0.5))
-    shelf = ('<rect x="430" y="232" width="740" height="16" rx="8" fill="#3B3E46"/>'
-             '<rect x="430" y="246" width="740" height="10" rx="5" fill="#1C1D21"/>')
-    scene = (shelf + handheld(560, 190, w=200, angle=0) + clamshell(760, 200, w=130)
-             + dualscreen(930, 168, w=140) + handheld(1090, 196, w=150, screen="blank", angle=0))
-    return field(250, blue=True) + scene + at(250, 172, 0.68, dragon)
+    """Devices: turned towards a shelf of different handhelds, excited, pointing out the one he
+    wants to try next."""
+    dragon = sitting_three_quarter(
+        arm("M180,288 C168,296 162,304 160,312") + arm("M300,290 C334,284 358,266 372,246")
+        + paw(158, 316) + paw(376, 242, claws="left"),
+        look=(16, 2), mood="excited")
+    shelf = ('<rect x="470" y="232" width="710" height="16" rx="8" fill="#3B3E46"/>'
+             '<rect x="470" y="246" width="710" height="10" rx="5" fill="#1C1D21"/>')
+    scene = (shelf + handheld(590, 190, w=200, angle=0) + clamshell(790, 200, w=130)
+             + dualscreen(960, 168, w=140) + handheld(1104, 196, w=140, screen="blank", angle=0)
+             + star(560, 70, 8) + star(860, 60, 10) + star(1130, 90, 7))
+    return field(330, blue=True) + scene + at(320, 160, 0.72, dragon)
 
 
 def updating():

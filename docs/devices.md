@@ -1,4 +1,4 @@
-![The steamling seen from behind, looking over a shelf of different handhelds](images/headers/devices.png)
+![The steamling pointing excitedly at a shelf of different handhelds](images/headers/devices.png)
 
 # Supported devices
 
