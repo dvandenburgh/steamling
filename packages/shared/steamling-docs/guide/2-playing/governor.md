@@ -31,13 +31,10 @@ Every installed Steam game is listed, and so are non-Steam shortcuts (marked `·
 If you open the menu while a game is running, that game is preselected. To override the
 defaults for one game, select it and flip **Use Per-Game Settings** on.
 
-For a game, two sections follow: **Performance** and **Game Tweaks** (applies on the **next
-game launch**, except where noted). The Default entry only has Game Tweaks: the handheld-wide
-CPU scheduler and fan curve are on the [Performance](#performance) tab. A game's settings are
-also reachable from its library page: **Manage → Governor Settings**.
-
-**Performance** (per game only): the CPU scheduler and fan curve to use while this game runs,
-or **Same as Performance tab** to follow the Performance tab.
+For a game, two sections follow: **Game Tweaks** (they apply the next time the game starts,
+except where noted) and **Performance**. The Default entry only has Game Tweaks: the
+handheld-wide CPU scheduler and fan curve are on the [Performance](#performance) tab. A game's
+settings are also reachable from its library page: **Manage → Governor Settings**.
 
 **Game Tweaks**
 
@@ -51,6 +48,10 @@ or **Same as Performance tab** to follow the Performance tab.
   extra audio latency. 120 ms clears crackle and is inaudible in most games. Keep it low (or
   on Game default) for timing-sensitive titles - rhythm games, fighting games, anything where
   you play to the beat or need tight audio cues.
+- **Mesa Version** (per game only): run the game on a different Turnip (GPU driver) build
+  than the system default, when more than one is installed.
+- **Disable Xalia**: on by default. Xalia is Proton's controller-navigation helper and costs
+  CPU in every game; turn this off only for a game that needs it.
 - **Disable Touchscreen**: switches the touchscreen off while the game runs, so a thumb
   resting on the screen edge cannot fire stray taps. It comes back as soon as the game exits.
   While it is off, touch is off everywhere, the Steam overlay and on-screen keyboard included;
@@ -63,18 +64,11 @@ or **Same as Performance tab** to follow the Performance tab.
   DualSense for a game or emulator with native PlayStation support, or an Xbox pad for one that
   can't find the controller at all. It switches when the game starts and goes back when it
   closes.
-- **Mesa Version** (per game only): run the game on a different Turnip (GPU driver) build
-  than the system default, when more than one is installed.
-- **Disable Xalia**: on by default. Xalia is Proton's controller-navigation helper and costs
-  CPU in every game; turn this off only for a game that needs it.
 - **Environment Variables**: extra variables for the game's launch, the same as a Steam
   launch option.
 
-### Sharing a game's config
-
-With per-game settings on, the **Share Settings** section exports the game's settings to a
-`<name>.steamling.json` file in `~/SteamlingGameConfigs`, and imports one, so a tuned setup can be passed to other Steamling
-users. Importing overwrites that game's settings.
+**Performance** (per game only): the CPU scheduler and fan curve to use while this game runs,
+or **Same as Performance tab** to follow the Performance tab.
 
 ### Suggested settings
 
@@ -113,6 +107,12 @@ With a game picked, **Clear Shader Cache** shows how much compiled shader data S
 and throws it away. That fixes some graphics glitches and odd stutter after a driver or game
 update. The game builds its shaders again as it runs, so expect a little stutter the first time
 through. It's greyed out while the game is running.
+
+### Sharing a game's config
+
+With per-game settings on, the **Share Settings** section exports the game's settings to a
+`<name>.steamling.json` file in `~/SteamlingGameConfigs`, and imports one, so a tuned setup can
+be passed to other Steamling users. Importing overwrites that game's settings.
 
 ## Performance
 
@@ -209,7 +209,8 @@ Steam's own **Add a Non-Steam Game** dialog does not work on Steamling, so add t
 3. Give it a name, and choose whether to **Launch with Proton**. This switches on
    automatically for `.exe` files - Windows programs need it, native Linux ones do not.
 4. Press **Add to Library**. The game appears in your Steam library right away, and also
-   shows up in the tweaks dropdown above so you can give it its own FEX/audio settings.
+   in the **Game** dropdown on the [This Game](#this-game) tab, so you can give it settings of
+   its own.
 
 ### File sharing
 

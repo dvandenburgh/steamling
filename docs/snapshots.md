@@ -22,7 +22,7 @@ There are three ways to do it. They all do the same thing, so use whichever one 
 
 - **In game mode:** open the Quick Access Menu, go to **Governor**, then the
   **System** tab, and press **Roll Back Last Update**. It shows what will be restored. Confirm,
-  then press **Reboot Now**. This button only ever undoes the most recent update.
+  then press **Restart Now**. This button only ever undoes the most recent update.
 - **In desktop mode:** open **Steamling Tools** and pick *Roll back the last update...*. This
   lists every snapshot, newest first. Pick one, confirm, and reboot when it asks. Use this one
   if Steam or the plugin is the thing that broke.
@@ -48,7 +48,7 @@ sudo steamling-snapshots prune    # delete old snapshots now (updates do this on
   the newer snapshot.
 - Changed your mind about a rollback? Roll back again. The system you left behind is kept until
   the next rollback, in case you want to look at it.
-- After a rollback, Governor's System tab shows a *"System was rolled back"* note and hides the
+- After a rollback, Governor's System tab shows a *"System Was Rolled Back"* note and hides the
   rollback button, because you're already on the older system. Your next update clears the note
   and brings the button back.
 - Snapshot times are shown in your local time.
