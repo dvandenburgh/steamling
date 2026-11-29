@@ -76,7 +76,7 @@ export function editTargetOptions(games: GameRef[]): DropdownChoice[] {
     { data: "", label: t("Default") },
     ...games.map((game) => ({
       data: game.appid,
-      label: game.nonSteam ? `${gameDisplayName(game)} · non-Steam` : gameDisplayName(game),
+      label: game.nonSteam ? t("{name} · non-Steam", { name: gameDisplayName(game) }) : gameDisplayName(game),
     })),
   ];
 }
@@ -85,7 +85,9 @@ export function currentGame(): GameRef | null {
   const running = (Router as any)?.MainRunningApp || window.Router?.MainRunningApp;
   const appid = running?.appid;
   if (!appid) return null;
-  const id = String(appid);
+  // Unsigned, like every other appid here: a shortcut's can come in the signed-int32 form.
+  const id = String(Number(appid) >>> 0);
+  if (id === "0") return null;
   let name = running?.display_name || running?.displayName || "";
   try {
     const details: any = window.appDetailsStore?.GetAppDetails?.(Number(id));
