@@ -1,4 +1,4 @@
-![A puzzled steamling peering through a magnifying glass at a little bug](images/headers/troubleshooting.png)
+![A puzzled steamling studying a bug through a magnifying glass, beside a results card and a handheld showing a warning](images/headers/troubleshooting.png)
 
 # Known issues
 

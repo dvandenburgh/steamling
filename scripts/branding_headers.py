@@ -247,7 +247,21 @@ def handheld(x, y, w=200, screen="steam", angle=0):
     ix, iy, iw, ih = -sw / 2 + w * .012, -sh / 2 + w * .012, sw - w * .024, sh - w * .024
     scr.append(f'<rect x="{ix}" y="{iy}" width="{iw}" height="{ih}" rx="{w * .01}" fill="url(#screenG)"'
                + (' fill-opacity="0.6"' if screen == "blank" else '') + '/>')
-    if screen == "steam":
+    if screen == "progress":
+        # an update installing: a download arrow over a bar most of the way across
+        cx0 = ix + iw / 2
+        scr.append(f'<path d="M{cx0},{iy + ih * .14} v{ih * .3} M{cx0 - iw * .07},{iy + ih * .32} l{iw * .07},{ih * .13} '
+                   f'l{iw * .07},{-ih * .13}" stroke="#5FB0E6" stroke-width="{w * .02}" fill="none" '
+                   'stroke-linecap="round" stroke-linejoin="round"/>')
+        scr.append(f'<rect x="{ix + iw * .12}" y="{iy + ih * .64}" width="{iw * .76}" height="{ih * .12}" rx="{ih * .06}" fill="#2E3446"/>'
+                   f'<rect x="{ix + iw * .12}" y="{iy + ih * .64}" width="{iw * .52}" height="{ih * .12}" rx="{ih * .06}" fill="#5FB0E6"/>')
+    elif screen == "warn":
+        cx0, cy0, t = ix + iw / 2, iy + ih * .52, ih * .34
+        scr.append(f'<path d="M{cx0},{cy0 - t} L{cx0 + t * 1.1},{cy0 + t * .8} L{cx0 - t * 1.1},{cy0 + t * .8} Z" '
+                   f'fill="#F6B83A" stroke="#F6B83A" stroke-width="{w * .02}" stroke-linejoin="round"/>'
+                   f'<path d="M{cx0},{cy0 - t * .45} v{t * .62}" stroke="#2A1A05" stroke-width="{w * .018}" stroke-linecap="round"/>'
+                   f'<circle cx="{cx0}" cy="{cy0 + t * .5}" r="{w * .011}" fill="#2A1A05"/>')
+    elif screen == "steam":
         tw = (iw - w * .03) / 4
         for i in range(4):
             scr.append(f'<rect x="{ix + w * .009 + i * (tw + w * .004)}" y="{iy + ih * .38}" width="{tw}" height="{ih * .44}" '
@@ -336,10 +350,16 @@ def gear(x, y, r=40, teeth=10, color="#9DA2AA", angle=0):
 
 
 def wrench(x, y, s=1.0, angle=0):
+    """A combination spanner: open jaw at the top, ring at the bottom, a flat handle between."""
     return (f'<g transform="translate({x},{y}) rotate({angle}) scale({s})">'
-            + ink("Silver", '<path d="M-8,-52 C-24,-52 -30,-38 -26,-28 L-12,-34 L-4,-24 L-16,-14 C-6,-8 10,-14 12,-28 '
-                            'L10,-30 L8,50 C8,58 -8,58 -8,50 L-6,-26 Z" fill="url(#steelG)"/>')
-            + '</g>')
+            '<mask id="wrenchJaw" maskUnits="userSpaceOnUse" x="-40" y="-90" width="80" height="180">'
+            '<rect x="-40" y="-90" width="80" height="180" fill="#FFFFFF"/>'
+            '<rect x="-6.5" y="-80" width="13" height="26" rx="2" fill="#000000"/>'
+            '<circle cx="0" cy="48" r="6.5" fill="#000000"/></mask>'
+            + ink("Silver", '<g mask="url(#wrenchJaw)"><circle cx="0" cy="-50" r="17" fill="url(#steelG)"/>'
+                            '<rect x="-7" y="-46" width="14" height="92" rx="5" fill="url(#steelG)"/>'
+                            '<circle cx="0" cy="48" r="13" fill="url(#steelG)"/></g>')
+            + '<rect x="-2.5" y="-30" width="5" height="62" rx="2.5" fill="#FFFFFF" fill-opacity="0.45"/></g>')
 
 
 def hardhat(x, y, s=1.0, angle=0):
@@ -347,7 +367,7 @@ def hardhat(x, y, s=1.0, angle=0):
             + ink("Ivory", '<path d="M-78,6 C-78,-56 78,-56 78,6 Z" fill="#F2B632"/>'
                            '<rect x="-96" y="0" width="192" height="18" rx="9" fill="#E0A21E"/>')
             + '<path d="M-8,-46 L8,-46 L10,0 L-10,0 Z" fill="#FFD36B"/>'
-            '<path d="M-56,-18 C-48,-36 -30,-44 -14,-46" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="5" fill="none" stroke-linecap="round"/>'
+            '<path d="M-54,-6 C-48,-22 -36,-31 -20,-35" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="5" fill="none" stroke-linecap="round"/>'
             '</g>')
 
 
@@ -511,6 +531,38 @@ def seal(x, y, s=1.0):
             '<path d="M0,0 L14,14 M8,8 l-5,5 M12,12 l-5,5" stroke="#FFE7A0" stroke-width="4" stroke-linecap="round"/></g>')
 
 
+def parachute(x, y, s=1.0, angle=0):
+    """A parcel floating down under a striped canopy: an update on its way."""
+    stripes = "".join(
+        f'<path d="M0,-96 L{a},-44 L{b},-44 Z" fill="{c}"/>'
+        for a, b, c in ((-70, -42, "#D7262E"), (-42, -14, "#FBFBF7"), (-14, 14, "#D7262E"), (14, 42, "#FBFBF7"), (42, 70, "#D7262E")))
+    return (f'<g transform="translate({x},{y}) rotate({angle}) scale({s})">'
+            '<path d="M-68,-46 L-18,6 M68,-46 L18,6 M-24,-44 L-8,6 M24,-44 L8,6" stroke="#C9CDD4" stroke-width="2"/>'
+            + ink("Steam", '<clipPath id="canopy"><path d="M-70,-44 C-70,-120 70,-120 70,-44 Q56,-52 42,-44 Q28,-52 14,-44 '
+                           'Q0,-52 -14,-44 Q-28,-52 -42,-44 Q-56,-52 -70,-44 Z"/></clipPath>'
+                           f'<g clip-path="url(#canopy)">{stripes}<rect x="-70" y="-100" width="140" height="60" fill="none"/></g>')
+            + '<path d="M-48,-62 C-40,-80 -22,-90 -2,-92" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="5" fill="none" stroke-linecap="round"/>'
+            + box(0, 40, s=0.8) + '</g>')
+
+
+def checklist(x, y, w=230, rows=(True, True, False, True)):
+    """A card of results: green ticks, and one red cross to look into."""
+    h = 34 + len(rows) * 34
+    out = [ink("Silver", f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="#23252C" stroke="#4A4E57" stroke-width="2"/>'),
+           f'<rect x="{x + 18}" y="{y + 16}" width="{w * .4}" height="9" rx="4.5" fill="#5B6070"/>']
+    for i, ok in enumerate(rows):
+        cy = y + 50 + i * 34
+        if ok:
+            out.append(f'<circle cx="{x + 30}" cy="{cy}" r="11" fill="#5BA36A"/>'
+                       f'<path d="M{x + 24},{cy} l4,5 l8,-9" stroke="#FFFFFF" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>')
+        else:
+            out.append(f'<circle cx="{x + 30}" cy="{cy}" r="11" fill="#D7262E"/>'
+                       f'<path d="M{x + 25},{cy - 5} l10,10 M{x + 35},{cy - 5} l-10,10" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>')
+        out.append(f'<rect x="{x + 52}" y="{cy - 4}" width="{(w - 74) * (0.9 - 0.15 * (i % 3))}" height="8" rx="4" '
+                   f'fill="{"#5B6070" if ok else "#E0808A"}"/>')
+    return "".join(out)
+
+
 # --- banners --------------------------------------------------------------------------------------
 
 def at(x, y, s, inner):
@@ -565,17 +617,18 @@ def devices():
 
 
 def updating():
-    """Updates and rollback: in profile, carrying a parcel while the update arrows go round."""
-    dragon = (tail("M180,370 C130,388 96,372 92,340 C90,320 100,306 112,300", puff=(110, 276))
-              + arm("M290,304 C306,306 318,302 330,298")
-              + wings(0.4) + body(dx=26) + feet()
-              + head_profile(look=(12, 2), mood="happy")
-              + box(368, 300, s=0.8, angle=-6)
-              + paw(332, 296, claws="left"))
-    scene = (refresh(820, 150, r=74) + check(820, 150, r=30)
-             + box(1030, 214, s=0.8, angle=6) + box(1104, 232, s=0.6, angle=-10)
-             + star(640, 70, 8) + star(990, 70, 10))
-    return field(360, blue=True) + at(340, 160, 0.72, dragon) + scene
+    """Updates and rollback: reaching up to catch an update parcel as it floats down on its
+    parachute, while the handheld beside him installs the last one."""
+    dragon = sitting_three_quarter(
+        arm("M300,290 C328,276 346,252 354,226") + arm("M180,288 C160,272 146,250 140,226")
+        + paw(356, 220, claws="left") + paw(138, 220),
+        look=(14, -12), mood="excited")
+    trail = "".join(f'<circle cx="{x}" cy="{y}" r="3" fill="#FBFBF7" fill-opacity="{o}"/>'
+                    for x, y, o in ((700, 30, .25), (676, 42, .3), (652, 50, .35), (628, 54, .4)))
+    scene = (trail + parachute(560, 112, s=0.82, angle=-8)
+             + handheld(930, 176, w=300, screen="progress", angle=-3)
+             + star(1110, 70, 10) + star(1010, 52, 8) + star(760, 250, 6) + star(1150, 236, 7))
+    return field(380, blue=True) + at(360, 166, 0.72, dragon) + scene
 
 
 def governor():
@@ -621,17 +674,31 @@ def apps():
 
 
 def troubleshooting():
-    """Known issues: puzzled, head on one side, studying a bug through a magnifying glass."""
-    dragon = (tail("M288,381 C330,392 380,382 392,350 C398,334 392,318 384,312", puff=(386, 300))
-              + arm("M300,300 C330,304 356,300 380,290")
-              + wings(0) + body() + feet()
-              + head_front(look=(12, 12), mood="puzzled", tilt=-12)
-              + arm("M180,288 C168,296 162,304 160,312")
-              + paw(158, 316) + magnifier(436, 260, s=0.9, angle=-60) + paw(382, 288, claws="left"))
-    scene = (bug(720, 236, s=1.1) + '<path d="M754,170 q10,-30 30,-26" stroke="#FFE7A0" stroke-width="5" fill="none" stroke-linecap="round"/>'
-             + '<text x="796" y="150" font-family="DejaVu Sans, Arial, sans-serif" font-size="44" font-weight="bold" fill="#FFE7A0">?</text>'
-             + window(880, 60, 250, 170))
-    return field(330) + at(320, 156, 0.72, dragon) + scene
+    """Known issues: in profile, leaning in with a magnifying glass over a little bug, the bug
+    big in the lens; a results card and a warning on a handheld behind."""
+    dragon = (tail("M180,370 C130,388 96,372 92,340 C90,320 100,306 112,300", puff=(110, 276))
+              + arm("M292,306 C318,314 340,318 358,318")
+              + wings(0.1) + body(dx=26) + feet()
+              + head_profile(look=(16, 10)))
+    lx, ly, lr = 566, 190, 46
+    lens = (f'<clipPath id="lensView"><circle cx="{lx}" cy="{ly}" r="{lr - 4}"/></clipPath>'
+            f'<circle cx="{lx}" cy="{ly}" r="{lr - 4}" fill="#2A3042"/>'
+            f'<g clip-path="url(#lensView)">{bug(lx, ly + 6, s=1.2)}</g>'
+            f'<circle cx="{lx}" cy="{ly}" r="{lr - 4}" fill="#A6E4FF" fill-opacity="0.14"/>'
+            + ink("Silver", f'<circle cx="{lx}" cy="{ly}" r="{lr}" fill="none" stroke="url(#steelG)" stroke-width="10"/>')
+            + f'<path d="M{lx - 30},{ly - 18} A34,34 0 0 1 {lx - 6},{ly - 34}" stroke="#FFFFFF" stroke-opacity="0.8" '
+              'stroke-width="5" fill="none" stroke-linecap="round"/>'
+            + ink("Dark", f'<path d="M{lx - lr * .72},{ly + lr * .62} L{lx - lr * 1.7},{ly + lr * .98}" stroke="#6B3A1E" '
+                          'stroke-width="14" stroke-linecap="round"/>'))
+    puzzle = ('<text x="300" y="44" font-family="DejaVu Sans, Arial, sans-serif" font-size="40" font-weight="bold" '
+              'fill="#FFE7A0" transform="rotate(-10 300 44)">?</text>'
+              '<text x="334" y="30" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="bold" '
+              'fill="#FFE7A0" fill-opacity="0.7" transform="rotate(12 334 30)">?</text>')
+    scene = (checklist(780, 50, w=230) + handheld(1086, 196, w=170, screen="warn", angle=4)
+             + '<rect x="430" y="262" width="260" height="6" rx="3" fill="#3B3E46"/>'
+             + bug(612, 244, s=0.7))
+    return (field(330) + scene + at(380, 160, 0.72, dragon) + lens
+            + at(380, 160, 0.72, paw(362, 318, claws="left")) + puzzle)
 
 
 def benchmarking():

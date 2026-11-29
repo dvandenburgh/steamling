@@ -1,4 +1,4 @@
-![The steamling in profile carrying a parcel, beside circling update arrows and a green tick](images/headers/updating.png)
+![The steamling reaching up to catch an update parcel floating down on a parachute, beside a handheld installing an update](images/headers/updating.png)
 
 # Snapshots and rolling back an update
 
