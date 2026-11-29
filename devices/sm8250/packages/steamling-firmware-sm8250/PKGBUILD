@@ -8,6 +8,11 @@ pkgdesc="SM8250 handheld vendor firmware (AYN Thor Lite ADSP and amp tuning, MAN
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('custom:qcom-firmware')   # Qualcomm vendor blobs
+# The rest of what these boards load comes from Arch's linux-firmware: the GPU and DSP images
+# from -qcom, and the QCA6390's wifi (ath11k) and Bluetooth (qca) from -atheros. The image gets
+# them from the base tarball, as dependencies of the kernel it replaces, so nothing would keep
+# them once orphans are cleared; naming them here does.
+depends=('linux-firmware-qcom' 'linux-firmware-atheros')
 # firmware blobs must ship byte-identical; some parse as ELF and strip would alter them
 options=('!strip')
 
