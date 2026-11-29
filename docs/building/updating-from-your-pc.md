@@ -14,7 +14,7 @@ You need:
 
 - the PC you build Steamling on, on the same network as the handheld
 - SSH turned on, on the handheld: build with `--ssh`, or turn on **Allow SSH logins** in
-  **Governor → System → Remote access**
+  **Governor → Files → Remote access**
 - a handheld already running Steamling
 
 These steps use the RP6, whose chip family is `sm8550`, and a build PC at `192.168.1.50`. Swap in

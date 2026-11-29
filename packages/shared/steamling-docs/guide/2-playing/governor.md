@@ -13,11 +13,11 @@ The plugin is split into five tabs - switch between them with **L1/R1** or by ta
 
 | Tab (icon) | What it does |
 |---|---|
-| This Game (a cartridge) | One game's settings, or the Default for every game: suggested settings, per-game performance, game tweaks, the shader cache |
+| This Game (a cartridge) | One game's settings, or the Default for every game: suggested settings, game tweaks, per-game performance, the shader cache, sharing a game's config |
 | Performance (a gauge) | The performance overlay, the CPU scheduler and fan curve, a live system monitor |
 | Controller (a gamepad) | Stick and trigger calibration, stick dead zone and full tilt, face button letters, back paddles, rumble, stick lights |
-| Files (a folder) | Add non-Steam games, share your files over the network or a USB cable, sync emulator saves with a PC, format a microSD card for Steam |
-| System (a gear) | System updates and rollback, SSH, display refresh calibration, the menu width, your versions, restart game mode |
+| Files (a folder) | Add non-Steam games, share your files over the network or a USB cable, SSH, sync emulator saves with a PC, format a microSD card for Steam |
+| System (a gear) | System updates and rollback, display refresh calibration and the menu width, your versions, restart game mode |
 
 Settings save automatically as you change them. The panel only shows what your handheld has:
 no fan, no fan curve; a gamepad driver that can't be calibrated, no calibration; and so on.
@@ -72,8 +72,8 @@ or **Same as Performance tab** to follow the Performance tab.
 
 ### Sharing a game's config
 
-With per-game settings on, the **Config** section exports the game's settings to a
-`<name>.steamling.json` file, and imports one, so a tuned setup can be passed to other Steamling
+With per-game settings on, the **Share Settings** section exports the game's settings to a
+`<name>.steamling.json` file in `~/SteamlingGameConfigs`, and imports one, so a tuned setup can be passed to other Steamling
 users. Importing overwrites that game's settings.
 
 ### Suggested settings
@@ -222,6 +222,14 @@ The same toggle is in **Steamling Tools** on the desktop side.
 > [copying files over the network](emulation-setup.md#copying-files-over-the-network) for how to
 > connect.
 
+### Remote access
+
+**Allow SSH Logins** lets you log in from another computer's terminal, and shows the exact
+`ssh deck@...` line to type once it's on. It's the same switch as in **Steamling Tools**.
+
+> Every Steamling image ships with the same default password. Change yours first: open Konsole
+> in desktop mode and run `passwd`.
+
 ### Save sync
 
 **Sync Emulator Saves** keeps your RetroArch saves and save states (`~/Emulation/Saves` and
@@ -299,28 +307,20 @@ on progress. If you prefer, the same update is just `sudo pacman -Syu` in a term
 ### Rolling back an update
 
 Every update takes a snapshot first. If one breaks something, press **Roll Back Last Update**,
-confirm, and **Reboot Now**: the system comes back as it was before the update, and your games,
+confirm, and **Restart Now**: the system comes back as it was before the update, and your games,
 saves and settings are untouched. To go back further, or when game mode itself is broken, see
 [snapshots and rollback](../3-updates/snapshots.md).
 
-### Remote access
-
-**Allow SSH Logins** lets you log in from another computer's terminal, and shows the exact
-`ssh deck@...` line to type once it's on. It's the same switch as in **Steamling Tools**.
-
-> Every Steamling image ships with the same default password. Change yours first: open Konsole
-> in desktop mode and run `passwd`.
-
 ### Display refresh rate
 
-Only on screens with adjustable timing, which so far means the RP6. **Calibrate Display**, then
+The **Display** section holds the two screen settings. The first is only on screens with adjustable timing, which so far means the RP6. **Calibrate Display**, then
 **Calibrate**, measures the screen's refresh rate for up to a minute and trims it onto the
 nominal rate (panels ship slightly fast or slow, which drifts emulator audio against video).
 The result is kept across reboots; **Reset to Factory** puts the panel's own timing back.
 
 ### Quick Access Menu width
 
-**Standard** is Steam's own width; **Wide** (the default) and **Wider** make the whole quick
+**Menu Width**, under it: **Standard** is Steam's own width; **Wide** (the default) and **Wider** make the whole quick
 access menu 100 or 200 pixels wider, Steam's own pages and other plugins included, so text wraps
 less on these small screens.
 
