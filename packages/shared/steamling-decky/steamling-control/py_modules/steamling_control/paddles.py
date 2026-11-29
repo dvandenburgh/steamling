@@ -124,18 +124,12 @@ def _load_profile(path, profile_path):
 
 
 def pad_letters(paths=DEVICE_CONF):
-    """The board's STEAMLING_PAD_LETTERS, with /etc overriding /usr/lib the way the shell does."""
-    letters = ""
-    for path in paths:
-        try:
-            lines = path.read_text().splitlines()
-        except OSError:
-            continue
-        for line in lines:
-            key, sep, value = line.strip().partition("=")
-            if sep and key == "STEAMLING_PAD_LETTERS":
-                letters = value.strip().strip("\"'")
-    return letters
+    """The board's STEAMLING_PAD_LETTERS. device.conf only picks the board file and sources it, so
+    it is sourced the way the shell scripts do it, with /etc/steamling/device.conf last to win."""
+    script = ('for f in "$@"; do [ -r "$f" ] && . "$f" >/dev/null 2>&1; done; '
+              'printf %s "${STEAMLING_PAD_LETTERS:-}"')
+    proc = run_cmd(["sh", "-c", script, "sh", *map(str, paths)])
+    return proc.stdout.strip() if proc is not None and proc.returncode == 0 else ""
 
 
 def face_unified():

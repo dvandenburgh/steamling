@@ -95,6 +95,9 @@ class LettersTest(TempDirCase):
     def test_etc_overrides_the_board(self):
         board = self.write("usr.conf", "STEAMLING_PAD_LETTERS=nintendo\n")
         self.assertEqual(paddles.pad_letters((board,)), "nintendo")
+        # the shipped device.conf is a dispatcher that sources the board's own file
+        dispatcher = self.write("device.conf", f". {board}\n")
+        self.assertEqual(paddles.pad_letters((dispatcher,)), "nintendo")
         local = self.write("etc.conf", "# owner's unit\nSTEAMLING_PAD_LETTERS='xbox'\n")
         self.assertEqual(paddles.pad_letters((board, local)), "xbox")
         self.assertEqual(paddles.pad_letters((self.tmp / "none",)), "")
