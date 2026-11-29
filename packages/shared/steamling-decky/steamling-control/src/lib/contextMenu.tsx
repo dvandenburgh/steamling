@@ -1,5 +1,6 @@
 import { MenuItem, afterPatch, fakeRenderComponent, findModuleChild, showModal } from "@decky/ui";
 import { GameSettingsModal } from "../components/GameSettingsModal";
+import { t } from "../i18n";
 
 // LibraryContextMenu is not a module export, so it is reached by classname marker ->
 // `navigator:` wrapper -> fake-render, whose element type is the real class.
@@ -43,7 +44,7 @@ export function patchLibraryContextMenu(): () => void {
               showModal(<GameSettingsModal appid={String(appid)} name={String(overview?.display_name ?? "")} />)
             }
           >
-            Governor Settings
+            {t("Governor Settings")}
           </MenuItem>,
         );
       } catch (error) {}

@@ -1,17 +1,21 @@
 import { ModalRoot, ToggleField } from "@decky/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getConfig, saveTweaks } from "../backend";
 import { clone } from "../lib/util";
 import type { Config } from "../types";
 import { ConfigSection } from "./ConfigSection";
 import { PerfFields, TweakFields } from "./GameFields";
 import { t } from "../i18n";
+import { errorText } from "../lib/util";
 import { ModalTitle } from "./widgets";
 
 /** Standalone per-game settings, opened from the library context menu. Saves on each change
  *  (no QAM debounce lifecycle here; the modal has an explicit close). */
 export function GameSettingsModal({ appid, name, closeModal }: { appid: string; name: string; closeModal?: () => void }) {
   const [config, setConfig] = useState<Config | null>(null);
+  const [error, setError] = useState("");
+  // Saves go out one after another, so a slow one can't land after a newer one and undo it.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     getConfig()
       .then(setConfig)
@@ -26,7 +30,10 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
     const next = clone(config);
     mutate(next);
     setConfig(next);
-    saveTweaks(next.tweaks).catch(() => {});
+    setError("");
+    saving.current = saving.current
+      .then(() => saveTweaks(next.tweaks))
+      .catch((err) => setError(errorText(err)));
   };
   const patch = (fields: Record<string, any>) =>
     update((next) => {
@@ -39,6 +46,7 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
       <ModalTitle>{name || t("App {appid}", { appid })}</ModalTitle>
       <ToggleField
         label={t("Use Per-Game Settings")}
+        description={enabled ? t("This game keeps its own settings, below.") : t("Off: this game uses the Default settings.")}
         checked={enabled}
         onChange={(on) => {
           update((next) => {
@@ -48,11 +56,12 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
       />
       {enabled ? (
         <>
-          <PerfFields config={config} values={values} patch={patch} />
           <TweakFields config={config} appid={appid} values={values} patch={patch} />
+          <PerfFields config={config} values={values} patch={patch} />
           <ConfigSection game={{ appid, name }} reload={() => getConfig().then(setConfig).catch(() => {})} />
         </>
       ) : null}
+      {error ? <div style={{ marginTop: "8px", color: "#ff8080" }}>{t("Not saved: {error}", { error })}</div> : null}
     </ModalRoot>
   );
 }
