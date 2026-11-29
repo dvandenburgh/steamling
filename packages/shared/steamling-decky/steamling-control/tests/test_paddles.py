@@ -27,6 +27,79 @@ class ProfileTest(unittest.TestCase):
         self.assertIn('"kind": "DeviceProfile"', text)
 
 
+class FaceSwapTest(unittest.TestCase):
+    def test_swap_mirrors_both_pairs(self):
+        profile = paddles.build_profile("", "", swap_face=True)
+        for source, target in (("South", "East"), ("East", "South"), ("North", "West"), ("West", "North")):
+            self.assertEqual(targets(profile, source), [[{"gamepad": {"button": target}}]])
+        # everything stock is still there
+        for mapping in paddles.STOCK_MAPPINGS:
+            self.assertIn(mapping, profile["mapping"])
+
+    def test_swap_keeps_paddle_targets_positional(self):
+        profile = paddles.build_profile("South", "", swap_face=True)
+        self.assertEqual(targets(profile, "LeftPaddle1"), [[{"gamepad": {"button": "South"}}]])
+        self.assertEqual(paddles.load_from(profile), {"left": "South", "right": ""})
+
+    def test_no_swap_without_the_flag(self):
+        self.assertEqual(targets(paddles.build_profile("", ""), "South"), [])
+
+
+class FaceSyncTest(TempDirCase):
+    def setUp(self):
+        super().setUp()
+        self.saved = (paddles.PROFILE, paddles.MENU_PROFILE, paddles.MENU_ACTIVE, paddles._pads, paddles._load_profile)
+        paddles.PROFILE = self.tmp / "profile.json"
+        paddles.MENU_PROFILE = self.tmp / "menu.json"
+        paddles.MENU_ACTIVE = self.tmp / "run" / "menu"
+        self.loaded = []
+        paddles._pads = lambda: ["/pad0"]
+        paddles._load_profile = lambda pad, path: self.loaded.append(path) or True
+
+    def tearDown(self):
+        (paddles.PROFILE, paddles.MENU_PROFILE, paddles.MENU_ACTIVE, paddles._pads, paddles._load_profile) = self.saved
+        super().tearDown()
+
+    def test_menu_then_game_then_menu(self):
+        paddles.set_face_unified(True, in_menu=True)
+        self.assertEqual(self.loaded[-1], str(paddles.MENU_PROFILE))
+        self.assertTrue(paddles.MENU_ACTIVE.exists())
+        paddles.sync_face("12345")
+        self.assertEqual(self.loaded[-1], paddles.STOCK_PROFILE)
+        self.assertFalse(paddles.MENU_ACTIVE.exists())
+        paddles.sync_face(None)
+        self.assertEqual(self.loaded[-1], str(paddles.MENU_PROFILE))
+
+    def test_nothing_to_do_when_off(self):
+        self.assertIsNone(paddles.sync_face(None))
+        self.assertEqual(self.loaded, [])
+
+    def test_turning_off_goes_back_to_the_paddle_profile(self):
+        paddles.set_paddles("East", "")
+        paddles.set_face_unified(True, in_menu=True)
+        paddles.set_face_unified(False, in_menu=True)
+        self.assertEqual(self.loaded[-1], str(paddles.PROFILE))
+        self.assertFalse(paddles.MENU_PROFILE.exists())
+        self.assertFalse(paddles.MENU_ACTIVE.exists())
+
+    def test_paddle_change_in_the_menu_keeps_the_swap(self):
+        paddles.set_face_unified(True, in_menu=True)
+        paddles.set_paddles("North", "")
+        self.assertEqual(self.loaded[-1], str(paddles.MENU_PROFILE))
+        menu = json.loads(paddles.MENU_PROFILE.read_text())
+        self.assertEqual(targets(menu, "South"), [[{"gamepad": {"button": "East"}}]])
+        self.assertEqual(targets(menu, "LeftPaddle1"), [[{"gamepad": {"button": "North"}}]])
+
+
+class LettersTest(TempDirCase):
+    def test_etc_overrides_the_board(self):
+        board = self.write("usr.conf", "STEAMLING_PAD_LETTERS=nintendo\n")
+        self.assertEqual(paddles.pad_letters((board,)), "nintendo")
+        local = self.write("etc.conf", "# owner's unit\nSTEAMLING_PAD_LETTERS='xbox'\n")
+        self.assertEqual(paddles.pad_letters((board, local)), "xbox")
+        self.assertEqual(paddles.pad_letters((self.tmp / "none",)), "")
+
+
 class LoadTest(TempDirCase):
     def test_round_trip(self):
         path = self.write("p.json", json.dumps(paddles.build_profile("East", "Start")))

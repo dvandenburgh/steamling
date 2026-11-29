@@ -58,6 +58,7 @@ export const setTuning = (stick: string, deadzone: number, outer: number) =>
   call<[string, number, number], TuningStatus>("set_tuning", stick, deadzone, outer);
 export const paddleStatus = () => call<[], PaddleStatus>("paddle_status");
 export const setPaddles = (left: string, right: string) => call<[string, string], PaddleStatus>("set_paddles", left, right);
+export const setFaceUnified = (unified: boolean) => call<[boolean], PaddleStatus>("set_face_unified", unified);
 export const overlayStatus = () => call<[], OverlayStatus>("overlay_status");
 export const setOverlay = (level: string) => call<[string], OverlayStatus>("set_overlay", level);
 export const systemStats = () => call<[], SystemStats>("system_stats");

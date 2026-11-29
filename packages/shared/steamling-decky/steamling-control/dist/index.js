@@ -74,6 +74,7 @@ const tuningStatus = () => call("tuning_status");
 const setTuning = (stick, deadzone, outer) => call("set_tuning", stick, deadzone, outer);
 const paddleStatus = () => call("paddle_status");
 const setPaddles = (left, right) => call("set_paddles", left, right);
+const setFaceUnified = (unified) => call("set_face_unified", unified);
 const overlayStatus = () => call("overlay_status");
 const setOverlay = (level) => call("set_overlay", level);
 const systemStats = () => call("system_stats");
@@ -545,8 +546,17 @@ function BackPaddles() {
             .then(setStatus)
             .catch((err) => setError(errorText(err)));
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("BACK PADDLES"), children: [SP_JSX.jsx(SelectEdit, { label: t("Left paddle"), value: status.left, options: options("left"), onChange: (v) => save(String(v), status.right) }), SP_JSX.jsx(SelectEdit, { label: t("Right paddle"), value: status.right, options: options("right"), onChange: (v) => save(status.left, String(v)) }), SP_JSX.jsx("div", { className: "steamling-note", children: error ||
-                    t("Remaps the paddles for everything, desktop mode and emulators included. Leave them as back buttons to map them per game in Steam Input instead.") })] }));
+    const unify = (unified) => {
+        setError("");
+        setStatus({ ...status, unified });
+        setFaceUnified(unified)
+            .then(setStatus)
+            .catch((err) => setError(errorText(err)));
+    };
+    // Only worth offering where the print and Steam disagree, or to turn it back off.
+    const showFace = status.letters === "nintendo" || status.unified;
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [showFace && (SP_JSX.jsx(DFL.PanelSection, { title: t("FACE BUTTONS"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Steam menus follow the letters"), description: t("In Steam's menus the button printed A confirms and B goes back. Games get the buttons by position, as Steam and their controller layouts expect, and emulators keep their own A on the right."), checked: status.unified, onChange: unify }) }) })), SP_JSX.jsxs(DFL.PanelSection, { title: t("BACK PADDLES"), children: [SP_JSX.jsx(SelectEdit, { label: t("Left paddle"), value: status.left, options: options("left"), onChange: (v) => save(String(v), status.right) }), SP_JSX.jsx(SelectEdit, { label: t("Right paddle"), value: status.right, options: options("right"), onChange: (v) => save(status.left, String(v)) }), SP_JSX.jsx("div", { className: "steamling-note", children: error ||
+                            t("Remaps the paddles for everything, desktop mode and emulators included. Leave them as back buttons to map them per game in Steam Input instead.") })] })] }));
 }
 
 function instruction(s) {

@@ -16,7 +16,7 @@ from steamling_control.gamepad import sync_gamepad
 from steamling_control.led import restore_led, set_led, set_led_enabled, set_led_linked, set_led_sides
 from steamling_control.modes import fan_mode, lavd_mode, set_fan_mode, set_lavd_mode
 from steamling_control.overlay import overlay_status, reassert_in_background, set_overlay
-from steamling_control.paddles import paddle_status, set_paddles
+from steamling_control.paddles import paddle_status, set_face_unified, set_paddles, sync_face
 from steamling_control.rumble import restore_rumble, rumble_status, set_rumble
 from steamling_control.savesync import accept_device, set_sync, sync_status
 from steamling_control.sdcard import detect_sdcard, format_sdcard
@@ -45,6 +45,7 @@ class Plugin:
         reassert_in_background()
         await asyncio.to_thread(calibration.recover)
         await asyncio.to_thread(sync_touch, self._running_appid)
+        await asyncio.to_thread(sync_face, self._running_appid)
 
     async def _unload(self):
         await asyncio.to_thread(calibration.cancel)
@@ -59,6 +60,7 @@ class Plugin:
             self._running_appid = None
         await asyncio.to_thread(sync_touch, self._running_appid)
         await asyncio.to_thread(sync_gamepad, self._running_appid)
+        await asyncio.to_thread(sync_face, self._running_appid)
         # Steam writes its own overlay level as a game starts or ends.
         reassert_in_background()
 
@@ -215,6 +217,9 @@ class Plugin:
 
     async def set_paddles(self, left, right):
         return await asyncio.to_thread(set_paddles, str(left), str(right))
+
+    async def set_face_unified(self, unified):
+        return await asyncio.to_thread(set_face_unified, bool(unified), self._running_appid is None)
 
     async def overlay_status(self):
         return await asyncio.to_thread(overlay_status)

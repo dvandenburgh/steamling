@@ -1,6 +1,6 @@
-import { PanelSection } from "@decky/ui";
+import { PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { paddleStatus, setPaddles } from "../backend";
+import { paddleStatus, setFaceUnified, setPaddles } from "../backend";
 import { t } from "../i18n";
 import type { PaddleStatus } from "../types";
 import { SelectEdit } from "./widgets";
@@ -40,14 +40,39 @@ export function BackPaddles() {
       .catch((err) => setError(errorText(err)));
   };
 
+  const unify = (unified: boolean) => {
+    setError("");
+    setStatus({ ...status, unified });
+    setFaceUnified(unified)
+      .then(setStatus)
+      .catch((err) => setError(errorText(err)));
+  };
+
+  // Only worth offering where the print and Steam disagree, or to turn it back off.
+  const showFace = status.letters === "nintendo" || status.unified;
+
   return (
-    <PanelSection title={t("BACK PADDLES")}>
-      <SelectEdit label={t("Left paddle")} value={status.left} options={options("left")} onChange={(v) => save(String(v), status.right)} />
-      <SelectEdit label={t("Right paddle")} value={status.right} options={options("right")} onChange={(v) => save(status.left, String(v))} />
-      <div className="steamling-note">
-        {error ||
-          t("Remaps the paddles for everything, desktop mode and emulators included. Leave them as back buttons to map them per game in Steam Input instead.")}
-      </div>
-    </PanelSection>
+    <>
+      {showFace && (
+        <PanelSection title={t("FACE BUTTONS")}>
+          <PanelSectionRow>
+            <ToggleField
+              label={t("Steam menus follow the letters")}
+              description={t("In Steam's menus the button printed A confirms and B goes back. Games get the buttons by position, as Steam and their controller layouts expect, and emulators keep their own A on the right.")}
+              checked={status.unified}
+              onChange={unify}
+            />
+          </PanelSectionRow>
+        </PanelSection>
+      )}
+      <PanelSection title={t("BACK PADDLES")}>
+        <SelectEdit label={t("Left paddle")} value={status.left} options={options("left")} onChange={(v) => save(String(v), status.right)} />
+        <SelectEdit label={t("Right paddle")} value={status.right} options={options("right")} onChange={(v) => save(status.left, String(v))} />
+        <div className="steamling-note">
+          {error ||
+            t("Remaps the paddles for everything, desktop mode and emulators included. Leave them as back buttons to map them per game in Steam Input instead.")}
+        </div>
+      </PanelSection>
+    </>
   );
 }

@@ -271,4 +271,8 @@ export type PaddleStatus = {
   /** InputPlumber button name the paddle sends instead, "" = stays a back button */
   left: string;
   right: string;
+  /** Steam's menus follow the printed letters; games and emulators still get the pad as is */
+  unified: boolean;
+  /** the board's STEAMLING_PAD_LETTERS: "nintendo" when A is printed on the right */
+  letters: string;
 };
