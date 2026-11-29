@@ -361,7 +361,7 @@ Steam's own **Settings → System** page shows the same details too: the OS name
 codename, which handheld it is under **OS Variant**, the version, the kernel, and under **OS Build** the
 Arch Linux ARM base snapshot it's on.
 
-![Steam's System settings: Steamling OS, codename hatchling, OS Variant Retroid Pocket 6 (SM8550), version 0.1.1, OS Build 20261121 and kernel 7.3.5](images/steam-settings-system.jpeg)
+![Steam's System settings: Steamling OS, codename hatchling, OS Variant Retroid Pocket 6 (SM8550), version 0.1.2, OS Build 20261121.1 and kernel 7.3.6](images/steam-settings-system.jpeg)
 
 **Restart Game Mode** closes Steam and brings game mode back up, for the times Steam or the
 screen gets stuck. Anything unsaved in a running game is lost.
