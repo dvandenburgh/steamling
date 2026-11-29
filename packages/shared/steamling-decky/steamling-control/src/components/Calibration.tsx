@@ -1,4 +1,4 @@
-import { ButtonItem, DialogButton, Field, Focusable, ModalRoot, PanelSection, PanelSectionRow, ProgressBar, showModal } from "@decky/ui";
+import { ButtonItem, DialogButton, Focusable, ModalRoot, PanelSection, PanelSectionRow, ProgressBar, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { calibrationCancel, calibrationReset, calibrationSave, calibrationStart, calibrationStatus } from "../backend";
 import type { CalibrationLive, CalibrationStatus } from "../types";
@@ -153,9 +153,12 @@ export function Calibration() {
   if (!available) return null;
   return (
     <PanelSection title={t("CALIBRATION")}>
-      <Field label={t("Sticks and Triggers")} description={t("Stick center and range, trigger travel")} />
       <PanelSectionRow>
-        <ButtonItem layout="below" onClick={() => showModal(<CalibrationModal />)}>
+        <ButtonItem
+          layout="below"
+          description={t("Stick center and range, trigger travel")}
+          onClick={() => showModal(<CalibrationModal />)}
+        >
           {t("Calibrate Controller")}
         </ButtonItem>
       </PanelSectionRow>
