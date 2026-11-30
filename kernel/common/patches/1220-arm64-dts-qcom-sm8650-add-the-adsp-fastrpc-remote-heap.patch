@@ -1,0 +1,45 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] arm64: dts: qcom: sm8650: add the ADSP FastRPC remote heap
+
+The ADSP's sensors process (a static PD, which serves the gyro and
+accelerometer) asks the host for a remote heap when it starts and can't
+start without one. sm8650.dtsi gives the ADSP FastRPC node none. Add a
+12 MiB region and the LPASS and ADSP_HEAP VMIDs it gets assigned to,
+as sm8750.dtsi and the SM8550 tree's 1166 do.
+
+The driver hands the whole region to the DSP at probe, so it is no-map:
+a reusable (CMA) pool would let the kernel place pages in memory the DSP
+owns.
+
+Heap size, alignment and VMIDs from armada 0623 (c24f86d), which carries
+the same node.
+---
+--- a/arch/arm64/boot/dts/qcom/sm8650.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8650.dtsi
+@@ -1717,6 +1717,15 @@
+ 		#size-cells = <2>;
+ 		ranges;
+ 
++		/* Remote heap for the ADSP static (sensors) PD; the DSP owns it, no-map */
++		adsp_rpc_remote_heap_mem: adsp-rpc-remote-heap {
++			compatible = "shared-dma-pool";
++			alloc-ranges = <0x0 0x00000000 0x0 0xffffffff>;
++			alignment = <0x0 0x400000>;
++			size = <0x0 0xc00000>;
++			no-map;
++		};
++
+ 		hyp_mem: hyp@80000000 {
+ 			reg = <0 0x80000000 0 0xe00000>;
+ 			no-map;
+@@ -4578,6 +4587,10 @@
+ 
+ 					qcom,non-secure-domain;
+ 
++					memory-region = <&adsp_rpc_remote_heap_mem>;
++					qcom,vmids = <QCOM_SCM_VMID_LPASS
++						      QCOM_SCM_VMID_ADSP_HEAP>;
++
+ 					#address-cells = <1>;
+ 					#size-cells = <0>;
+ 
