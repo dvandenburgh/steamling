@@ -17,9 +17,9 @@ depends=('linux-firmware-qcom' 'linux-firmware-atheros')
 options=('!strip')
 
 _extrafw=8834a0c80f5b24fee5ed9e18c1560dc48a6f1bd9   # ROCKNIX/extra-firmware, SM8250/
-# Only what a device tree asks for. That ROCKNIX tree also has a Thor Lite adsp.mbn and a Pocket Max
-# MCU image, but no device tree loads either one (ours, armada's and ROCKNIX's Thor Lite all boot
-# the stock qcom/sm8250/adsp.mbn), so they stay out.
+# Only what a device tree asks for. That tree also has a Thor Lite adsp.mbn and a Pocket Max MCU
+# image, but no device tree loads either one (the Thor Lite boots the stock qcom/sm8250/adsp.mbn
+# from linux-firmware-qcom), so they stay out.
 _extrafw_files=(
   qcom/sm8250/ayn/thor/aw883xx_acf.bin
 )

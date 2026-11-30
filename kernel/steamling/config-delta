@@ -23,6 +23,6 @@
 
 # The SM8250 boards route their USB-C SBU pair (DisplayPort's AUX channel) through a GPIO mux that
 # sits in the connector's graph. As a module it holds the Type-C port, and with it the whole msm
-# display, until the root filesystem's modules load, so the boot splash had no screen (ROCKNIX
-# 187eb24f built it in for the same reason).
+# display, until the root filesystem's modules load, so the boot splash had no screen. ROCKNIX
+# builds it in for the same reason.
 --enable TYPEC_MUX_GPIO_SBU
