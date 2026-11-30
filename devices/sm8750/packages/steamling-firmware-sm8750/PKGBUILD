@@ -3,8 +3,8 @@
 # in git; installed under /usr/lib/firmware/updates/, which wins the kernel's search.
 pkgname=steamling-firmware-sm8750
 pkgver=0.1.2
-pkgrel=1
-pkgdesc="SM8750 handheld vendor firmware (wifi, bluetooth, ADSP/CDSP, GPU zap, audio, VPU)"
+pkgrel=2
+pkgdesc="SM8750 handheld vendor firmware (wifi, bluetooth, ADSP/CDSP, SoCCP, GPU zap, audio, VPU)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('custom:qcom-firmware')   # Qualcomm vendor blobs
@@ -53,10 +53,20 @@ _extrafw_files=(
   qcom/sm8750/konkr/pfe/cdspr.jsn
   qcom/vpu/vpu35_p4.mbn
 )
-_armada_files=()
+# From armada, where both boards run them: the SoCCP images both device trees load. The bootloader
+# leaves an early SoCCP image running that keeps the SoC out of its deepest sleep; the stock image
+# parks itself (kernel 109/176).
+_armada=82a86b79c301c41fb9b911fe188c9bb7bde085cf   # armada-os/armada, system_files/usr/lib/firmware/
+_armada_files=(
+  qcom/sm8750/ayn/odin3/soccp.mbn
+  qcom/sm8750/konkr/pfe/soccp.mbn
+)
 source=()
 for _f in "${_extrafw_files[@]}"; do
   source+=("${_f//\//_}::https://raw.githubusercontent.com/ROCKNIX/extra-firmware/${_extrafw}/SM8750/${_f}")
+done
+for _f in "${_armada_files[@]}"; do
+  source+=("${_f//\//_}::https://raw.githubusercontent.com/armada-os/armada/${_armada}/system_files/usr/lib/firmware/${_f}")
 done
 sha256sums=(
   'bbdfeec01b7de20e89c7e6906d7ea3fd89b896862de29396696a93dbb59fc77a'
@@ -94,6 +104,8 @@ sha256sums=(
   'bbf7f7f3bdcd006abb83160189638f9714a10dd8138d21b76565d26794bc1c9d'
   '6d01cd7dce745204d5de20efe57e2511149ca2a5b48ee562fbedefda573ca465'
   '26c92bd0e62a131e487431cf63a1b50fee83d8f7094f04df4dfbc523881ce0fc'
+  '9d34942b304045fc872b79baaec9b41876eefce528d7d2d33ed1983b6b2be8bb'
+  'cc975c278132a442a8a222b27af02d67910a83f4e5967d532fa07b006da05829'
 )
 
 package() {
