@@ -16,6 +16,9 @@ repeats the source pin and lists the dtb name prefixes its boot image ships
   series order under the build's sort), rebased by hand onto Linux 7.3: the patches 7.3 already
   carries are gone and a few are adjusted to 7.3's code (the kernel (steamling) row of
   [PATCHES.md](../../PATCHES.md) lists them). armada's `PATCHES.md` records each patch's origin.
+- `patches/20-rocknix/` - ROCKNIX patches armada doesn't carry, applied after armada's series. They
+  would sit in `kernel/common/` if the SM8550 tree didn't already get the same files from its
+  ROCKNIX sync, where a second copy would fail to apply. Each keeps ROCKNIX's file name.
 - `dts/qcom/` - armada's board device trees with armada's `dts/*.patch` deltas already applied, for
   the families on this tree only. SM8550's live in `kernel/sm8550/dts/`; armada's copies of them
   were dropped here, since nothing on this tree builds them.
