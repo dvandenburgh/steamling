@@ -1,0 +1,60 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] feat(Hardware Support): SSC gyro on the AYN Odin 3 and KONKR Pocket FIT
+
+Add the FastRPC IMU source with each board's mount matrix and gyro auto
+calibration, as armada's 0007 does for these two boards: the Odin 3 reads
+it through the ADSP's secure FastRPC node, the Pocket FIT through the
+non-secure one. passthrough as in Steamling's own SM8550 config: hiding
+a FastRPC node fails, and the sensor tools open it too. The source only
+comes up where steamling-ssc serves sensor data (INPUTPLUMBER_FASTRPC=1).
+---
+diff --git a/rootfs/usr/share/inputplumber/devices/50-ayn_odin3.yaml b/rootfs/usr/share/inputplumber/devices/50-ayn_odin3.yaml
+index 885ad4f..024893d 100644
+--- a/rootfs/usr/share/inputplumber/devices/50-ayn_odin3.yaml
++++ b/rootfs/usr/share/inputplumber/devices/50-ayn_odin3.yaml
+@@ -35,5 +35,20 @@ source_devices:
+       phys_path: gpio-keys/input0
+       handler: event*
+ 
++  # The IMU behind the ADSP's sensor core, served by FastRPC (secure domain on this board).
++  # passthrough: hiding a FastRPC node fails, and the sensor tools open it too.
++  - group: imu
++    passthrough: true
++    fastrpc:
++      name: fastrpc-adsp-secure
++    config:
++      imu:
++        # QMI8658 orientation; an LSM6DSO unit may need another matrix
++        mount_matrix:
++          x: [0, -1, 0]
++          y: [0, 0, 1]
++          z: [-1, 0, 0]
++        gyro_auto_calibration: true
++
+ target_devices:
+   - xbox-elite
+diff --git a/rootfs/usr/share/inputplumber/devices/50-konkr_pocket_fit.yaml b/rootfs/usr/share/inputplumber/devices/50-konkr_pocket_fit.yaml
+index aa5978c..cb9e466 100644
+--- a/rootfs/usr/share/inputplumber/devices/50-konkr_pocket_fit.yaml
++++ b/rootfs/usr/share/inputplumber/devices/50-konkr_pocket_fit.yaml
+@@ -49,6 +49,20 @@ source_devices:
+       evdev:
+           name: KONKR System Buttons
+           handler: event*
++    # The IMU behind the ADSP's sensor core, served by FastRPC.
++    # passthrough: hiding a FastRPC node fails, and the sensor tools open it too.
++    - group: imu
++      passthrough: true
++      fastrpc:
++          name: fastrpc-adsp
++      config:
++          imu:
++              # ICM-4x6xx orientation
++              mount_matrix:
++                  x: [0, -1, 0]
++                  y: [0, 0, 1]
++                  z: [-1, 0, 0]
++              gyro_auto_calibration: true
+ 
+ target_devices:
+     - xbox-elite

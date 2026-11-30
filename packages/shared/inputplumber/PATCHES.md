@@ -17,3 +17,7 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
   Some Pocket FIT units send Menu, Equals, K and the LC/RC pair over the controller MCU's UART
   (the kernel's konkr_sysbtn device) instead of the "AYANEO DEVICE" keyboard, and enumerate the
   Xbox mode pad on port 2.
+- `0006-feat-Hardware-Support-SSC-gyro-on-the-AYN-Odin-3-and-KONKR-Pocket-FIT.patch`: the FastRPC IMU
+  source on upstream's Odin 3 and Pocket FIT configs, with the mount matrices from armada's `0007-`,
+  as `passthrough` like Steamling's own SM8550 config. Only the boards whose firmware package ships
+  sensor data get the source turned on.
