@@ -3,7 +3,15 @@ version: 1
 kind: CompositeDevice
 name: MANGMI Pocket Max
 
-matches: []
+# The pwm-vibrator source below is generic: ungated, this config also matched on the Air Y Pro,
+# which has one too, and spawned a second, rumble-only controller there that took the rumble
+# away from the real one.
+matches:
+  - udev:
+      sys_path: /sys/firmware/devicetree/base
+      attributes:
+        - name: model
+          value: MANGMI Pocket Max
 
 single_source: false
 
