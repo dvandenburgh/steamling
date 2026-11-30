@@ -53,8 +53,8 @@ _extrafw_files=(
 # From armada, where both boards run them:
 # - the SoCCP images both device trees load. The bootloader leaves an early SoCCP image running that
 #   keeps the SoC out of its deepest sleep; the stock image parks itself (kernel 109/176).
-# - the Odin 3's audio set: armada's stock ADSP and the AYN topology with the DisplayPort graph the
-#   Odin 3 UCM routes (ROCKNIX's topology has none, so the HiFi verb's DP mixer did not exist).
+# - the Odin 3's audio set: its stock ADSP and the AYN topology with the DisplayPort graph the Odin 3
+#   UCM routes (the extra-firmware topology has none, so the HiFi verb's DP mixer did not exist).
 _armada=82a86b79c301c41fb9b911fe188c9bb7bde085cf   # armada-os/armada, system_files/usr/lib/firmware/
 _armada_files=(
   qcom/sm8750/SM8750-AYN-tplg.bin

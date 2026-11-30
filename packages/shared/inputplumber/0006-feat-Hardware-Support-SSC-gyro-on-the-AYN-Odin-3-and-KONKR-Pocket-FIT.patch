@@ -4,7 +4,7 @@ Subject: [PATCH] feat(Hardware Support): SSC gyro on the AYN Odin 3 and KONKR Po
 Add the FastRPC IMU source with each board's mount matrix and gyro auto
 calibration, as armada's 0007 does for these two boards: the Odin 3 reads
 it through the ADSP's secure FastRPC node, the Pocket FIT through the
-non-secure one. passthrough as in Steamling's own SM8550 config: hiding
+non-secure one. passthrough as in Steamling's own RP6 config: hiding
 a FastRPC node fails, and the sensor tools open it too. The source only
 comes up where steamling-ssc serves sensor data (INPUTPLUMBER_FASTRPC=1).
 ---
