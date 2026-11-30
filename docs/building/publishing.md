@@ -103,6 +103,15 @@ anything is uploaded. Run it as yourself: it checks your GitHub login and signin
 build starts, so it won't fail hours in. If the build is already done, `make publish-changed`
 does just the publishing part.
 
+To do every chip family in one go, add `--all`:
+
+```bash
+./build.sh --all --update --publish
+```
+
+It runs the same build and publish for each family in turn. The shared packages go out with the
+first family that has something newer, so they're published once.
+
 Step by step, naming the packages yourself:
 
 ```bash
