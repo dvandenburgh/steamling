@@ -219,7 +219,7 @@ For numbers on top of the game itself, use the performance overlay above.
 
 ### Adding non-Steam games
 
-![The Files tab: Add Non-Steam Game, then File Sharing](images/governor-add-game.jpeg)
+![The Files tab: Add Non-Steam Game, then File Sharing with Samba not installed yet (a 7.4 MB download) and its Install Samba button](images/governor-add-game.jpeg)
 
 Steam's own **Add a Non-Steam Game** dialog does not work on Steamling, so add them here:
 
@@ -360,7 +360,7 @@ less on these small screens.
 The bottom of the tab shows your Steamling OS version and the base snapshot it's on, the kernel,
 and whether the bootloader on internal storage is the OpenABL this build ships. Handy when you're filing a bug.
 
-![The About section: Steamling OS 0.1.1 (base 20261121), kernel 7.3.5, OpenABL 1.2 up to date, and Restart Game Mode](images/governor-about.jpeg)
+![The About section: Steamling OS 0.1.2 (base 20261121.1), kernel 7.3.7, OpenABL 1.2 up to date, and Restart Game Mode](images/governor-about.jpeg)
 
 Steam's own **Settings → System** page shows the same details too: the OS name, the release
 codename, which handheld it is under **OS Variant**, the version, the kernel, and under **OS Build** the
