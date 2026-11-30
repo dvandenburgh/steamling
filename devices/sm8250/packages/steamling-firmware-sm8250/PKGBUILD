@@ -3,8 +3,8 @@
 # in git; installed under /usr/lib/firmware/updates/, which wins the kernel's search.
 pkgname=steamling-firmware-sm8250
 pkgver=0.1.2
-pkgrel=1
-pkgdesc="SM8250 handheld vendor firmware (AYN Thor Lite ADSP and amp tuning, MANGMI Pocket Max MCU)"
+pkgrel=2
+pkgdesc="SM8250 handheld vendor firmware (AYN Thor Lite amp tuning)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('custom:qcom-firmware')   # Qualcomm vendor blobs
@@ -17,10 +17,11 @@ depends=('linux-firmware-qcom' 'linux-firmware-atheros')
 options=('!strip')
 
 _extrafw=8834a0c80f5b24fee5ed9e18c1560dc48a6f1bd9   # ROCKNIX/extra-firmware, SM8250/
+# Only what a device tree asks for. That ROCKNIX tree also has a Thor Lite adsp.mbn and a Pocket Max
+# MCU image, but no device tree loads either one (ours, armada's and ROCKNIX's Thor Lite all boot
+# the stock qcom/sm8250/adsp.mbn), so they stay out.
 _extrafw_files=(
-  qcom/sm8250/ayn/thor/adsp.mbn
   qcom/sm8250/ayn/thor/aw883xx_acf.bin
-  qcom/sm8250/mangmi/pocketmax/mcu_v1_3_20251110.bin
 )
 _armada_files=()
 source=()
@@ -28,9 +29,7 @@ for _f in "${_extrafw_files[@]}"; do
   source+=("${_f//\//_}::https://raw.githubusercontent.com/ROCKNIX/extra-firmware/${_extrafw}/SM8250/${_f}")
 done
 sha256sums=(
-  'ccd2aae6c4ab78a3ff45b715985f32a6a87859e52596be6c3959376626e2f127'
   'ecb5419011078e9178d25963ed788003c11c2c5b12cbcfaa8a98ce7eff3028af'
-  '371a55fd8a7e7771bb00a973909929ecb4bb1f23244581fcd77ceb703e2680c6'
 )
 
 package() {
