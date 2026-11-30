@@ -107,7 +107,7 @@ if [ -n "${STEAMLING_IMAGE_GITHUB}" ]; then
 Each image covers every handheld on one chip, and picks the right settings for yours when it boots.
 The [device list](https://github.com/${repo}/blob/main/docs/devices.md) says which one yours is.
 
-<!-- downloads -->
+[//]: # (downloads)
 
 The Retroid Pocket 6 is the reference device.
 Every other handheld is an **untested port**: it builds and should boot, but nobody has run Steamling on one yet.
@@ -162,15 +162,19 @@ EOF
     dl="https://github.com/${repo}/releases/download/${tag}/${name}"
   fi
   gh release upload "${tag}" --repo "${repo}" --clobber "${OUT}.sha256" >/dev/null || die "upload failed; run 'make publish-image' again"
-  # This family's download line in the notes, replacing the one an earlier build wrote. Notes
-  # someone rewrote without the marker get a Download section added at the end instead.
+  # This family's download line in the notes, replacing the one an earlier build wrote. The list
+  # sits under a "[//]: # (downloads)" line, a link definition GitHub renders as nothing (an HTML
+  # comment shows up as text on a release page). Notes from before that, with the HTML comment
+  # markers, are moved over; notes someone rewrote without either get a Download section added at
+  # the end instead.
   gh release view "${tag}" --repo "${repo}" --json body --jq .body > "${notes}" \
     || die "couldn't read the notes of release ${tag}"
-  line="- **${SOC^^}**: [${name}](${dl}) · [checksum](https://github.com/${repo}/releases/download/${tag}/${name}.sha256) <!-- image:${SOC} -->"
-  grep -q '<!-- downloads -->' "${notes}" || printf '\n## Download\n\n<!-- downloads -->\n' >> "${notes}"
-  awk -v soc="<!-- image:${SOC} -->" -v line="${line}" \
-    'index($0, soc) { next } { print } /<!-- downloads -->/ { print line }' "${notes}" > "${notes}.new" \
-    && mv -f "${notes}.new" "${notes}"
+  line="- **${SOC^^}**: [${name}](${dl}) · [checksum](https://github.com/${repo}/releases/download/${tag}/${name}.sha256)"
+  sed -i -e 's/^<!-- downloads -->$/[\/\/]: # (downloads)/' -e 's/ *<!-- image:[a-z0-9]* -->$//' "${notes}"
+  grep -qF '[//]: # (downloads)' "${notes}" || printf '\n## Download\n\n[//]: # (downloads)\n' >> "${notes}"
+  awk -v mine="- **${SOC^^}**: " -v line="${line}" \
+    'index(toupper($0), toupper(mine)) == 1 { next } { print } $0 == "[//]: # (downloads)" { print line }' \
+    "${notes}" > "${notes}.new" && mv -f "${notes}.new" "${notes}"
   gh release edit "${tag}" --repo "${repo}" --notes-file "${notes}" >/dev/null || die "couldn't update the notes of release ${tag}"
   ok "release ${tag} links ${name}"
   if gh release view "${tag}" --repo "${repo}" --json isDraft --jq .isDraft 2>/dev/null | grep -qx true; then
