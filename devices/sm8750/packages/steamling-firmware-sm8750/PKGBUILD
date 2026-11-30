@@ -4,7 +4,7 @@
 pkgname=steamling-firmware-sm8750
 pkgver=0.1.2
 pkgrel=2
-pkgdesc="SM8750 handheld vendor firmware (wifi, bluetooth, ADSP/CDSP, SoCCP, GPU zap, audio, VPU)"
+pkgdesc="SM8750 handheld vendor firmware (wifi, bluetooth, ADSP/CDSP, SoCCP, GPU zap, audio, VPU, Odin 3 sensor data)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('custom:qcom-firmware')   # Qualcomm vendor blobs
@@ -26,10 +26,7 @@ _extrafw_files=(
   ath12k/WCN7860/hw2.0/regdb.bin
   qca/gngbtfw20.mbn
   qca/gngbtnv20.bin
-  qcom/sm8750/SM8750-AYN-tplg.bin
   qcom/sm8750/SM8750-KONKR-tplg.bin
-  qcom/sm8750/ayn/odin3/adsp.mbn
-  qcom/sm8750/ayn/odin3/adsp_dtb.mbn
   qcom/sm8750/ayn/odin3/adspr.jsn
   qcom/sm8750/ayn/odin3/adsps.jsn
   qcom/sm8750/ayn/odin3/adspua.jsn
@@ -53,11 +50,16 @@ _extrafw_files=(
   qcom/sm8750/konkr/pfe/cdspr.jsn
   qcom/vpu/vpu35_p4.mbn
 )
-# From armada, where both boards run them: the SoCCP images both device trees load. The bootloader
-# leaves an early SoCCP image running that keeps the SoC out of its deepest sleep; the stock image
-# parks itself (kernel 109/176).
+# From armada, where both boards run them:
+# - the SoCCP images both device trees load. The bootloader leaves an early SoCCP image running that
+#   keeps the SoC out of its deepest sleep; the stock image parks itself (kernel 109/176).
+# - the Odin 3's audio set: armada's stock ADSP and the AYN topology with the DisplayPort graph the
+#   Odin 3 UCM routes (ROCKNIX's topology has none, so the HiFi verb's DP mixer did not exist).
 _armada=82a86b79c301c41fb9b911fe188c9bb7bde085cf   # armada-os/armada, system_files/usr/lib/firmware/
 _armada_files=(
+  qcom/sm8750/SM8750-AYN-tplg.bin
+  qcom/sm8750/ayn/odin3/adsp.mbn
+  qcom/sm8750/ayn/odin3/adsp_dtb.mbn
   qcom/sm8750/ayn/odin3/soccp.mbn
   qcom/sm8750/konkr/pfe/soccp.mbn
 )
@@ -67,6 +69,18 @@ for _f in "${_extrafw_files[@]}"; do
 done
 for _f in "${_armada_files[@]}"; do
   source+=("${_f//\//_}::https://raw.githubusercontent.com/armada-os/armada/${_armada}/system_files/usr/lib/firmware/${_f}")
+done
+# Sensor core data per board, captured by armada from each board's stock Android. The ADSP reads it
+# through hexagonrpcd (steamling-ssc), and it only works with the exact ADSP firmware it was
+# captured on, so package() checks its recorded hashes against the firmware above.
+# <board> <armada capture name>
+_ssc=82a86b79c301c41fb9b911fe188c9bb7bde085cf   # armada-os/armada, packages/armada-ssc/data/
+_ssc_boards=(
+  'odin3 ayn-odin-3'
+)
+for _b in "${_ssc_boards[@]}"; do
+  source+=("ssc-${_b%% *}.tar.gz::https://raw.githubusercontent.com/armada-os/armada/${_ssc}/packages/armada-ssc/data/${_b#* }.tar.gz")
+  noextract+=("ssc-${_b%% *}.tar.gz")
 done
 sha256sums=(
   'bbdfeec01b7de20e89c7e6906d7ea3fd89b896862de29396696a93dbb59fc77a'
@@ -78,10 +92,7 @@ sha256sums=(
   'c774af903051e7af845435352fdb2ec6158835c4c95fd9323be22658971ffc6f'
   '84e210e2ba386a9bad91a2d9dd5d1f4e2559b385f226b463dcfa4d8159f5937f'
   'a4586f5205dc3752f7d52fd6b7106b02ffe877774e5633018ac48be99d5a079b'
-  'f13452b388908f8062d584b85f4a3806f5dd0b36b5046f972fcd2e2997b1bd10'
   'd8ef8f93c2dc517c612812b90f4175d4ec4bb6f497951f0306199c2ae1735dc2'
-  'dea0cb8b786c4488d02bcd8df4f4f97e854113e692ce995e4f0bdb82c8d5f6db'
-  '138f43f37a81df5e3d436b86588e031a644f4639178f13c90c980d08d33be37c'
   '66ce8531efb7979d234e0f0eabbe18d038ac97da771a8a194f613df8f0724e81'
   '12ac2f3ae8ced12aa4b06b3ab3a01bc4d8efe1c92ebea503c002f209a6ec176f'
   '982a99853495e34726b8e44697fdfad303334de0a67cbf6cde306c8f1731000b'
@@ -104,13 +115,35 @@ sha256sums=(
   'bbf7f7f3bdcd006abb83160189638f9714a10dd8138d21b76565d26794bc1c9d'
   '6d01cd7dce745204d5de20efe57e2511149ca2a5b48ee562fbedefda573ca465'
   '26c92bd0e62a131e487431cf63a1b50fee83d8f7094f04df4dfbc523881ce0fc'
+  '821d52b7be37420766cfbf8910cf8baa97bf10c34c530330a366e13f15f5f2de'
+  'd5fabba5720f0ddb851ae875e185bf6b89b128bc7f17b426c2dd63545f6b054a'
+  'a324dc976e726cc45653ae4a2d3054d73cba1f38575f5cf3f26708858f091258'
   '9d34942b304045fc872b79baaec9b41876eefce528d7d2d33ed1983b6b2be8bb'
   'cc975c278132a442a8a222b27af02d67910a83f4e5967d532fa07b006da05829'
+  'cfcc5c30430306f494c94738596839417e5b42d3d5a37663c1ea872ec678ee69'
 )
 
 package() {
   local _f
   for _f in "${_extrafw_files[@]}" "${_armada_files[@]}"; do
     install -Dm644 "${srcdir}/${_f//\//_}" "${pkgdir}/usr/lib/firmware/updates/${_f}"
+  done
+
+  local _b _board _dest _e _fw
+  for _b in "${_ssc_boards[@]}"; do
+    _board="${_b%% *}"
+    _dest="${pkgdir}/usr/share/steamling/ssc/${_board}"
+    mkdir -p "${_dest}"
+    tar -xzf "${srcdir}/ssc-${_board}.tar.gz" -C "${_dest}" --no-same-owner
+    for _e in $(sed -n 's/^adsp_sha256=//p' "${_dest}/SOURCE"); do
+      _fw="${pkgdir}/usr/lib/firmware/updates/${_e%%:*}"
+      [ "$(sha256sum "${_fw}" 2>/dev/null | cut -d' ' -f1)" = "${_e#*:}" ] || {
+        echo "${_board}: sensor data was captured on a different ${_e%%:*}" >&2
+        return 1
+      }
+    done
+    # The registry records every config's mtime as 0; any other mtime makes the ADSP reparse
+    # them all at boot.
+    find "${_dest}" -newermt @0 -exec touch -h -d @0 {} +
   done
 }

@@ -2,13 +2,15 @@
 # and the input maps are model-gated, so one package serves every board.
 pkgname=steamling-bsp-sm8750
 pkgver=0.1.2
-pkgrel=1
+pkgrel=2
 pkgdesc="steamling board support: SM8750 family (AYN Odin 3, KONKR Pocket FIT Elite) - board dispatch, input maps, audio UCM"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # The firmware reaches the fleet through this edge: -Syu never installs a new name alone.
-depends=('steamling-bsp-common>=0.1.0-26.17' 'steamling-firmware-sm8750')
+# Firmware 2 brings the Odin 3's sensor core data, which steamling-ssc serves through hexagonrpc.
+depends=('steamling-bsp-common>=0.1.1-1.6' 'steamling-firmware-sm8750>=0.1.2-2'
+         'hexagonrpc' 'libssc>=0.4.4-1.1')
 # One BSP per device (wrong-device guard).
 provides=('steamling-bsp')
 conflicts=('steamling-bsp')
