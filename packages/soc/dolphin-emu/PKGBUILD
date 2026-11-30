@@ -31,6 +31,8 @@ build() {
   # ENABLE_LLVM only adds a disassembler to the debugger. Left on, Dolphin links whatever LLVM
   # another package left in the build chroot without depending on it, and won't start once that
   # version is gone from the handheld.
+  # DolphinQt uses Qt's private GUI headers, so it only runs on the Qt it was built against; Qt
+  # warns about that at configure time. The base pins Qt, and a Qt update means rebuilding this.
   cmake -S dolphin -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr \
@@ -39,6 +41,7 @@ build() {
     -DENABLE_TESTS=OFF \
     -DENABLE_ANALYTICS=OFF \
     -DUSE_SYSTEM_ENET=ON \
+    -DQT_NO_PRIVATE_MODULE_WARNING=ON \
     -DENABLE_LLVM=OFF \
     -DDISTRIBUTOR=steamling
   ninja -C build
