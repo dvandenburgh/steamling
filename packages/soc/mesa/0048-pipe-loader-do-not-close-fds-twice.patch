@@ -1,0 +1,39 @@
+From cf518e73ed4a2244bc989c958d30c4b0a0fc484c Mon Sep 17 00:00:00 2001
+From: Karol Herbst <git@karolherbst.de>
+Date: Sat, 14 Nov 2026 16:41:06 +0100
+Subject: [PATCH] pipe-loader: do not close fds twice
+
+The release callback is already closing the fd passed in through
+pipe_loader_accel_probe_fd_nodup or pipe_loader_drm_probe_fd_nodup.
+
+This could lead to mesa closing fds it doesn't own.
+
+Backport-to: *
+Closes: https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16893
+Reviewed-by: Christian Gmeiner <cgmeiner@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46305>
+(cherry picked from commit 68e790573749f7c595e28a09950fa0a85cb86934)
+---
+ src/gallium/auxiliary/pipe-loader/pipe_loader_drm.c | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/src/gallium/auxiliary/pipe-loader/pipe_loader_drm.c b/src/gallium/auxiliary/pipe-loader/pipe_loader_drm.c
+index dc631b4c86d3..d030845a5784 100644
+--- a/src/gallium/auxiliary/pipe-loader/pipe_loader_drm.c
++++ b/src/gallium/auxiliary/pipe-loader/pipe_loader_drm.c
+@@ -240,7 +240,6 @@ pipe_loader_drm_probe_internal(struct pipe_loader_device **devs, int ndev, bool
+       if (j < ndev) {
+          devs[j] = dev;
+       } else {
+-         close(fd);
+          dev->ops->release(&dev);
+       }
+       j++;
+@@ -317,7 +316,6 @@ pipe_loader_accel_probe(struct pipe_loader_device **devs, int ndev)
+       if (j < ndev) {
+          devs[j] = dev;
+       } else {
+-         close(fd);
+          dev->ops->release(&dev);
+       }
+       j++;

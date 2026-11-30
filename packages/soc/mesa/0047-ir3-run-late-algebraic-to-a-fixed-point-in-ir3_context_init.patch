@@ -1,0 +1,48 @@
+From 3af79bcc9e658bc8aab0436009a192a2293084c5 Mon Sep 17 00:00:00 2001
+From: Ali Milhim <alimilhim5@gmail.com>
+Date: Sat, 21 Nov 2026 13:27:18 +0200
+Subject: [PATCH] ir3: run late algebraic to a fixed point in ir3_context_init
+
+When ir3_nir_lower_imul makes progress, ir3_context_init runs
+nir_opt_algebraic again, which can turn the abs-min lowering of fmulz
+back into fmulz. The single nir_opt_algebraic_late that follows can then
+fuse fadd(fmulz, c) into an fmadz, and since nir_algebraic does not
+revisit instructions it just created, that fmadz is never lowered and
+reaches emit_alu:
+
+   Unhandled ALU op: fmadz
+
+Run nir_opt_algebraic_late until it stops making progress, as
+ir3_nir_lower_variant already does.
+
+Cc: mesa-stable
+Closes: https://gitlab.freedesktop.org/mesa/mesa/-/issues/16161
+Reviewed-by: Emma Anholt <emma@anholt.net>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46588>
+(cherry picked from commit 3fb7bed416d3b871a0ab9e3bcae29b9acf56fa14)
+---
+ src/freedreno/ir3/ir3_context.c | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/src/freedreno/ir3/ir3_context.c b/src/freedreno/ir3/ir3_context.c
+index 1d6acf25f1c7..d83da8fdf797 100644
+--- a/src/freedreno/ir3/ir3_context.c
++++ b/src/freedreno/ir3/ir3_context.c
+@@ -93,9 +93,15 @@ ir3_context_init(struct ir3_compiler *compiler, struct ir3_shader *shader,
+       needs_late_alg = true;
+    }
+ 
+-   /* nir_opt_algebraic() above would have unfused our ffmas, re-fuse them. */
++   /* nir_opt_algebraic() above would have unfused our fmads, re-fuse them.
++    * Loop, since it may also have re-formed fmulz that late fuses into fmadz.
++    */
+    if (needs_late_alg) {
+-      NIR_PASS(progress, ctx->s, nir_opt_algebraic_late);
++      bool late_progress;
++      do {
++         late_progress = false;
++         NIR_PASS(late_progress, ctx->s, nir_opt_algebraic_late);
++      } while (late_progress);
+       NIR_PASS(progress, ctx->s, nir_opt_dce);
+    }
+ 

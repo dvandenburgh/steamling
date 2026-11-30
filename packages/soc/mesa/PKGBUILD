@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.1
 _srcver=${pkgver}
-pkgrel=9
+pkgrel=10
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -64,6 +64,12 @@ options=(!lto)
 # and so changed from run to run (main).
 # 0044 lets freedreno GL import dma-buf buffers, which carry no stride (main).
 # 0045 stops NIR treating an unsized array's zero length as proof an index is out of bounds (main).
+# 0046 builds with -fzero-init-padding-bits=unions: since GCC 15 (the base has 16) a union set to
+# {0} only zeroes its first member, and Mesa relies on the whole union being cleared (26.3 branch).
+# 0047 stops the ir3 shader compiler failing on an fmadz it made itself ("Unhandled ALU op") (26.3 branch).
+# 0048 stops Mesa's gallium loader closing a file descriptor twice, one it no longer owns (26.3 branch).
+# 0049 makes Turnip count memory used against the budget across every Vulkan instance in a process,
+# not per instance, so a game with a second instance no longer sees the whole budget free (26.3 branch).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -103,7 +109,11 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0042-nir-opt_vectorize_io-Compare-dual-source-blend-index.patch'
         '0043-ir3-cf-check-each-use-against-the-original-opcode.patch'
         '0044-freedreno-dont-check-stride-when-importing-buffers.patch'
-        '0045-nir-Ignore-unsized-arrays-when-checking-dereference-bounds.patch')
+        '0045-nir-Ignore-unsized-arrays-when-checking-dereference-bounds.patch'
+        '0046-meson-use-zero-init-padding-bits-unions-to-clear-unions.patch'
+        '0047-ir3-run-late-algebraic-to-a-fixed-point-in-ir3_context_init.patch'
+        '0048-pipe-loader-do-not-close-fds-twice.patch'
+        '0049-tu-Track-heap-budget-across-instances.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -143,7 +153,11 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '8b0ea639b1f22531000db48dca552083219e034e7a7735d0fdcf2b128df83345'
             '157d9a35310e6fc59c52e408210043a7dfbb593c7013dcd6c9b460ee47788a08'
             '588fe7bb28f74beb9e37ec5452cf4bb134ca79e2aa5ae96ebe9fb9b95359fa88'
-            '943ed2737e417556bba7dfbfeb8da76e9506e3b8eb40eb37f539e1b835dd2c89')
+            '943ed2737e417556bba7dfbfeb8da76e9506e3b8eb40eb37f539e1b835dd2c89'
+            '2a41e8ac31c8b5ccfbd7240f0cd2920b89c180ca7c31fefded397c82d2e8c32b'
+            '0af89ccb11053bbaa38d2af0c5d12ee26df9222865765a061a3064de835d9c9c'
+            '3a7991a956a0f352dc650d2e57f8943741737e39e05145737e88e0ab6eda0b05'
+            '5fa0adfedae068964a70a1ad360e48befc8208c9ce441e229fc9b50ab692e340')
 
 prepare() {
   cd "mesa-${_srcver}"

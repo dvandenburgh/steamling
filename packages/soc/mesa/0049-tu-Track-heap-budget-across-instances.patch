@@ -1,0 +1,436 @@
+From 5b08728f654f822d76b999b5cfe0408dd866a331 Mon Sep 17 00:00:00 2001
+From: Valentine Burley <valentine.burley@collabora.com>
+Date: Mon, 23 Nov 2026 15:37:11 +0100
+Subject: [PATCH] vulkan: Add vk_memory_budget helpers
+
+VK_EXT_memory_budget requires reporting heap usage per host process,
+which spans multiple VkInstances. Add refcounted runtime helpers
+to track memory heap usage across instances.
+
+Cc: mesa-stable
+Suggested-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Signed-off-by: Valentine Burley <valentine.burley@collabora.com>
+Reviewed-by: Lionel Landwerlin <lionel.g.landwerlin@intel.com>
+Reviewed-by: Aksel Hjerpbakk <aksel.hjerpbakk@arm.com>
+Reviewed-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46620>
+(cherry picked from commit 515a6b045b37f3f533e4094b46a2ca51d277df2d)
+---
+ src/vulkan/runtime/meson.build |  1 +
+ src/vulkan/runtime/vk_memory.c | 80 +++++++++++++++++++++++++++++
+ src/vulkan/runtime/vk_memory.h | 92 ++++++++++++++++++++++++++++++++++
+ 3 files changed, 173 insertions(+)
+ create mode 100644 src/vulkan/runtime/vk_memory.c
+ create mode 100644 src/vulkan/runtime/vk_memory.h
+
+diff --git a/src/vulkan/runtime/meson.build b/src/vulkan/runtime/meson.build
+index 0ac4d4886ac..cdd7a93a0b7 100644
+--- a/src/vulkan/runtime/meson.build
++++ b/src/vulkan/runtime/meson.build
+@@ -29,6 +29,7 @@ vulkan_lite_runtime_files = files(
+   'vk_graphics_state.c',
+   'vk_image.c',
+   'vk_log.c',
++  'vk_memory.c',
+   'vk_meta_object_list.c',
+   'vk_object.c',
+   'vk_physical_device.c',
+diff --git a/src/vulkan/runtime/vk_memory.c b/src/vulkan/runtime/vk_memory.c
+new file mode 100644
+index 00000000000..3a66d4c7b1d
+--- /dev/null
++++ b/src/vulkan/runtime/vk_memory.c
+@@ -0,0 +1,80 @@
++/*
++ * Copyright © 2020 Intel Corporation
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice (including the next
++ * paragraph) shall be included in all copies or substantial portions of the
++ * Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
++ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
++ * IN THE SOFTWARE.
++ */
++#include "vk_memory.h"
++
++#include <stdlib.h>
++
++#include "util/simple_mtx.h"
++
++static simple_mtx_t vk_memory_budgets_mutex = SIMPLE_MTX_INITIALIZER;
++static struct list_head vk_memory_budgets = {
++   .prev = &vk_memory_budgets,
++   .next = &vk_memory_budgets,
++};
++
++struct vk_memory_budget *
++vk_memory_budget_acquire(uint64_t key)
++{
++   struct vk_memory_budget *budget = NULL;
++
++   simple_mtx_lock(&vk_memory_budgets_mutex);
++
++   list_for_each_entry(struct vk_memory_budget, b, &vk_memory_budgets, link) {
++      if (b->key == key) {
++         budget = b;
++         break;
++      }
++   }
++
++   if (budget) {
++      budget->ref_count++;
++   } else {
++      budget = calloc(1, sizeof(*budget));
++      if (budget) {
++         budget->key = key;
++         budget->ref_count = 1;
++         list_addtail(&budget->link, &vk_memory_budgets);
++      }
++   }
++
++   simple_mtx_unlock(&vk_memory_budgets_mutex);
++
++   return budget;
++}
++
++void
++vk_memory_budget_release(struct vk_memory_budget *budget)
++{
++   if (!budget)
++      return;
++
++   simple_mtx_lock(&vk_memory_budgets_mutex);
++
++   assert(budget->ref_count > 0);
++   if (--budget->ref_count == 0) {
++      list_del(&budget->link);
++      free(budget);
++   }
++
++   simple_mtx_unlock(&vk_memory_budgets_mutex);
++}
+diff --git a/src/vulkan/runtime/vk_memory.h b/src/vulkan/runtime/vk_memory.h
+new file mode 100644
+index 00000000000..b36fcb9ec9d
+--- /dev/null
++++ b/src/vulkan/runtime/vk_memory.h
+@@ -0,0 +1,92 @@
++/*
++ * Copyright © 2020 Intel Corporation
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice (including the next
++ * paragraph) shall be included in all copies or substantial portions of the
++ * Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
++ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
++ * IN THE SOFTWARE.
++ */
++#ifndef VK_MEMORY_H
++#define VK_MEMORY_H
++
++#include <stdbool.h>
++#include <vulkan/vulkan_core.h>
++
++#include "util/list.h"
++#include "util/macros.h"
++#include "util/u_atomic.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++struct vk_memory_budget {
++   struct list_head link;
++   uint32_t ref_count;
++   uint64_t key;
++
++   /* Align to 64 bits to make atomic operations faster on 32 bit platforms. */
++   alignas(8) uint64_t heap_used[VK_MAX_MEMORY_HEAPS];
++};
++
++/* Returns NULL on allocation failure. */
++struct vk_memory_budget *vk_memory_budget_acquire(uint64_t key);
++
++void vk_memory_budget_release(struct vk_memory_budget *budget);
++
++static inline uint64_t
++vk_memory_budget_used(const struct vk_memory_budget *budget, uint32_t heap)
++{
++   assert(heap < VK_MAX_MEMORY_HEAPS);
++   return p_atomic_read(&budget->heap_used[heap]);
++}
++
++static inline void
++vk_memory_budget_add(struct vk_memory_budget *budget, uint32_t heap,
++                     uint64_t size)
++{
++   assert(heap < VK_MAX_MEMORY_HEAPS);
++   p_atomic_add(&budget->heap_used[heap], size);
++}
++
++static inline bool
++vk_memory_budget_try_add(struct vk_memory_budget *budget, uint32_t heap,
++                         uint64_t size, uint64_t heap_size)
++{
++   assert(heap < VK_MAX_MEMORY_HEAPS);
++   uint64_t used = p_atomic_add_return(&budget->heap_used[heap], size);
++   if (used > heap_size) {
++      p_atomic_add(&budget->heap_used[heap], -(int64_t)size);
++      return false;
++   }
++
++   return true;
++}
++
++static inline void
++vk_memory_budget_sub(struct vk_memory_budget *budget, uint32_t heap,
++                     uint64_t size)
++{
++   assert(heap < VK_MAX_MEMORY_HEAPS);
++   p_atomic_add(&budget->heap_used[heap], -(int64_t)size);
++}
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* VK_MEMORY_H */
+From b435aa2250fc16d711ad5384d98729d7bc87cd48 Mon Sep 17 00:00:00 2001
+From: Valentine Burley <valentine.burley@collabora.com>
+Date: Mon, 23 Nov 2026 10:12:06 +0100
+Subject: [PATCH] tu: Track heap budget across instances
+
+We used to track heap budget per heap inside each instance, but this
+actually needs to be tracked across instances. Use the new
+vk_memory_budget helpers for this.
+
+Fixes: 8dd54778fa0 ("turnip: VK_EXT_memory_budget implementation")
+Signed-off-by: Valentine Burley <valentine.burley@collabora.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46620>
+(cherry picked from commit a5b7ecdf7974c7b03d42e67e8fcb61b869de14a6)
+
+Conflicts:
+	src/freedreno/ci/freedreno-a618-fails.txt
+	src/freedreno/ci/freedreno-a660-fails.txt
+	src/freedreno/ci/freedreno-a702-fails.txt
+	src/freedreno/ci/freedreno-a750-fails.txt
+---
+ src/freedreno/vulkan/tu_device.cc         | 39 ++++++++++++++++++-----
+ src/freedreno/vulkan/tu_device.h          | 13 +++-----
+ src/freedreno/vulkan/tu_knl_drm_msm.cc    |  1 -
+ src/freedreno/vulkan/tu_knl_drm_virtio.cc |  1 -
+ src/freedreno/vulkan/tu_knl_kgsl.cc       |  1 -
+ 5 files changed, 35 insertions(+), 20 deletions(-)
+
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index 28198219675a..de5f3966be7b 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -9,6 +9,13 @@
+ 
+ #include "tu_device.h"
+ 
++#ifdef MAJOR_IN_MKDEV
++#include <sys/mkdev.h>
++#endif
++#ifdef MAJOR_IN_SYSMACROS
++#include <sys/sysmacros.h>
++#endif
++
+ #include "drm-uapi/drm_fourcc.h"
+ #include "git_sha1.h"
+ #include "perfcntrs/freedreno_perfcntr.h"
+@@ -1827,6 +1834,17 @@ tu_physical_device_init(struct tu_physical_device *device,
+       device->memory.type_count++;
+    }
+ 
++   /* kgsl leaves local_major/minor zeroed, which is fine as it only ever
++    * exposes a single device.
++    */
++   device->memory_budget = vk_memory_budget_acquire(
++      makedev(device->local_major, device->local_minor));
++   if (!device->memory_budget) {
++      result = vk_startup_errorf(instance, VK_ERROR_OUT_OF_HOST_MEMORY,
++                                 "memory budget alloc fail");
++      goto fail_free_name;
++   }
++
+    /* Provide fallback UBWC config values if the kernel doesn't support
+     * providing them. This should match what the kernel programs.
+     */
+@@ -1854,7 +1872,7 @@ tu_physical_device_init(struct tu_physical_device *device,
+                                     NULL, NULL, NULL, /* We set up extensions later */
+                                     &dispatch_table);
+    if (result != VK_SUCCESS)
+-      goto fail_free_name;
++      goto fail_release_budget;
+ 
+    get_device_extensions(device, &device->vk.supported_extensions);
+    tu_get_features(device, &device->vk.supported_features);
+@@ -1894,7 +1912,7 @@ tu_physical_device_init(struct tu_physical_device *device,
+    if (result != VK_SUCCESS) {
+       vk_startup_errorf(instance, result, "WSI init failure");
+       vk_physical_device_finish(&device->vk);
+-      goto fail_free_name;
++      goto fail_release_budget;
+    }
+ #endif
+ 
+@@ -1912,6 +1930,8 @@ tu_physical_device_init(struct tu_physical_device *device,
+ 
+    return VK_SUCCESS;
+ 
++fail_release_budget:
++   vk_memory_budget_release(device->memory_budget);
+ fail_free_name:
+    vk_free(&instance->vk.alloc, const_cast<char *>(device->name));
+    return result;
+@@ -1934,6 +1954,8 @@ tu_physical_device_finish(struct tu_physical_device *device)
+    disk_cache_destroy(device->vk.disk_cache);
+    vk_free(&device->instance->vk.alloc, const_cast<char *>(device->name));
+ 
++   vk_memory_budget_release(device->memory_budget);
++
+    vk_physical_device_finish(&device->vk);
+ }
+ 
+@@ -2184,7 +2206,7 @@ tu_GetPhysicalDeviceMemoryProperties2(VkPhysicalDevice pdev,
+       case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT: {
+          VkPhysicalDeviceMemoryBudgetPropertiesEXT *memory_budget_props =
+             static_cast<VkPhysicalDeviceMemoryBudgetPropertiesEXT *>(ext);
+-         memory_budget_props->heapUsage[0] = p_atomic_read(&physical_device->heap.used);
++         memory_budget_props->heapUsage[0] = vk_memory_budget_used(physical_device->memory_budget, 0);
+          memory_budget_props->heapBudget[0] = tu_get_budget_memory(physical_device, memory_budget_props->heapUsage[0]);
+ 
+          /* The heapBudget and heapUsage values must be zero for array elements
+@@ -3549,9 +3571,8 @@ static VkResult
+ tu_add_to_heap(struct tu_device *dev, struct tu_bo *bo)
+ {
+    struct tu_memory_heap *mem_heap = &dev->physical_device->heap;
+-   uint64_t mem_heap_used = p_atomic_add_return(&mem_heap->used, bo->size);
+-   if (mem_heap_used > mem_heap->size) {
+-      p_atomic_add(&mem_heap->used, -bo->size);
++   if (!vk_memory_budget_try_add(dev->physical_device->memory_budget, 0,
++                                 bo->size, mem_heap->size)) {
+       tu_bo_finish(dev, bo);
+       return vk_errorf(dev, VK_ERROR_OUT_OF_DEVICE_MEMORY,
+                        "Out of heap memory");
+@@ -3644,7 +3665,8 @@ _tu_destroy_memory(struct tu_device *device,
+                   struct tu_device_memory *mem)
+ {
+    if (mem->bo) {
+-      p_atomic_add(&device->physical_device->heap.used, -mem->bo->size);
++      vk_memory_budget_sub(device->physical_device->memory_budget, 0,
++                           mem->bo->size);
+       tu_bo_finish(device, mem->bo);
+    }
+ 
+@@ -3713,7 +3735,8 @@ tu_AllocateMemory(VkDevice _device,
+    assert(pAllocateInfo->sType == VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO);
+ 
+    struct tu_memory_heap *mem_heap = &device->physical_device->heap;
+-   uint64_t mem_heap_used = p_atomic_read(&mem_heap->used);
++   uint64_t mem_heap_used =
++      vk_memory_budget_used(device->physical_device->memory_budget, 0);
+    if (mem_heap_used > mem_heap->size)
+       return vk_error(device, VK_ERROR_OUT_OF_DEVICE_MEMORY);
+ 
+diff --git a/src/freedreno/vulkan/tu_device.h b/src/freedreno/vulkan/tu_device.h
+index 5ef943a684df..1ff7b80972c1 100644
+--- a/src/freedreno/vulkan/tu_device.h
++++ b/src/freedreno/vulkan/tu_device.h
+@@ -17,6 +17,7 @@
+ #include "util/u_vector.h"
+ #include "util/vma.h"
+ #include "vk_device_memory.h"
++#include "vk_memory.h"
+ #include "vk_meta.h"
+ 
+ #include "common/fd6_gmem_cache.h"
+@@ -62,16 +63,8 @@ enum global_shader {
+ 
+ struct tu_memory_heap {
+    /* Standard bits passed on to the client */
+-   VkDeviceSize      size;
++   VkDeviceSize size;
+    VkMemoryHeapFlags flags;
+-
+-   /** Copied from ANV:
+-    *
+-    * Driver-internal book-keeping.
+-    *
+-    * Align it to 64 bits to make atomic operations faster on 32 bit platforms.
+-    */
+-   alignas(8) VkDeviceSize used;
+ };
+ 
+ enum tu_kgsl_dma_type
+@@ -190,6 +183,8 @@ struct tu_physical_device
+    uint32_t submitqueue_priority_count;
+ 
+    struct tu_memory_heap heap;
++   /* Heap usage, shared with other instances using the same device */
++   struct vk_memory_budget *memory_budget;
+ 
+    struct vk_sync_type syncobj_type;
+    struct vk_sync_timeline_type timeline_type;
+diff --git a/src/freedreno/vulkan/tu_knl_drm_msm.cc b/src/freedreno/vulkan/tu_knl_drm_msm.cc
+index 2f4bcf12af9d..7943da9d1b51 100644
+--- a/src/freedreno/vulkan/tu_knl_drm_msm.cc
++++ b/src/freedreno/vulkan/tu_knl_drm_msm.cc
+@@ -1438,7 +1438,6 @@ tu_knl_drm_msm_load(struct tu_instance *instance,
+    device->sync_types[2] = NULL;
+ 
+    device->heap.size = tu_get_system_heap_size(device);
+-   device->heap.used = 0u;
+    device->heap.flags = VK_MEMORY_HEAP_DEVICE_LOCAL_BIT;
+ 
+    instance->knl = &msm_knl_funcs;
+diff --git a/src/freedreno/vulkan/tu_knl_drm_virtio.cc b/src/freedreno/vulkan/tu_knl_drm_virtio.cc
+index 4b3983af71fc..dbd1aa51e076 100644
+--- a/src/freedreno/vulkan/tu_knl_drm_virtio.cc
++++ b/src/freedreno/vulkan/tu_knl_drm_virtio.cc
+@@ -1389,7 +1389,6 @@ tu_knl_drm_virtio_load(struct tu_instance *instance,
+    device->sync_types[2] = NULL;
+ 
+    device->heap.size = tu_get_system_heap_size(device);
+-   device->heap.used = 0u;
+    device->heap.flags = VK_MEMORY_HEAP_DEVICE_LOCAL_BIT;
+ 
+    instance->knl = &virtio_knl_funcs;
+diff --git a/src/freedreno/vulkan/tu_knl_kgsl.cc b/src/freedreno/vulkan/tu_knl_kgsl.cc
+index a472961e23f4..5ff28b1a2bc1 100644
+--- a/src/freedreno/vulkan/tu_knl_kgsl.cc
++++ b/src/freedreno/vulkan/tu_knl_kgsl.cc
+@@ -1986,7 +1986,6 @@ tu_knl_kgsl_load(struct tu_instance *instance, int fd)
+    device->sync_types[2] = NULL;
+ 
+    device->heap.size = tu_get_system_heap_size(device);
+-   device->heap.used = 0u;
+    device->heap.flags = VK_MEMORY_HEAP_DEVICE_LOCAL_BIT;
+ 
+    device->has_set_iova = kgsl_is_memory_type_supported(

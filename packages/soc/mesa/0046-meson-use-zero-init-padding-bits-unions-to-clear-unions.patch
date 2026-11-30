@@ -1,0 +1,38 @@
+From e945660e9c19b7e201d5d8b9146017ecb3c9fae1 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Sun, 22 Nov 2026 00:13:28 +0100
+Subject: [PATCH] meson: use zero-init-padding-bits=unions to clear unions
+
+Starting with gcc 15, union foo f = {0}; only sets the first member of foo to zero,
+leaving any padding bytes uninitialized. The pattern is used a lot in mesa, so
+instead of fixing each individually, we restore the old behaviour via compiler flag.
+
+See https://gcc.gnu.org/gcc-15/changes.html
+
+Signed-off-by: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46600>
+(cherry picked from commit e2e558ee23e03cca70497625472be8a02b946099)
+---
+ meson.build | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/meson.build b/meson.build
+index 59d30c80221..f676f572047 100644
+--- a/meson.build
++++ b/meson.build
+@@ -1406,6 +1406,7 @@ else
+     '-Qunused-arguments',
+     '-fno-common',
+     '-Wno-unknown-pragmas',
++    '-fzero-init-padding-bits=unions',
+     # Clang
+     '-Wno-microsoft-enum-value',
+     '-Wno-unused-function',
+@@ -1427,6 +1428,7 @@ else
+     # For now we disable this optimization.
+     '-flifetime-dse=1',
+     '-Wno-unknown-pragmas',
++    '-fzero-init-padding-bits=unions',
+     # Clang
+     '-Wno-microsoft-enum-value',
+   ]
