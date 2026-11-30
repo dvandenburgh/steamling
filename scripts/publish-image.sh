@@ -166,8 +166,9 @@ EOF
   # sits under a "[//]: # (downloads)" line, a link definition GitHub renders as nothing (an HTML
   # comment shows up as text on a release page). Notes from before that, with the HTML comment
   # markers, are moved over; notes someone rewrote without either get a Download section added at
-  # the end instead.
-  gh release view "${tag}" --repo "${repo}" --json body --jq .body > "${notes}" \
+  # the end instead. Notes edited on the GitHub website come back with Windows line endings, which
+  # would hide the marker line from the exact matches below, so those go first.
+  gh release view "${tag}" --repo "${repo}" --json body --jq .body | tr -d '\r' > "${notes}" \
     || die "couldn't read the notes of release ${tag}"
   line="- **${SOC^^}**: [${name}](${dl}) · [checksum](https://github.com/${repo}/releases/download/${tag}/${name}.sha256)"
   sed -i -e 's/^<!-- downloads -->$/[\/\/]: # (downloads)/' -e 's/ *<!-- image:[a-z0-9]* -->$//' "${notes}"
