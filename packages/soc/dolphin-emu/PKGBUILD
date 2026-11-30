@@ -38,7 +38,7 @@ build() {
     -DENABLE_AUTOUPDATE=OFF \
     -DENABLE_TESTS=OFF \
     -DENABLE_ANALYTICS=OFF \
-    -DUSE_SHARED_ENET=ON \
+    -DUSE_SYSTEM_ENET=ON \
     -DENABLE_LLVM=OFF \
     -DDISTRIBUTOR=steamling
   ninja -C build
