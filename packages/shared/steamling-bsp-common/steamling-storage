@@ -79,5 +79,5 @@ case "${1:-status}" in
     while read -r d; do apply "${d}"; done < <(disks)
     status ;;
   apply) apply "${2:?disk name}" ;;
-  *) sed -n '7,12p' "$0" >&2; exit 2 ;;
+  *) sed -n '7,11p' "$0" >&2; exit 2 ;;
 esac
