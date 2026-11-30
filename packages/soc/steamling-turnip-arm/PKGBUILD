@@ -3,7 +3,7 @@
 # Counterpart of steamling-turnip-x86; same per-SoC tuning contract as packages/soc/mesa.
 pkgname=steamling-turnip-arm
 pkgver=20261115
-pkgrel=2
+pkgrel=3
 pkgdesc="Pinned aarch64 Turnip builds for per-game Mesa selection (SoC-tuned)"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -69,6 +69,11 @@ build() {
   local _rocknix_tune="${STEAMLING_TUNE_CFLAGS:--march=armv9-a+fp16+crypto+i8mm+bf16+memtag+sm4+sha3+nosve+nosve2 -mtune=cortex-x3 -mno-outline-atomics}"
   export CFLAGS="${CFLAGS} ${_rocknix_tune}"
   export CXXFLAGS="${CXXFLAGS} ${_rocknix_tune}"
+  # Since GCC 15 a union set to {0} only zeroes its first member, and every Mesa series here leans
+  # on the whole union being cleared. The base builds with GCC 16. Mesa adds this itself from
+  # 26.3.2 (mesa's 0046), but none of these series do.
+  CFLAGS+=" -fzero-init-padding-bits=unions"
+  CXXFLAGS+=" -fzero-init-padding-bits=unions"
 
   # Both WSI platforms stay on: x11 for XWayland games, wayland for gamescope-native ones.
   local _meson=(
