@@ -32,6 +32,12 @@ plain `pacman -Syu` over ssh:
 - `99-steamling-snapshot-post` (PostTransaction): marks the transaction committed, touches
   `/run/steamling/reboot-required` when a kernel changed, prunes old snapshots.
 
+A third, `04-steamling-rollback-pending` (PreTransaction, `AbortOnFail`), runs first and is the one
+that can stop a transaction: while a rollback waits for its restart (the default subvolume isn't
+the mounted one), `steamling-snapshots guard` refuses it. Anything installed then would land in
+the root being left behind, and a kernel would be rebuilt onto `/flash` for the rolled-back root
+without the modules to match.
+
 Retention: the newest `STEAMLING_SNAPSHOT_KEEP` snapshots + **1** abandoned root. Both tunables and
 their defaults live in `/etc/steamling/snapshots.conf`.
 

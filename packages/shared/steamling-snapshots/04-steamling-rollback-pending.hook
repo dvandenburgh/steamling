@@ -1,0 +1,14 @@
+# Sorts before the snapshot hook, so a refused transaction leaves no snapshot behind. AbortOnFail:
+# unlike the snapshot, this one is meant to stop the update (see steamling-snapshots guard).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = steamling: checking for a rollback waiting on a restart...
+When = PreTransaction
+Exec = /usr/bin/steamling-snapshots guard
+AbortOnFail

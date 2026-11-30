@@ -80,9 +80,23 @@ cmd_prune() {
   rmdir "${top}" 2>/dev/null || true
 }
 
+# alpm PreTransaction hook body (04-steamling-rollback-pending, AbortOnFail): no package changes
+# while a rollback waits for its restart. They would land in the root being left behind, and a
+# kernel among them would be rebuilt onto /flash for the rolled-back root, without its modules.
+cmd_guard() {
+  steamling_snap_supported || exit 0
+  local mounted default
+  mounted="$(snap_mounted_subvol)"; default="$(snap_default_subvol)"
+  { [ -n "${mounted}" ] && [ -n "${default}" ] && [ "${mounted}" != "${default}" ]; } || exit 0
+  echo "steamling: a rollback is waiting for a restart, so nothing can be installed or updated yet." >&2
+  echo "steamling: restart to finish the rollback, then update." >&2
+  exit 1
+}
+
 case "${1:-list}" in
   list)   cmd_list ;;
   status) cmd_status ;;
   prune)  cmd_prune "${2:-}" ;;
-  *) echo "usage: steamling-snapshots [list|status|prune [--quiet]]" >&2; exit 1 ;;
+  guard)  cmd_guard ;;
+  *) echo "usage: steamling-snapshots [list|status|prune [--quiet]|guard]" >&2; exit 1 ;;
 esac

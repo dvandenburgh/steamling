@@ -48,6 +48,8 @@ sudo steamling-snapshots prune    # delete old snapshots now (updates do this on
   the newer snapshot.
 - Changed your mind about a rollback? Roll back again. The system you left behind is kept until
   the next rollback, in case you want to look at it.
+- Between a rollback and the restart that finishes it, updates and installs are refused. Restart
+  first, then update.
 - After a rollback, Governor's System tab shows a *"System Was Rolled Back"* note and hides the
   rollback button, because you're already on the older system. Your next update clears the note
   and brings the button back.
