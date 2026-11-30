@@ -13,3 +13,7 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
 - `0003-feat-ssc-suspend-source-devices-across-system-sleep.patch`: armada. Rebased: InputPlumber has no
   `ResetEffects` source command, which armada adds in a patch not carried here.
 - `0004-feat-ssc-mount-correction-from-the-environment.patch`: armada.
+- `0005-fix-Hardware-Support-KONKR-Pocket-FIT-MCU-system-buttons.patch`: armada's `0004-`, verbatim.
+  Some Pocket FIT units send Menu, Equals, K and the LC/RC pair over the controller MCU's UART
+  (the kernel's konkr_sysbtn device) instead of the "AYANEO DEVICE" keyboard, and enumerate the
+  Xbox mode pad on port 2.
