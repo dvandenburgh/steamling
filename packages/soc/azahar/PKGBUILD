@@ -20,6 +20,9 @@ prepare() {
   cd "azahar-unified-source-${pkgver}"
   # The cubeb backends miss a <cstring> include.
   sed -i '4i #include <cstring>' src/audio_core/{cubeb_input,cubeb_sink}.cpp
+  # make_directory() is deprecated, and the shader header step warned about it for every shader.
+  sed -i 's/^make_directory(\${OUTPUT_DIR})$/file(MAKE_DIRECTORY ${OUTPUT_DIR})/' \
+    src/video_core/host_shaders/StringShaderHeader.cmake
 }
 
 build() {
