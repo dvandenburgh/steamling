@@ -3,7 +3,7 @@
 # in git; installed under /usr/lib/firmware/updates/, which wins the kernel's search.
 pkgname=steamling-firmware-sm8650
 pkgver=0.1.2
-pkgrel=2
+pkgrel=3
 pkgdesc="SM8650 handheld vendor firmware (wifi, ADSP/CDSP, GPU zap, audio, Pocket FIT sensor data)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -61,11 +61,13 @@ done
 # through hexagonrpcd (steamling-ssc), and it only works with the exact ADSP firmware it was
 # captured on, so package() checks its recorded hashes against the firmware above. The Pocket FIT's
 # sensor core rewrites its registry at boot and takes the ADSP down if nothing serves it, so its
-# own ADSP firmware and this data go together.
+# own ADSP firmware and this data go together. The Pocket S2's was captured on the ROCKNIX ADSP
+# firmware above.
 # <board> <armada capture name>
 _ssc=82a86b79c301c41fb9b911fe188c9bb7bde085cf   # armada-os/armada, packages/armada-ssc/data/
 _ssc_boards=(
   'pocketfit konkr-pocket-fit'
+  'pockets2 ayaneo-pocket-s2'
 )
 for _b in "${_ssc_boards[@]}"; do
   source+=("ssc-${_b%% *}.tar.gz::https://raw.githubusercontent.com/armada-os/armada/${_ssc}/packages/armada-ssc/data/${_b#* }.tar.gz")
@@ -100,6 +102,7 @@ sha256sums=(
   '982a99853495e34726b8e44697fdfad303334de0a67cbf6cde306c8f1731000b'
   'be8c6fba330908e4683fb6282761cb08485a302d6a66e09721e102e342f27236'
   '5584fe22f73f32abe65d250b613712299b07f6bfc1c866637411a5b375d11e55'
+  'a08af33669ba1d5febdb5464d38a7746231753d2a61a62b8a3e5bb4fad31432c'
 )
 
 package() {
