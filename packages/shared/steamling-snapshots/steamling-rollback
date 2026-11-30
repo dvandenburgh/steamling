@@ -66,17 +66,19 @@ if [ -n "${internal}" ]; then
   [ -d "${SNAPS}" ] || die "internal install has no snapshots (pre-btrfs install?)"
   mount "${int_boot}" "${INT_FLASH}" || die "cannot mount internal boot ${int_boot}"
   FLASH="${INT_FLASH}"
-  # kernel-diff reference: what the internal install would boot today.
-  cur_default="$(btrfs subvolume get-default "${TOP}" | sed -n 's/.* path //p')"
-  KERNEL_REF="${TOP}/${cur_default}/boot/Image"
 else
   steamling_snap_supported || die "root is not btrfs — snapshots unsupported on this install (reflash to migrate)"
   mountpoint -q "${FLASH}" || die "${FLASH} not mounted — cannot guarantee kernel/rootfs coherence"
   mkdir -p "${TOP}"
   mount -o subvolid=5 "$(snap_root_dev)" "${TOP}"
   SNAPS="${SNAP_DIR}"
-  KERNEL_REF=/boot/Image
 fi
+
+# The root that boots next, which the boot files on /flash were last built from. Not the running
+# root: after an earlier rollback with no reboot since, the two differ and /flash matches the
+# default one.
+cur_default="$(btrfs subvolume get-default "${TOP}" | sed -n 's/.* path //p')"
+CUR_ROOT="${TOP}/${cur_default}"
 
 list_snaps() {
   printf '%-6s %-17s %-4s %-8s %s\n' "ID" "CREATED" "OK" "KERNEL" "TARGETS"
@@ -127,18 +129,20 @@ rm -f "${TOP}/${new}/var/lib/pacman/db.lck"
 
 # Also the ConditionPathExists gate for steamling-rollback-repair.service.
 mkdir -p "${TOP}/${new}/var/lib/steamling"
-jq -n --arg from "${target}" --arg prev "$(btrfs subvolume get-default "${TOP}" | sed -n 's/.* path //p')" --arg ts "$(date -u +%FT%TZ)" \
+jq -n --arg from "${target}" --arg prev "${cur_default}" --arg ts "$(date -u +%FT%TZ)" \
   '{schema:1, from_snapshot:$from, previous_default:$prev, ts:$ts}' \
   > "${TOP}/${new}/var/lib/steamling/rollback-info.json"
 
 # The kernel lives on the FAT boot partition, outside btrfs, so it cannot ride the
 # subvolume switch: stage *.new first, where a failure still aborts before the commit.
-# cmp, not the transaction flag: a rollback can span several kernel bumps.
+# cmp, not the transaction flag: a rollback can span several kernel bumps. The command line is
+# baked into the boot image too, so a change there needs the boot files rebuilt as well.
 staged=""
-if ! cmp -s "${KERNEL_REF}" "${TOP}/${new}/boot/Image"; then
+if ! cmp -s "${CUR_ROOT}/boot/Image" "${TOP}/${new}/boot/Image" \
+   || ! cmp -s "${CUR_ROOT}/usr/lib/steamling/kernel-cmdline" "${TOP}/${new}/usr/lib/steamling/kernel-cmdline"; then
   regen=/usr/lib/steamling/steamling-boot-deploy
   [ -x "${regen}" ] || die "kernel differs but ${regen} is missing (steamling-bsp-common not installed?)"
-  echo "steamling-rollback: target kernel differs — staging boot files from the snapshot ($("${regen}" --style))"
+  echo "steamling-rollback: target kernel or its command line differs — staging boot files from the snapshot ($("${regen}" --style))"
   FLASH="${FLASH}" SRCROOT="${TOP}/${new}" OUT_SUFFIX=".new" "${regen}" \
     || die "boot-file staging failed — NOTHING was committed, system unchanged"
   [ -f "${FLASH}/KERNEL.new" ] || die "staging produced no ${FLASH}/KERNEL.new — aborting before commit"
