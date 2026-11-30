@@ -59,12 +59,16 @@ avg_temp() {  # -> TEMP, the mean of the readable sensors (0 if none)
   TEMP=$(( n ? sum / n : 0 ))
 }
 
-# pwm1_enable: 1 = manual, 0 = hardware automatic. pwm-fan's 3 is manual AND drops the fan supply
-# at duty 0 and across suspend; other hwmon drivers read 2+ as automatic, so only pwmfan gets 3.
+# pwm1_enable: 1 = manual. pwm-fan's 3 is manual AND drops the fan supply at duty 0 and across
+# suspend; other hwmon drivers read 2+ as automatic, so only pwmfan gets 3.
 FAN_MODE=1
 [ "$(cat "$(dirname "${FAN_PWM}")/name" 2>/dev/null)" = "pwmfan" ] && FAN_MODE=3
 [ -e "${FAN_EN}" ] && echo "${FAN_MODE}" > "${FAN_EN}" 2>/dev/null
-trap '[ -e "${FAN_EN}" ] && echo 0 > "${FAN_EN}" 2>/dev/null; exit 0' INT TERM
+# Stopped, this leaves the fan at full speed, since nothing else will turn it up once the device
+# heats. pwm1_enable 0 is no way out: the hwmon ABI calls it full speed, but pwm-fan, the driver
+# behind every fan Steamling supports, switches the fan off. A shutdown leaves the fan as it is,
+# so powering off doesn't spin it up for its last second.
+trap '[ "$(systemctl is-system-running 2>/dev/null)" = stopping ] || echo 255 > "${FAN_PWM}" 2>/dev/null; exit 0' INT TERM
 
 # A pipe this shell holds both ends of never reaches EOF: a timed read on it is the tick's
 # sleep, without forking /usr/bin/sleep every 3 s for the life of the device. If it cannot be
