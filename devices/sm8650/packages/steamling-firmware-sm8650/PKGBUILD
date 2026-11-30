@@ -3,8 +3,8 @@
 # in git; installed under /usr/lib/firmware/updates/, which wins the kernel's search.
 pkgname=steamling-firmware-sm8650
 pkgver=0.1.2
-pkgrel=1
-pkgdesc="SM8650 handheld vendor firmware (wifi, ADSP/CDSP, GPU zap, audio)"
+pkgrel=2
+pkgdesc="SM8650 handheld vendor firmware (wifi, ADSP/CDSP, GPU zap, audio, Pocket FIT sensor data)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('custom:qcom-firmware')   # Qualcomm vendor blobs
@@ -39,10 +39,37 @@ _extrafw_files=(
   qcom/sm8650/ayaneo/ps2/ipa_fws.mbn
   renesas_usb_fw.mem
 )
-_armada_files=()
+# The Pocket FIT's own stock ADSP set: it used to load the Pocket S2's, which also runs battery
+# charge reporting tuned for the S2's battery.
+_armada=82a86b79c301c41fb9b911fe188c9bb7bde085cf   # armada-os/armada, system_files/usr/lib/firmware/
+_armada_files=(
+  qcom/sm8650/konkr/pf/adsp.mbn
+  qcom/sm8650/konkr/pf/adsp_dtb.mbn
+  qcom/sm8650/konkr/pf/adspr.jsn
+  qcom/sm8650/konkr/pf/adsps.jsn
+  qcom/sm8650/konkr/pf/adspua.jsn
+  qcom/sm8650/konkr/pf/battmgr.jsn
+)
 source=()
 for _f in "${_extrafw_files[@]}"; do
   source+=("${_f//\//_}::https://raw.githubusercontent.com/ROCKNIX/extra-firmware/${_extrafw}/SM8650/${_f}")
+done
+for _f in "${_armada_files[@]}"; do
+  source+=("${_f//\//_}::https://raw.githubusercontent.com/armada-os/armada/${_armada}/system_files/usr/lib/firmware/${_f}")
+done
+# Sensor core data per board, captured by armada from each board's stock Android. The ADSP reads it
+# through hexagonrpcd (steamling-ssc), and it only works with the exact ADSP firmware it was
+# captured on, so package() checks its recorded hashes against the firmware above. The Pocket FIT's
+# sensor core rewrites its registry at boot and takes the ADSP down if nothing serves it, so its
+# own ADSP firmware and this data go together.
+# <board> <armada capture name>
+_ssc=82a86b79c301c41fb9b911fe188c9bb7bde085cf   # armada-os/armada, packages/armada-ssc/data/
+_ssc_boards=(
+  'pocketfit konkr-pocket-fit'
+)
+for _b in "${_ssc_boards[@]}"; do
+  source+=("ssc-${_b%% *}.tar.gz::https://raw.githubusercontent.com/armada-os/armada/${_ssc}/packages/armada-ssc/data/${_b#* }.tar.gz")
+  noextract+=("ssc-${_b%% *}.tar.gz")
 done
 sha256sums=(
   '515bf4c9d620a87458e4447fe01a0e9bc384d1c3e0037cc4c3d2037b1ff25525'
@@ -66,11 +93,36 @@ sha256sums=(
   '7e5fe9c5e14df32ee536a35160fa512baec1d5b0f7987966807756f7fb530410'
   '3f9c55dbc06f1ae931a3dca832aa2225d35111bae3692ee7e279f9c5dff0906d'
   '177560c224c73d040836b17082348036430ecf59e8a32d7736ce2b80b2634f97'
+  '5aba4c299b0c3e344792a3c521cf22de832445dbe835453beb15a01ebc3a1b68'
+  '8cba13d9d025e1b9408c104174714a56283ffdab8f91abaa90a97f6920200ed8'
+  '66ce8531efb7979d234e0f0eabbe18d038ac97da771a8a194f613df8f0724e81'
+  '12ac2f3ae8ced12aa4b06b3ab3a01bc4d8efe1c92ebea503c002f209a6ec176f'
+  '982a99853495e34726b8e44697fdfad303334de0a67cbf6cde306c8f1731000b'
+  'be8c6fba330908e4683fb6282761cb08485a302d6a66e09721e102e342f27236'
+  '5584fe22f73f32abe65d250b613712299b07f6bfc1c866637411a5b375d11e55'
 )
 
 package() {
   local _f
   for _f in "${_extrafw_files[@]}" "${_armada_files[@]}"; do
     install -Dm644 "${srcdir}/${_f//\//_}" "${pkgdir}/usr/lib/firmware/updates/${_f}"
+  done
+
+  local _b _board _dest _e _fw
+  for _b in "${_ssc_boards[@]}"; do
+    _board="${_b%% *}"
+    _dest="${pkgdir}/usr/share/steamling/ssc/${_board}"
+    mkdir -p "${_dest}"
+    tar -xzf "${srcdir}/ssc-${_board}.tar.gz" -C "${_dest}" --no-same-owner
+    for _e in $(sed -n 's/^adsp_sha256=//p' "${_dest}/SOURCE"); do
+      _fw="${pkgdir}/usr/lib/firmware/updates/${_e%%:*}"
+      [ "$(sha256sum "${_fw}" 2>/dev/null | cut -d' ' -f1)" = "${_e#*:}" ] || {
+        echo "${_board}: sensor data was captured on a different ${_e%%:*}" >&2
+        return 1
+      }
+    done
+    # The registry records every config's mtime as 0; any other mtime makes the ADSP reparse
+    # them all at boot.
+    find "${_dest}" -newermt @0 -exec touch -h -d @0 {} +
   done
 }

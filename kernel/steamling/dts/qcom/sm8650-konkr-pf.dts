@@ -91,6 +91,15 @@
 	};
 };
 
+/*
+ * The Pocket FIT's own stock ADSP firmware, not the Pocket S2's: the ADSP also runs battery charge
+ * reporting, tuned for its own device's battery, and the sensor core data is captured with it.
+ */
+&remoteproc_adsp {
+	firmware-name = "qcom/sm8650/konkr/pf/adsp.mbn",
+			"qcom/sm8650/konkr/pf/adsp_dtb.mbn";
+};
+
 &uart13 {
 	mcu {
 		compatible = "konkr,pocket-fit-mcu";
