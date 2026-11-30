@@ -96,28 +96,52 @@ if [ -n "${STEAMLING_IMAGE_GITHUB}" ]; then
   if ! gh release view "${tag}" --repo "${repo}" >/dev/null 2>&1; then
     cat > "${notes}" <<EOF
 > [!WARNING]
-> Steamling is new and experimental. It can break, and installing it means replacing your
-> handheld's bootloader. Go in with that in mind.
+> Steamling is new and experimental.
+> It can break, and installing it means replacing your handheld's bootloader.
+> Go in with that in mind.
+
+(One or two lines on what this release is about.)
 
 ## Download
 
-Pick the image for your handheld's chip family (the
-[device list](https://github.com/${repo}/blob/main/docs/devices.md) says which one yours is):
+Each image covers every handheld on one chip, and picks the right settings for yours when it boots.
+The [device list](https://github.com/${repo}/blob/main/docs/devices.md) says which one yours is.
 
 <!-- downloads -->
 
+The Retroid Pocket 6 is the reference device.
+Every other handheld is an **untested port**: it builds and should boot, but nobody has run Steamling on one yet.
+If you own one, [trying it and reporting back](https://github.com/${repo}/blob/main/docs/devices.md#help-test-a-device) helps a lot.
+
+To check a download, put its checksum file next to the image and run \`sha256sum -c <file>.sha256\`.
+
 ## Install
 
-Write the \`.img.xz\` to a microSD card with [balenaEtcher](https://etcher.balena.io/), Rufus or
-Raspberry Pi Imager. There's no need to unpack it first. Then follow the
-[install guide](https://github.com/${repo}/blob/main/docs/install.md).
+You need a microSD card: 64 GB works, 128 GB or more is better once games go on it.
+Setup takes about 15 minutes, once per handheld.
 
-The \`.sha256\` files below let you check a download: put one next to its image and run
-\`sha256sum -c <file>.sha256\`.
+1. **Flash the card.**
+   Write the \`.img.xz\` with [balenaEtcher](https://etcher.balena.io/), Rufus or Raspberry Pi Imager.
+   They take it as it is, so there's no need to unpack it first.
+2. **Install the bootloader.**
+   The stock bootloader only boots Android.
+   The card carries OpenABL and the scripts that install it from Android, with a backup of your stock bootloader first.
+3. **Boot Steamling.**
+   Hold **Volume −** while powering on, set the boot mode, the SD card and your handheld's model, and pick **Start**.
+
+The [install guide](https://github.com/${repo}/blob/main/docs/install.md) walks through every step, with what to do if it doesn't boot.
+
+> [!TIP]
+> Already running Steamling?
+> You don't need this image: update from **Governor → System → Check for Updates**, then restart.
 
 ## What's new
 
 (fill in before publishing)
+
+## Known issues
+
+Read the [known issues](https://github.com/${repo}/blob/main/docs/known-issues.md) before you install.
 EOF
     log "creating draft release ${tag} on ${repo}"
     gh release create "${tag}" --repo "${repo}" --draft --title "${title}" --notes-file "${notes}" >/dev/null \
@@ -142,7 +166,7 @@ EOF
   # someone rewrote without the marker get a Download section added at the end instead.
   gh release view "${tag}" --repo "${repo}" --json body --jq .body > "${notes}" \
     || die "couldn't read the notes of release ${tag}"
-  line="- **${SOC}**: [${name}](${dl}) <!-- image:${SOC} -->"
+  line="- **${SOC^^}**: [${name}](${dl}) · [checksum](https://github.com/${repo}/releases/download/${tag}/${name}.sha256) <!-- image:${SOC} -->"
   grep -q '<!-- downloads -->' "${notes}" || printf '\n## Download\n\n<!-- downloads -->\n' >> "${notes}"
   awk -v soc="<!-- image:${SOC} -->" -v line="${line}" \
     'index($0, soc) { next } { print } /<!-- downloads -->/ { print line }' "${notes}" > "${notes}.new" \
