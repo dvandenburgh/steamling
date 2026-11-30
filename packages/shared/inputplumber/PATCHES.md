@@ -21,3 +21,6 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
   source on upstream's Odin 3 and Pocket FIT configs, with the mount matrices from armada's `0007-`,
   as `passthrough` like Steamling's own RP6 config. Only the boards whose firmware package ships
   sensor data get the source turned on.
+- `0007-feat-Hardware-Support-SSC-gyro-on-the-AYANEO-Pocket-S2.patch`: the same source on upstream's
+  Pocket S2 config, with the Pocket DS mount matrix armada's `0007-` gives it (armada 4062110,
+  checked with a tilt test), as `passthrough`.

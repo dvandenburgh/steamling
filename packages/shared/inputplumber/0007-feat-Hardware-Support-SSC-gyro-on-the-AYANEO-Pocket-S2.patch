@@ -1,0 +1,36 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] feat(Hardware Support): SSC gyro on the AYANEO Pocket S2
+
+Add the FastRPC IMU source with the board's mount matrix and gyro auto
+calibration, as armada's 0007 does for the Pocket S2 (Rafał Rojek,
+armada 4062110, checked with a tilt test): its ICM-4x6xx sits as the
+Pocket DS's does, read through the ADSP's non-secure FastRPC node.
+passthrough as in Steamling's own RP6 config: hiding a FastRPC node
+fails, and the sensor tools open it too. The source only comes up where
+steamling-ssc serves sensor data (INPUTPLUMBER_FASTRPC=1).
+---
+diff --git a/rootfs/usr/share/inputplumber/devices/50-ayaneo_pocket_s2.yaml b/rootfs/usr/share/inputplumber/devices/50-ayaneo_pocket_s2.yaml
+index 333b536..770b5f1 100644
+--- a/rootfs/usr/share/inputplumber/devices/50-ayaneo_pocket_s2.yaml
++++ b/rootfs/usr/share/inputplumber/devices/50-ayaneo_pocket_s2.yaml
+@@ -42,6 +42,20 @@ source_devices:
+           vendor_id: 1c4f
+           product_id: 0002
+           handler: event*
++    # The IMU behind the ADSP's sensor core, served by FastRPC.
++    # passthrough: hiding a FastRPC node fails, and the sensor tools open it too.
++    - group: imu
++      passthrough: true
++      fastrpc:
++          name: fastrpc-adsp
++      config:
++          imu:
++              # ICM-4x6xx orientation, as on the Pocket DS
++              mount_matrix:
++                  x: [0, -1, 0]
++                  y: [0, 0, 1]
++                  z: [-1, 0, 0]
++              gyro_auto_calibration: true
+ 
+ target_devices:
+     - xbox-elite
