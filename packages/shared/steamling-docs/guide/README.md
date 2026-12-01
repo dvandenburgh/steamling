@@ -12,7 +12,7 @@ Putting Steamling on a handheld, and which handhelds it runs on.
 
 - [Install Steamling](1-getting-started/install.md): flashing the SD card, installing the bootloader (OpenABL), and first boot
 - [Install Steamling to internal storage (and uninstall)](1-getting-started/install-to-internal.md): moving Steamling from the SD card onto the device's internal storage, the bootloader menu that picks what boots, uninstalling, and restoring the factory bootloader
-- [Supported devices](1-getting-started/devices.md): every supported handheld, what "untested port" means, docking to a TV, the gyro, and how to help test one
+- [Supported devices](1-getting-started/devices.md): every supported handheld, what "test build" means, docking to a TV, the gyro, and how to help test one
 
 ## Playing and everyday use
 

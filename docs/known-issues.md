@@ -36,11 +36,11 @@ Open an [issue on GitHub](https://github.com/Steamling/steamling/issues).
   aren't wired up yet. If the gyro reads its axes turned on your unit, or you'd rather have it
   off, see `/etc/steamling/gyro.conf` in [Supported devices](devices.md#gyro).
 
-## Untested ports
+## Test builds
 
-Everything below applies to the handhelds marked "untested port" in
-[Supported devices](devices.md). They build and should boot, but nobody has run Steamling on
-them yet, so treat this list as a starting point rather than the whole story.
+Everything below applies to the handhelds marked "test build" in
+[Supported devices](devices.md). They have an image and should boot, but nobody has reported
+back on them yet, so treat this list as a starting point rather than the whole story.
 
 - **Second screens stay dark.** The AYN Thor, AYN Thor Lite and AYANEO Pocket DS show Steam on
   the top screen only; the bottom screen's touch input is switched off so it doesn't land on the

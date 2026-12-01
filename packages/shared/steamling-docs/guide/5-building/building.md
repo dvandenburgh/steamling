@@ -129,7 +129,7 @@ friends). For anything else, add your handheld's chip, which you'll find in
 ./build.sh --sm8250
 ```
 
-Keep in mind every handheld besides the RP6 is an untested port. In the next steps, swap
+Keep in mind every handheld besides the RP6 is a test build. In the next steps, swap
 `sm8550` in the file names for your chip.
 
 ## Step 5: Find your image

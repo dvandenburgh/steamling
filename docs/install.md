@@ -2,7 +2,7 @@
 
 # Install Steamling
 
-These steps are written for the Retroid Pocket 6. On the other handhelds (all untested ports,
+These steps are written for the Retroid Pocket 6. On the other handhelds (all test builds,
 see [Supported devices](devices.md)) the idea is the same, but the Android menus and the
 bootloader's device model differ; that page points to model-specific help.
 

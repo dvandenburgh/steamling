@@ -7,7 +7,7 @@ User guides for Steamling. New here? Start with the [project README](../README.m
 The same guides are on every handheld too, as plain text in `/usr/share/doc/steamling`, so you
 can read them without a connection.
 
-- [devices.md](devices.md) - every supported handheld, what "untested port" means, docking to a
+- [devices.md](devices.md) - every supported handheld, what "test build" means, docking to a
   TV, the gyro, and how to help test one
 - [install.md](install.md) - flashing the SD card, installing the bootloader (OpenABL), and first
   boot

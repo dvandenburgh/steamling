@@ -17,9 +17,9 @@ is invisible to them; `/etc/steamling/device.conf` still overrides.
 
 The families. The Retroid Pocket 6 is the reference board: it is the only one tested so far, and
 it boots Steamling from the SD card into game mode.
-Every other board is an **untested port** brought over from
-[armada](https://github.com/armada-os/armada): it builds, and armada boots it, but nobody has run
-Steamling on it yet.
+Every other board is a **test build** brought over from
+[armada](https://github.com/armada-os/armada): its image is published, and armada boots it, but
+nobody has reported back on Steamling on it yet.
 
 * **sm8550** (qcom-abl): Retroid Pocket 6 (+TOP-DPAD), Retroid Pocket Nova, AYN Odin 2 / Mini /
   Portal, AYN Thor, AYANEO Pocket ACE / DMG / DS / EVO / S 1K / S 2K. Kernel: `kernel/sm8550/`

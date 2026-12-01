@@ -5,14 +5,14 @@ chip, and picks the right settings for yours when it boots.
 
 **Please read this before you flash anything.** Only the Retroid Pocket 6 is a reference device.
 It boots from the SD card into game mode and runs desktop mode, but it's still early (see
-[Known issues](../4-when-something-is-wrong/known-issues.md)). Every other handheld below is an **untested port**.
+[Known issues](../4-when-something-is-wrong/known-issues.md)). Every other handheld below is on a **test build**.
 That means:
 
-- It **builds**: the kernel, device tree and packages for it are all in this repo, and the build
-  turns out an image for it.
+- There's a **ready-made image** for it: every chip has one on the
+  [latest release](https://github.com/Steamling/steamling/releases/latest), and you can build it yourself too.
 - It **should boot**: the device support comes from [armada](https://github.com/armada-os/armada),
   where these handhelds already boot, and Steamling uses the same bootloader.
-- **Nobody has run Steamling on it yet.** Expect things like a wrong screen rotation, controls
+- **Nobody has reported back on it yet.** Expect things like a wrong screen rotation, controls
   that need remapping, or audio that needs a fix. It might work perfectly, it might not.
 
 If you own one of these and you're comfortable flashing an SD card, you can help a lot just by
@@ -25,44 +25,44 @@ trying it and telling me what happened. See [Help test a device](#help-test-a-de
 | Handheld | Status |
 |---|---|
 | Retroid Pocket 6 (and TOP-DPAD) | Reference device: game mode and desktop mode both work |
-| Retroid Pocket Nova | Untested port |
-| AYN Odin 2 | Untested port |
-| AYN Odin 2 Mini | Untested port |
-| AYN Odin 2 Portal | Untested port |
-| AYN Thor | Untested port (top screen only for now) |
-| AYANEO Pocket ACE | Untested port |
-| AYANEO Pocket DMG | Untested port |
-| AYANEO Pocket DS | Untested port (top screen only for now) |
-| AYANEO Pocket EVO | Untested port |
-| AYANEO Pocket S (1K and 2K) | Untested port |
+| Retroid Pocket Nova | Test build |
+| AYN Odin 2 | Test build |
+| AYN Odin 2 Mini | Test build |
+| AYN Odin 2 Portal | Test build |
+| AYN Thor | Test build (top screen only for now) |
+| AYANEO Pocket ACE | Test build |
+| AYANEO Pocket DMG | Test build |
+| AYANEO Pocket DS | Test build (top screen only for now) |
+| AYANEO Pocket EVO | Test build |
+| AYANEO Pocket S (1K and 2K) | Test build |
 
 ### Snapdragon 865 (SM8250) - build with `--sm8250`
 
 | Handheld | Status |
 |---|---|
-| Retroid Pocket 5 (both panel types) | Untested port |
-| Retroid Pocket Flip 2 (both panel types) | Untested port |
-| Retroid Pocket Mini | Untested port |
-| Retroid Pocket Mini V2 | Untested port |
-| AYN Thor Lite | Untested port (top screen only for now) |
-| MANGMI Air Y Pro | Untested port |
-| MANGMI Pocket Max | Untested port |
-| AYANEO Pocket MICRO 2 | Untested port |
+| Retroid Pocket 5 (both panel types) | Test build |
+| Retroid Pocket Flip 2 (both panel types) | Test build |
+| Retroid Pocket Mini | Test build |
+| Retroid Pocket Mini V2 | Test build |
+| AYN Thor Lite | Test build (top screen only for now) |
+| MANGMI Air Y Pro | Test build |
+| MANGMI Pocket Max | Test build |
+| AYANEO Pocket MICRO 2 | Test build |
 
 ### Snapdragon 8 Gen 3 (SM8650) - build with `--sm8650`
 
 | Handheld | Status |
 |---|---|
-| AYANEO Pocket S2 | Untested port |
-| KONKR Pocket FIT | Untested port |
+| AYANEO Pocket S2 | Test build |
+| KONKR Pocket FIT | Test build |
 
 ### Snapdragon 8 Elite (SM8750) - build with `--sm8750`
 
 | Handheld | Status |
 |---|---|
-| AYN Odin 3 | Untested port |
-| AYN Odin 3 Portal | Untested port |
-| KONKR Pocket FIT Elite | Untested port |
+| AYN Odin 3 | Test build |
+| AYN Odin 3 Portal | Test build |
+| KONKR Pocket FIT Elite | Test build |
 
 ## Docking
 
@@ -161,7 +161,7 @@ DMG is the exception: hold the **...** button above the volume wheel instead.
 
 ## Help test a device
 
-If you try Steamling on one of the untested handhelds, please
+If you try Steamling on one of the test builds, please
 [open an issue](https://github.com/Steamling/steamling/issues) with:
 
 - which handheld, and which panel version if it has more than one
@@ -178,5 +178,5 @@ A short "it booted, controls work, no sound" report is already useful. Fixes are
 most per-handheld settings live in one small file, `devices/<chip>/packages/steamling-bsp-<chip>/boards/<board>.conf`,
 and [CONTRIBUTING.md](https://github.com/Steamling/steamling/blob/main/CONTRIBUTING.md) explains how to test a change on a running device.
 
-When a handheld has been tried and works well, its status here changes from "untested port" to
+When a handheld has been tried and works well, its status here changes from "test build" to
 supported.
