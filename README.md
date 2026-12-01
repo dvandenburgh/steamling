@@ -43,28 +43,34 @@ open a terminal and do whatever you like.
 
 ## Supported devices
 
-| Chip | Handhelds | Status | Build with |
+Every chip has a ready-made image: find your handheld and grab the image on its row.
+
+| Chip | Handhelds | Status | Image |
 |---|---|---|---|
-| Snapdragon 8 Gen 2 (SM8550) | **Retroid Pocket 6** (and TOP-DPAD), Retroid Pocket Nova, AYN Odin 2 / Mini / Portal, AYN Thor, AYANEO Pocket ACE / DMG / DS / EVO / S | The Retroid Pocket 6 is the reference device: game mode and desktop mode both work. The rest are untested ports | `./build.sh` |
-| Snapdragon 865 (SM8250) | Retroid Pocket 5, Flip 2, Mini, Mini V2, AYN Thor Lite, MANGMI Air Y Pro, MANGMI Pocket Max, AYANEO Pocket MICRO 2 | Untested ports | `./build.sh --sm8250` |
-| Snapdragon 8 Gen 3 (SM8650) | AYANEO Pocket S2, KONKR Pocket FIT | Untested ports | `./build.sh --sm8650` |
-| Snapdragon 8 Elite (SM8750) | AYN Odin 3, AYN Odin 3 Portal, KONKR Pocket FIT Elite | Untested ports | `./build.sh --sm8750` |
+| Snapdragon 8 Gen 2 (SM8550) | **Retroid Pocket 6** (and TOP-DPAD), Retroid Pocket Nova, AYN Odin 2 / Mini / Portal, AYN Thor, AYANEO Pocket ACE / DMG / DS / EVO / S | ⭐ The Retroid Pocket 6 is the reference device: game mode and desktop mode both work. 🧪 The rest are test builds | **[Download](https://sourceforge.net/projects/steamling/files/0.1.2/steamling-sm8550-0.1.2-20261129-sd.img.xz/download)** |
+| Snapdragon 865 (SM8250) | Retroid Pocket 5, Flip 2, Mini, Mini V2, AYN Thor Lite, MANGMI Air Y Pro, MANGMI Pocket Max, AYANEO Pocket MICRO 2 | 🧪 Test builds | **[Download](https://sourceforge.net/projects/steamling/files/0.1.2/steamling-sm8250-0.1.2-20261130-sd.img.xz/download)** |
+| Snapdragon 8 Gen 3 (SM8650) | AYANEO Pocket S2, KONKR Pocket FIT | 🧪 Test builds | **[Download](https://sourceforge.net/projects/steamling/files/0.1.2/steamling-sm8650-0.1.2-20261201-sd.img.xz/download)** |
+| Snapdragon 8 Elite (SM8750) | AYN Odin 3, AYN Odin 3 Portal, KONKR Pocket FIT Elite | 🧪 Test builds | **[Download](https://sourceforge.net/projects/steamling/files/0.1.2/steamling-sm8750-0.1.2-20261201-sd.img.xz/download)** |
 
-One image covers every handheld in its row's chip family. The Snapdragon 8 Gen 2 family is the
-default, so a plain `./build.sh` builds it (the same as `./build.sh --sm8550`). The
-[build guide](docs/building/README.md) walks you through everything before that step.
+One image covers every handheld in its row's chip family, and picks the right settings for yours
+when it boots. The [latest release](https://github.com/Steamling/steamling/releases/latest) has
+the checksums and what's new.
 
-"Untested port" means the device support is in place, it builds, and it should boot (it comes
-from [armada](https://github.com/armada-os/armada), where these handhelds already run), but
-nobody has tried Steamling on one yet. If you own one, you can help: [Supported devices](docs/devices.md)
-explains how to build for it and what to report.
+A test build is a ready-to-flash image whose device support comes from
+[armada](https://github.com/armada-os/armada), where these handhelds already run, but nobody has
+reported back on Steamling on it yet. If you own one, you can help a lot just by trying it:
+[Supported devices](docs/devices.md) explains what to report.
+
+Rather build your own? `./build.sh` builds the Snapdragon 8 Gen 2 image (the same as
+`./build.sh --sm8550`); add `--sm8250`, `--sm8650` or `--sm8750` for the other chips, or `--all`
+for every one. The [build guide](docs/building/README.md) walks you through everything before
+that step.
 
 ## Getting started
 
-1. **Get an image.** [Download the latest one](https://sourceforge.net/projects/steamling/files/latest/download)
-   (the [Releases](https://github.com/Steamling/steamling/releases) page has what's new in each).
-   So far there's one for the Snapdragon 8 Gen 2 handhelds (`sm8550`: the Retroid Pocket 6 and the
-   others in the first two rows). For the other chips, build one with the
+1. **Get an image.** Download the one for your handheld's chip from the
+   [table above](#supported-devices) (the [Releases](https://github.com/Steamling/steamling/releases)
+   page has what's new in each). Or build one yourself with the
    [build guide](docs/building/README.md). It's written so you can follow it even if you've never
    built anything on Linux.
 2. **Install it** by following the [install guide](docs/install.md).
