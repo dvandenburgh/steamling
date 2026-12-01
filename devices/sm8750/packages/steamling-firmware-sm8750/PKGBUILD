@@ -4,7 +4,7 @@
 pkgname=steamling-firmware-sm8750
 pkgver=0.1.2
 pkgrel=3
-pkgdesc="SM8750 handheld vendor firmware (wifi, bluetooth, ADSP/CDSP, SoCCP, GPU zap, audio, VPU, Odin 3 sensor data)"
+pkgdesc="SM8750 handheld vendor firmware (wifi, bluetooth, ADSP/CDSP, SoCCP, GPU zap, audio, VPU, Odin 3 and Odin 3 Portal sensor data)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('custom:qcom-firmware')   # Qualcomm vendor blobs
@@ -55,13 +55,20 @@ _extrafw_files=(
 #   keeps the SoC out of its deepest sleep; the stock image parks itself (kernel 109/176).
 # - the Odin 3's audio set: its stock ADSP and the AYN topology with the DisplayPort graph the Odin 3
 #   UCM routes (the extra-firmware topology has none, so the HiFi verb's DP mixer did not exist).
-_armada=82a86b79c301c41fb9b911fe188c9bb7bde085cf   # armada-os/armada, system_files/usr/lib/firmware/
+# - the Odin 3 Portal's own set: its stock ADSP (with the Portal's battery profile), SoCCP, speaker
+#   amplifier tuning and audio topology (its card is SM8750-AYN-Portal).
+_armada=a06f900d714eb674fcfede1f4240804431d52eda   # armada-os/armada, system_files/usr/lib/firmware/
 _armada_files=(
   qcom/sm8750/SM8750-AYN-tplg.bin
   qcom/sm8750/ayn/odin3/adsp.mbn
   qcom/sm8750/ayn/odin3/adsp_dtb.mbn
   qcom/sm8750/ayn/odin3/soccp.mbn
   qcom/sm8750/konkr/pfe/soccp.mbn
+  qcom/sm8750/SM8750-AYN-Portal-tplg.bin
+  qcom/sm8750/ayn/odin3portal/adsp.mbn
+  qcom/sm8750/ayn/odin3portal/adsp_dtb.mbn
+  qcom/sm8750/ayn/odin3portal/aw883xx_acf.bin
+  qcom/sm8750/ayn/odin3portal/soccp.mbn
 )
 source=()
 for _f in "${_extrafw_files[@]}"; do
@@ -74,9 +81,10 @@ done
 # through hexagonrpcd (steamling-ssc), and it only works with the exact ADSP firmware it was
 # captured on, so package() checks its recorded hashes against the firmware above.
 # <board> <armada capture name>
-_ssc=82a86b79c301c41fb9b911fe188c9bb7bde085cf   # armada-os/armada, packages/armada-ssc/data/
+_ssc=a06f900d714eb674fcfede1f4240804431d52eda   # armada-os/armada, packages/armada-ssc/data/
 _ssc_boards=(
   'odin3 ayn-odin-3'
+  'odin3portal ayn-odin-3-portal'
 )
 for _b in "${_ssc_boards[@]}"; do
   source+=("ssc-${_b%% *}.tar.gz::https://raw.githubusercontent.com/armada-os/armada/${_ssc}/packages/armada-ssc/data/${_b#* }.tar.gz")
@@ -85,7 +93,7 @@ done
 # Boards whose sensor core island mode goes off: with it on, an s2idle entered right after the
 # sensors close hangs the SoC until it resets itself. The patch is applied to the capture at
 # install, so the capture itself stays a straight copy.
-_ssc_island_off=(odin3)
+_ssc_island_off=(odin3 odin3portal)
 source+=('ssc-turn-off-island-mode.patch')
 sha256sums=(
   'bbdfeec01b7de20e89c7e6906d7ea3fd89b896862de29396696a93dbb59fc77a'
@@ -125,7 +133,13 @@ sha256sums=(
   'a324dc976e726cc45653ae4a2d3054d73cba1f38575f5cf3f26708858f091258'
   '9d34942b304045fc872b79baaec9b41876eefce528d7d2d33ed1983b6b2be8bb'
   'cc975c278132a442a8a222b27af02d67910a83f4e5967d532fa07b006da05829'
+  'be893a9e0ee906d14049500a9db2158bf24698ce4eacb5218b549dd123c696f3'
+  'e75d3cf59e5f7ad8eef49faf77c038ceeecc76da906d12aca3fab1226cc20740'
+  '36d3df5b5aa308afc7032fecf3d8eb0ac134999916f92bca2612ff517a07fc09'
+  '43de013abdb7dfa701979aa65735342c957daef2c953987bbe5d3730e29431f3'
+  '9d34942b304045fc872b79baaec9b41876eefce528d7d2d33ed1983b6b2be8bb'
   'cfcc5c30430306f494c94738596839417e5b42d3d5a37663c1ea872ec678ee69'
+  '76654e266419174bd971da98402d05a2d6fdf992de3b3aa1542c3a50e517711a'
   '343309e78776b10e1c53497ba624cd2aa4428e7f7fd707f22503d92a6b4661eb'
 )
 
