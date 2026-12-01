@@ -3,7 +3,7 @@
 # in git; installed under /usr/lib/firmware/updates/, which wins the kernel's search.
 pkgname=steamling-firmware-sm8750
 pkgver=0.1.2
-pkgrel=2
+pkgrel=3
 pkgdesc="SM8750 handheld vendor firmware (wifi, bluetooth, ADSP/CDSP, SoCCP, GPU zap, audio, VPU, Odin 3 sensor data)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -82,6 +82,11 @@ for _b in "${_ssc_boards[@]}"; do
   source+=("ssc-${_b%% *}.tar.gz::https://raw.githubusercontent.com/armada-os/armada/${_ssc}/packages/armada-ssc/data/${_b#* }.tar.gz")
   noextract+=("ssc-${_b%% *}.tar.gz")
 done
+# Boards whose sensor core island mode goes off: with it on, an s2idle entered right after the
+# sensors close hangs the SoC until it resets itself. The patch is applied to the capture at
+# install, so the capture itself stays a straight copy.
+_ssc_island_off=(odin3)
+source+=('ssc-turn-off-island-mode.patch')
 sha256sums=(
   'bbdfeec01b7de20e89c7e6906d7ea3fd89b896862de29396696a93dbb59fc77a'
   '2b2eef47107e1c61e1f809371c7413867cf748fb57a2887cc4ff4d386b680fad'
@@ -121,6 +126,7 @@ sha256sums=(
   '9d34942b304045fc872b79baaec9b41876eefce528d7d2d33ed1983b6b2be8bb'
   'cc975c278132a442a8a222b27af02d67910a83f4e5967d532fa07b006da05829'
   'cfcc5c30430306f494c94738596839417e5b42d3d5a37663c1ea872ec678ee69'
+  '343309e78776b10e1c53497ba624cd2aa4428e7f7fd707f22503d92a6b4661eb'
 )
 
 package() {
@@ -135,6 +141,9 @@ package() {
     _dest="${pkgdir}/usr/share/steamling/ssc/${_board}"
     mkdir -p "${_dest}"
     tar -xzf "${srcdir}/ssc-${_board}.tar.gz" -C "${_dest}" --no-same-owner
+    case " ${_ssc_island_off[*]} " in
+      *" ${_board} "*) patch -d "${_dest}" -p1 -s < "${srcdir}/ssc-turn-off-island-mode.patch" ;;
+    esac
     for _e in $(sed -n 's/^adsp_sha256=//p' "${_dest}/SOURCE"); do
       _fw="${pkgdir}/usr/lib/firmware/updates/${_e%%:*}"
       [ "$(sha256sum "${_fw}" 2>/dev/null | cut -d' ' -f1)" = "${_e#*:}" ] || {
