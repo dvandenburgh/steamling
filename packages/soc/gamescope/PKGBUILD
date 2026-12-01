@@ -6,7 +6,7 @@
 pkgname=gamescope
 epoch=1
 pkgver=3.17.0.rocknix.20261116.9fda8d1
-pkgrel=3
+pkgrel=4
 _commit=9fda8d1d43154b250d883697e72dcf698178000c
 install=gamescope.install
 pkgdesc="SteamOS session compositing WM — patched (for msm handhelds)"
@@ -57,8 +57,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         '0039-wlserver-drop-the-warning-for-a-second-swapchain-on-a-surface.patch'
         '0040-wlserver-hold-the-wlserver-lock-while-closing-the-KMS-device.patch'
         # a docked TV reports its own size to Steam, not the panel's (ours)
-        '0041-DRMBackend-apply-GAMESCOPE_FAKE_OUTPUT_MM-to-the-built-in-panel-only.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0041-DRMBackend-apply-GAMESCOPE_FAKE_OUTPUT_MM-to-the-built-in-panel-only.patch'
+        # Steam no longer offers a TV mode gamescope refuses to use (upstream)
+        '0042-DRMBackend-keep-blocklisted-modes-out-of-the-connector-mode-list.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
