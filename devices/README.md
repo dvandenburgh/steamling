@@ -31,7 +31,7 @@ Steamling on it yet.
   AYN Thor Lite, MANGMI Air Y Pro, MANGMI Pocket Max, AYANEO Pocket MICRO 2; the RP5 and Flip 2
   also as Visionox-panel revisions (their own dtb and board conf). Kernel: `kernel/steamling/`.
 * **sm8650** (qcom-abl): AYANEO Pocket S2, KONKR Pocket FIT. Kernel: `kernel/steamling/`.
-* **sm8750** (qcom-abl): AYN Odin 3, KONKR Pocket FIT Elite. Kernel: `kernel/steamling/`.
+* **sm8750** (qcom-abl): AYN Odin 3, AYN Odin 3 Portal, KONKR Pocket FIT Elite. Kernel: `kernel/steamling/`.
 
 The first board a bullet names is the family's fallback: it must be the first `boards/models`
 row, which an unknown or absent model gets (`make check` pins the two together).

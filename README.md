@@ -48,7 +48,7 @@ open a terminal and do whatever you like.
 | Snapdragon 8 Gen 2 (SM8550) | **Retroid Pocket 6** (and TOP-DPAD), Retroid Pocket Nova, AYN Odin 2 / Mini / Portal, AYN Thor, AYANEO Pocket ACE / DMG / DS / EVO / S | The Retroid Pocket 6 is the reference device: game mode and desktop mode both work. The rest are untested ports | `./build.sh` |
 | Snapdragon 865 (SM8250) | Retroid Pocket 5, Flip 2, Mini, Mini V2, AYN Thor Lite, MANGMI Air Y Pro, MANGMI Pocket Max, AYANEO Pocket MICRO 2 | Untested ports | `./build.sh --sm8250` |
 | Snapdragon 8 Gen 3 (SM8650) | AYANEO Pocket S2, KONKR Pocket FIT | Untested ports | `./build.sh --sm8650` |
-| Snapdragon 8 Elite (SM8750) | AYN Odin 3, KONKR Pocket FIT Elite | Untested ports | `./build.sh --sm8750` |
+| Snapdragon 8 Elite (SM8750) | AYN Odin 3, AYN Odin 3 Portal, KONKR Pocket FIT Elite | Untested ports | `./build.sh --sm8750` |
 
 One image covers every handheld in its row's chip family. The Snapdragon 8 Gen 2 family is the
 default, so a plain `./build.sh` builds it (the same as `./build.sh --sm8550`). The

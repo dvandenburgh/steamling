@@ -61,6 +61,7 @@ trying it and telling me what happened. See [Help test a device](#help-test-a-de
 | Handheld | Status |
 |---|---|
 | AYN Odin 3 | Untested port |
+| AYN Odin 3 Portal | Untested port |
 | KONKR Pocket FIT Elite | Untested port |
 
 ## Docking
