@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.1
 _srcver=${pkgver}
-pkgrel=10
+pkgrel=11
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -70,6 +70,10 @@ options=(!lto)
 # 0048 stops Mesa's gallium loader closing a file descriptor twice, one it no longer owns (26.3 branch).
 # 0049 makes Turnip count memory used against the budget across every Vulkan instance in a process,
 # not per instance, so a game with a second instance no longer sees the whole budget free (26.3 branch).
+# 0050 turns on Turnip's SSBO emulation for Memories in Orbit and Uncharted 4, which lose level
+# geometry on the A7xx (the A740 included) with its native 128 MiB SSBO limit (main).
+# 0051 makes NIR's range analysis follow every component of a vector phi in a loop, so an upper
+# bound it works out can no longer miss the value a swizzle feeds in from another component (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -113,7 +117,9 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0046-meson-use-zero-init-padding-bits-unions-to-clear-unions.patch'
         '0047-ir3-run-late-algebraic-to-a-fixed-point-in-ir3_context_init.patch'
         '0048-pipe-loader-do-not-close-fds-twice.patch'
-        '0049-tu-Track-heap-budget-across-instances.patch')
+        '0049-tu-Track-heap-budget-across-instances.patch'
+        '0050-tu-Enable-SSBO-emulation-for-Memories-in-Orbit-and-Uncharted-4.patch'
+        '0051-nir-range_analysis-track-visited-components-when-walking-loop-phis.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -157,7 +163,9 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '2a41e8ac31c8b5ccfbd7240f0cd2920b89c180ca7c31fefded397c82d2e8c32b'
             '0af89ccb11053bbaa38d2af0c5d12ee26df9222865765a061a3064de835d9c9c'
             '3a7991a956a0f352dc650d2e57f8943741737e39e05145737e88e0ab6eda0b05'
-            '5fa0adfedae068964a70a1ad360e48befc8208c9ce441e229fc9b50ab692e340')
+            '5fa0adfedae068964a70a1ad360e48befc8208c9ce441e229fc9b50ab692e340'
+            '7590abbfc85ad659b3575ae34286881a2b61c072b9ed66113324ad9ad2d73e2f'
+            '0e3c393de91bc8be4537ff69a0dbd945cd2d750bcb3024ebce466980bfb8be62')
 
 prepare() {
   cd "mesa-${_srcver}"
