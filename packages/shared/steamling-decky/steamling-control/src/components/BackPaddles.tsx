@@ -74,7 +74,7 @@ export function BackPaddles() {
         <SelectEdit label={t("Right Paddle")} value={status.right} options={options("right", status.defaults?.right ?? "")} onChange={(v) => save(status.left, String(v))} />
         <div className="steamling-note">
           {error ||
-            t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back follow the app: Steam's A and B in Steam and its games, the buttons printed A and B in ES-DE, emulators and other non-Steam games. Leave them as back buttons to map them per game in Steam Input instead.")}
+            t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back are Steam's A and B everywhere, emulators included, so the paddles never swap sides. Leave them as back buttons to map them per game in Steam Input instead.")}
         </div>
       </PanelSection>
     </>

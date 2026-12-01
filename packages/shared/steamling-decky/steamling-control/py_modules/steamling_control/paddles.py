@@ -13,11 +13,10 @@ PROFILE = Path("/etc/steamling/gamepad-profile.json")
 MENU_PROFILE = Path("/etc/steamling/gamepad-menu-profile.json")
 # Present while the menu profile is the one loaded, so an InputPlumber restart can put it back.
 MENU_ACTIVE = Path("/run/steamling/gamepad-menu")
-# A paddle set to Confirm or Back presses whichever button confirms or goes back in the app in
-# front. Steam's menus and Steam games use Steam's (A at the bottom, B on the right), but ES-DE,
-# RetroArch and the emulators follow the print, which on a Nintendo-lettered pad puts A on the
-# right. This profile has the paddles on the printed letters, for non-Steam shortcuts; it exists
-# only when it differs from the main one. SHORTCUT_ACTIVE marks it as the one loaded.
+# A paddle set to Confirm or Back presses Steam's A or B (the bottom and right buttons)
+# everywhere, emulators included, so a paddle never changes sides with the app in front. Earlier
+# versions switched to the printed letters for non-Steam shortcuts with this profile; it is
+# removed on the next save or game start, and SHORTCUT_ACTIVE with it.
 SHORTCUT_PROFILE = Path("/etc/steamling/gamepad-shortcut-profile.json")
 SHORTCUT_ACTIVE = Path("/run/steamling/gamepad-shortcut")
 DEVICE_CONF = (Path("/usr/lib/steamling/device.conf"), Path("/etc/steamling/device.conf"))
@@ -26,7 +25,7 @@ SERVICE = "org.shadowblip.InputPlumber"
 IFACE = "org.shadowblip.Input.CompositeDevice"
 
 # "" keeps the paddle as the Steam Deck back button (L4/R4), what game mode expects by default.
-# Confirm and Back are meanings rather than buttons; see SHORTCUT_PROFILE.
+# Confirm and Back press Steam's A and B; the profile keeps the name, so Governor shows which.
 MEANINGS = {"Confirm": "South", "Back": "East"}
 TARGETS = ("", *MEANINGS, "South", "East", "West", "North", "LeftBumper", "RightBumper",
            "LeftStick", "RightStick", "Select", "Start")
@@ -62,12 +61,9 @@ STOCK_MAPPINGS = [
 ]
 
 
-def button_for(choice, printed=False):
-    """The button a paddle choice presses. Confirm and Back are Steam's A and B; printed, they are
-    the buttons lettered A and B on a Nintendo-lettered pad, which sit the other way round."""
-    if choice not in MEANINGS:
-        return choice
-    return FACE_SWAP[MEANINGS[choice]] if printed else MEANINGS[choice]
+def button_for(choice):
+    """The button a paddle choice presses: Confirm and Back are Steam's A and B."""
+    return MEANINGS.get(choice, choice)
 
 
 def _paddle_name(source, choice):
@@ -75,7 +71,7 @@ def _paddle_name(source, choice):
     return f"Steamling {source} as {choice}" if choice in MEANINGS else f"Steamling {source}"
 
 
-def build_profile(left, right, swap_face=False, printed=False):
+def build_profile(left, right, swap_face=False):
     remap = {"left": left, "right": right}
     mappings = []
     if swap_face:
@@ -92,7 +88,7 @@ def build_profile(left, right, swap_face=False, printed=False):
             continue
         for source in (PADDLES[side], TOP_ALIASES[side]):
             mappings.append({"name": _paddle_name(source, target), "source_event": _button(source),
-                             "target_events": [_button(button_for(target, printed))]})
+                             "target_events": [_button(button_for(target))]})
     return {"version": 1, "kind": "DeviceProfile", "name": "Steamling", "mapping": mappings}
 
 
@@ -205,25 +201,12 @@ def _write_profiles(left, right, unified):
         _write(MENU_PROFILE, build_profile(left, right, swap_face=True))
     else:
         MENU_PROFILE.unlink(missing_ok=True)
-    if pad_letters() == "nintendo" and (left in MEANINGS or right in MEANINGS):
-        _write(SHORTCUT_PROFILE, build_profile(left, right, printed=True))
-    else:
-        SHORTCUT_PROFILE.unlink(missing_ok=True)
-
-
-def is_shortcut(appid):
-    """Non-Steam shortcuts (ES-DE, emulators, games added by hand) have appids from 2^31 up."""
-    try:
-        return int(appid) >= 0x80000000
-    except (TypeError, ValueError):
-        return False
+    SHORTCUT_PROFILE.unlink(missing_ok=True)
 
 
 def _wanted_path(running_appid):
     if not running_appid:
         return str(MENU_PROFILE) if MENU_PROFILE.exists() else _positional_path()
-    if is_shortcut(running_appid) and SHORTCUT_PROFILE.exists():
-        return str(SHORTCUT_PROFILE)
     return _positional_path()
 
 
@@ -281,9 +264,10 @@ def set_face_unified(unified, running_appid=None):
 
 def sync_layout(running_appid):
     """Called whenever a game starts or stops, and when Steam's UI (re)loads the plugin: Steam's
-    menus, a Steam game and a non-Steam shortcut can each want their own profile."""
+    menus and a game can each want their own profile."""
     with _lock:
         seeded = _seed_defaults()
+        SHORTCUT_PROFILE.unlink(missing_ok=True)
         path = _wanted_path(running_appid)
         if not seeded and path == _loaded_path():
             return path

@@ -116,25 +116,26 @@ class MeaningTest(SyncCase):
         self.assertEqual(targets(main, "LeftPaddle1"), [[{"gamepad": {"button": "East"}}]])
         self.assertEqual(paddles.load(), {"left": "Back", "right": "Confirm"})
 
-    def test_printed_letters_in_a_shortcut(self):
+    def test_same_buttons_in_a_shortcut(self):
+        # Emulators follow the print, but the paddles stay on Steam's A and B there too, so a
+        # paddle never changes sides when a game starts.
         paddles.set_paddles("Back", "Confirm")
-        shortcut = json.loads(paddles.SHORTCUT_PROFILE.read_text())
-        self.assertEqual(targets(shortcut, "RightPaddle1"), [[{"gamepad": {"button": "East"}}]])
-        self.assertEqual(targets(shortcut, "LeftPaddle1"), [[{"gamepad": {"button": "South"}}]])
-        # the face buttons themselves stay where they are
-        self.assertEqual(targets(shortcut, "South"), [])
-        self.assertEqual(paddles.load_from(shortcut), {"left": "Back", "right": "Confirm"})
-
-    def test_switches_with_the_app(self):
-        paddles.set_paddles("Back", "Confirm")
+        self.assertFalse(paddles.SHORTCUT_PROFILE.exists())
+        before = len(self.loaded)
         paddles.sync_layout(self.SHORTCUT)
-        self.assertEqual(self.loaded[-1], str(paddles.SHORTCUT_PROFILE))
-        self.assertTrue(paddles.SHORTCUT_ACTIVE.exists())
-        paddles.sync_layout(None)
-        self.assertEqual(self.loaded[-1], str(paddles.PROFILE))
+        paddles.sync_layout("12345")
+        self.assertEqual(len(self.loaded), before)
         self.assertFalse(paddles.SHORTCUT_ACTIVE.exists())
-        paddles.sync_layout("12345")  # a Steam game keeps Steam's buttons: nothing to load
-        self.assertEqual(len(self.loaded), 3)
+
+    def test_an_old_shortcut_profile_goes(self):
+        paddles.set_paddles("Back", "Confirm")
+        paddles.SHORTCUT_PROFILE.write_text("{}")
+        paddles.SHORTCUT_ACTIVE.parent.mkdir(parents=True, exist_ok=True)
+        paddles.SHORTCUT_ACTIVE.touch()
+        paddles.sync_layout(self.SHORTCUT)
+        self.assertFalse(paddles.SHORTCUT_PROFILE.exists())
+        self.assertFalse(paddles.SHORTCUT_ACTIVE.exists())
+        self.assertEqual(self.loaded[-1], str(paddles.PROFILE))
 
     def test_menus_following_the_letters_keep_steams_confirm(self):
         paddles.set_face_unified(True)
@@ -144,7 +145,7 @@ class MeaningTest(SyncCase):
 
     def test_change_inside_a_shortcut_applies_at_once(self):
         paddles.set_paddles("Back", "Confirm", self.SHORTCUT)
-        self.assertEqual(self.loaded[-1], str(paddles.SHORTCUT_PROFILE))
+        self.assertEqual(self.loaded[-1], str(paddles.PROFILE))
 
     def test_plain_buttons_need_no_shortcut_profile(self):
         paddles.set_paddles("South", "East")
@@ -164,7 +165,7 @@ class DefaultsTest(SyncCase):
         self.assertEqual(self.loaded, [str(paddles.PROFILE)])
         main = json.loads(paddles.PROFILE.read_text())
         self.assertEqual(targets(main, "RightPaddle1"), [[{"gamepad": {"button": "South"}}]])
-        self.assertTrue(paddles.SHORTCUT_PROFILE.exists())
+        self.assertFalse(paddles.SHORTCUT_PROFILE.exists())
         paddles.sync_layout(None)  # once only
         self.assertEqual(len(self.loaded), 1)
 

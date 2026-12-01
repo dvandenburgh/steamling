@@ -183,10 +183,9 @@ For numbers on top of the game itself, use the performance overlay above.
   right. The in-game overlay keeps the game's layout too.
 - **Back Paddles** (handhelds with back buttons): make a paddle press another button (A, B, X,
   Y, a bumper, a stick click, Select or Start) everywhere: in game mode, desktop mode and
-  emulators started outside Steam. **Confirm** and **Back** press whichever button confirms or
-  goes back in the app you're in. In Steam's menus and Steam games that's Steam's A and B. In
-  ES-DE, the emulators and other non-Steam games it's the buttons printed A and B, which on the
-  Retroid Pocket 6 sit the other way round. On the Retroid Pocket 6 the right paddle is Confirm
+  emulators started outside Steam. **Confirm** and **Back** press Steam's A and B (the bottom
+  and right buttons) everywhere, emulators included, so the paddles never swap sides when a game
+  starts. On the Retroid Pocket 6 the right paddle is Confirm
   and the left one is Back out of the box. Set as **Back button** (the default on other
   handhelds), Steam sees them as the Steam Deck's L4/R4 and you can map them per game in Steam
   Input instead, which is usually the better choice for Steam games.
