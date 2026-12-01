@@ -110,7 +110,7 @@ The [device list](https://github.com/${repo}/blob/main/docs/devices.md) says whi
 [//]: # (downloads)
 
 The Retroid Pocket 6 is the reference device.
-Every other handheld is an **untested port**: it builds and should boot, but nobody has run Steamling on one yet.
+Every other handheld is on a **test build**: the image is ready and should boot, but nobody has reported back on one yet.
 If you own one, [trying it and reporting back](https://github.com/${repo}/blob/main/docs/devices.md#help-test-a-device) helps a lot.
 
 To check a download, put its checksum file next to the image and run \`sha256sum -c <file>.sha256\`.
