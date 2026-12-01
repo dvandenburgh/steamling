@@ -6,10 +6,9 @@ This guide takes you from nothing to a Steamling SD card image you can flash. Yo
 know Linux. Copy each command, paste it into the terminal, press Enter, and wait for it to finish
 before moving on.
 
-**Only want to install Steamling?** For the Retroid Pocket 6 and the other Snapdragon 8 Gen 2
-handhelds there's no need to build: [download the image](https://sourceforge.net/projects/steamling/files/latest/download)
-and go straight to the [install guide](../install.md). Building is for the other chips, and for
-changing Steamling yourself.
+**Only want to install Steamling?** There's no need to build: every chip has a ready-made image
+on the [latest release](https://github.com/Steamling/steamling/releases/latest). Download yours and go straight to the
+[install guide](../install.md). Building is for changing Steamling yourself.
 
 If you already know your way around, [advanced.md](advanced.md) has every option and target.
 

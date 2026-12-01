@@ -19,13 +19,12 @@ larger is recommended.
 
 ## 1. Flash the SD card
 
-[Download the latest image](https://sourceforge.net/projects/steamling/files/latest/download)
-(the [Releases](https://github.com/Steamling/steamling/releases) page has what's new in each). The
-`steamling-sm8550-...-sd.img.xz` file is the one for the Retroid Pocket 6 and the other
-Snapdragon 8 Gen 2 handhelds. balenaEtcher, Rufus and Raspberry Pi Imager write a `.img.xz` as it
-is, so don't unpack it first. Or build the image yourself with the [build guide](../5-building/building.md)
-(it comes out as `build/image/sm8550/steamling-sm8550-sd.img`), which is the only way for now on
-the other chips.
+Download the image for your chip from the [latest release](https://github.com/Steamling/steamling/releases/latest)
+(it also has what's new). The `steamling-sm8550-...-sd.img.xz` file is the one for the Retroid
+Pocket 6 and the other Snapdragon 8 Gen 2 handhelds; [Supported devices](devices.md) says which
+chip the others are. balenaEtcher, Rufus and Raspberry Pi Imager write a `.img.xz` as it is, so
+don't unpack it first. Or build the image yourself with the [build guide](../5-building/building.md) (it
+comes out as `build/image/sm8550/steamling-sm8550-sd.img`).
 
 Write it to the card **as an image**, with [balenaEtcher](https://etcher.balena.io/), Rufus or `dd`.
 Don't copy the `.img` file onto the card like a normal file: that gives you a card with one big

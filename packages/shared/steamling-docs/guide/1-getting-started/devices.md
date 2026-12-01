@@ -133,11 +133,12 @@ for this: Konsole in desktop mode, or [SSH](../2-playing/governor.md#remote-acce
 
 ## Getting an image for your handheld
 
-For the Snapdragon 8 Gen 2 handhelds there's a ready-made image:
-[download the latest one](https://sourceforge.net/projects/steamling/files/latest/download).
+Every chip has a ready-made image: download the one for your chip from the
+[latest release](https://github.com/Steamling/steamling/releases/latest). Its file name starts with the chip, like
+`steamling-sm8250-...-sd.img.xz` for the Snapdragon 865 handhelds.
 
-For the other chips, build one. Follow the [build guide](../5-building/building.md), but add your chip
-from the list above as a flag. For example, for a Retroid Pocket 5:
+To build one instead, follow the [build guide](../5-building/building.md), but add your chip from the
+list above as a flag. For example, for a Retroid Pocket 5:
 
 ```bash
 ./build.sh --sm8250
