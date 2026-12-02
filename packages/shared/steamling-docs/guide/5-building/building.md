@@ -1,7 +1,7 @@
 # Building Steamling
 
-This guide takes you from nothing to a Steamling SD card image you can flash. You don't need to
-know Linux. Copy each command, paste it into the terminal, press Enter, and wait for it to finish
+This guide takes you from nothing to a Steamling SD card image, the file you write onto a microSD
+card to install Steamling. You don't need to know Linux. Copy each command, paste it into the terminal, press Enter, and wait for it to finish
 before moving on.
 
 **Only want to install Steamling?** There's no need to build: every chip has a ready-made image
@@ -16,11 +16,10 @@ If you already know your way around, [advanced.md](advanced.md) has every option
   64-bit PC works. 16 GB of RAM is comfortable; 8 GB works, just slower.
 - **About 100 GB of free disk space.**
 - **An internet connection.** The build downloads a few gigabytes.
-- **Time.** The build downloads every package Steamling has already published for your chip and
-  only compiles the rest. For the Snapdragon 8 Gen 2 handhelds that's mostly the kernel, and with
-  putting the system together around it, expect a few hours. For the other chips nothing is
-  published yet, so the first build compiles everything from source: plan on leaving it running
-  overnight, possibly longer. Later builds only redo what changed, so they're much faster.
+- **Time.** The build downloads every part Steamling has already published for your chip, and
+  only builds the rest from scratch. That's mostly the kernel (the core of the system), so with
+  putting the system together around it, expect a few hours. Later builds only redo what changed,
+  so they're much faster.
 - **A microSD card** (128 GB or bigger is best) and a way to plug it into your PC.
 
 ## Step 1: Get a Linux terminal
@@ -116,7 +115,7 @@ Steam starts:
 ```
 
 Use your own two-letter country code (US, GB, DE...); 5 GHz networks need it. Add `--ssh` too if
-you'd like to log in from your PC. Without these, you pick a network in Steam's own setup on the
+you'd like to control the handheld from your PC's terminal (most people don't need this). Without these, you pick a network in Steam's own setup on the
 first boot instead.
 
 ### Building for a handheld other than the RP6
@@ -147,21 +146,22 @@ with your Windows username:
 cp ~/steamling/build/image/sm8550/steamling-sm8550-sd.img /mnt/c/Users/YOURNAME/Downloads/
 ```
 
-## Step 6: Flash it
+## Step 6: Write it to the card
 
 1. Download and install [balenaEtcher](https://etcher.balena.io/) on your PC.
 2. Put the microSD card in your PC.
 3. Open balenaEtcher, choose **Flash from file**, pick `steamling-sm8550-sd.img`, choose your SD
    card as the target, and click **Flash**.
 
-Double-check you picked the SD card and not another drive. Flashing wipes whatever is on the target.
+Double-check you picked the SD card and not another drive: writing the image erases whatever is on
+the drive you pick.
 
-Then follow the [install guide](../1-getting-started/install.md) to set up your handheld and boot Steamling.
+Then follow the [install guide](../1-getting-started/install.md) to set up your handheld and start Steamling.
 
 ## Good to know
 
 - **Default password.** The image's `root` and `deck` password is `root`. Change it after your
-  first boot (the install guide shows how).
+  first start (the install guide shows how).
 - **More options.** Run `./build.sh --help` to see them all, or check [advanced.md](advanced.md).
 - **Updating your copy later.** To build the newest version, run:
 
@@ -187,4 +187,4 @@ Then follow the [install guide](../1-getting-started/install.md) to set up your 
 - [troubleshooting.md](troubleshooting.md): common errors and what they mean
 - [own-base.md](own-base.md): building from live Arch Linux ARM, and hosting your own frozen base
 - [publishing.md](publishing.md): putting out a release, the package repo and SD images
-- [updating-from-your-pc.md](updating-from-your-pc.md): putting your own build on a handheld without reflashing
+- [updating-from-your-pc.md](updating-from-your-pc.md): putting your own build on a handheld without writing a new card
