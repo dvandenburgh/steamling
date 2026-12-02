@@ -2,51 +2,66 @@
 
 # Install Steamling
 
-These steps are written for the Retroid Pocket 6. On the other handhelds (all test builds,
-see [Supported devices](devices.md)) the idea is the same, but the Android menus and the
-bootloader's device model differ; that page points to model-specific help.
+These steps are written for the Retroid Pocket 6. The other handhelds (all test builds, see
+[Supported devices](devices.md)) work the same way, but their Android menus and the model you
+pick in the boot menu are different; that page points to help for each model.
 
-Steamling runs from a microSD card. Once it is up you can [move it to internal
-storage](install-to-internal.md) for faster loading.
+Steamling runs from a microSD card, so Android stays on the handheld and keeps working. Once
+Steamling is up you can [move it to internal storage](install-to-internal.md) for faster loading.
 
-**New to this? It's easier than it looks.** You don't need to install any other system first, root
-Android, or plug the handheld into a PC. The Retroid Pocket 6 has a tool built into Android's
-settings that runs a script with full permissions (**Settings → Handheld Settings → Advanced → Run
-Script as Root**), and everything the bootloader needs comes on the Steamling card. So the whole
-setup is: flash a card, copy one folder, tap two scripts, pick three options in a menu. About
-15 minutes, done once per handheld.
+**New to this? It's easier than it looks.** You don't need a PC (except to download the image and
+write it to the card), and you don't need to hack or "root" Android. The Retroid Pocket 6 has a
+tool built into its settings that runs setup scripts for you (**Settings → Handheld Settings →
+Advanced → Run Script as Root**), and everything else comes on the Steamling card. The whole setup
+is: write the image to a card, copy one folder, run two scripts, and pick three options in a menu.
+It takes about 15 minutes, and you only do it once per handheld.
+
+**A few words you'll see:**
+
+- **Image**: one big file that holds the whole system. You don't open it; you write it onto the
+  card with a special app.
+- **Flash**: to write an image onto a card (or onto the handheld itself).
+- **Bootloader**: the small program that runs first when the handheld turns on, and decides
+  which system to start. The one the handheld comes with can only start Android, so step 2
+  replaces it with **OpenABL**, which can start Android or Steamling.
 
 **You need** a microSD card: 64 GB works but fills up fast once games are installed, so 128 GB or
 larger is recommended.
 
 ## 1. Flash the SD card
 
-Download the image for your chip from the [latest release](https://github.com/Steamling/steamling/releases/latest)
-(it also has what's new). The `steamling-sm8550-...-sd.img.xz` file is the one for the Retroid
-Pocket 6 and the other Snapdragon 8 Gen 2 handhelds; [Supported devices](devices.md) says which
-chip the others are. balenaEtcher, Rufus and Raspberry Pi Imager write a `.img.xz` as it is, so
-don't unpack it first. Or build the image yourself with the [build guide](building/README.md) (it
-comes out as `build/image/sm8550/steamling-sm8550-sd.img`).
+On your PC, download the image for your handheld's chip from the
+[latest release](https://github.com/Steamling/steamling/releases/latest). The
+`steamling-sm8550-...-sd.img.xz` file is the one for the Retroid Pocket 6 and the other
+Snapdragon 8 Gen 2 handhelds; [Supported devices](devices.md) says which chip the others have.
+Don't unzip it: the apps below take the `.img.xz` file as it is.
 
-Write it to the card **as an image**, with [balenaEtcher](https://etcher.balena.io/), Rufus or `dd`.
-Don't copy the `.img` file onto the card like a normal file: that gives you a card with one big
-file on it, and the bootloader will find nothing to boot. When it's written properly, Android (or
-your PC) sees a small partition on the card with a `KERNEL` file and an `openabl` folder on it.
+Put the microSD card in your PC (with a card reader if it has no slot) and write the image to it
+with [balenaEtcher](https://etcher.balena.io/). Rufus and Raspberry Pi Imager work too. In
+balenaEtcher it's three clicks: **Flash from file** (pick the `.img.xz`), **Select target** (pick
+your SD card, and double-check it is the card and not another drive, because everything on it is
+erased), then **Flash!**.
+
+Don't just copy the file onto the card like a photo or a document. That gives you a card with
+one big file on it, and the handheld will find nothing to start. When the image is written
+properly, your PC (or Android) shows a small drive on the card with a `KERNEL` file and an
+`openabl` folder on it. Windows may also say other parts of the card need formatting: say no, those
+are Steamling's and Windows just can't read them.
 
 ## 2. Install the bootloader (OpenABL)
 
-The stock bootloader only boots Android. OpenABL replaces it with one that can boot Linux from the
-SD card or internal storage. You do this **once per handheld**, from Android, with the built-in
-**Run Script as Root** tool; everything it needs is on the Steamling card. (Its predecessor was
-called the ROCKNIX ABL. If you already flashed that one, it still works, but update to OpenABL from
-this card: the old one has different menus.)
+The bootloader your handheld came with can only start Android. OpenABL replaces it with one that
+can start Android or Steamling, from the SD card or from internal storage. You do this **once per
+handheld**, from Android, with the built-in **Run Script as Root** tool; everything it needs is on
+the Steamling card. (OpenABL used to be called the ROCKNIX ABL. If you already installed that one,
+it still works, but update to OpenABL from this card: the old one has different menus.)
 
-Charge the handheld to at least half first. A power cut while the bootloader is being written
-leaves a device that needs a PC to recover.
+Charge the handheld to at least half first. If it loses power while the bootloader is being
+written, you'll need a PC to fix it.
 
 1. Put the flashed card in and let Android start. Copy the `openabl` folder from the card to the
-   top level of Android's internal storage. (Cards made before October 2026 call it `rocknix_abl`;
-   either works.)
+   main folder of Android's internal storage (the one with `Download`, `DCIM` and so on in it),
+   using Android's Files app. (Cards made before October 2026 call it `rocknix_abl`; either works.)
 2. Open **Settings → Handheld Settings → Advanced → Run Script as Root**. That's where it is on
    Retroid handhelds; AYN, AYANEO and the others put it elsewhere. Go into the `openabl` folder
    you just copied and run `backup_abl.sh`. It saves your stock bootloader as `abl_a.img` and
@@ -54,8 +69,9 @@ leaves a device that needs a PC to recover.
 3. Copy those two backups off the device, to your PC. Installing Steamling to internal storage later
    wipes Android's data, backups included, and they're your only way back to the factory
    bootloader (see [restoring the stock bootloader](install-to-internal.md#restoring-the-stock-bootloader)).
-4. Back in **Run Script as Root**, run `flash_abl.sh`. It writes OpenABL to both bootloader slots.
-   It won't run until step 2 has saved a backup, so you can't skip that by accident.
+4. Back in **Run Script as Root**, run `flash_abl.sh`. It installs OpenABL (into both of the
+   handheld's bootloader copies, called slots A and B). It won't run until step 2 has saved a
+   backup, so you can't skip that by accident.
 
 **Check that it took.** Power off, then hold **Volume −** while powering on. You should get the
 OpenABL menu. Its **Device info** entry shows the bootloader version, which should be **1.2** or
@@ -63,8 +79,9 @@ newer. If the menu has entries called **Change boot mode** and **Set the Device*
 old ROCKNIX ABL: run `flash_abl.sh` from this card again. OpenABL versions before 1.1.1 could reset
 straight back into the menu just as they started Linux, so make sure yours is current.
 
-Already running OpenABL and have a PC handy? Fastboot works while the OpenABL menu is open, so you
-can also update it from there with the `abl_signed-SM8550.elf` in the card's `openabl` folder:
+For people used to Android tools: if OpenABL is already installed, you can also update it from a
+PC with fastboot while the OpenABL menu is open, using the `abl_signed-SM8550.elf` in the card's
+`openabl` folder. Everyone else can skip this.
 
 ```sh
 fastboot flash abl_a abl_signed-SM8550.elf
@@ -73,22 +90,25 @@ fastboot flash abl_b abl_signed-SM8550.elf
 
 ## 3. Boot Steamling
 
-1. Power off and **put the card in first**. The bootloader only looks at the card when it starts,
-   and the list of device models it offers comes from the card.
-2. Hold **Volume −** while powering on to open the menu. Volume keys move, the power key selects.
+1. Power off and **put the card in first**. OpenABL only looks at the card when it starts, and
+   the list of handheld models it offers comes from the card.
+2. Hold **Volume −** while powering on to open the OpenABL menu. The volume keys move up and down,
+   and the power key selects.
 3. Set these three:
    - **Boot mode** → **Linux**
    - **Boot source** → **SD card**
    - **Device model** → **Retroid Pocket 6** (or **Retroid Pocket 6 TOP-DPAD** if yours has the
      D-pad on top). Don't skip this one: without a device model OpenABL won't start Steamling and
      drops you straight back into the menu. A wrong model gives a black screen.
-4. Optional, for your first boot: set **ABL mode** to **Verbose**. The bootloader then shows its log
-   on screen while it starts Steamling, which helps a lot if something goes wrong.
+4. Optional, for your first boot: set **ABL mode** to **Verbose**. OpenABL then shows what it's
+   doing on screen while it starts Steamling, which helps a lot if something goes wrong.
 5. Pick **Start**.
 
-The menu remembers these settings, so from now on the handheld boots Steamling whenever the card is
-in. The first boot into game mode can take a long while, especially from an SD card. Leave it be;
-it will come up.
+The menu remembers these settings, so from now on the handheld starts Steamling whenever the card
+is in. To start Android instead, open the menu again and set **Boot mode** back to **Android**.
+
+The first start can take several minutes, especially from an SD card. Leave it be; it will come
+up.
 
 On the first boot, Steam walks you through a short setup: language, time zone, then your Wi-Fi
 network (Steam needs the internet to sign in). When it finishes, the handheld restarts once and
@@ -102,25 +122,33 @@ came back: …**. The menu's **Log** entry has the details. Here's what each one
 
 | What you see | What it means | What to do |
 |---|---|---|
-| **nothing to boot** | The bootloader can't find Steamling on the card. | Check **Boot source** is **SD card**. Reseat the card, then re-write it as an image (step 1). If it still isn't found, try another card: the bootloader's own SD driver is pickier than Android's, and a plain A1 card from a known brand is the safest bet. |
+| **nothing to boot** | OpenABL can't find Steamling on the card. | Check **Boot source** is **SD card**. Take the card out and put it back in, then write the image to it again (step 1). If it still isn't found, try another card: OpenABL is pickier about cards than Android is, and a plain card from a known brand (marked A1) is the safest bet. |
 | **the boot image needs a device model** | No device model is picked. | Pick **Retroid Pocket 6** under **Device model**, with the card in. |
 | **Device model** has no Retroid Pocket 6 in it | The bootloader isn't reading the card. | Same as *nothing to boot*. |
 | **the boot image failed** | It found Steamling but couldn't start it. | Open **Log**; the last lines say why. Take a photo of them for a bug report. |
-| It restarts straight back into the menu, with no message | The bootloader crashed while starting Linux. | Check **Device info**. If the version is older than 1.2, update OpenABL (step 2). |
-| The screen goes black and stays black | Linux started. | Give the first boot 10 minutes. If it never comes up, check **Device model**. |
+| It restarts straight back into the menu, with no message | OpenABL crashed while starting Steamling. | Check **Device info**. If the version is older than 1.2, update OpenABL (step 2). |
+| The screen goes black and stays black | Steamling started, but hasn't shown anything yet. | Give the first start 10 minutes. If it never comes up, check **Device model**. |
 | Android starts instead | **Boot mode** is set to **Android**, or Volume + was held. | Set **Boot mode** back to **Linux**. |
 
 > [!IMPORTANT]
-> **Then change the default password.** The `deck` user's password (and root's) is `root` and
-> publicly known: run `passwd` (and `sudo passwd root`) in a terminal. SSH is off by default.
+> **Then change the default password.** Every Steamling starts with the same password, `root`, so
+> anyone who knows that could get in if you turn on remote access. To change it, switch to desktop
+> mode (see below), open the **Konsole** app, type `passwd`, press Enter, and follow the prompts
+> (first the old password, `root`, then your new one twice; nothing shows while you type, that's
+> normal). Then do the same with `sudo passwd root`. Remote access (SSH) is off until you turn it
+> on.
 
 ## Handy to know
 
+- **Desktop mode.** Press the **Steam** button, go to **Power** and pick **Switch to Desktop**. To
+  get back to Steam, open the **Return to Game Mode** app (it's on the home screen and in the app
+  list).
 - **Screenshots.** Hold the **Home** button and press **R1**, in a game or in Steam's menus. Steam
   keeps them under **Media** in its main menu. To copy them to a PC, turn on
-  [USB file transfer](governor.md#usb-file-transfer), or over SSH:
+  [USB file transfer](governor.md#usb-file-transfer) or
+  [network file sharing](governor.md#file-sharing) in Governor, or if you use SSH:
   `scp -r deck@steamling:'~/.local/share/Steam/userdata/*/760/remote/*/screenshots' .`
-- **Logging in from a PC.** Turn on **Allow SSH Logins** in
+- **Logging in from a PC** (for people who know SSH). Turn on **Allow SSH Logins** in
   [Governor → Files](governor.md#remote-access), then `ssh deck@steamling`
   (or `deck@steamling.local`). Root can't log in over SSH; use `sudo` as `deck`.
 - **Sleep.** A short press of the power button puts it to sleep and wakes it again; **Sleep** in
@@ -129,7 +157,8 @@ came back: …**. The menu's **Log** entry has the details. Here's what each one
 ## Updating
 
 Steamling updates over the internet: **Governor → System → Check for Updates** in game mode, or
-the **Steamling Updater** app in desktop mode. There's no need to reflash for a new release.
+the **Steamling Updater** app in desktop mode. You don't need to write a new image to the card
+for a new release.
 [Updating Steamling](updating.md) has the details.
 
 The Steam client updates itself separately and tells you when one is available. If an update goes
