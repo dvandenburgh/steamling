@@ -1,12 +1,12 @@
 # Updating Steamling
 
-Steamling updates over the internet from its own package repo, the same way it gets everything
-else. There are three ways to run an update, and they all do the same thing:
+Steamling updates itself over the internet, so you never need to set it up again for a new
+version. There are three ways to run an update, and they all do the same thing:
 
 - **Governor → System → Check for Updates** in game mode, then **Install Updates**
   ([more about the System tab](../2-playing/governor.md#system))
 - the **Steamling Updater** app in desktop mode
-- `sudo pacman -Syu` in a terminal
+- `sudo pacman -Syu` in a terminal, if you're used to Arch Linux
 
 Restart when it finishes so everything takes effect. Keep the handheld charged or plugged in while
 an update installs.
@@ -16,32 +16,33 @@ Decky offers its own updates, and games update through Steam as usual.
 
 ## What an update covers
 
-- **Steamling's own packages**: the kernel, Mesa, gamescope, Governor, the emulators and the rest.
-  These come from Steamling's package repo whenever a new version is published.
-- **The Arch Linux ARM side**: everything else on the system. Steamling pins it to a tested
-  snapshot of Arch Linux ARM, its frozen base, so it only changes when a new Steamling release
-  moves that snapshot forward, not every day.
+- **Steamling's own parts**: the core of the system (the kernel), the graphics drivers, Steam's
+  game mode, Governor, the emulators and the rest. These update whenever a new version is out.
+- **Everything else**: the rest of the system comes from Arch Linux ARM. Steamling keeps it on a
+  fixed, tested set of versions, so it only changes when a new Steamling release moves it
+  forward, not every day. That keeps a working handheld working.
 
-You don't need to reflash for a new release: an installed handheld gets everything through
-updates. A new image is only for setting up a handheld from scratch.
+You don't need to write a new image to your card for a new release: an installed handheld gets
+everything through updates. A new image is only for setting up a handheld from scratch.
 
-Updates also tidy up after themselves. When Steamling stops needing a package (a tool dropped
-from the image, a library only an old version used), the first boot after the update removes it,
-as long as nothing on the handheld still depends on it. The list, with the reason for each, is
+Updates also tidy up after themselves. When Steamling stops needing something it installed
+earlier, the first start after the update removes it, as long as nothing else on the handheld
+still needs it. The list, with the reason for each, is
 `/usr/share/steamling/retired-packages`, and `journalctl -u steamling-retire` shows what was
 removed. As with any update, a [snapshot](snapshots.md) is taken first, so a removal can be undone.
 
 ## If an update goes wrong
 
 Every update takes a snapshot of the system first. If something breaks, **Roll Back Last Update**
-in Governor's System tab puts the system back the way it was, and
-[Snapshots and rollback](snapshots.md) has the other ways to do it, and what to do if it won't boot.
+in Governor's System tab puts the system back the way it was before the update.
+[Snapshots and rollback](snapshots.md) has the other ways to do it, and what to do if the handheld
+won't start.
 
 ## Handhelds set up before the package repo
 
 If you set up your handheld from your own build before the package repo existed (November 2026),
-it doesn't update from the repo yet. Either flash a current image (which wipes the card, so back up
-your saves first), or switch it over without reflashing as
+it can't update itself yet. Either write a current image to the card (which erases it, so back up
+your saves first), or switch it over without erasing anything, as
 [Switching an older handheld to the package repo](../5-building/updating-from-your-pc.md#switching-an-older-handheld-to-the-package-repo)
 shows.
 
@@ -55,5 +56,5 @@ Steam's **Settings → System → Beta Participation** has two drop-downs:
 - **Steam Client Update Channel** switches the Steam client between **Steam Stable** and
   **Steam Beta**. Steam restarts onto the channel you pick, and it stays on it across reboots.
 - **OS Update Channel** always reads **stable** and has nothing else to pick. Steam's own system
-  update check isn't connected to Steamling: system updates come through Governor → System, as
-  above.
+  update check isn't connected to Steamling: Steamling's updates come through Governor → System,
+  as above.
