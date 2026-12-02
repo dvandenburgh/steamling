@@ -24,12 +24,13 @@ first.
 
 ## Windows games
 
-Most Epic and GOG games are Windows games. Heroic runs them through Proton, the same way Steam
-does, and on an ARM handheld it needs an ARM build of Proton:
+Most Epic and GOG games are Windows games. Heroic runs them through Proton (the tool Steam uses
+to run Windows games on Linux), and on these handhelds it needs a version of Proton made for their
+ARM chips. You set that up once:
 
-1. In Heroic, open **Wine Manager** (left side) and pick the **Proton-CachyOS** tab.
-2. Install the newest version. On this handheld Heroic only lists the ARM builds, so any of them is
-   the right kind.
+1. In Heroic, open **Wine Manager** (on the left) and pick the **Proton-CachyOS** tab.
+2. Install the newest version. On this handheld Heroic only lists the ARM versions, so any of them
+   is the right kind.
 3. In **Settings → Game Defaults**, set **Wine Version** to the Proton-CachyOS you installed.
 
 Heroic also lists the Proton builds Steam already has, so those work too.
@@ -44,5 +45,6 @@ settings work for it like any non-Steam game.
 
 - **Try another Proton version.** Install a second one in Wine Manager and switch the game to it
   in its own settings.
-- **Turn off umu.** In the game's settings, tick **Disable umu** and try again.
+- **Turn off umu.** umu is a helper Heroic uses to start games with Proton. In the game's
+  settings, tick **Disable umu** and try again.
 - **Check the log.** The game's settings have a **Log** tab. Include it in a bug report.
