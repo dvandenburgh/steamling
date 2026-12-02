@@ -2,10 +2,11 @@
 
 Before every update, Steamling saves a copy of the system called a snapshot. If an update breaks
 something, you can put the system back the way it was with one button (or one command) and a
-reboot.
+restart.
 
 **Rolling back never touches your games, saves or settings.** Only the system itself goes back.
-If the update brought a new kernel, the old kernel comes back too.
+If the update brought a new kernel (the core of the system, which talks to the hardware), the old
+kernel comes back too.
 
 If your storage is nearly full, the snapshot is skipped. The update still installs, you just
 can't undo that one.
@@ -22,11 +23,11 @@ There are three ways to do it. They all do the same thing, so use whichever one 
   **System** tab, and press **Roll Back Last Update**. It shows what will be restored. Confirm,
   then press **Restart Now**. This button only ever undoes the most recent update.
 - **In desktop mode:** open **Steamling Tools** and pick *Roll back the last update...*. This
-  lists every snapshot, newest first. Pick one, confirm, and reboot when it asks. Use this one
-  if Steam or the plugin is the thing that broke.
+  lists every snapshot, newest first. Pick one, confirm, and restart when it asks. Use this one
+  if Steam or Governor is the thing that broke.
   (If you booted from the SD card and also have Steamling on internal storage, *Roll back the
   INTERNAL install...* does the same for the internal copy.)
-- **In a terminal** (on the device, or over SSH):
+- **In a terminal** (Konsole in desktop mode, or SSH from a PC):
 
 ```bash
 steamling-snapshots list          # show the snapshots you can go back to
@@ -53,25 +54,27 @@ sudo steamling-snapshots prune    # delete old snapshots now (updates do this on
   and brings the button back.
 - Snapshot times are shown in your local time.
 
-## If the device won't boot after a kernel update
+## If the handheld won't start after a kernel update
 
-Every kernel update keeps the previous kernel as a file called `KERNEL.bak`. If the device won't
-boot at all and you can't get to a terminal, you can swap the old kernel back in by hand:
+Every kernel update keeps the previous kernel as a file called `KERNEL.bak`. If the handheld
+won't start at all and you can't get to a terminal, you can put the old kernel back by hand, from
+a PC:
 
-1. Power the device off and take out the SD card. Put it in a card reader on your PC.
-   (If Steamling is on internal storage, boot a Steamling SD card instead and open the internal
-   boot partition from there.)
-2. Open the small boot partition (it's a FAT partition, so Windows, macOS and Linux can all read
-   it). Rename `KERNEL` to `KERNEL.bad`, then rename `KERNEL.bak` to `KERNEL`.
-3. Write a new `KERNEL.md5` for it. Don't skip this: the bootloader checks that file and won't
-   boot a kernel that doesn't match it. Open a terminal in that folder and run the line for your
-   computer:
+1. Turn the handheld off and take out the SD card. Put it in a card reader on your PC.
+   (If Steamling is on internal storage, start Steamling from an SD card instead, and open the
+   internal storage's small boot drive from there.)
+2. Open the small drive on the card, the one with the `KERNEL` file (Windows, macOS and Linux can
+   all read it). Rename `KERNEL` to `KERNEL.bad`, then rename `KERNEL.bak` to `KERNEL`.
+3. Make a new `KERNEL.md5` file for it. Don't skip this: OpenABL checks that file and won't start a
+   kernel that doesn't match it. Open a terminal in that folder (on Windows, Shift + right-click
+   in the folder and pick **Open PowerShell window here** or **Open in Terminal**) and run the line
+   for your computer:
 
    - **Linux:** `md5sum KERNEL > KERNEL.md5`
    - **macOS:** `printf '%s  KERNEL\n' "$(md5 -q KERNEL)" > KERNEL.md5`
    - **Windows** (PowerShell):
      ``"$((Get-FileHash KERNEL -Algorithm MD5).Hash.ToLower())  KERNEL`n" | Set-Content -NoNewline -Encoding ascii KERNEL.md5``
 
-4. Put the card back and boot. The old kernel is now running with the newer system around it, so
-   some things (Wi-Fi or sound, for example) may not work, but it boots. Run
+4. Put the card back and start the handheld. The old kernel is now running with the newer system
+   around it, so some things (Wi-Fi or sound, for example) may not work, but it starts. Run
    `sudo steamling-rollback` to put the rest of the system back in step with the old kernel.
