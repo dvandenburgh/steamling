@@ -2,14 +2,15 @@
 
 # Governor
 
-**Governor** is Steamling's built-in Decky plugin: a control panel inside the Steam
-session for tuning the handheld and managing the system without leaving the couch (or touching
-a terminal). It's named after the spinning regulator that keeps a steam engine at the right
-speed, and it used to be called Steamling Control.
+**Governor** is Steamling's control panel, built into Steam's game mode. It lets you tune the
+handheld and look after the system without leaving the couch, and without ever opening a
+terminal. It's named after the spinning part that keeps a steam engine at the right speed, and it
+used to be called Steamling Control. (Under the hood it's a plugin for Decky, a popular add-on
+system for Steam's game mode.)
 
-Open the **Quick Access menu** in the Steam session, then pick **Governor** under the
-Governor icon (the steam-engine governor; plain Decky shows a plug there). The **Decky Store** and
-**Decky Settings** rows sit under the plugin list.
+To open it, press the **...** button to bring up Steam's **Quick Access menu**, go to the tab with
+the Governor icon (a little steam-engine governor; plain Decky shows a plug there), and pick
+**Governor**. The **Decky Store** and **Decky Settings** rows sit under it.
 
 ![The Decky tab with the Governor icon: Governor at the top, then Decky Store and Decky Settings](images/governor-decky-tab.jpeg)
 
@@ -48,12 +49,12 @@ settings are also reachable from its library page: **Manage → Governor Setting
 
 - **Proton Version** (per game only): the compatibility tool Steam launches the game with,
   the same setting as the game's **Properties → Compatibility**.
-- **FEX Preset**: **Default**, **Fast**, or **Compatible**. Trades x86 translation accuracy
-  for speed. Try **Fast** for more FPS; switch to **Compatible** if a game misbehaves
-  (crashes, glitched physics, odd audio).
+- **FEX Preset**: **Default**, **Fast**, or **Compatible**. FEX is what lets the handheld run
+  games made for PC chips, by translating them as they run. **Fast** cuts some corners for more
+  frames per second; **Compatible** translates more carefully, so try it if a game misbehaves
+  (crashes, strange physics, odd audio).
 - **Audio Buffer**: **Game default**, **60**, **90**, or **120 ms**. Raising the buffer
-  absorbs audio crackle in busy scenes (an FEX audio-mixer quirk) at the cost of a little
-  extra audio latency. 120 ms clears crackle and is inaudible in most games. Keep it low (or
+  stops audio crackling in busy scenes, at the cost of the sound arriving a tiny bit later. 120 ms clears crackle and is inaudible in most games. Keep it low (or
   on Game default) for timing-sensitive titles - rhythm games, fighting games, anything where
   you play to the beat or need tight audio cues.
 - **Mesa Version** (per game only): run the game on a different Turnip (GPU driver) build
@@ -72,11 +73,11 @@ settings are also reachable from its library page: **Manage → Governor Setting
   DualSense for a game or emulator with native PlayStation support, or an Xbox pad for one that
   can't find the controller at all. It switches when the game starts and goes back when it
   closes.
-- **Environment Variables**: extra variables for the game's launch, the same as a Steam
-  launch option.
+- **Environment Variables**: for advanced users, extra settings passed to the game when it
+  starts, the same as a Steam launch option. Leave it empty if you don't know you need it.
 
-**Performance** (per game only): the CPU scheduler and fan curve to use while this game runs,
-or **Same as Performance tab** to follow the Performance tab.
+**Performance** (per game only): the CPU and fan modes to use while this game runs, or **Same as
+Performance tab** to follow the Performance tab.
 
 ### Suggested settings
 
@@ -85,8 +86,9 @@ would change, why, and which handheld they were tested on. **Use Suggested Setti
 per-game settings for that game and fills them in; you can still change anything afterwards.
 
 The list that ships with Steamling starts empty, because a suggestion should come from someone
-actually playing the game on one of these handhelds. To add your own, create
-`/etc/steamling/game-suggestions.json` on the handheld:
+actually playing the game on one of these handhelds. To add your own (this part is for people
+comfortable editing files in a terminal), create `/etc/steamling/game-suggestions.json` on the
+handheld:
 
 ```json
 {
@@ -111,9 +113,10 @@ it in an issue so it can go into the shipped list
 
 ### Shader cache
 
-With a game picked, **Clear Shader Cache** shows how much compiled shader data Steam keeps for it
-and throws it away. That fixes some graphics glitches and odd stutter after a driver or game
-update. The game builds its shaders again as it runs, so expect a little stutter the first time
+Games prepare small graphics programs called shaders and Steam keeps them, so the game doesn't
+have to prepare them again. With a game picked, **Clear Shader Cache** shows how much of that Steam
+has kept for it, and throws it away. That fixes some graphics glitches and odd stutter after a
+driver or game update. The game builds its shaders again as it runs, so expect a little stutter the first time
 through. It's greyed out while the game is running.
 
 ### Sharing a game's config
@@ -128,13 +131,13 @@ How hard the handheld runs, and the numbers that show whether a change helped.
 
 ### On a charger
 
-Steam's power profile (Performance, Balanced or Powersave, in the quick access menu) saves
-battery by holding the clocks down. While the handheld is on a charger or a powered dock, there's
-no battery to save, so a slower profile runs with Performance clocks instead. Unplug it and your
-profile's own clocks come back. Steam keeps showing the profile you picked the whole time.
+Steam's power profile (Performance, Balanced or Powersave, in the Quick Access menu) saves
+battery by holding the chip's speed down. While the handheld is on a charger or a powered dock,
+there's no battery to save, so it runs at full Performance speed instead. Unplug it and your
+profile's own speed comes back. Steam keeps showing the profile you picked the whole time.
 
-To turn this off, or to step up to Balanced instead, add a `[general]` section to
-`/etc/steamling/power-profiles.conf` (create the file if it isn't there):
+To turn this off, or to step up only to Balanced, add a `[general]` section to
+`/etc/steamling/power-profiles.conf` in a terminal (create the file if it isn't there):
 
 ```ini
 [general]
@@ -156,9 +159,11 @@ game to game (Steam's own setting resets with every game it starts).
 
 ### CPU scheduler and fan curve
 
-- **CPU Scheduler**: **Autopilot** (the `scx_lavd` default - adapts to load on the fly) or
-  **Performance** (keeps the CPU aggressive at the cost of battery and heat).
-- **Fan Curve**: **Quiet**, **Moderate**, or **Performance**.
+- **CPU Scheduler** (how the processor shares out its work): **Autopilot** (the default; it
+  adapts to what's running) or **Performance** (keeps the processor working hard, at the cost of
+  battery and heat).
+- **Fan Curve** (how fast the fan spins as the handheld warms up): **Quiet**, **Moderate**, or
+  **Performance**.
 
 Both apply right away, to everything. A game with its own Performance settings on the
 [This Game](#this-game) tab uses those while it runs.
@@ -179,14 +184,13 @@ For numbers on top of the game itself, use the performance overlay above.
   shows live readings to check (a full push reads 100 at the edge, 0 at rest). **Save** keeps
   it across reboots, **Discard** drops it, **Reset to Defaults** returns to the driver's
   values. The controller is paused for Steam while it runs, so **Cancel** works by touch.
-  Boards whose gamepad driver cannot be calibrated say so.
-- **Stick Response** (boards whose gamepad driver can be calibrated): per stick, the **dead
+  Handhelds whose controller can't be calibrated say so.
+- **Stick Response** (handhelds whose controller can be calibrated): per stick, the **dead
   zone** (how far it moves before it registers, from half to three times the calibrated size)
   and **full tilt** (how far you push to reach 100%, from the edge in to 80% of the way). Raise
   the dead zone if a stick drifts; bring full tilt in if you can't quite reach the edge. They sit
   on top of the calibration, so recalibrating keeps them, and they apply everywhere, desktop
-  mode included. For a response curve, use Steam Input's per-game controller settings: the
-  drivers here don't do curves.
+  mode included. For a response curve, use the game's controller settings in Steam.
 - **Face Buttons** (handhelds lettered the Nintendo way, like the Retroid Pocket 6): Steam's
   menus go by position, so out of the box the button printed B confirms and A goes back.
   **Menus Follow the Letters** swaps them while Steam's own menus are up, so the printed A
@@ -204,7 +208,7 @@ For numbers on top of the game itself, use the performance overlay above.
 - **Rumble**: **Enable Rumble** switches vibration on or off for every game, and **Strength**
   sets it to 25, 50, 75 or 100%. Each shows only on handhelds whose drivers support it (the
   Retroid Pocket 6 has both). The choice is kept across reboots.
-- **Stick Lights** (boards with stick LEDs): **Enable**, **Link Left & Right** to give both
+- **Stick Lights** (handhelds with lights around the sticks): **Enable**, **Link Left & Right** to give both
   sticks one colour, **Side Lights** to match the side lighting to the sticks, then colour and
   brightness per stick.
 
@@ -223,18 +227,18 @@ For numbers on top of the game itself, use the performance overlay above.
 Steam's own **Add a Non-Steam Game** dialog does not work on Steamling, so add them here:
 
 1. In the **Files** tab, press **Add Non-Steam Game**.
-2. A file picker opens in your home directory. Navigate to the executable you want
-   (a Linux binary, script, or Windows `.exe`) and select it.
+2. A file picker opens in your home folder. Find the file that starts the game (a Windows
+   `.exe`, or a Linux program or script) and select it.
 3. Give it a name, and choose whether to **Launch with Proton**. This switches on
-   automatically for `.exe` files - Windows programs need it, native Linux ones do not.
+   automatically for `.exe` files: Windows programs need it, Linux ones don't.
 4. Press **Add to Library**. The game appears in your Steam library right away, and also
    in the **Game** dropdown on the [This Game](#this-game) tab, so you can give it settings of
    its own.
 
 ### File sharing
 
-**Share My Home Folder** turns the device into a network share, so you can drag ROMs, BIOS files
-and emulator firmware onto it from another computer. The first time, it offers a small download.
+**Share My Home Folder** makes the handheld's files show up as a shared folder on your home
+network, so you can drag ROMs, BIOS files and emulator firmware onto it from another computer. The first time, it offers a small download.
 The same toggle is in **Steamling Tools** on the desktop side.
 
 > **There is no password.** Anyone on the same network can read and write your home folder, so
@@ -244,11 +248,12 @@ The same toggle is in **Steamling Tools** on the desktop side.
 
 ### Remote access
 
-**Allow SSH Logins** lets you log in from another computer's terminal, and shows the exact
-`ssh deck@...` line to type once it's on. It's the same switch as in **Steamling Tools**.
+**Allow SSH Logins** lets you control the handheld by typing commands on another computer
+(SSH is the standard way to do that). Once it's on, it shows the exact `ssh deck@...` line to type.
+It's the same switch as in **Steamling Tools**. Most people never need this.
 
-> Every Steamling image ships with the same default password. Change yours first: open Konsole
-> in desktop mode and run `passwd`.
+> Every Steamling starts with the same password. Change yours before you turn this on: switch to
+> desktop mode, open the **Konsole** app and run `passwd`.
 
 ![The Files tab: Samba not installed yet, then Remote Access with SSH on and the line to type](images/governor-remote-access.jpeg)
 
@@ -282,11 +287,11 @@ From a terminal, `steamling-sync status` shows the same information, and
 
 ### USB file transfer
 
-**Show Up on a Computer** turns the USB-C port into a media device, the way a phone works: plug
-the handheld into a PC or Mac and open **Steamling** to copy ROMs, BIOS files or screenshots
-over the cable. Your home folder is there, and so is the microSD card when you've installed
-Steamling to internal storage. No network, no drivers on Windows or Linux (a Mac needs an MTP
-app such as OpenMTP).
+**Show Up on a Computer** makes the handheld show up on a computer the way a phone does: plug
+it into a PC with a USB cable, and open **Steamling** in the file manager to copy ROMs, BIOS files
+or screenshots. Your home folder is there, and so is the microSD card when you've installed
+Steamling to internal storage. Windows and Linux need nothing extra; a Mac needs a free app such
+as OpenMTP.
 
 It stays on until you turn it off or restart. While it's on, controllers, hubs and other USB
 devices plugged into that port won't work.
@@ -299,20 +304,20 @@ cut off halfway. Unplug the cable (or turn transfer off) and sleep works as usua
 Formats a microSD card so Steam can use it as game storage.
 
 Steam's own button does the same job (**Settings → Storage**, pick the card, **Format SD Card**),
-just like on a Steam Deck. This section is another way to get there, and it shows the card's
-current filesystem before you wipe it.
+just like on a Steam Deck. This section is another way to get there, and it shows what's on the
+card before you erase it.
 
-The section shows the detected card (label, size, current filesystem); set a label if you like
-and press **Format SD Card**.
+The section shows the card it found (its name, size and current format); give it a name if you
+like and press **Format SD Card**.
 
 ![USB file transfer, then the SD Card section showing a mounted 500 GB card](images/governor-sd-card.jpeg)
 
 > **Formatting erases everything on the card.** The confirmation dialog makes you type
 > `format` before it will run, so you cannot trigger it by accident.
 
-The card is formatted the same way a Steam Deck would (ext4 with casefolding), mounts
-automatically, and gets added to Steam as a library folder - Steam offers it as an install
-target right away, and cards formatted here also work in a real Steam Deck (and vice versa).
+The card is formatted the same way a Steam Deck formats one, and Steam can use it straight away:
+it shows up as a place to install games. Cards formatted here also work in a Steam Deck, and the
+other way round.
 
 ## System
 
@@ -320,16 +325,14 @@ target right away, and cards formatted here also work in a real Steam Deck (and 
 
 System updates, without leaving game mode:
 
-1. **Check for Updates** lists everything pending from the repos the handheld knows about.
-2. **Install Updates** downloads and installs the lot. Keep the device powered; a running
-   game may stutter while it installs.
+1. **Check for Updates** lists every update that's waiting.
+2. **Install Updates** downloads and installs them all. Keep the handheld charged or plugged in;
+   a running game may stutter while it installs.
 3. Restart when it finishes to apply everything (**Restart Now** appears right there).
 
-That covers Steamling's own packages, from its package repo, and the Arch Linux ARM side, from
-Steamling's frozen base ([what an update covers](updating.md#what-an-update-covers)).
+That covers all of Steamling ([what an update covers](updating.md#what-an-update-covers)).
 
-The update keeps running even if you close the Quick Access menu - reopen the tab to check
-on progress. If you prefer, the same update is just `sudo pacman -Syu` in a terminal, or the
+The update keeps running even if you close the Quick Access menu; reopen the tab to check on it. If you prefer, the same update is just `sudo pacman -Syu` in a terminal, or the
 **Steamling Updater** shortcut in desktop mode.
 
 ### Rolling back an update
@@ -342,8 +345,9 @@ saves and settings are untouched. To go back further, or when game mode itself i
 ### Display refresh rate
 
 The **Display** section holds the two screen settings. The first is only on screens with adjustable timing, which so far means the RP6. **Calibrate Display**, then
-**Calibrate**, measures the screen's refresh rate for up to a minute and trims it onto the
-nominal rate (panels ship slightly fast or slow, which drifts emulator audio against video).
+**Calibrate**, measures how many times a second the screen really refreshes, for up to a minute,
+and adjusts it to exactly what it should be. Screens leave the factory slightly fast or slow,
+which makes emulators' sound slowly drift out of step with the picture.
 The result is kept across reboots; **Reset to Factory** puts the panel's own timing back.
 
 ### Quick Access Menu width
