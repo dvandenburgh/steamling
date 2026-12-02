@@ -2,11 +2,13 @@
 
 `steamling-bench` takes the same few measurements on the handheld before and after a change: a
 new kernel, a different setting, a new build. That way you can tell whether a change helped from
-numbers, not from how it feels on one evening. It's already installed. Run it over
-[SSH](../2-playing/governor.md#remote-access) or in Konsole in desktop mode.
+numbers, not from how it feels on one evening. You don't need it to play: it's for testing
+changes and reporting problems. It's already installed. You type its commands in a terminal: the
+**Konsole** app in desktop mode, or [SSH](../2-playing/governor.md#remote-access) from a PC. Copy each command
+below, paste it in, and press Enter (`sudo` ones ask for your password).
 
 Every run saves one small text file in `~/steamling-bench/`. Each file starts with what was
-running at the time (the Steamling version, the kernel, Mesa, the preemption model), so you can
+running at the time (the Steamling version, the kernel, the graphics driver and so on), so you can
 always tell two runs apart later.
 
 ## The tests
