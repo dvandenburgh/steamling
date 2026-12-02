@@ -1,7 +1,11 @@
 # Build troubleshooting
 
-The errors a build host is most likely to hit, by the message you see. Start with `make check`:
-its host lines catch most of these before a build starts.
+The errors a build is most likely to hit, listed by the message you see. You don't need to
+understand the explanations: search this page for the words in your error (Ctrl+F in the
+browser), and do what the fix under it says.
+
+Running `make check` in the `steamling` folder first catches most of these before a build starts:
+any line that doesn't say `ok` points at the problem.
 
 ## Host setup
 
