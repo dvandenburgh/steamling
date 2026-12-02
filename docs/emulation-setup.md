@@ -2,9 +2,13 @@
 
 # Emulation
 
-Steamling offers **ES-DE** as the frontend, with RetroArch and a few standalone emulators doing
-the work. It is "drop your files in and play": no per-emulator setup, and games you favorite in
-ES-DE show up in your Steam library automatically.
+Emulators let you play games from older consoles. Steamling sets them up for you: **ES-DE** is
+the menu where you browse and start your games, and behind it RetroArch and a few other emulators
+run them. It's "drop your game files in and play": nothing to set up per emulator, and games you
+mark as favorites in ES-DE show up in your Steam library automatically.
+
+You supply the games (and the BIOS files some consoles need) yourself, from discs and cartridges
+you own. Steamling doesn't come with any.
 
 ![ES-DE's system carousel on the handheld, with Nintendo GameCube selected](images/emulation-es-de.jpeg)
 
@@ -42,8 +46,10 @@ ES-DE show up in your Steam library automatically.
 | Atari Jaguar | RetroArch (Virtual Jaguar) |
 | WonderSwan / WonderSwan Color | RetroArch (Beetle Cygne) |
 
-The RetroArch cores come prebuilt, except N64, Dreamcast and PlayStation, which are always built
-from source. Building with `./build.sh --cores` builds the NES, SNES, Game Boy, GBA, Genesis, 32X,
+RetroArch runs each console through a "core", a small emulator inside RetroArch (the name in
+brackets above). For people who build Steamling themselves: the cores come prebuilt, except N64,
+Dreamcast and PlayStation, which are always built from source. Building with `./build.sh --cores`
+builds the NES, SNES, Game Boy, GBA, Genesis, 32X,
 Saturn, TurboGrafx-16, Neo Geo Pocket and Arcade cores from source too, tuned for your handheld's
 chip (see [advanced build options](building/advanced.md)). The first update after a `--cores`
 build asks which package should provide each of those cores: press Enter to take the first
@@ -51,29 +57,31 @@ answer, which is the one you just built.
 
 ## Installing it
 
-Emulation is optional, so a fresh install does not have it. Switch to desktop mode, open
-**Steamling Tools** and pick *Install the emulation layer (ES-DE + emulators)*. Everything is
-ready when it finishes, with no restart or logout needed. ES-DE then has its own tile in your
+Emulation is optional, so a fresh install doesn't have it. Switch to desktop mode (press the
+**Steam** button, then **Power → Switch to Desktop**), open **Steamling Tools** and pick *Install
+the emulation layer (ES-DE + emulators)*. Everything is ready when it finishes, with no restart
+needed. ES-DE then has its own tile in your
 Steam library, under the **Non-Steam** tab.
 
 ![The Non-Steam tab in the Steam library with ES-DE (and Heroic Games Launcher) on it](images/emulation-steam-library.jpeg)
 
-The emulators download from Steamling's package repo, the same place updates come from, so the
-handheld needs an internet connection while it installs.
+The emulators download from the internet, the same place updates come from, so the handheld
+needs to be online while it installs.
 
 The same entry removes the layer again. Your ROMs, BIOS files, saves and emulator settings stay
 where they are, so installing it again later picks up exactly where you left off.
 
-Two other ways in, if you'd rather not go through desktop mode:
+Two other ways in, for people who build Steamling or use a terminal:
 
-- **Bake it into the image** when you build: `./build.sh --emulation`. The handheld then has it
-  from the first boot.
-- **Over SSH**: `sudo steamling-layer install emulation` (and `remove emulation` to take it out
-  again). It's the same thing the Steamling Tools entry runs.
+- **Include it in the image** when you build: `./build.sh --emulation`. The handheld then has it
+  from the first start.
+- **In a terminal**: `sudo steamling-layer install emulation` (and `remove emulation` to take it
+  out again). It's the same thing the Steamling Tools entry runs.
 
 ## Where your files go
 
-Everything lives under `~/Emulation` (created for you on first login):
+Everything lives in the `Emulation` folder in your home folder (`~` is short for your home
+folder). It's created for you the first time Steamling starts:
 
 ```
 ~/Emulation/
@@ -85,8 +93,8 @@ Everything lives under `~/Emulation` (created for you on first login):
 ```
 
 Drop each game into the folder for its system (`~/Emulation/ROMs/gba/`, `~/Emulation/ROMs/snes/`,
-and so on), then rescan in ES-DE. A single copy of `~/Emulation` is self-contained: ROMs, BIOS,
-and saves all travel together. To keep `Saves` and `States` in step with a PC automatically, see
+and so on), then start ES-DE again and they're listed. To back everything up, or move it to
+another handheld, copy the `Emulation` folder: games, BIOS files and saves all travel together. To keep `Saves` and `States` in step with a PC automatically, see
 [Save sync](governor.md#save-sync).
 
 ### More room: games on a microSD card
@@ -105,9 +113,10 @@ network share, or with the card in a card reader) and they're in ES-DE the next 
 - Take the card out and its games just drop off the list; put it back and they return. Your
   saves are on the handheld either way.
 - If the same game is in both places, ES-DE lists it once and plays the handheld's copy.
-- `Library` only holds links, rebuilt whenever a card goes in or out and every time ES-DE
-  starts. Don't copy games into it: use `ROMs` on either side.
-- The card can be formatted by Steam (ext4) or exFAT; both work.
+- `Library` only holds shortcuts to the real files, remade whenever a card goes in or out and
+  every time ES-DE starts. Don't copy games into it: use `ROMs` on either side.
+- The card can be one Steam formatted, or one formatted on a PC as exFAT (the usual format for
+  big cards); both work.
 
 Installs from before this change move ES-DE over to `Library` by themselves at the next login.
 If you had pointed ES-DE's ROM directory somewhere else yourself, it's left as you set it:
@@ -115,8 +124,9 @@ If you had pointed ES-DE's ROM directory somewhere else yourself, it's left as y
 
 ## BIOS and firmware
 
-Some systems need BIOS or firmware files that Steamling cannot ship. Put them in
-`~/Emulation/BIOS/`, and **use the exact filenames** below:
+Some consoles need BIOS or firmware files: small pieces of the original console's own software.
+Steamling can't include them, because they belong to the console makers, so you copy them from
+your own console. Put them in `~/Emulation/BIOS/`, and **use the exact filenames** below:
 
 | System | File(s) | Notes |
 |---|---|---|
@@ -137,9 +147,9 @@ A missing or misnamed BIOS is the most common cause.
 
 ## Copying files over the network
 
-Rather than shuttling a microSD card back and forth, you can turn the device into a network
-share and drag files straight onto it from another computer. It works out of the box in macOS
-Finder, Windows Explorer and Linux file managers - no extra software on either end.
+Rather than moving a microSD card back and forth, you can share the handheld's files on your home
+network and drag files straight onto it from another computer. It works with the file manager
+that comes with Windows, macOS and Linux, with no extra software on either end.
 
 > **Got a USB-C cable handy?** That's often quicker: turn on **USB file transfer** in
 > Governor's Files tab and the device shows up on your computer like a phone does. See
@@ -150,9 +160,8 @@ Turn it on in either place:
 - **Game Mode**: Quick Access Menu → **Governor** → **Files** → *Share My Home Folder*
 - **Desktop**: **Steamling Tools** → *File sharing (SMB) is off - turn it on...*
 
-The first time, you will be offered a small download (Samba is not shipped in the image, so
-devices that never share a file never pay for it). It then stays on across reboots until you
-turn it off in the same place.
+The first time, it offers a small download (the sharing software isn't included until you need
+it). It then stays on, even after a restart, until you turn it off in the same place.
 
 Once it is on, open one of these from the other computer:
 
@@ -169,16 +178,15 @@ Once it is on, open one of these from the other computer:
 - **sdcard** - whatever is in the SD card slot
 
 > [!WARNING]
-> There is no password, so **anyone on the same network** can read and write everything in your
-> home folder - not just games and saves, but your Steam login and SSH keys too. Sharing is
-> limited to private home-network address ranges, so joining public wifi does not expose the
-> device, but treat it as "on while I am at home" rather than something to leave running.
+> There is no password, so **anyone on the same network** can read and change everything in your
+> home folder: not just games and saves, but your Steam login too. Sharing only works on home
+> networks, so joining public Wi-Fi doesn't expose the handheld, but treat it as "on while I'm
+> copying files at home", not something to leave running.
 
 ## Getting games into Steam
 
-Favorite a game in ES-DE (the Favorite button), quit ES-DE, and re-enter Game Mode. The game
-appears in your Steam library in a "Steamling" collection, ready to launch straight from Big
-Picture. Un-favorite to remove it. Favorites are synced when you enter Game Mode, so they show up
+Favorite a game in ES-DE (the Favorite button), quit ES-DE, and go back to game mode. The game
+appears in your Steam library in a "Steamling" collection, ready to start straight from Steam. Un-favorite to remove it. Favorites are synced when you enter Game Mode, so they show up
 on the next entry, never mid-session. Two favorites with the same name, like Tetris on Game Boy
 and on NES, get their system added in Steam (`Tetris (gb)`) so they keep separate artwork and
 play time.
@@ -194,8 +202,8 @@ The defaults were set up on the Retroid Pocket 6, and you can change any emulato
   that game or that whole system.
 - **Standalone emulators** (ARMSX2 for PS2, RPCS3 for PS3, Vita3K for PS Vita, Dolphin for
   GameCube/Wii, Cemu for Wii U, PPSSPP for PSP, Azahar for 3DS, xemu for the original Xbox,
-  Eden or Ryujinx for Switch): each has its own in-app settings menu. Launch the emulator
-  from the desktop to reach its full configuration UI.
+  Eden or Ryujinx for Switch): each has its own settings menu. Open the emulator from desktop
+  mode to reach all of its settings.
 
 Settings you change are yours: when a Steamling update ships a better default, only settings you
 never touched follow it. **Steamling Tools** has a *Restore emulator default settings* entry that
@@ -206,7 +214,8 @@ puts one emulator, or all of them, back to the shipped defaults, keeping your ol
 
 Every standalone emulator has a folder under `~/Emulation/emulators/`: `eden`, `ryujinx`,
 `armsx2`, `rpcs3`, `vita3k`, `xemu`, `dolphin`, `cemu`, `azahar`, `ppsspp`. Put **one** file in
-it, an AppImage or a binary, and Steamling launches that instead of its own build, from ES-DE and
+it (the emulator's Linux ARM download, usually an `.AppImage` file), and Steamling starts that
+instead of its own copy, from ES-DE and
 from Steam favorites alike, with the same pre-made settings. Remove the file to go back to the
 built-in one. A folder with more than one file is ignored.
 
@@ -222,8 +231,9 @@ ES-DE and Steam don't show what an emulator prints, and that's usually where it 
 wrong. Every launch of a standalone emulator saves it to a file named after the emulator in
 `~/.local/state/steamling/emulators/`, `dolphin.log` for Dolphin, `eden.log` for Eden and so on.
 Each launch replaces the file, and the one before it is kept as `dolphin.log.old`. The first lines
-are the command that ran and the display settings it got. Open the file from the desktop, or over
-SSH with:
+are the command that ran and the display settings it got. Open the file in desktop mode (the
+`.local` folder is hidden: in the file manager, turn on showing hidden files), or in a terminal
+with:
 
 ```
 cat ~/.local/state/steamling/emulators/dolphin.log
@@ -233,7 +243,7 @@ Attach it when you report a problem with a game.
 
 ## What is already set up for you
 
-- **RetroArch**: controller mapping, 120Hz-panel frame pacing, and sensible per-system tuning
+- **RetroArch**: controls, smooth motion on 120 Hz screens, and sensible per-system tuning
   (for example integer scaling and an LCD shader on GBA).
 - **GameCube and Wii (Dolphin)**: Vulkan, fullscreen, and both controllers bound, with the face
   buttons going by the letters on them. GameCube: Z is R1, L and R are L2 and R2. Wii: a Wii
