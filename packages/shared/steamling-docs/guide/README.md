@@ -10,16 +10,16 @@ The latest versions are always at https://github.com/Steamling/steamling/blob/ma
 
 Putting Steamling on a handheld, and which handhelds it runs on.
 
-- [Install Steamling](1-getting-started/install.md): flashing the SD card, installing the bootloader (OpenABL), and first boot
-- [Install Steamling to internal storage (and uninstall)](1-getting-started/install-to-internal.md): moving Steamling from the SD card onto the device's internal storage, the bootloader menu that picks what boots, uninstalling, and restoring the factory bootloader
+- [Install Steamling](1-getting-started/install.md): writing Steamling to an SD card, installing the bootloader (OpenABL), and the first start
+- [Install Steamling to internal storage (and uninstall)](1-getting-started/install-to-internal.md): moving Steamling from the SD card onto the handheld's own storage, the OpenABL menu that picks what starts, uninstalling, and putting the handheld back the way it came
 - [Supported devices](1-getting-started/devices.md): every supported handheld, what "test build" means, docking to a TV, the gyro, and how to help test one
 
 ## Playing and everyday use
 
 Governor, emulation, other game stores, Android apps and the desktop.
 
-- [Governor](2-playing/governor.md): the in-game control panel: per-game tweaks, fan/CPU modes, full clocks on a charger, adding non-Steam games, file sharing over the network or USB, syncing emulator saves with a PC, SSH, SD card formatting, controller calibration, stick lights, display calibration, and system updates
-- [Emulation](2-playing/emulation-setup.md): which systems are supported, where to put ROMs, BIOS, and firmware, how to launch games, and how to tweak emulator settings
+- [Governor](2-playing/governor.md): Steamling's control panel in Steam: per-game tweaks, fan and CPU modes, full speed on a charger, adding non-Steam games, file sharing over the network or USB, syncing emulator saves with a PC, remote access (SSH), SD card formatting, controller calibration, stick lights, display calibration, and system updates
+- [Emulation](2-playing/emulation-setup.md): playing older consoles' games: which consoles work, where to put your games and BIOS files, and how to change emulator settings
 - [Heroic Games Launcher](2-playing/heroic.md): Epic, GOG and Amazon games with the Heroic Games Launcher
 - [Android apps (Waydroid)](2-playing/waydroid.md): running Android apps: setup, installing apps, and app shortcuts
 - [Using the controller in desktop mode](2-playing/desktop-controls.md): using the controller in desktop mode: moving between icons, the pointer, and typing on the on-screen keyboard
@@ -29,14 +29,14 @@ Governor, emulation, other game stores, Android apps and the desktop.
 Keeping the system current, and undoing an update that went wrong.
 
 - [Updating Steamling](3-updates/updating.md): system updates, what they cover, and rolling one back
-- [Snapshots and rolling back an update](3-updates/snapshots.md): automatic pre-update snapshots, one-button rollback, and manual recovery when an update goes wrong
+- [Snapshots and rolling back an update](3-updates/snapshots.md): undoing an update with one button, and what to do when an update stops the handheld from starting
 
 ## When something is wrong
 
 What doesn't work yet, and how to measure a change.
 
 - [Known issues](4-when-something-is-wrong/known-issues.md): what does not work, or not well, yet
-- [Measuring changes](4-when-something-is-wrong/benchmarking.md): measuring boot time, battery drain asleep, clocks and temperatures, controller reports, frame times and the video decoder before and after a change
+- [Measuring changes](4-when-something-is-wrong/benchmarking.md): for testers: measuring start-up time, battery drain while asleep, speeds and temperatures, the controller, frame times and video playback before and after a change
 
 ## Building Steamling
 

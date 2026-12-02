@@ -9,27 +9,28 @@ can read them without a connection.
 
 - [devices.md](devices.md) - every supported handheld, what "test build" means, docking to a
   TV, the gyro, and how to help test one
-- [install.md](install.md) - flashing the SD card, installing the bootloader (OpenABL), and first
-  boot
+- [install.md](install.md) - writing Steamling to an SD card, installing the bootloader (OpenABL),
+  and the first start
 - [updating.md](updating.md) - system updates, what they cover, and rolling one back
 - [known-issues.md](known-issues.md) - what does not work, or not well, yet
-- [governor.md](governor.md) - the in-game control panel: per-game tweaks, fan/CPU
-  modes, full clocks on a charger, adding non-Steam games, file sharing over the network or USB,
-  syncing emulator saves with a PC, SSH, SD card formatting,
+- [governor.md](governor.md) - Steamling's control panel in Steam: per-game tweaks, fan and CPU
+  modes, full speed on a charger, adding non-Steam games, file sharing over the network or USB,
+  syncing emulator saves with a PC, remote access (SSH), SD card formatting,
   controller calibration, stick lights, display calibration, and system updates
-- [emulation-setup.md](emulation-setup.md) - which systems are supported, where to put ROMs, BIOS,
-  and firmware, how to launch games, and how to tweak emulator settings
+- [emulation-setup.md](emulation-setup.md) - playing older consoles' games: which consoles work,
+  where to put your games and BIOS files, and how to change emulator settings
 - [heroic.md](heroic.md) - Epic, GOG and Amazon games with the Heroic Games Launcher
 - [waydroid.md](waydroid.md) - running Android apps: setup, installing apps, and app shortcuts
 - [desktop-controls.md](desktop-controls.md) - using the controller in desktop mode: moving
   between icons, the pointer, and typing on the on-screen keyboard
 - [install-to-internal.md](install-to-internal.md) - moving Steamling from the SD card onto the
-  device's internal storage, the bootloader menu that picks what boots, uninstalling, and
-  restoring the factory bootloader
-- [snapshots.md](snapshots.md) - automatic pre-update snapshots, one-button rollback, and
-  manual recovery when an update goes wrong
-- [benchmarking.md](benchmarking.md) - measuring boot time, battery drain asleep, clocks and
-  temperatures, controller reports, frame times and the video decoder before and after a change
+  handheld's own storage, the OpenABL menu that picks what starts, uninstalling, and putting the
+  handheld back the way it came
+- [snapshots.md](snapshots.md) - undoing an update with one button, and what to do when an
+  update stops the handheld from starting
+- [benchmarking.md](benchmarking.md) - for testers: measuring start-up time, battery drain while
+  asleep, speeds and temperatures, the controller, frame times and video playback before and
+  after a change
 - [licensing.md](licensing.md) - the project license and the third-party components it ships
 - [about.md](about.md) - where Steamling came from, the projects and people it's built on, and
   who makes it
