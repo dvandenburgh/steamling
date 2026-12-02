@@ -23,23 +23,29 @@
 
 ## What it is
 
-Steamling is my attempt at a SteamOS that feels at home on an ARM handheld. You boot straight into
-Steam's gaming mode, Proton is picked for you, and Windows games run through FEX. Underneath it's
-a normal Arch Linux ARM system, so you can drop into a desktop, install Flatpaks from Discover, or
-open a terminal and do whatever you like.
+Steamling turns a Snapdragon handheld into something like a Steam Deck. Turn it on and you land
+in Steam, the same game mode the Steam Deck uses. Windows games run too: Steamling runs them
+through Proton (Valve's tool for running Windows games on Linux) and FEX (which lets the
+handheld's ARM chip run games made for PC chips), and picks the right settings for you.
 
-- **Steam gaming mode** on the ARM Steam client, the same interface as a Steam Deck.
-- **Tuned out of the box.** It ships its own kernel (based on ROCKNIX's), and the scheduler, fan
-  curve and graphics drivers are set up for smooth frame times. Set a frame cap and play.
-- **Governor**, a Quick Access Menu plugin for per-game settings, fan and CPU modes,
-  controller and screen calibration, stick lights, SD card formatting, file sharing over the
-  network or a USB cable, emulator save sync with your PC, and SSH.
+Underneath, it's a normal Linux system (Arch Linux ARM). You never have to touch that part, but
+it's there when you want it: switch to a desktop, install apps from the Discover app store, or
+open a terminal.
+
+- **Steam's game mode**, the same screens and menus as on a Steam Deck.
+- **Tuned out of the box.** The system, the fan and the graphics drivers are all set up so games
+  run smoothly. Set a frame limit and play.
+- **Governor**, Steamling's own menu inside Steam's Quick Access Menu (the **...** button). It
+  has per-game settings, fan and performance modes, controller and screen calibration, stick
+  lights, SD card formatting, file sharing with your PC, emulator save syncing, and remote
+  access.
 - **Epic, GOG and Amazon games** through the Heroic Games Launcher, right in your Steam library.
 - **Emulation** through ES-DE and a full set of emulators, if you want it.
-- **Gyro and TV docking** on the Retroid Pocket 6: gyro aiming through Steam Input, and game mode
-  moves to a TV when you plug in a USB-C dock.
-- **A stable base.** Packages come from a frozen snapshot of Arch Linux ARM, so things don't shift
-  under you. If you'd rather live on the edge, you can switch to rolling Arch.
+- **Gyro aiming** (tilt the handheld to aim) on handhelds that have a gyro, and **TV docking**:
+  plug into a USB-C dock and Steam moves to the TV.
+- **Steady updates.** The system is built from a fixed, tested set of Arch Linux ARM packages, so
+  nothing changes under you until a Steamling update says so. If you'd rather have the newest of
+  everything as soon as Arch releases it, you can switch to that.
 
 ## Supported devices
 
@@ -56,15 +62,13 @@ One image covers every handheld in its row's chip family, and picks the right se
 when it boots. The [latest release](https://github.com/Steamling/steamling/releases/latest) has
 the checksums and what's new.
 
-A test build is a ready-to-flash image whose device support comes from
-[armada](https://github.com/armada-os/armada), where these handhelds already run, but nobody has
-reported back on Steamling on it yet. If you own one, you can help a lot just by trying it:
+A test build is an image you can download and use today. The support for these handhelds comes
+from [armada](https://github.com/armada-os/armada), another project they already run on, but
+nobody has told us yet how Steamling runs on them. If you own one, you can help a lot just by trying it:
 [Supported devices](docs/devices.md) explains what to report.
 
-Rather build your own? `./build.sh` builds the Snapdragon 8 Gen 2 image (the same as
-`./build.sh --sm8550`); add `--sm8250`, `--sm8650` or `--sm8750` for the other chips, or `--all`
-for every one. The [build guide](docs/building/README.md) walks you through everything before
-that step.
+You don't need to build anything yourself. If you want to anyway, the
+[build guide](docs/building/README.md) walks you through it from the start.
 
 ## Getting started
 
@@ -74,21 +78,22 @@ that step.
    [build guide](docs/building/README.md). It's written so you can follow it even if you've never
    built anything on Linux.
 2. **Install it** by following the [install guide](docs/install.md).
-3. **Play.** Launch a game, open the Quick Access Menu, go to **Performance** and set a
-   **Framerate Limit**. If it still doesn't feel smooth, try the game's own vsync setting.
+3. **Play.** Start a game, press the **...** button to open the Quick Access Menu, go to
+   **Performance** and set a **Framerate Limit**. If the game still doesn't feel smooth, turn on
+   vsync (sometimes called "vertical sync") in the game's own graphics settings.
 
 ## Docs
 
 - [Supported devices](docs/devices.md): the full list, and how to help test one
-- [Install guide](docs/install.md): flashing, the bootloader, first boot
-- [Install to internal storage](docs/install-to-internal.md): faster loading, uninstalling, going back to stock
-- [Governor](docs/governor.md): the Quick Access Menu plugin
-- [Emulation](docs/emulation-setup.md): ES-DE, ROMs and BIOS files
+- [Install guide](docs/install.md): putting Steamling on an SD card, and the first start
+- [Install to internal storage](docs/install-to-internal.md): faster loading, uninstalling, and going back to Android
+- [Governor](docs/governor.md): Steamling's menu in Steam
+- [Emulation](docs/emulation-setup.md): playing older consoles' games with ES-DE
 - [Heroic Games Launcher](docs/heroic.md): Epic, GOG and Amazon games
-- [Android apps](docs/waydroid.md): Waydroid
+- [Android apps](docs/waydroid.md): running Android apps with Waydroid
 - [Updating Steamling](docs/updating.md): system updates, and what they cover
-- [Snapshots and rollback](docs/snapshots.md): getting back from a bad update
-- [Known issues](docs/known-issues.md)
+- [Snapshots and rollback](docs/snapshots.md): undoing an update that broke something
+- [Known issues](docs/known-issues.md): what doesn't work yet
 - [Building Steamling](docs/building/README.md) and [contributing](CONTRIBUTING.md)
 - [About Steamling](docs/about.md): where it came from, and the people it's built on
 
