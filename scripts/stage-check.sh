@@ -82,8 +82,11 @@ fetch_db() {  # $1 repo tag, $2 rclone source path; returns 1 when that tree has
   # made seconds ago (shared publish -> per-SoC stage is one flow).
   rm -f "${dst}"
   if [ -n "${STEAMLING_REPO_GITHUB}" ] && [ "${2#"${STEAMLING_REPO_RCLONE_REMOTE}/"}" != "$2" ]; then
-    # one of our trees: the same path under the public address; a tree never published is a 404
-    curl -fsSL --retry 3 -o "${dst}" "${STEAMLING_REPO_PUBLIC}/${2#"${STEAMLING_REPO_RCLONE_REMOTE}/"}" 2>/dev/null || rm -f "${dst}"
+    # one of our trees: the same path under the public address; a tree never published is a 404.
+    # GitHub's download links can hand out the old db for minutes after a publish replaces it,
+    # which failed a SoC tree on the shared one published moments before; a query no earlier
+    # request used gets the current file.
+    curl -fsSL --retry 3 -o "${dst}" "${STEAMLING_REPO_PUBLIC}/${2#"${STEAMLING_REPO_RCLONE_REMOTE}/"}?fresh=$(date +%s%N)" 2>/dev/null || rm -f "${dst}"
   else
     rclone copyto "$2" "${dst}" 2>/dev/null || die "cannot fetch $1 db from $2 (rclone failed: remote or credentials)"
   fi

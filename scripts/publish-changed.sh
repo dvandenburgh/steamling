@@ -25,7 +25,8 @@ shopt -s nullglob
 live_versions() {  # $1 = release/folder (sm8550, shared), $2 = repo name
   local db rc=0
   db="$(mktemp)"
-  if curl -fsSL --retry 3 -o "${db}" "${STEAMLING_REPO_PUBLIC}/$1/$2.db" 2>/dev/null; then
+  # the query skips GitHub's download cache, which can serve the db from before the last publish
+  if curl -fsSL --retry 3 -o "${db}" "${STEAMLING_REPO_PUBLIC}/$1/$2.db?fresh=$(date +%s%N)" 2>/dev/null; then
     bsdtar -tf "${db}" | sed -n 's|/desc$||p' | while IFS= read -r e; do
       # <name>-<pkgver>-<pkgrel>; names can hold dashes, versions can't
       printf '%s %s-%s\n' "${e%-*-*}" "$(printf '%s' "${e%-*}" | sed 's/.*-//')" "${e##*-}"
