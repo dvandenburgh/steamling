@@ -1,8 +1,10 @@
 # Building on Windows with WSL2
 
-WSL2 runs a real Linux kernel, so a Windows 10/11 PC builds Steamling the same way an x86_64 Linux
-host does: the kernel cross-compiles, and the ARM build chroots run under qemu-user. This page
-covers only what is different on WSL; [linux-host.md](linux-host.md) has the rest.
+WSL2 (Windows Subsystem for Linux) is a free part of Windows 10 and 11 that runs a real Linux
+system inside Windows. With it, a Windows PC builds Steamling exactly the way a Linux PC does. The
+[build guide](building.md) already covers the basics; this page goes into more detail on the
+Windows side, for when something there doesn't go as planned. [linux-host.md](linux-host.md) has
+the rest.
 
 ## 1. Install WSL and Ubuntu
 
@@ -15,8 +17,9 @@ wsl --update
 
 Reboot if asked, open **Ubuntu 24.04** from the Start menu and create your Linux user.
 
-**systemd must be running** (it registers qemu with the kernel at every start). Ubuntu 24.04 on a
-current WSL enables it by default; check with:
+**systemd must be running** (it's the part of Linux that starts its background services, and the
+build needs one of them). Ubuntu 24.04 on an up-to-date WSL has it on already; to check, run this
+in Ubuntu and see that it prints `systemd`:
 
 ```bash
 ps -p 1 -o comm=        # systemd
@@ -32,9 +35,11 @@ systemd=true
 
 ## 2. Give WSL enough memory and disk
 
-WSL2 gets half of the PC's RAM by default. The kernel build and the larger package builds can use
-more than that, and an out-of-memory kill shows up as a random compiler crash. On a 16 GB PC, give
-it most of the RAM and plenty of swap in `%UserProfile%\.wslconfig` (a Windows file):
+WSL2 gets half of the PC's memory (RAM) by default. Parts of the build can need more than that,
+and running out shows up as a random "Killed" error. On a 16 GB PC, give it most of the memory,
+plus extra "swap" space on the disk to fall back on. To do that, open Notepad, paste the lines
+below, and save the file as `.wslconfig` in your Windows user folder (`C:\Users\<you>\`;
+in the Save dialog, set "Save as type" to "All files" so Notepad doesn't add `.txt`):
 
 ```ini
 [wsl2]
@@ -42,8 +47,8 @@ memory=12GB
 swap=16GB
 ```
 
-Then `wsl --shutdown` in PowerShell and reopen Ubuntu. If you still run out, lower the kernel
-build's parallelism with `JOBS=4`.
+Then run `wsl --shutdown` in PowerShell and reopen Ubuntu. If you still run out, build with
+`JOBS=4 ./build.sh`, which makes the kernel build do fewer things at once.
 
 The distro's virtual disk lives on `C:` by default and grows as the build fills it; it needs
 **about 100 GB free**. To put it on another drive, run `wsl --shutdown`, then
@@ -55,9 +60,9 @@ The distro's virtual disk lives on `C:` by default and grows as the build fills 
 cd ~ && git clone https://github.com/Steamling/steamling && cd steamling
 ```
 
-**Do not build from `/mnt/c/...`.** Windows drives are mounted over a network-style filesystem with
-no Unix owners or modes and case-insensitive names: the build chroots break on it, and it is many
-times slower. `make check` flags it on its `checkout filesystem` line.
+**Don't build from `/mnt/c/...`** (that's how Ubuntu sees your `C:` drive). Windows drives work
+differently from Linux ones, so the build breaks there, and it's many times slower. `make check`
+warns about it on its `checkout filesystem` line.
 
 You can still edit on Windows: open the Linux clone from Windows at
 `\\wsl.localhost\Ubuntu-24.04\home\<you>\steamling`, or in VS Code with `code .` from Ubuntu. If
