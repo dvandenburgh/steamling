@@ -2,62 +2,65 @@
 
 # Android apps (Waydroid)
 
-Steamling can run Android apps through **Waydroid**. Each app opens as its own fullscreen
-window in the Plasma Mobile desktop session, so it behaves much like a native app.
+Steamling can run Android apps through **Waydroid**, which runs a copy of Android alongside
+Steamling. Each app opens full screen in desktop mode, so it feels much like any other app.
 
 ## First-time setup
 
-Waydroid needs a one-time init to download its Android image. In the desktop session, open a
-terminal and run:
+The first time, Waydroid needs to download its copy of Android. Switch to desktop mode (press the
+**Steam** button, then **Power → Switch to Desktop**), open the **Konsole** app, type this and
+press Enter (it asks for your password):
 
 ```bash
 sudo waydroid init
 ```
 
-Then launch **Waydroid** from the app grid (or `waydroid session start`). The first boot takes
-a minute or two.
+It takes a while to download. When it's done, open **Waydroid** from the app list. Android takes
+a minute or two to start the first time.
 
 ## Installing apps
 
 You have two easy options:
 
-**Aurora Store (recommended).** Aurora is an open-source client for the Google Play catalog, so
-you can browse and install the same apps you would from the Play Store, using anonymous sign-in.
-Download its APK once from [auroraoss.com](https://auroraoss.com/) or F-Droid, install it the
-way the next option describes, then use it like any app store.
+**Aurora Store (recommended).** Aurora is a free app store that gets its apps from Google Play, so
+you can find and install the same apps as on the Play Store, without signing in to Google.
+Download Aurora's `.apk` file (the file Android apps come in) once from
+[auroraoss.com](https://auroraoss.com/), install it the way the next option describes, then use
+it like any app store.
 
-**Sideload an APK.** Download any `.apk` file, then open it from your file manager with
-**Open With → Install with Waydroid**. It installs the app (starting a Waydroid session first if
-needed) and adds a launcher shortcut automatically.
+**Install an `.apk` file yourself.** Download the app's `.apk` file, then in the file manager open
+it with **Open With → Install with Waydroid**. It installs the app (starting Android first if it
+isn't running) and adds it to your app list.
 
-> To make the APK handler the default so a double-click just installs, run once:
+> To install `.apk` files with a simple double-click instead, run this once in Konsole:
 > ```bash
 > xdg-mime default waydroid-apk-install.desktop application/vnd.android.package-archive
 > ```
 
 ## Google Play Store (optional)
 
-Aurora reaches the same catalog more simply, but the official Play Store works too. It needs the
-GApps image (`sudo waydroid init -s GAPPS -f`, which **wipes existing Android data**) and a one-time
-Google device certification: follow Waydroid's
-[Google Play certification guide](https://docs.waydro.id/faq/google-play-certification).
+Aurora gets you the same apps more simply, but Google's own Play Store works too. It needs a
+version of Android with Google's apps in it (`sudo waydroid init -s GAPPS -f`, which **erases your
+existing Android apps and data**), and you have to register the handheld with Google once: follow
+Waydroid's [Google Play certification guide](https://docs.waydro.id/faq/google-play-certification).
 
 ## App shortcuts appear automatically
 
-Every app you install, however you install it, automatically gets its own entry in the Plasma
-Mobile app grid (Aurora, sideloaded APK, or Play Store all work the same way). Launch an Android
+Every app you install, however you install it, automatically gets its own entry in desktop mode's
+app list. Launch an Android
 app from there just like any other app, and it opens in its own window. Waydroid's built-in
 system apps stay hidden so they do not clutter your app list. No manual shortcut setup needed.
 
 ## Using apps
 
-- Apps open fullscreen with an Android **back** button in the nav bar.
-- Swipe or use the Plasma task switcher to move between apps (this doubles as Android Recents).
+- Apps open full screen, with an Android **back** button at the bottom.
+- Swipe, or use the desktop's app switcher, to move between apps.
 - Closing an app window returns you to the desktop.
 
 ## Files and storage
 
-- Android's shared storage (`/sdcard`) lives under
-  `~/.local/share/waydroid/data/media/0/`. Files an app downloads land there.
-- Your Android data survives normally, but note that **re-running `waydroid init` wipes the
-  Android data partition**, so back up anything important inside apps first.
+- Files an Android app downloads (what Android calls its internal storage) are in your home
+  folder under `.local/share/waydroid/data/media/0/`. The `.local` folder is hidden: turn on
+  showing hidden files in the file manager to see it.
+- Your Android apps and data stay put normally, but **running `waydroid init` again erases them**,
+  so back up anything important inside apps first.
