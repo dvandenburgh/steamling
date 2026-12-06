@@ -111,7 +111,7 @@ def scan(known_paths):
 DIRS = {ecodes.KEY_VOLUMEUP: STEP + "+", ecodes.KEY_VOLUMEDOWN: STEP + "-"}
 
 devs = {}            # path -> InputDevice
-held = {}            # keycode -> [delta_str, next_fire_monotonic]
+held = {}            # keycode -> [delta_str, next_fire_monotonic, path]
 last_scan = 0.0
 while True:
     now = time.monotonic()
@@ -145,7 +145,7 @@ while True:
                 if ev.value == 1:                       # press: one step now, then arm repeat
                     if in_game_mode():                  # (Plasma handles its own repeat)
                         setvol(DIRS[ev.code])
-                        held[ev.code] = [DIRS[ev.code], time.monotonic() + REPEAT_DELAY]
+                        held[ev.code] = [DIRS[ev.code], time.monotonic() + REPEAT_DELAY, path]
                 elif ev.value == 0:                     # release: stop repeating
                     held.pop(ev.code, None)
                 # value == 2 (kernel autorepeat) intentionally ignored — we time our own repeat.
@@ -156,9 +156,20 @@ while True:
             except OSError: pass
             devs.pop(path, None)
 
-    # Fire auto-repeat for any still-held key whose interval has elapsed.
+    # Fire auto-repeat for any still-held key whose interval has elapsed. The key must still be
+    # down on the device it was pressed on: a device that goes away mid-press (InputPlumber
+    # restarting its virtual keyboard) never sends the release, and the volume would otherwise
+    # keep stepping until it hit 0 or 100%.
     now = time.monotonic()
     for code, st in list(held.items()):
         if now >= st[1]:
+            dev = devs.get(st[2])
+            try:
+                down = dev is not None and code in dev.active_keys()
+            except OSError:
+                down = False
+            if not down:
+                held.pop(code, None)
+                continue
             setvol(st[0])
             st[1] = now + REPEAT_INTERVAL
