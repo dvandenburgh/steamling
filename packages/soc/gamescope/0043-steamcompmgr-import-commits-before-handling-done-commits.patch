@@ -1,0 +1,65 @@
+From b1cc416f924d26bd65b773b4bc44e93bbf89ed83 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Wed, 2 Dec 2026 12:20:28 -0800
+Subject: [PATCH] steamcompmgr: import commits before handling done commits
+
+New commits are imported after done commits are handled, so one whose
+fence has already signaled misses the current pass and shows a refresh
+late. Under load this delays up to 4.5% of frames from an Xwayland
+client without the WSI layer and 2.6% from a native Wayland client.
+
+Import first. Nudging after the signal only adds a non-vblank pass,
+which cannot paint unless tearing or VRR is active.
+
+Closes: https://github.com/ValveSoftware/gamescope/issues/2589
+---
+ src/steamcompmgr.cpp | 12 +++---------
+ 1 file changed, 3 insertions(+), 9 deletions(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index 5bd7a8a..f3a3ea3 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -9909,6 +9909,7 @@ void steamcompmgr_check_xdg(bool vblank, uint64_t vblank_idx)
+ 	}
+ 
+ 	check_new_non_toplevel_res();
++	check_new_xdg_res();
+ 
+ 	handle_done_commits_xdg( vblank, vblank_idx );
+ 
+@@ -9936,8 +9937,6 @@ void steamcompmgr_check_xdg(bool vblank, uint64_t vblank_idx)
+ 
+ 		wlserver_unlock();
+ 	}
+-
+-	check_new_xdg_res();
+ }
+ 
+ void update_edid_prop()
+@@ -11027,6 +11026,8 @@ steamcompmgr_main(int argc, char **argv)
+ 			gamescope_xwayland_server_t *server = NULL;
+ 			for (size_t i = 0; (server = wlserver_get_xwayland_server(i)); i++)
+ 			{
++				// Import can add ready commits to the done list.
++				check_new_xwayland_res(server->ctx.get());
+ 				handle_done_commits_xwayland(server->ctx.get(), vblank, vblank_idx);
+ 
+ 				// When we have observed both a complete commit and a VBlank, we should request a new frame.
+@@ -11086,13 +11087,6 @@ steamcompmgr_main(int argc, char **argv)
+ 
+ 		//
+ 
+-		{
+-			gamescope_xwayland_server_t *server = NULL;
+-			for (size_t i = 0; (server = wlserver_get_xwayland_server(i)); i++)
+-				check_new_xwayland_res(server->ctx.get());
+-		}
+-
+-
+ 		{
+ 			GamescopeAppTextureColorspace current_app_colorspace = GAMESCOPE_APP_TEXTURE_COLORSPACE_SRGB;
+ 			std::shared_ptr<gamescope::BackendBlob> app_hdr_metadata = nullptr;
+-- 
+2.43.0
+
