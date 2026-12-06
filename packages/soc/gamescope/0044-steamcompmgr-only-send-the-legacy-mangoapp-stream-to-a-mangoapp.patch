@@ -1,0 +1,41 @@
+From 79b6005d69d58a4c894da8ed40d3608e0640f1e4 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Fri, 4 Dec 2026 19:52:44 -0800
+Subject: [PATCH] steamcompmgr: only send the legacy mangoapp stream to a
+ mangoapp
+
+On virtual-connector backends the legacy stream is sent while any
+untagged external overlay exists, a layer-shell surface included. On
+Steam Frame, 180 legacy frames for the focused Discord desktop app with
+nobody reading them filled the 16 KB queue every mangoapp shares, and
+every per-connector mangoapp froze until a reboot.
+
+A window whose process name is unknown keeps the old rule, since it may
+still be a mangoapp that reads the stream.
+---
+ src/steamcompmgr.cpp | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index f3a3ea3..efb66f2 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -8495,13 +8495,11 @@ gamescope::ConVar<bool> cv_mangoapp_per_connector{ "mangoapp_per_connector", tru
+ // An untagged mangoapp reads the legacy stream, whoever spawned it.
+ static bool has_legacy_mangoapp_reader()
+ {
+-	if ( g_steamcompmgr_xdg_focus.externalOverlayWindow )
+-		return true;
+-
+ 	// The pick skips a hidden mangoapp, which needs a frame from this stream to show again.
+ 	for ( steamcompmgr_win_t *w = wlserver_get_xwayland_server( 0 )->ctx->list; w; w = w->xwayland().next )
+ 	{
+-		if ( w->bHasExternalOverlayProp && w->uMangoappMsgType == 0 )
++		// Other external overlays never read the legacy stream, which would fill the queue every mangoapp shares.
++		if ( w->bHasExternalOverlayProp && w->uMangoappMsgType == 0 && ( w->pid_name.empty() || w->pid_name == "mangoapp" ) )
+ 			return true;
+ 	}
+ 	return false;
+-- 
+2.43.0
+
