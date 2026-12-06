@@ -89,6 +89,13 @@ build() {
   cd "${srcdir}/fex"
   # FEX requires clang as the host compiler; makepkg defaults to gcc, so force it.
   export CC=clang CXX=clang++
+  # Arch Linux ARM's makepkg.conf passes a bare -march=armv8-a. Since FEX-2612, FEX's CMake
+  # leaves the arch flag alone when one is already set, so it no longer adds its own +crc,
+  # and FEXCore's crc32 helpers stop compiling. Adding +crc to the existing flag fixes it.
+  # Every chip we ship has CRC, so this costs nothing.
+  CFLAGS="${CFLAGS//-march=armv8-a /-march=armv8-a+crc }"
+  CXXFLAGS="${CXXFLAGS//-march=armv8-a /-march=armv8-a+crc }"
+  export CFLAGS CXXFLAGS
   # TUNE_CPU (injected per-SoC by build-packages.sh) tunes only FEXCore's own engine — JIT
   # output is runtime-tuned to the real CPU — so it stays at a safe armv8.2 core to avoid an
   # armv9 host-tool SIGILL on the build host. Do not raise it to the device's prime core.
