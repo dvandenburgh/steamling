@@ -1,0 +1,104 @@
+From 15d4459ec6d69e834db5183c02e36175ae996e12 Mon Sep 17 00:00:00 2001
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Date: Wed, 2 Dec 2026 18:19:16 +0100
+Subject: [PATCH] tu/a6xx: Add and handle QCTDD05884411_stencil_toggle quirk
+
+Two back-to-back draws in EARLY_Z_LATE_Z mode with D32_SFLOAT_S8_UINT
+depth/stencil that differ in whether stencil test is enabled may hang
+the GPU, in both sysmem and gmem. Discard in FS is not required, e.g.
+draws writing conservative gl_FragDepth with LRZ enabled also trigger
+it. Toggling between EARLY_Z_LATE_Z and another Z mode doesn't hang.
+
+Avoid it by forcing LATE_Z for EARLY_Z_LATE_Z draws with stencil test
+enabled.
+
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47013>
+---
+ src/freedreno/common/freedreno_dev_info.h  | 5 +++++
+ src/freedreno/common/freedreno_dev_info.py | 1 +
+ src/freedreno/common/freedreno_devices.py  | 4 ++++
+ src/freedreno/vulkan/tu_cmd_buffer.cc      | 4 ++++
+ 4 files changed, 14 insertions(+)
+
+diff --git a/src/freedreno/common/freedreno_dev_info.h b/src/freedreno/common/freedreno_dev_info.h
+index 80d431b..f62bd24 100644
+--- a/src/freedreno/common/freedreno_dev_info.h
++++ b/src/freedreno/common/freedreno_dev_info.h
+@@ -499,6 +499,11 @@ struct fd_dev_info {
+       /* Set RB_DBG_ECO_CNTL b24 for 2d blits
+        */
+       bool QCTDD04536579 : 1;
++      /* Two back-to-back draws in EARLY_Z_LATE_Z mode with D32_SFLOAT_S8_UINT
++       * depth/stencil, which differ in whether stencil test is enabled, may
++       * hang the GPU.
++       */
++      bool QCTDD05884411_stencil_toggle : 1;
+       /* movs performs half->full conversion if src_type is half, regardless
+        * of dst_type
+        */
+diff --git a/src/freedreno/common/freedreno_dev_info.py b/src/freedreno/common/freedreno_dev_info.py
+index e69eb7d..09d7f6d 100644
+--- a/src/freedreno/common/freedreno_dev_info.py
++++ b/src/freedreno/common/freedreno_dev_info.py
+@@ -40,6 +40,7 @@ class CCUColorCacheFraction(Enum):
+     THREE_QUARTER = 3  # a8xx_gen2 and later
+ 
+ quirk_names = {
++    "QCTDD05884411": "stencil_toggle",
+     "QCTDD06363318": "movs_half",
+     "QCTDD08049535": "numnonposvar_alignment",
+     "QCTDD08407086": "cs_lock_unlock",
+diff --git a/src/freedreno/common/freedreno_devices.py b/src/freedreno/common/freedreno_devices.py
+index b211e14..238e141 100644
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -208,6 +208,7 @@ a6xx_gen1_low = GPUProps(
+         indirect_draw_wfm_quirk = True,
+         draw_auto_stale_stride_quirk = True,
+         depth_bounds_require_depth_test_quirk = True,
++        QCTDD05884411 = True,
+ 
+         has_gmem_fast_clear = False,
+         has_hw_multiview = False,
+@@ -228,6 +229,7 @@ a6xx_gen1 = GPUProps(
+         indirect_draw_wfm_quirk = True,
+         draw_auto_stale_stride_quirk = True,
+         depth_bounds_require_depth_test_quirk = True,
++        QCTDD05884411 = True,
+     )
+ 
+ a6xx_gen2 = GPUProps(
+@@ -240,6 +242,7 @@ a6xx_gen2 = GPUProps(
+         depth_bounds_require_depth_test_quirk = True, # TODO: check if true
+         has_dp2acc = False, # TODO: check if true
+         has_8bpp_ubwc = False,
++        QCTDD05884411 = True,
+     )
+ 
+ a6xx_gen3 = GPUProps(
+@@ -269,6 +272,7 @@ a6xx_gen3 = GPUProps(
+         # Be safe and don't enable it either.
+         # supports_linear_mipmap_threshold_in_blocks = True,
+         round_robin_errata = True,
++        QCTDD05884411 = True,
+     )
+ 
+ a6xx_gen4 = GPUProps(
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index 7f16f5c..5a97ce0 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -8384,6 +8384,10 @@ tu6_build_depth_plane_z_mode(struct tu_cmd_buffer *cmd, struct tu_cs *cs)
+        fs_kill_fragments)
+       zmode = A6XX_LATE_Z;
+ 
++   if (CHIP == A6XX && FD_QUIRK(cmd->device->physical_device->info, QCTDD05884411_stencil_toggle) &&
++       zmode == A6XX_EARLY_Z_LATE_Z && depth_format == VK_FORMAT_D32_SFLOAT_S8_UINT && stencil_test_enable)
++      zmode = A6XX_LATE_Z;
++
+    if ((stencil_test_enable && depth_format == VK_FORMAT_S8_UINT) ||
+        (ds_test_enable &&
+         (fs->fs.lrz.force_late_z || cmd->state.lrz.force_late_z)))
+-- 
+2.50.0
