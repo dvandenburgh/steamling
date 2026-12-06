@@ -1,0 +1,40 @@
+From 51b547df50517d9956c49508db58476bce283f27 Mon Sep 17 00:00:00 2001
+From: Valentine Burley <valentine.burley@collabora.com>
+Date: Mon, 30 Nov 2026 18:45:08 +0100
+Subject: [PATCH] tu: Avoid GMEM blit-event resolves for 4444 and 1555 formats
+
+The GMEM blit event store doesn't seem to average samples for the 4444
+and 1555 formats.
+
+Use the CP_BLIT fallback path for these formats, as the blob driver does.
+
+Cc: mesa-stable
+Signed-off-by: Valentine Burley <valentine.burley@collabora.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46935>
+---
+ src/freedreno/vulkan/tu_clear_blit.cc              | 9 +++++++++
+ src/gallium/drivers/zink/ci/zink-tu-a750-fails.txt | 5 -----
+ 2 files changed, 9 insertions(+), 5 deletions(-)
+
+diff --git a/src/freedreno/vulkan/tu_clear_blit.cc b/src/freedreno/vulkan/tu_clear_blit.cc
+index 13d7517..29b0259 100644
+--- a/src/freedreno/vulkan/tu_clear_blit.cc
++++ b/src/freedreno/vulkan/tu_clear_blit.cc
+@@ -5772,6 +5772,15 @@ blit_can_resolve(VkFormat format)
+    case VK_FORMAT_R8G8_UINT:
+    case VK_FORMAT_R8G8_SINT:
+    case VK_FORMAT_R8G8_SRGB:
++   /* For 4444 and 1555 blit event store doesn't seem to average samples */
++   case VK_FORMAT_R4G4B4A4_UNORM_PACK16:
++   case VK_FORMAT_B4G4R4A4_UNORM_PACK16:
++   case VK_FORMAT_A4R4G4B4_UNORM_PACK16:
++   case VK_FORMAT_A4B4G4R4_UNORM_PACK16:
++   case VK_FORMAT_R5G5B5A1_UNORM_PACK16:
++   case VK_FORMAT_B5G5R5A1_UNORM_PACK16:
++   case VK_FORMAT_A1R5G5B5_UNORM_PACK16:
++   case VK_FORMAT_A1B5G5R5_UNORM_PACK16:
+       return false;
+    default:
+       break;
+-- 
+2.50.0

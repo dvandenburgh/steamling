@@ -1,0 +1,42 @@
+From 4e2ca48262230b664a09590eaf89849256b65ac4 Mon Sep 17 00:00:00 2001
+From: Valentine Burley <valentine.burley@collabora.com>
+Date: Tue, 1 Dec 2026 19:54:25 +0100
+Subject: [PATCH] freedreno: Avoid GMEM blit-event resolves for 4444 and 1555
+ formats
+
+The GMEM blit event store doesn't seem to average samples for the 4444
+and 1555 formats.
+
+Use the CP_BLIT fallback path for these formats, as the blob driver does.
+
+Cc: mesa-stable
+Signed-off-by: Valentine Burley <valentine.burley@collabora.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46935>
+---
+ src/freedreno/ci/freedreno-a618-fails.txt      |  2 --
+ src/gallium/drivers/freedreno/a6xx/fd6_gmem.cc | 10 ++++++++++
+ 2 files changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/src/gallium/drivers/freedreno/a6xx/fd6_gmem.cc b/src/gallium/drivers/freedreno/a6xx/fd6_gmem.cc
+index 6e9d32e..ca79370 100644
+--- a/src/gallium/drivers/freedreno/a6xx/fd6_gmem.cc
++++ b/src/gallium/drivers/freedreno/a6xx/fd6_gmem.cc
+@@ -2046,6 +2046,16 @@ blit_can_resolve(enum pipe_format format)
+    case PIPE_FORMAT_R8G8_UINT:
+    case PIPE_FORMAT_R8G8_SINT:
+    case PIPE_FORMAT_R8G8_SRGB:
++   /* For 4444 and 1555 blit event store doesn't seem to average samples */
++   case PIPE_FORMAT_R4G4B4A4_UNORM:
++   case PIPE_FORMAT_B4G4R4A4_UNORM:
++   case PIPE_FORMAT_A4R4G4B4_UNORM:
++   case PIPE_FORMAT_A4B4G4R4_UNORM:
++   case PIPE_FORMAT_R5G5B5A1_UNORM:
++   case PIPE_FORMAT_B5G5R5A1_UNORM:
++   case PIPE_FORMAT_B5G5R5X1_UNORM:
++   case PIPE_FORMAT_A1R5G5B5_UNORM:
++   case PIPE_FORMAT_A1B5G5R5_UNORM:
+    /* TODO: this one should be able to work? */
+    case PIPE_FORMAT_Z24_UNORM_S8_UINT:
+       return false;
+-- 
+2.50.0
