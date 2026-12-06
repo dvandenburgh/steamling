@@ -13,6 +13,7 @@ dts/qcom/qcs8550-retroidpocket-rp6.dts
 dts/qcom/qcs8550-ayaneo-pocket-common.dtsi
 dts/qcom/qcs8550-ayaneo-pocketace.dts
 dts/qcom/qcs8550-ayaneo-pocketdmg.dts
+dts/qcom/qcs8550-ayaneo-pocketds.dts
 dts/qcom/qcs8550-ayaneo-pockets1k.dts
 dts/qcom/qcs8550-ayaneo-pockets2k.dts
 dts/qcom/qcs8550-ayn-odin2portal.dts
