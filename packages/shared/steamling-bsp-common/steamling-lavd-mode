@@ -50,7 +50,14 @@ case "${1:-}" in
     while :; do
       effective
       want="${m}"
-      if [ "${want}" != "${running}" ] || ! kill -0 "${child}" 2>/dev/null; then
+      # scx_lavd ending on its own (a BPF load that fails on this kernel, or the kernel ejecting it)
+      # ends the unit too, so systemd's restart limit applies instead of a reload every 3 s forever.
+      if [ -n "${child}" ] && [ "${want}" = "${running}" ] && ! kill -0 "${child}" 2>/dev/null; then
+        wait "${child}" 2>/dev/null
+        echo "steamling-lavd-mode: scx_lavd --${running} exited ($?)" >&2
+        exit 1
+      fi
+      if [ "${want}" != "${running}" ]; then
         [ -n "${child}" ] && { kill "${child}" 2>/dev/null; wait "${child}" 2>/dev/null; }
         # 0.5 ms slices while a pinned task waits (every game is pinned); deadline order even on
         # lightly loaded CPUs instead of FIFO.
