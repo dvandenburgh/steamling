@@ -31,8 +31,20 @@ depends=('gcc-libs' 'glibc'
 # without them, reports Qt6Gui as not found, so Qt6Quick and everything after it fails to configure.
 makedepends=('extra-cmake-modules' 'git' 'plasma-wayland-protocols' 'vulkan-headers')
 optdepends=('plasma-settings: the settings app the mobile shell opens')
-source=("plasma-mobile::git+https://github.com/KDE/plasma-mobile.git#commit=${_commit}")
-sha256sums=('SKIP')
+# Fixes from upstream's Plasma/6.8 branch that came after the 6.8.4 tag; see PATCHES.md.
+source=("plasma-mobile::git+https://github.com/KDE/plasma-mobile.git#commit=${_commit}"
+        '0001-taskswitcher-work-around-qt-6.12.patch')
+sha256sums=('SKIP'
+            'ddcb74c8c64e8a58f2259f5600b137befaebafac53ba1c1bb1adfbde303d1cb7')
+
+prepare() {
+  cd plasma-mobile
+  # Every .patch in source=(), in that order. Patch numbers are never reused.
+  local p
+  for p in "${source[@]}"; do
+    case "${p}" in *.patch) patch -p1 --forward < "${srcdir}/${p}" ;; esac
+  done
+}
 
 build() {
   # Inside the full package build (arm64 under qemu), CMake's search for Qt's module configs
