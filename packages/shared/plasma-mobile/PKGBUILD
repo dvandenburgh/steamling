@@ -6,9 +6,9 @@
 # same minor. That lets it move ahead of the base's Plasma by a bug-fix release. The upper bound
 # makes pacman refuse a newer minor's libplasma, which this build can't load.
 pkgname=plasma-mobile
-pkgver=6.8.3
-pkgrel=2
-_commit=db5fae30e56962c69f95dcd4ad48d267e4e4e31c  # v6.8.3
+pkgver=6.8.4
+pkgrel=1
+_commit=31aaf38d87cf34b01a59773b3a8fcb2da9a5efa0  # v6.8.4
 _plasma=${pkgver%.*}
 pkgdesc='Plasma shell and components targeted for phones'
 arch=('aarch64')
