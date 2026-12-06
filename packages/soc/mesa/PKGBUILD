@@ -82,6 +82,11 @@ options=(!lto)
 # reports as Unreal Engine 5 (or an Unreal it can't place), since many need it (main). 0056 lets
 # vkd3d-proton use all five descriptor sets on the A6xx (the SM8250 boards' A650), which its 3.0
 # needs for root constant buffers alongside static samplers (main).
+# 0057 the Vulkan runtime keeps its own copy of a render pass's sample locations, which apps may
+# free right after vkCmdBeginRenderPass (main). 0058 Turnip puts the visibility stream packets the
+# GPU patches into IB2s, so the CP can't prefetch them before the patch lands and a simultaneous-use
+# secondary no longer faults on its first run (main). 0059 Turnip stops loading zeros into c0 for
+# pipelines with no fragment shader, which broke Assassin's Creed Rogue on the A660 (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -132,7 +137,10 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0053-driconf-Allow-ranges-to-match-a-single-value.patch'
         '0054-driconf-Support-application_versions-attribute-on-engine.patch'
         '0055-tu-Apply-tu_enable_ssbo_emulation-workaround-to-all-UE5-games.patch'
-        '0056-tu-make-all-descriptor-sets-available-to-vkd3d-proton.patch')
+        '0056-tu-make-all-descriptor-sets-available-to-vkd3d-proton.patch'
+        '0057-vulkan-use-the-cloned-initial-sample-locations-in-CmdBeginRenderPass2.patch'
+        '0058-tu-Emit-GPU-patched-vis-stream-packets-into-IB2s.patch'
+        '0059-tu-Don-t-load-dynamic-descriptor-offsets-for-the-empty-FS.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -183,7 +191,10 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '10f84c32d5c830a36bfcc9b58e762c2678f55131ff74cbb495ea0aabc9ea0625'
             'bfb5da7c0c6e4bf9382dae6a5262bbc65b914f5dd0c412e1d8d3033124533194'
             'ec90c78aa41d6268310ba7100c0280c2a0a08348998fd43419b763623975fb2b'
-            '4d7abc7447a8ef8c651b343b8e061421a49c48b085e30ce9a828e61231edbab8')
+            '4d7abc7447a8ef8c651b343b8e061421a49c48b085e30ce9a828e61231edbab8'
+            '0b73ab7a735925c4d9a30d3c725eceb9e0505d991694dfc6b417812df885d1d9'
+            '285ec1d3ba8e323a17afc83b3fcb68c703383249ada040fb054a2cd4a1237122'
+            '006cbe55e15947a4fda2bf9b539226f05f7347a97069cccfb678b3c762a04eca')
 
 prepare() {
   cd "mesa-${_srcver}"

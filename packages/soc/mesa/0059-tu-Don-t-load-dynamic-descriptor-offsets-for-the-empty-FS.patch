@@ -1,0 +1,35 @@
+From 5de9701e081b87abd1eb7777fe6e61d1b675f47a Mon Sep 17 00:00:00 2001
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Date: Wed, 2 Dec 2026 17:39:01 +0100
+Subject: [PATCH] tu: Don't load dynamic descriptor offsets for the empty FS
+
+tu_shader_init() zero-allocates the shader, so shaders that don't go
+through tu_shader_create(), like the empty FS used by pipelines without
+a fragment shader, end up with const_state.dynamic_offset_loc == 0
+instead of UINT32_MAX. tu6_emit_dynamic_offset() then emits a
+CP_LOAD_STATE6_FRAG of zeros into c0 for every such pipeline.
+
+Fixes Assassin's Creed Rogue on A660.
+
+Fixes: 0f022c3076e ("tu: Create singleton "empty" shaders")
+Assisted-by: LLM
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47012>
+---
+ src/freedreno/vulkan/tu_shader.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 2f3af82..a5dd307 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -3443,6 +3443,7 @@ tu_shader_init(struct tu_device *dev, const void *key_data, size_t key_size)
+ 
+    shader->const_state.fdm_ubo.idx = -1;
+    shader->const_state.dynamic_offsets_ubo.idx = -1;
++   shader->const_state.dynamic_offset_loc = UINT32_MAX;
+    shader->const_state.inline_uniforms_ubo.idx = -1;
+    shader->const_state.bindless_base_addrs_ubo.idx = -1;
+ 
+-- 
+2.50.0

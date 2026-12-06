@@ -1,0 +1,36 @@
+From 3a8ab87f9270981bc3b4c72e53303d5545d7f1cd Mon Sep 17 00:00:00 2001
+From: Samuel Pitoiset <samuel.pitoiset@gmail.com>
+Date: Fri, 27 Nov 2026 09:02:47 +0100
+Subject: [PATCH] vulkan: use the cloned initial sample locations in
+ CmdBeginRenderPass2
+
+The application can free the sample locations info right after
+vkCmdBeginRenderPass(). Use the cloned sample locations info to avoid
+using dangling pointers.
+
+This fixes a crash with new VKCTS coverage on RADV
+dEQP-VK.pipeline.monolithic.multisample.sample_locations_ext.misc.unused_depth_attachment.
+
+Cc: mesa-stable
+Signed-off-by: Samuel Pitoiset <samuel.pitoiset@gmail.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46818>
+---
+ src/vulkan/runtime/vk_render_pass.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/vulkan/runtime/vk_render_pass.c b/src/vulkan/runtime/vk_render_pass.c
+index e63faa8..d5fdff5 100644
+--- a/src/vulkan/runtime/vk_render_pass.c
++++ b/src/vulkan/runtime/vk_render_pass.c
+@@ -2799,7 +2799,8 @@ vk_common_CmdBeginRenderPass2(VkCommandBuffer commandBuffer,
+              (att_state->image_view->image->create_flags &
+               VK_IMAGE_CREATE_SAMPLE_LOCATIONS_COMPATIBLE_DEPTH_BIT_EXT)) {
+             for (uint32_t v = 0; v < MESA_VK_MAX_MULTIVIEW_VIEW_COUNT; v++)
+-               att_state->views[v].sample_locations = &att_sl->sampleLocationsInfo;
++               att_state->views[v].sample_locations =
++                  &cmd_buffer->pass_sample_locations->pAttachmentInitialSampleLocations[i].sampleLocationsInfo;
+          }
+       }
+    }
+-- 
+2.50.0
