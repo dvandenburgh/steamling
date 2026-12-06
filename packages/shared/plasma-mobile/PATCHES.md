@@ -6,3 +6,6 @@ the 6.8.4 tag, taken verbatim, so all of them go away with 6.8.5. Numbers are ne
 - `0001-taskswitcher-work-around-qt-6.12.patch`: upstream 8e8ad172b. With Qt 6.12, which the base
   carries, the task switcher doesn't load. This drops the type on one function argument in
   TaskList.qml that Qt 6.12 trips over.
+- `0002-actiondrawer-avoid-shadowing-quick-settings-enabled.patch`: upstream 80769148b. The quick
+  settings tiles named their on/off state `enabled`, which hides the item's own `enabled`, so a tile
+  that was switched off also stopped taking input. The state is now called `toggleEnabled`.

@@ -33,9 +33,11 @@ makedepends=('extra-cmake-modules' 'git' 'plasma-wayland-protocols' 'vulkan-head
 optdepends=('plasma-settings: the settings app the mobile shell opens')
 # Fixes from upstream's Plasma/6.8 branch that came after the 6.8.4 tag; see PATCHES.md.
 source=("plasma-mobile::git+https://github.com/KDE/plasma-mobile.git#commit=${_commit}"
-        '0001-taskswitcher-work-around-qt-6.12.patch')
+        '0001-taskswitcher-work-around-qt-6.12.patch'
+        '0002-actiondrawer-avoid-shadowing-quick-settings-enabled.patch')
 sha256sums=('SKIP'
-            'ddcb74c8c64e8a58f2259f5600b137befaebafac53ba1c1bb1adfbde303d1cb7')
+            'ddcb74c8c64e8a58f2259f5600b137befaebafac53ba1c1bb1adfbde303d1cb7'
+            '1e0ac6684f6990dd459dc5836d4025b21a33b554251576701be94c8a1c103b08')
 
 prepare() {
   cd plasma-mobile

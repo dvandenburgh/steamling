@@ -1,0 +1,92 @@
+From 80769148b2ed7bee12599e900d804de20c984ecc Mon Sep 17 00:00:00 2001
+From: Devin Lin <espidev@gmail.com>
+Date: Sun, 6 Dec 2026 10:16:51 -0500
+Subject: [PATCH] actiondrawer: Avoid shadowing the quick settings enabled
+ property
+
+(cherry picked from commit 3007a5fb527e2afc3fbb81a82321daf5ea805f2f)
+
+Co-authored-by: Frederic Laing <dev@fredfunk.tech>
+---
+ .../mobileshell/qml/actiondrawer/private/QuickSettings.qml    | 4 ++--
+ .../qml/actiondrawer/private/QuickSettingsDelegate.qml        | 4 ++--
+ .../qml/actiondrawer/private/QuickSettingsFullDelegate.qml    | 4 ++--
+ .../actiondrawer/private/QuickSettingsMinimizedDelegate.qml   | 4 ++--
+ 4 files changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
+index f9b5536ee8..7f31eeca21 100644
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
+@@ -102,7 +102,7 @@ Item {
+                     text: modelData.text
+                     status: modelData.status
+                     icon: modelData.icon
+-                    enabled: modelData.enabled
++                    toggleEnabled: modelData.enabled
+                     settingsCommand: modelData.settingsCommand
+                     toggleFunction: modelData.toggle
+ 
+@@ -167,7 +167,7 @@ Item {
+                                     text: modelData.text
+                                     status: modelData.status
+                                     icon: modelData.icon
+-                                    enabled: modelData.enabled
++                                    toggleEnabled: modelData.enabled
+                                     settingsCommand: modelData.settingsCommand
+                                     toggleFunction: modelData.toggle
+ 
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettingsDelegate.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettingsDelegate.qml
+index 10912ef163..dc3c97d0aa 100644
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettingsDelegate.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettingsDelegate.qml
+@@ -25,7 +25,7 @@ MobileShell.BaseItem {
+     required property string text
+     required property string status
+     required property string icon
+-    required property bool enabled
++    required property bool toggleEnabled
+     required property string settingsCommand
+     required property var toggleFunction
+ 
+@@ -34,7 +34,7 @@ MobileShell.BaseItem {
+     // set by children
+     property var iconItem
+ 
+-    readonly property string statusText: root.status ? root.status : (root.enabled ? i18nc("@info:status quick setting is on", "On") : i18nc("@info:status quick setting is off", "Off"))
++    readonly property string statusText: root.status ? root.status : (root.toggleEnabled ? i18nc("@info:status quick setting is on", "On") : i18nc("@info:status quick setting is off", "Off"))
+ 
+     Accessible.role: Accessible.Button
+     Accessible.name: root.text
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
+index da08c5608a..7b14e6bdae 100644
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
+@@ -45,9 +45,9 @@ QuickSettingsDelegate {
+             radius: Kirigami.Units.cornerRadius
+             border.pixelAligned: false
+             border.width: 1
+-            border.color: root.enabled ? root.enabledButtonBorderColor : root.disabledButtonBorderColor
++            border.color: root.toggleEnabled ? root.enabledButtonBorderColor : root.disabledButtonBorderColor
+             color: {
+-                if (root.enabled) {
++                if (root.toggleEnabled) {
+                     return mouseArea.pressed ? root.enabledButtonPressedColor : root.enabledButtonColor
+                 } else {
+                     return mouseArea.pressed ? root.disabledButtonPressedColor : root.disabledButtonColor
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml
+index d92533116e..b1a9770a74 100644
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml
+@@ -42,9 +42,9 @@ QuickSettingsDelegate {
+             radius: Kirigami.Units.cornerRadius
+             border.pixelAligned: false
+             border.width: 1
+-            border.color: root.enabled ? root.enabledButtonBorderColor : root.disabledButtonBorderColor
++            border.color: root.toggleEnabled ? root.enabledButtonBorderColor : root.disabledButtonBorderColor
+             color: {
+-                if (root.enabled) {
++                if (root.toggleEnabled) {
+                     return mouseArea.pressed ? root.enabledButtonPressedColor : root.enabledButtonColor
+                 } else {
+                     return mouseArea.pressed ? root.disabledButtonPressedColor : root.disabledButtonColor
