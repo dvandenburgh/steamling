@@ -97,6 +97,8 @@ options=(!lto)
 # 0065 ir3 puts a (sy)nop before shpe on the A740 (a7xx gen2) when an early preamble's
 # ldc.k writes reach c256, else the next draw's vertex shader can get corrupted constants (main).
 # 0066 NIR rounds a 16-bit fused multiply-add it folds at compile time once, not twice (main).
+# 0067 Turnip skips the cache walk when an app flushes or invalidates coherent memory, which needs
+# none; DOOM (2016) went from about 16 to 60 fps on the Odin 3 (armada).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -157,7 +159,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0063-tu-Avoid-GMEM-blit-event-resolves-for-4444-and-1555-formats.patch'
         '0064-freedreno-Avoid-GMEM-blit-event-resolves-for-4444-and-1555-formats.patch'
         '0065-ir3-a7xx-Add-and-handle-QCTDD11168486-ep-ldc-k-sync-quirk.patch'
-        '0066-nir-avoid-double-rounding-16-bit-ffma-constant-folding.patch')
+        '0066-nir-avoid-double-rounding-16-bit-ffma-constant-folding.patch'
+        '0067-tu-skip-flush-invalidate-of-host-coherent-memory.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -218,7 +221,8 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '765745bb7b71ff37ad3200896cf0d97955a1388a3449cfe650993957f372d09b'
             'e98486e23986f43bfbd6b680b7b06356fc15af5dbb5118c931337408992490ed'
             '809d569510ab75b4ba473f6c988da10f84af967b2d3fc8829ea7b0e468a9fcde'
-            '43fc294d60efe27be7a76cef2b2897f60060bf7261d01da4607ef39dbb98af2f')
+            '43fc294d60efe27be7a76cef2b2897f60060bf7261d01da4607ef39dbb98af2f'
+            '88f6d7fa3894508e8f75abdf045773a5423777e05042e79c67bf951e43a3aeef')
 
 prepare() {
   cd "mesa-${_srcver}"
