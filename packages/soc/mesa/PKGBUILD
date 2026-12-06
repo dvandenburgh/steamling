@@ -77,6 +77,11 @@ options=(!lto)
 # 0052 resets the LRZ state at the end of every tiled pass on the A8xx (the SM8750 boards' A830), a
 # workaround for GPU hangs in Persona 3 Reload and Burnout Paradise on the Odin 3; the cause is not
 # known yet (DroidDeck's patch, as armada carries it).
+# 0053/0054 teach driconf (Mesa's per-game settings) to match a single version and an engine's
+# version, which 0055 uses to turn on 0050's SSBO emulation for every D3D12 game vkd3d-proton
+# reports as Unreal Engine 5 (or an Unreal it can't place), since many need it (main). 0056 lets
+# vkd3d-proton use all five descriptor sets on the A6xx (the SM8250 boards' A650), which its 3.0
+# needs for root constant buffers alongside static samplers (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -123,7 +128,11 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0049-tu-Track-heap-budget-across-instances.patch'
         '0050-tu-Enable-SSBO-emulation-for-Memories-in-Orbit-and-Uncharted-4.patch'
         '0051-nir-range_analysis-track-visited-components-when-walking-loop-phis.patch'
-        '0052-tu-a8xx-reset-LRZ_CNTL-after-the-LRZ-flush.patch')
+        '0052-tu-a8xx-reset-LRZ_CNTL-after-the-LRZ-flush.patch'
+        '0053-driconf-Allow-ranges-to-match-a-single-value.patch'
+        '0054-driconf-Support-application_versions-attribute-on-engine.patch'
+        '0055-tu-Apply-tu_enable_ssbo_emulation-workaround-to-all-UE5-games.patch'
+        '0056-tu-make-all-descriptor-sets-available-to-vkd3d-proton.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -170,7 +179,11 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '5fa0adfedae068964a70a1ad360e48befc8208c9ce441e229fc9b50ab692e340'
             '7590abbfc85ad659b3575ae34286881a2b61c072b9ed66113324ad9ad2d73e2f'
             '0e3c393de91bc8be4537ff69a0dbd945cd2d750bcb3024ebce466980bfb8be62'
-            '97314733f941c7a9d5c4af34a39c60367e051d3c3188c4d7734b697d8917eef5')
+            '97314733f941c7a9d5c4af34a39c60367e051d3c3188c4d7734b697d8917eef5'
+            '10f84c32d5c830a36bfcc9b58e762c2678f55131ff74cbb495ea0aabc9ea0625'
+            'bfb5da7c0c6e4bf9382dae6a5262bbc65b914f5dd0c412e1d8d3033124533194'
+            'ec90c78aa41d6268310ba7100c0280c2a0a08348998fd43419b763623975fb2b'
+            '4d7abc7447a8ef8c651b343b8e061421a49c48b085e30ce9a828e61231edbab8')
 
 prepare() {
   cd "mesa-${_srcver}"
