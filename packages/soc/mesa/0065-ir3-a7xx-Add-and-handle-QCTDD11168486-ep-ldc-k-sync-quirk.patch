@@ -1,0 +1,88 @@
+From c6032750c902c6b23806aa22c7f262f0c8183181 Mon Sep 17 00:00:00 2001
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Date: Thu, 3 Dec 2026 13:55:18 +0100
+Subject: [PATCH] ir3/a7xx: Add and handle QCTDD11168486_ep_ldc_k_sync quirk
+
+Could be reproduced on A740 with a draw where VS gets corrupted VS
+consts when:
+- Its VS has an early preamble where ldc.k writes reach c256 or beyond;
+- And the next draw switches to a VS with a smaller constlen.
+
+What matters is where the ldc.k writes end, not how much they load:
+- ldc.256.k to c0..c255 and ldc.200.k + ldc.56.k are affected, a
+  single ldc.252.k to c0..c251 isn't;
+
+A (sy)nop before shpe is needed, the (sy) on shpe itself isn't enough.
+
+While the issue was only reproduced with VS, the guidance is to apply
+it for all stages.
+
+Closes: https://gitlab.freedesktop.org/mesa/mesa/-/work_items/12957
+Assisted-by: LLM
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47044>
+---
+ src/freedreno/common/freedreno_dev_info.h  | 5 +++++
+ src/freedreno/common/freedreno_dev_info.py | 1 +
+ src/freedreno/common/freedreno_devices.py  | 1 +
+ src/freedreno/ir3/ir3_legalize.c           | 5 +++++
+ 4 files changed, 12 insertions(+)
+
+diff --git a/src/freedreno/common/freedreno_dev_info.h b/src/freedreno/common/freedreno_dev_info.h
+index f62bd24..8bdfe30 100644
+--- a/src/freedreno/common/freedreno_dev_info.h
++++ b/src/freedreno/common/freedreno_dev_info.h
+@@ -545,6 +545,11 @@ struct fd_dev_info {
+       bool QCTDD10982019_double_pvtmem_size : 1;
+       /* On a7xx alias.tex may hang when in between mova and (ul). */
+       bool QCTDD11147232_alias_mova : 1;
++      /* When ldc.k writes in an early preamble reach c256 or beyond, the
++       * consts of a draw may be lost. A (sy)nop before shpe is needed,
++       * the (sy) on shpe itself isn't enough. Applies to all stages.
++       */
++      bool QCTDD11168486_ep_ldc_k_sync : 1;
+       /* On some HW alias.tex may hang when predicated (i.e. between
+        * predt/predf and prede).
+        */
+diff --git a/src/freedreno/common/freedreno_dev_info.py b/src/freedreno/common/freedreno_dev_info.py
+index 09d7f6d..6b164eb 100644
+--- a/src/freedreno/common/freedreno_dev_info.py
++++ b/src/freedreno/common/freedreno_dev_info.py
+@@ -51,6 +51,7 @@ quirk_names = {
+     "QCTDD10789828": "no_a0_ep",
+     "QCTDD10982019": "double_pvtmem_size",
+     "QCTDD11147232": "alias_mova",
++    "QCTDD11168486": "ep_ldc_k_sync",
+     "QCTDD11183148": "alias_pred",
+     "QCTDD12766770": "r8g8_fc_alignment",
+     "QCTDD13523866": "dummy_alu",
+diff --git a/src/freedreno/common/freedreno_devices.py b/src/freedreno/common/freedreno_devices.py
+index 238e141..4ec3a88 100644
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -885,6 +885,7 @@ a7xx_gen2 = GPUProps(
+         QCTDD08049535 = True,
+         QCTDD08901551 = True,
+         QCTDD08517960 = True,
++        QCTDD11168486 = True,
+     )
+ 
+ a7xx_gen3 = GPUProps(
+diff --git a/src/freedreno/ir3/ir3_legalize.c b/src/freedreno/ir3/ir3_legalize.c
+index 3e4f8fb..f3db8d9 100644
+--- a/src/freedreno/ir3/ir3_legalize.c
++++ b/src/freedreno/ir3/ir3_legalize.c
+@@ -785,6 +785,11 @@ legalize_block(struct ir3_legalize_ctx *ctx, struct ir3_block *block)
+           block->in_early_preamble &&
+           regmask_get_any_shared(&state->needs_sy)) {
+          last_n = insert_nop_flags(ctx, state, last_n, &build, IR3_INSTR_SY);
++      } else if ((n->opc == OPC_SHPE) && block->in_early_preamble &&
++                 IR3_QUIRK(ctx->compiler, QCTDD11168486_ep_ldc_k_sync) &&
++                 BITSET_TEST_RANGE(state->needs_sy_for_const, 255 * 4,
++                                   BITSET_SIZE(state->needs_sy_for_const) - 1)) {
++         last_n = insert_nop_flags(ctx, state, last_n, &build, IR3_INSTR_SY);
+       }
+ 
+       /* cat5+ does not have an (ss) bit, if needed we need to
+-- 
+2.50.0
