@@ -1,0 +1,97 @@
+From 87d2b38800fe78d756f5b08dd975fb7b9284b6c6 Mon Sep 17 00:00:00 2001
+From: Woody Chow <woodychow@google.com>
+Date: Wed, 2 Dec 2026 00:45:09 +0000
+Subject: [PATCH] nir: avoid double-rounding 16-bit ffma constant folding
+
+nir_constant_expressions.py typedefs float16_t as C float, and wraps
+16-bit constant expression bodies in _mesa_float_to_float16_rtne(dst)
+for non-RTZ execution modes.
+
+In ffma and ffma_weak, assigning fma(src0, src1, src2) directly to the
+C float dst first rounded the exact binary64 FMA result to binary32
+before _mesa_float_to_float16_rtne() rounded binary32 to binary16.
+Whenever the exact FMA result landed just past an even-tie binary16
+midpoint (e.g. 0x3c20 * 0x3c10 + 0x0001 = 1 + 97/2048 + 2^-24), the
+intermediate binary32 rounding rounded down to even onto the binary16
+midpoint 1 + 97/2048 and caused _mesa_float_to_float16_rtne() to
+misround to 0x3c30 instead of 0x3c31.
+
+Use _mesa_reduce_double_for_f16() on fma(src0, src1, src2) for 16-bit
+destinations (matching _mesa_double_to_float16_rtne() in half_float.h)
+so constant-folded 16-bit ffma is single-rounded per VK_KHR_shader_fma
+[1] and OpenCL C fma [2], and add a NIR constant-folding unit test.
+
+[1] https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html#VK_KHR_shader_fma
+[2] https://registry.khronos.org/OpenCL/specs/3.0-unified/html/OpenCL_C.html#math-functions
+
+Fixes: 32e91a74675 ("nir: add new float multiply-add opcodes")
+Generated-by: LLM
+Signed-off-by: Woody Chow <woodychow@google.com>
+Reviewed-by: Georg Lehmann <dadschoorse@gmail.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46761>
+---
+ src/compiler/nir/nir_opcodes.py          |  4 ++++
+ src/compiler/nir/tests/builder_tests.cpp | 22 ++++++++++++++++++++++
+ 2 files changed, 26 insertions(+)
+
+diff --git a/src/compiler/nir/nir_opcodes.py b/src/compiler/nir/nir_opcodes.py
+index b117d63..2699afc 100644
+--- a/src/compiler/nir/nir_opcodes.py
++++ b/src/compiler/nir/nir_opcodes.py
+@@ -1178,6 +1178,8 @@ if (nir_is_rounding_mode_rtz(execution_mode, bit_size)) {
+ } else {
+    if (bit_size == 32)
+       dst = fmaf(src0, src1, src2);
++   else if (bit_size == 16)
++      dst = _mesa_reduce_double_for_f16(fma(src0, src1, src2));
+    else
+       dst = fma(src0, src1, src2);
+ }
+@@ -1194,6 +1196,8 @@ if (nir_is_rounding_mode_rtz(execution_mode, bit_size)) {
+ } else {
+    if (bit_size == 32)
+       dst = fmaf(src0, src1, src2);
++   else if (bit_size == 16)
++      dst = _mesa_reduce_double_for_f16(fma(src0, src1, src2));
+    else
+       dst = fma(src0, src1, src2);
+ }
+diff --git a/src/compiler/nir/tests/builder_tests.cpp b/src/compiler/nir/tests/builder_tests.cpp
+index 45ece5b..76834d0 100644
+--- a/src/compiler/nir/tests/builder_tests.cpp
++++ b/src/compiler/nir/tests/builder_tests.cpp
+@@ -69,6 +69,7 @@ protected:
+ 
+ /* Allow grouping the tests while still sharing the helpers. */
+ class nir_extract_bits_test : public nir_builder_test {};
++class nir_constant_folding_test : public nir_builder_test {};
+ 
+ } // namespace
+ 
+@@ -124,3 +125,24 @@ TEST_F(nir_extract_bits_test, mixed_bit_sizes)
+    ASSERT_EQ(nir_src_comp_as_uint(val, 0), 0x06050403);
+    ASSERT_EQ(nir_src_comp_as_uint(val, 1), 0x0a090807);
+ }
++
++TEST_F(nir_constant_folding_test, ffma_fp16_no_double_rounding)
++{
++   /* Exact 16-bit FMA lands just above an even-tie binary16 midpoint, where
++    * rounding double -> float -> half double-rounds down to the even value.
++    */
++   store_test_val(nir_ffma(b, nir_imm_intN_t(b, 0x3c20, 16),
++                           nir_imm_intN_t(b, 0x3c10, 16),
++                           nir_imm_intN_t(b, 0x0001, 16)));
++   store_test_val(nir_ffma_weak(b, nir_imm_intN_t(b, 0x5801, 16),
++                                nir_imm_intN_t(b, 0x3bff, 16),
++                                nir_imm_intN_t(b, 0x0401, 16)));
++
++   NIR_PASS(_, b->shader, nir_opt_constant_folding);
++
++   nir_src val0 = nir_src_for_ssa(test_val(0));
++   nir_src val1 = nir_src_for_ssa(test_val(1));
++
++   ASSERT_EQ(nir_src_as_uint(val0), 0x3c31u);
++   ASSERT_EQ(nir_src_as_uint(val1), 0x5801u);
++}
+-- 
+2.50.0
