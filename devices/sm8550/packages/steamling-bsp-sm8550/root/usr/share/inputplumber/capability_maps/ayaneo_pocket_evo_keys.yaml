@@ -11,7 +11,7 @@ name: AYANEO Pocket EVO GPIO Keys
 # Unique identifier of the capability mapping
 id: ayaneo_pocket_evo_keys
 
-# The Pocket EVO wires AYA SPACE, =, LC and RC directly to SoC GPIOs instead of
+# The Pocket EVO and Pocket S 2K wire AYA SPACE, =, LC and RC directly to SoC GPIOs instead of
 # the controller MCU, so they arrive on their own gpio-keys node rather than on
 # the fake-Xbox-360 pad. The F13-F16 codes come from the aya-keys device
 # tree node; AYANEO's stock codes (KEY_A, KEY_EQUAL, KEY_LEFT, KEY_RIGHTSHIFT)
