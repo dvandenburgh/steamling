@@ -63,8 +63,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # a frame whose fence already signaled is painted on time, not a refresh late (upstream)
         '0043-steamcompmgr-import-commits-before-handling-done-commits.patch'
         # MangoHud's old stream only goes to MangoHud, so it can't fill the shared queue and freeze the overlay (upstream)
-        '0044-steamcompmgr-only-send-the-legacy-mangoapp-stream-to-a-mangoapp.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0044-steamcompmgr-only-send-the-legacy-mangoapp-stream-to-a-mangoapp.patch'
+        # no error popups from Vulkan apps started outside gamescope, like in desktop mode (upstream)
+        '0045-layer-only-warn-about-unhooked-swapchains-under-gamescope.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope

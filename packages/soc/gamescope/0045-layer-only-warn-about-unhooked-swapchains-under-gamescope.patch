@@ -1,0 +1,41 @@
+From 4c506b04cd1752271b0cd9ad53e959d7136e51f9 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Fri, 4 Dec 2026 11:16:01 -0800
+Subject: [PATCH] layer: only warn about unhooked swapchains under gamescope
+
+With ENABLE_GAMESCOPE_WSI inherited but GAMESCOPE_WAYLAND_DISPLAY unset,
+the layer stays loaded without tracking any surface, so every swapchain
+looks like a failed hook. Started that way, vkcube --wsi wayland and
+Discord each spawned the layer's error dialog through zenity dozens of
+times.
+
+Outside gamescope no surface is ours, so there is nothing to warn about.
+---
+ layer/VkLayer_FROG_gamescope_wsi.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/layer/VkLayer_FROG_gamescope_wsi.cpp b/layer/VkLayer_FROG_gamescope_wsi.cpp
+index 73b54c7..55bac50 100644
+--- a/layer/VkLayer_FROG_gamescope_wsi.cpp
++++ b/layer/VkLayer_FROG_gamescope_wsi.cpp
+@@ -1557,7 +1557,7 @@ namespace GamescopeWSILayer {
+ 
+       if (!gamescopeSurface) {
+         static bool s_warned = false;
+-        if (!s_warned) {
++        if (!s_warned && isRunningUnderGamescope()) {
+           int messageId = -1;
+           messagey::ShowSimple(
+             "CreateSwapchainKHR: Creating swapchain for non-Gamescope swapchain.\nHooking has failed somewhere!\nYou may have a bad Vulkan layer interfering.\nPress OK to try to power through this error, or Cancel to stop.",
+@@ -1949,7 +1949,7 @@ namespace GamescopeWSILayer {
+       }
+       if (!anyLayer) {
+         static bool s_warned = false;
+-        if (!s_warned) {
++        if (!s_warned && isRunningUnderGamescope()) {
+           int messageId = -1;
+           messagey::ShowSimple(
+             "QueuePresentKHR: Attempting to present to a non-hooked swapchain.\nHooking has failed somewhere!\nYou may have a bad Vulkan layer interfering.\nPress OK to try to power through this error, or Cancel to stop.",
+-- 
+2.43.0
+
