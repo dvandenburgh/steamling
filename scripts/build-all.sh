@@ -39,6 +39,10 @@ Build options
   --publish             after the build, publish every package that's newer than the package
                         repo, both trees (make publish-changed; docs/building/publishing.md)
   --no-sd-image         stop at the finished rootfs (build/rootfs), without the SD image
+  --clean               delete what was built for this family and stop, without building: its
+                        packages, kernel, image and build chroot (./build.sh --sm8250 --clean).
+                        Packages shared by every family, other families and the download cache
+                        stay; make clean removes everything
   --no-seed             compile every package instead of downloading the published ones
   --no-host-setup       stop when host packages are missing instead of installing them
   --no-status-bar       plain output, no status line at the bottom of the terminal
@@ -64,7 +68,7 @@ EOF
 }
 
 # --- options: before lib.sh, which reads DEVICE and the SD_* knobs from the environment --------
-as_root=0 build_base=0 all=0 device_set=0
+as_root=0 build_base=0 all=0 device_set=0 clean=0
 pass=()   # every argument but --all, for --all's per-family runs
 for a in "$@"; do [ "${a}" = --all ] || pass+=("${a}"); done
 bad() { printf 'error: %s (./build.sh --help lists the options)\n' "$1" >&2; exit 2; }
@@ -91,6 +95,7 @@ while [ "$#" -gt 0 ]; do
     --cores) export STEAMLING_CORES=on ;;
     -d|--device) export DEVICE="${val}"; device_set=1 ;;
     --all) all=1 ;;
+    --clean) clean=1 ;;
     -j|--jobs) [[ "${val}" =~ ^[1-9][0-9]*$ ]] || bad "--jobs takes a number, not '${val}'"
                export JOBS="${val}" ;;
     --no-sd-image|--rootfs-only) export SD_IMAGE=off ;;
@@ -110,6 +115,9 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
+
+[ "${clean}" = 0 ] || [ "${device_set}" = 1 ] || [ "${all}" = 1 ] \
+  || bad "--clean needs the family to clean, e.g. ./build.sh --sm8250 --clean (or --all --clean for every one)"
 
 # --all: this script once per family, in order, with the same options. The base, the package
 # cache and the shared packages are built by the first family and reused by the rest; with
@@ -141,7 +149,8 @@ if [ "${all}" = 1 ] && [ "${as_root}" = 0 ]; then
     esac
   done
   d=$(( $(date +%s) - t0 ))
-  printf '\n==> --all done in %dh%02dm: built %s' $((d / 3600)) $((d % 3600 / 60)) "${ok_fams[*]:-nothing}"
+  printf '\n==> --all done in %dh%02dm: %s %s' $((d / 3600)) $((d % 3600 / 60)) \
+    "$([ "${clean}" = 1 ] && echo cleaned || echo built)" "${ok_fams[*]:-nothing}"
   if [ "${#failed[@]}" -gt 0 ]; then
     printf '; FAILED %s (./build.sh --<family> with the same options runs one again)\n' "${failed[*]}"
     exit 1
@@ -162,6 +171,31 @@ source "$(dirname "$0")/lib.sh"
 source "${STEAMLING_ROOT}/scripts/progress.sh"
 need_linux
 S="${STEAMLING_ROOT}/scripts"
+
+# --clean: this family's build output only. The shared packages (build/localrepo/shared), the other
+# families, build/rootfs (shared, and wiped by every build anyway) and the download cache stay.
+if [ "${clean}" = 1 ]; then
+  targets=("${LOCALREPO_DIR}" "${BUILT_BASE_DIR}/${LOCALREPO_DIR##*/}" "${STAGE_DIR}"
+           "${KERNEL_BUILD_DIR}" "${IMAGE_DIR}" "${BUILD_DIR}/pkgbuild-root-${SOC}")
+  # rm -rf follows bind mounts, and an interrupted build can leave its chroot's mounts (the host's
+  # /dev among them) in place, so a clean would delete the host's device nodes. Refuse instead.
+  for t in "${targets[@]}"; do
+    if findmnt -rno TARGET 2>/dev/null | grep -q "^${t}\(/\|$\)"; then
+      die "${t} still has something mounted in it (an interrupted build): reboot, or unmount it, first"
+    fi
+  done
+  present=()
+  for t in "${targets[@]}"; do [ -e "${t}" ] && present+=("${t}"); done
+  if [ "${#present[@]}" -eq 0 ]; then
+    ok "nothing built for ${SOC} to clean"
+    exit 0
+  fi
+  log "cleaning ${SOC}: ${present[*]#"${STEAMLING_ROOT}/"}"
+  # The chroot and the kernel tree are root's, so this takes sudo.
+  if [ "$(id -u)" -eq 0 ]; then rm -rf -- "${present[@]}"; else sudo rm -rf -- "${present[@]}"; fi
+  ok "cleaned ${SOC} (the shared packages, other families and the download cache were kept)"
+  exit 0
+fi
 
 # Switches, normalised so the root half and every step read the same thing.
 SD_IMAGE="$(onoff SD_IMAGE "${SD_IMAGE:-on}")"

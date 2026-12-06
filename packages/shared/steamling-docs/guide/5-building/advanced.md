@@ -127,6 +127,7 @@ environment (for example `make image SSH=1`, `export SSH=1` to make it the defau
 | `--update` | `STEAMLING_UPDATE=1` | build only the kernel and the packages that changed, with no rootfs or SD image (`make update`): what [updating a handheld from your own build](updating-from-your-pc.md) needs |
 | `--all` | (none) | build every device family in turn with the same options: `./build.sh --all` for all four SD images, `./build.sh --all --update --publish` to publish every family's changed packages. A family that fails doesn't stop the others, and the summary at the end names it. It asks for sudo once for the whole run |
 | `--publish` | `STEAMLING_PUBLISH=1` | after the build, publish every package that's newer than the package repo, both trees (`make publish-changed`; [publishing.md](publishing.md#every-release-after-that)). Run it as yourself, usually with `--update` |
+| `--clean` | (none) | delete what was built for one family and stop, without building: `./build.sh --sm8250 --clean` removes the SM8250 packages, kernel, SD image and build chroot. The packages every family shares, the other families and the download cache stay. With `--all` it cleans every family; `make clean` removes all build output at once |
 | `--no-seed` | `STEAMLING_SEED=off` | compile every package instead of downloading the published ones first |
 | `--no-host-setup` | `STEAMLING_HOST_SETUP=off` | stop when host packages are missing instead of installing them |
 | `--no-status-bar` | `STEAMLING_STATUS_BAR=off` | plain output, without the status line at the bottom |
