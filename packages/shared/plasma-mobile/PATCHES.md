@@ -9,3 +9,6 @@ the 6.8.4 tag, taken verbatim, so all of them go away with 6.8.5. Numbers are ne
 - `0002-actiondrawer-avoid-shadowing-quick-settings-enabled.patch`: upstream 80769148b. The quick
   settings tiles named their on/off state `enabled`, which hides the item's own `enabled`, so a tile
   that was switched off also stopped taking input. The state is now called `toggleEnabled`.
+- `0003-lockscreen-disable-content-behind-open-keypad.patch`: upstream 8256da0df. With
+  notifications on the lock screen, the list behind the open PIN keypad still took touches, so PIN
+  digits went missing.

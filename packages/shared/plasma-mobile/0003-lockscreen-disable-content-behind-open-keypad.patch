@@ -1,0 +1,33 @@
+From 8256da0df28af10d816da973d25b60364ba98886 Mon Sep 17 00:00:00 2001
+From: Devin Lin <espidev@gmail.com>
+Date: Tue, 1 Dec 2026 21:39:57 -0500
+Subject: [PATCH] lockscreen: Disable the content behind the open keypad
+
+While the keypad is open, LockScreenContent is only moved behind it
+(z: -1) but stays enabled. With notifications on the lock screen, the
+notification list still receives touches meant for the keypad, so
+digits of the PIN get lost.
+
+Disable the content while the keypad is open.
+
+
+(cherry picked from commit bf84e45969d3500f7d71f348f2fd755c161bd1a6)
+
+Co-authored-by: Master Que <masterq@mutemail.de>
+---
+ shell/contents/lockscreen/LockScreen.qml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/shell/contents/lockscreen/LockScreen.qml b/shell/contents/lockscreen/LockScreen.qml
+index 9aeb2cf142..588d159c2a 100644
+--- a/shell/contents/lockscreen/LockScreen.qml
++++ b/shell/contents/lockscreen/LockScreen.qml
+@@ -212,6 +212,8 @@ Item {
+             onPasswordRequested: flickable.goToOpenPosition()
+ 
+             scrollLock: flickable.openFactor > 0.2
++            // Don't let the hidden content take touches meant for the keypad
++            enabled: !scrollLock
+             z: scrollLock ? -1 : 0
+ 
+             anchors.fill: parent
