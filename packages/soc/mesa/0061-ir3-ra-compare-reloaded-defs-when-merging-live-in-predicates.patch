@@ -1,0 +1,40 @@
+From 7e40a350598cb595b3f117bc8f0508631120c976 Mon Sep 17 00:00:00 2001
+From: Ali Milhim <alimilhim5@gmail.com>
+Date: Sat, 28 Nov 2026 15:15:30 +0200
+Subject: [PATCH] ir3/ra: compare reloaded defs when merging live-in predicates
+
+When merging predecessors' predicate registers, init_block_liveness()
+checks that they hold the same def but not the same reloaded_def. If
+only one predecessor reloaded the def, the join picks up that reload
+even though it doesn't dominate the join:
+
+   ir3_validate.c:112: ir3_block_dominates(src->instr->block, ctx->current_block)
+
+Treat the register as not live-in unless the reloaded defs match too.
+
+Fixes: 21cd9b9557dc ("ir3: implement RA for predicate registers")
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46867>
+---
+ src/freedreno/ir3/ir3_ra_predicates.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/src/freedreno/ir3/ir3_ra_predicates.c b/src/freedreno/ir3/ir3_ra_predicates.c
+index e61803f..b1c510a 100644
+--- a/src/freedreno/ir3/ir3_ra_predicates.c
++++ b/src/freedreno/ir3/ir3_ra_predicates.c
+@@ -469,9 +469,10 @@ init_block_liveness(struct ra_predicates_ctx *ctx, struct ir3_block *block)
+              */
+             if (BITSET_TEST(live_in, pred_def->def->name))
+                *cur_def = *pred_def;
+-         } else if (cur_def->def != pred_def->def) {
+-            /* Different predecessors have different live-out defs in reg so we
+-             * cannot use it as live-in.
++         } else if (cur_def->def != pred_def->def ||
++                    cur_def->reloaded_def != pred_def->reloaded_def) {
++            /* Different predecessors have different live-out defs or reloaded
++             * defs in reg so we cannot use it as live-in.
+              */
+             cur_def->def = NULL;
+             cur_def->reloaded_def = NULL;
+-- 
+2.50.0

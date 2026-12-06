@@ -87,6 +87,9 @@ options=(!lto)
 # GPU patches into IB2s, so the CP can't prefetch them before the patch lands and a simultaneous-use
 # secondary no longer faults on its first run (main). 0059 Turnip stops loading zeros into c0 for
 # pipelines with no fragment shader, which broke Assassin's Creed Rogue on the A660 (main).
+# 0060 ir3 keeps the (ss)/(sy) sync on a jump it later removes, so code after a barrier no longer
+# reads texture and memory results before they arrive (garbage on the A740) (main). 0061 ir3's
+# predicate register allocator no longer reuses a reload that doesn't dominate the join (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -140,7 +143,9 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0056-tu-make-all-descriptor-sets-available-to-vkd3d-proton.patch'
         '0057-vulkan-use-the-cloned-initial-sample-locations-in-CmdBeginRenderPass2.patch'
         '0058-tu-Emit-GPU-patched-vis-stream-packets-into-IB2s.patch'
-        '0059-tu-Don-t-load-dynamic-descriptor-offsets-for-the-empty-FS.patch')
+        '0059-tu-Don-t-load-dynamic-descriptor-offsets-for-the-empty-FS.patch'
+        '0060-ir3-legalize-keep-ss-sy-of-jumps-removed-by-opt-jump.patch'
+        '0061-ir3-ra-compare-reloaded-defs-when-merging-live-in-predicates.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -194,7 +199,9 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '4d7abc7447a8ef8c651b343b8e061421a49c48b085e30ce9a828e61231edbab8'
             '0b73ab7a735925c4d9a30d3c725eceb9e0505d991694dfc6b417812df885d1d9'
             '285ec1d3ba8e323a17afc83b3fcb68c703383249ada040fb054a2cd4a1237122'
-            '006cbe55e15947a4fda2bf9b539226f05f7347a97069cccfb678b3c762a04eca')
+            '006cbe55e15947a4fda2bf9b539226f05f7347a97069cccfb678b3c762a04eca'
+            '7abf61b66ea8984174b2f77c38274465f9387104e95c786f0ae357bb849b6645'
+            'bda91e6e74aa30b28310b9110407756257e4698e6bf24fbccbb7d10a4bb17197')
 
 prepare() {
   cd "mesa-${_srcver}"
