@@ -19,6 +19,18 @@ steamling-tools       steamling-desktop-select  # its menu entries only appear w
 steamling-tools       steamling-roms-init       # its menu entries only appear with the emulation layer in
 steamling-tools       steamling-update-abl      # every device gets steamling-bsp-common through its steamling-device-<soc>
 
+# Proton's own bundled libraries, built for Valve's Steam Runtime: no Arch package carries these
+# old sonames, and only the one bundled file that needs each fails to load without it. Proton runs.
+proton-cachyos        libblas.so.3              # libvosk, speech recognition, which games almost never use
+proton-cachyos        liblapack.so.3            # libvosk, as above
+proton-cachyos        libjpeg.so.62             # one GStreamer plugin (JPEG); GStreamer skips a plugin that won't load
+proton-cachyos        libnettle.so.8            # the GStreamer HLS and adaptive streaming plugins, as above
+proton-cachyos        libtheoradec.so.1         # the GStreamer Theora plugin, as above
+proton-cachyos        libtheoraenc.so.1         # the GStreamer Theora plugin, as above
+proton-cachyos        libvpx.so.9               # the GStreamer VPx plugin, and its bundled libavcodec: check game video under it
+proton-ge             libblas.so.3              # as proton-cachyos
+proton-ge             liblapack.so.3            # as proton-cachyos
+
 # Not what the parser thinks.
 plasma-mobile         org.kde.plasma.mobileinitialstart.initialstart  # registered by the shell's own plugin, no qmldir
 wxwidgets-steamling   not                       # wx-config, a build-time helper, defines `not` itself
