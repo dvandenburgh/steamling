@@ -103,6 +103,8 @@ options=(!lto)
 # with both an 8-bit and a 32-bit use keeps its upper bits (main).
 # 0069 ir3's register allocator tests each merge set's definitions only against the other set's,
 # which cut a 43.8 s pipeline compile by about 42 s on an Adreno X1-85 (main).
+# 0070 NIR's late ibfe-with-two-constants optimisation no longer drops bits when offset plus
+# count reaches 32 (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -166,7 +168,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0066-nir-avoid-double-rounding-16-bit-ffma-constant-folding.patch'
         '0067-tu-skip-flush-invalidate-of-host-coherent-memory.patch'
         '0068-ir3-cf-only-fold-when-all-uses-convert-to-the-same-size.patch'
-        '0069-ir3-keep-separate-dominance-stacks-in-merge_sets_interfere.patch')
+        '0069-ir3-keep-separate-dominance-stacks-in-merge_sets_interfere.patch'
+        '0070-nir-algebraic-Fix-late-optimization-of-ibfe-with-two-constants.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -230,7 +233,8 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '43fc294d60efe27be7a76cef2b2897f60060bf7261d01da4607ef39dbb98af2f'
             '88f6d7fa3894508e8f75abdf045773a5423777e05042e79c67bf951e43a3aeef'
             '19653ba631538f25795aabdc868579292435b148bea684347b83aaf1de375678'
-            '8628f3668da953316d663016d9d2ca8276bc0d159a1187ab73fb6d3916a03f68')
+            '8628f3668da953316d663016d9d2ca8276bc0d159a1187ab73fb6d3916a03f68'
+            'da89d3a52e37d5a8623f32839fdcfb3b176ff2702d544f71c396c432b61534f5')
 
 prepare() {
   cd "mesa-${_srcver}"
