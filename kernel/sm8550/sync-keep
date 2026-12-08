@@ -32,22 +32,34 @@ patches/20-version/9998-silence-initramfs-unpack-warn.patch
 patches/30-sm8550/0001-pcie-update-sm8550-dtsi.patch
 # 7.3 handles MI2S clocks in the DAI; the board DT gives it the bit clock instead of 0036's card clock.
 -patches/30-sm8550/0036_ASoC--qcom--sc8280xp-Add-support-for-Primary-I2S.patch
-patches/30-sm8550/0051-gpu-panel-add-Pocket-ACE-panel-driver.patch
-patches/30-sm8550/0052-gpu-panel-add-Pocket-DMG-panel-driver.patch
-patches/30-sm8550/0053-gpu-panel-st7703-add-Pocket-DS-lower-panel.patch
-patches/30-sm8550/0056_Xm-Plus-XM91080G-panel.patch
-patches/30-sm8550/0057_Chipone-ICNA35XX-panel.patch
-patches/30-sm8550/0057_DDIC-CH13726A-panel.patch
-patches/30-sm8550/0060-Add-Silergy-SY7758-backlight-driver.patch
-patches/30-sm8550/0062-gpu-drm-panel-add-wt0630-panel.patch
-patches/30-sm8550/0063-gpu-drm-panel-add-wt0600-1k-panel.patch
-patches/30-sm8550/0064-gpu-drm-panel-add-ar16-4inch-panel.patch
 patches/30-sm8550/0104-drm-panel-Add-Retroid-Pocket-6-panel.patch
 patches/30-sm8550/0105-drm-panel-Add-Retroid-Pocket-Nova-panel.patch
 patches/30-sm8550/0121-pmdomain-qcom-rpmhpd-presync-floor-gmu-rails.patch
 patches/30-sm8550/0504-Enable-64-bit-processes-to-use-compat-input-syscalls.patch
 patches/30-sm8550/0508-ROCKNIX-rp6-panel-frame-length-calibration.patch
-patches/30-sm8550/0509-ROCKNIX-thor-panel-frame-length-calibration.patch
 -patches/30-sm8550/v6_20260210_quic_utiwari_crypto_qce_add_runtime_pm_and_interconnect_bandwidth_scaling_support.patch
 # btusb.c is now btusb_main.c and friends; 0005's USB id hunk follows it there (PATCHES.md).
 patches/10-mainline/0005-Bluetooth-btrtl-Add-the-support-for-RTL8733BU.patch
+# Drivers only the other SM8550 boards use (AYN Odin 2 / Mini / Portal and Thor, the AYANEO
+# Pockets): their panels, touchscreens, backlights and the Thor LED controller.
+-patches/30-sm8550/0030-input-rmi4-add-reset-gpio.patch
+-patches/30-sm8550/0032-rmi4-silence-spam-irq-errors.patch
+-patches/30-sm8550/0051-gpu-panel-add-Pocket-ACE-panel-driver.patch
+-patches/30-sm8550/0052-gpu-panel-add-Pocket-DMG-panel-driver.patch
+-patches/30-sm8550/0053-gpu-panel-st7703-add-Pocket-DS-lower-panel.patch
+-patches/30-sm8550/0054-input-goodix-override-resolution-from-dt.patch
+-patches/30-sm8550/0054_sn3112-pwm-driver.patch
+-patches/30-sm8550/0055_Synaptics-TD4328-LCD-panel.patch
+-patches/30-sm8550/0056_Xm-Plus-XM91080G-panel.patch
+-patches/30-sm8550/0057_Chipone-ICNA35XX-panel.patch
+-patches/30-sm8550/0057_DDIC-CH13726A-panel.patch
+-patches/30-sm8550/0058_AYN-Odin2-Mini--backlight.patch
+-patches/30-sm8550/0059_AYN-Odin2-Mini--hynitron--cstxxx.patch
+-patches/30-sm8550/0060-Add-Silergy-SY7758-backlight-driver.patch
+-patches/30-sm8550/0060-input-touchscreen-add-synaptics-dsx-driver.patch
+-patches/30-sm8550/0060-input-touchscreen-add-synaptics-dsx-kconfig.patch
+-patches/30-sm8550/0062-gpu-drm-panel-add-wt0630-panel.patch
+-patches/30-sm8550/0063-gpu-drm-panel-add-wt0600-1k-panel.patch
+-patches/30-sm8550/0064-gpu-drm-panel-add-ar16-4inch-panel.patch
+-patches/30-sm8550/0065-input-touchscreen-add-hynitron-cst66xx.patch
+-patches/30-sm8550/0509-ROCKNIX-thor-panel-frame-length-calibration.patch
