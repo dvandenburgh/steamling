@@ -27,6 +27,7 @@ from steamling_control.touch import sync_touch
 from steamling_control.tuning import set_tuning, tuning_status
 from steamling_control.tweaks import load_tweaks, save_tweaks
 from steamling_control.updates import check_updates, start_update, update_status
+from steamling_control.upscaler import sync_upscaler, upscaler_status
 
 
 class Plugin:
@@ -124,6 +125,7 @@ class Plugin:
         await asyncio.to_thread(save_tweaks, data)
         await asyncio.to_thread(sync_touch, self._running_appid)
         await asyncio.to_thread(sync_gamepad, self._running_appid)
+        await asyncio.to_thread(sync_upscaler, self._running_appid)
         # A pad switch makes steamling-gamepad-target pick a layout of its own: put ours back.
         await asyncio.to_thread(sync_layout, self._running_appid)
         return {"tweaks": await asyncio.to_thread(load_tweaks)}
@@ -228,6 +230,9 @@ class Plugin:
 
     async def set_overlay(self, level):
         return await asyncio.to_thread(set_overlay, str(level))
+
+    async def upscaler_status(self, appid):
+        return await asyncio.to_thread(upscaler_status, str(appid))
 
     async def system_stats(self):
         return await asyncio.to_thread(system_stats)
