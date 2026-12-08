@@ -3,7 +3,7 @@
 # in git; installed under /usr/lib/firmware/updates/, which wins the kernel's search.
 pkgname=steamling-firmware-sm8650
 pkgver=0.1.2
-pkgrel=3
+pkgrel=4
 pkgdesc="SM8650 handheld vendor firmware (wifi, ADSP/CDSP, GPU zap, audio, Pocket FIT sensor data)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -73,6 +73,20 @@ for _b in "${_ssc_boards[@]}"; do
   source+=("ssc-${_b%% *}.tar.gz::https://raw.githubusercontent.com/armada-os/armada/${_ssc}/packages/armada-ssc/data/${_b#* }.tar.gz")
   noextract+=("ssc-${_b%% *}.tar.gz")
 done
+# The compute DSP's runtime, for apps that run code on it through fastrpc (the NPU): the
+# unsigned-process shell and the C++ libraries it loads, from the Pocket S2 and Pocket FIT' Android dsp partition. They
+# only fit the cDSP firmware build they came with (CDSP.HT.3.0-00888.1), so package() checks that build
+# is the one qcom/sm8650/ayaneo/ps2/cdsp.mbn above still carries. armada collected them; conf.d picks the set by model.
+_dsp=52fb0c37360855964f985f69d0442349175c6881   # armada-os/armada, system_files/usr/share/hexagon-dsp/
+_dsp_files=(
+  sm8650/ayaneo/ps2/dsp/cdsp/fastrpc_shell_unsigned_3
+  sm8650/ayaneo/ps2/dsp/cdsp/libc++.so.1
+  sm8650/ayaneo/ps2/dsp/cdsp/libc++abi.so.1
+)
+for _f in "${_dsp_files[@]}"; do
+  source+=("dsp_${_f//\//_}::https://raw.githubusercontent.com/armada-os/armada/${_dsp}/system_files/usr/share/hexagon-dsp/${_f}")
+done
+source+=('steamling-sm8650.yaml')
 sha256sums=(
   '515bf4c9d620a87458e4447fe01a0e9bc384d1c3e0037cc4c3d2037b1ff25525'
   '5660a1aa3db12716b42c687b0c88ef4f6ac80bd46e42cfe3636ed332d3f6e6ee'
@@ -103,6 +117,10 @@ sha256sums=(
   'be8c6fba330908e4683fb6282761cb08485a302d6a66e09721e102e342f27236'
   '5584fe22f73f32abe65d250b613712299b07f6bfc1c866637411a5b375d11e55'
   'a08af33669ba1d5febdb5464d38a7746231753d2a61a62b8a3e5bb4fad31432c'
+  'c561aa2976262530978f5173c2f376def07e035d4a9ad212b21fdb74a29c7145'
+  'f5a00f8b15ee027ba3dc9563827fc614cbb5c9adab13217e9811948a795f2505'
+  '572841bf6fede7a6fffba5701826b13d7f023afcd4c46304bd60d8876fa6adce'
+  'SKIP'
 )
 
 package() {
@@ -110,6 +128,16 @@ package() {
   for _f in "${_extrafw_files[@]}" "${_armada_files[@]}"; do
     install -Dm644 "${srcdir}/${_f//\//_}" "${pkgdir}/usr/lib/firmware/updates/${_f}"
   done
+
+  # The cDSP runtime (fastrpc) and the conf.d entry that points each model at it.
+  grep -qaF 'CDSP.HT.3.0-00888.1' "${pkgdir}/usr/lib/firmware/updates/qcom/sm8650/ayaneo/ps2/cdsp.mbn" || {
+    echo "qcom/sm8650/ayaneo/ps2/cdsp.mbn is no longer CDSP.HT.3.0-00888.1; its cDSP runtime has to come from the new build" >&2
+    return 1
+  }
+  for _f in "${_dsp_files[@]}"; do
+    install -Dm644 "${srcdir}/dsp_${_f//\//_}" "${pkgdir}/usr/share/hexagon-dsp/${_f}"
+  done
+  install -Dm644 "${srcdir}/steamling-sm8650.yaml" "${pkgdir}/usr/share/hexagon-dsp/conf.d/steamling-sm8650.yaml"
 
   local _b _board _dest _e _fw
   for _b in "${_ssc_boards[@]}"; do
