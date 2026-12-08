@@ -15,23 +15,16 @@ BSP's `boards/models` table (`<board> <dt model>` rows). InputPlumber configs ar
 `matches:` on the devicetree model. Since consumers *source* `device.conf`, the dispatcher
 is invisible to them; `/etc/steamling/device.conf` still overrides.
 
-The families. The Retroid Pocket 6 is the reference board: it is the only one tested so far, and
-it boots Steamling from the SD card into game mode.
-Every other board is a **test build** brought over from
-[armada](https://github.com/armada-os/armada): its image is published, and armada boots it, but
-nobody has reported back on Steamling on it yet.
+The family. The Retroid Pocket 6 is the reference board: it is the one Steamling is built and
+tested on, and it boots Steamling from the SD card into game mode. The Retroid Pocket Nova is a
+**test build** on the same image: its image is published and armada boots it, but nobody has
+reported back on Steamling on it yet.
 
-* **sm8550** (qcom-abl): Retroid Pocket 6 (+TOP-DPAD), Retroid Pocket Nova, AYN Odin 2 / Mini /
-  Portal, AYN Thor, AYANEO Pocket ACE / DMG / DS / EVO / S 1K / S 2K. Kernel: `kernel/sm8550/`
-  (ROCKNIX-synced). The RP6 device tree includes the shared AYN SM8550 dtsi but names its sound
-  card `SM8550-RetroidPocket-I2S`, as Retroid does, for Retroid's UCM with the built-in mics; it
-  loads the RP6's own DSP and amp firmware and the Odin 2 audio topology. The Nova includes the
-  RP6 tree.
-* **sm8250** (qcom-abl): Retroid Pocket 5, Retroid Pocket Flip 2, Retroid Pocket Mini / Mini V2,
-  AYN Thor Lite, MANGMI Air Y Pro, MANGMI Pocket Max, AYANEO Pocket MICRO 2; the RP5 and Flip 2
-  also as Visionox-panel revisions (their own dtb and board conf). Kernel: `kernel/steamling/`.
-* **sm8650** (qcom-abl): AYANEO Pocket S2, KONKR Pocket FIT. Kernel: `kernel/steamling/`.
-* **sm8750** (qcom-abl): AYN Odin 3, AYN Odin 3 Portal, KONKR Pocket FIT Elite. Kernel: `kernel/steamling/`.
+* **sm8550** (qcom-abl): Retroid Pocket 6 (+TOP-DPAD), Retroid Pocket Nova. Kernel:
+  `kernel/sm8550/` (ROCKNIX-synced). The RP6 device tree includes the shared AYN SM8550 dtsi but
+  names its sound card `SM8550-RetroidPocket-I2S`, as Retroid does, for Retroid's UCM with the
+  built-in mics; it loads the RP6's own DSP and amp firmware and the Odin 2 audio topology. The
+  Nova includes the RP6 tree.
 
 The first board a bullet names is the family's fallback: it must be the first `boards/models`
 row, which an unknown or absent model gets (`make check` pins the two together).

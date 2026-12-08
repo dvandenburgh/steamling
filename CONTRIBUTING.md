@@ -11,7 +11,7 @@ first so we can agree the shape before you spend the time.
 
 Especially welcome:
 
-- **Reports from the test builds.** If you own one of the handhelds marked "test build" in
+- **Reports from the Nova.** If you own a Retroid Pocket Nova, the test build in
   [docs/devices.md](docs/devices.md), trying it and telling me what happened is the
   single most useful thing right now, even if all you can say is "it booted".
 - **Emulator configs** that you have dialled in on a device.
@@ -115,7 +115,7 @@ sudo make packages PKG="steamling-decky"    # -> build/localrepo/shared/ (per-So
 ./build.sh              # every step, asking sudo once -> build/image/<soc>/ (--ssh: SSH on)
 ```
 
-This tree builds four SoC families: `sm8550` (the Retroid Pocket 6, the reference board, and the default), `sm8250`, `sm8650` and `sm8750`. `STEAMLING_EMULATION=1`
+This tree builds one SoC family, `sm8550`: the Retroid Pocket 6, the reference board, and the Nova. `STEAMLING_EMULATION=1`
 (`--emulation`) bakes the emulation layer into the image.
 
 Packages compress as `.pkg.tar.zst` (older ones as `.pkg.tar.xz`), so glob `*.pkg.tar.*`.

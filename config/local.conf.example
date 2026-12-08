@@ -9,8 +9,7 @@
 #   ./build.sh            (or: make image)
 
 # --- Which handheld family to build for ---------------------------------------------------------
-# sm8550 covers the Retroid Pocket 6, Pocket Nova, AYN Odin 2 and the other Snapdragon 8 Gen 2
-# handhelds (docs/devices.md lists them all).
+# sm8550 covers the Retroid Pocket 6 and the Retroid Pocket Nova (docs/devices.md).
 DEVICE=sm8550
 
 # --- Which base to build from ---------------------------------------------------------------------
