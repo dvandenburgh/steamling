@@ -5,7 +5,7 @@ read -r t0 c0 bat < "$s"
 rm -f "$s"
 secs=$(( $(date +%s) - t0 ))
 c1=""
-[ "$bat" != - ] && c1=$(cat "$bat/charge_counter" 2>/dev/null || cat "$bat/charge_now" 2>/dev/null)
+[ "$bat" != - ] && c1=$(cat "$bat/charge_counter" 2>/dev/null)
 irq=$(cat /sys/power/pm_wakeup_irq 2>/dev/null)
 name=$(awk -v i="${irq}:" '$1 == i { print $NF }' /proc/interrupts 2>/dev/null)
 if [ "$c0" != - ] && [ -n "$c1" ]; then
