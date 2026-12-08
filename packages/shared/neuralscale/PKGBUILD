@@ -1,0 +1,110 @@
+# neuralscale — the in-game upscaler from Winlator-NeuralScale, built for Steamling from our fork
+# (github.com/Steamling/neuralscale). When a game asks for DLSS, the nvngx.dll bridge hands its
+# frame, depth and motion vectors to a Vulkan layer, which runs FSR 4, FSR 3 or SGSR 2 on the GPU.
+# steamling-game-launch switches it on per game (Governor's Upscaler setting).
+#
+# Three builds come out of one source:
+#   - the aarch64 layer, for Valve's ARM Protons, whose Vulkan stack is native
+#   - the x86_64 layer, for x86 Protons and native x86 games, whose Vulkan stack runs under FEX.
+#     It goes to /usr/lib/neuralscale/x86_64, and fex-rootfs copies it into the x86 image, since
+#     pressure-vessel resolves an x86 game's Vulkan layers against that image, not the host
+#   - the Windows bridge DLLs, built with llvm-mingw because Arch Linux ARM has no MinGW
+#
+# The x86 layer is cross-compiled with clang against the same pinned Arch x86_64 sysroot packages
+# fex-emu uses for its guest thunks. A new neuralscale build only reaches x86 games once
+# fex-rootfs is rebuilt too, so bump its pkgrel alongside.
+pkgname=neuralscale
+pkgver=20261207
+pkgrel=1
+_commit=c6fec9db6fe39e55a0d3499ae2d6fb2264c60941
+pkgdesc="DLSS/FSR/XeSS-to-FSR 4, FSR 3 and SGSR 2 upscaling layer for Proton games"
+arch=('aarch64')
+url="https://github.com/Steamling/neuralscale"
+license=('GPL-3.0-or-later' 'MIT' 'BSD-3-Clause')
+depends=('glibc')
+optdepends=('fastrpc: the experimental NPU backends, with a Qualcomm QNN runtime you supply')
+makedepends=('git' 'cmake' 'ninja' 'clang' 'lld' 'vulkan-headers')
+# !strip: the host's strip can't read the x86 ELF or the Windows DLLs, and would fail on them.
+options=('!strip' '!debug' '!lto')
+
+_glibc='2.43+r22+g8362e8ce10b2-2'
+_gcc='16.1.1+r12+g301eb08fa2c5-1'
+_apihdr='7.1-1'
+_arch='https://archive.archlinux.org/packages'
+_mingw=20260505
+
+source=("neuralscale::git+https://github.com/Steamling/neuralscale.git#commit=${_commit}"
+        "llvm-mingw-${_mingw}-ucrt-ubuntu-22.04-aarch64.tar.xz::https://github.com/mstorsjo/llvm-mingw/releases/download/${_mingw}/llvm-mingw-${_mingw}-ucrt-ubuntu-22.04-aarch64.tar.xz"
+        "x86sysroot-glibc-${_glibc}.pkg.tar.zst::${_arch}/g/glibc/glibc-${_glibc}-x86_64.pkg.tar.zst"
+        "x86sysroot-gcc-${_gcc}.pkg.tar.zst::${_arch}/g/gcc/gcc-${_gcc}-x86_64.pkg.tar.zst"
+        "x86sysroot-gcc-libs-${_gcc}.pkg.tar.zst::${_arch}/g/gcc-libs/gcc-libs-${_gcc}-x86_64.pkg.tar.zst"
+        "x86sysroot-linux-api-headers-${_apihdr}.pkg.tar.zst::${_arch}/l/linux-api-headers/linux-api-headers-${_apihdr}-x86_64.pkg.tar.zst")
+noextract=("x86sysroot-glibc-${_glibc}.pkg.tar.zst"
+           "x86sysroot-gcc-${_gcc}.pkg.tar.zst"
+           "x86sysroot-gcc-libs-${_gcc}.pkg.tar.zst"
+           "x86sysroot-linux-api-headers-${_apihdr}.pkg.tar.zst")
+sha256sums=('SKIP'
+            '9fc82e4dc6598387dd3aafb642f41678f81bcd385c152a96dc74a973e7219d97'
+            '2c20828b3a571b272697671c90b1e3a8c426d6a7e7fb99a242099373f2710fe1'
+            '80ecc89c7ca567a2c1d460803e1efa434040861f824c34d8fe7000bf27ad82c0'
+            '6e1e94eced9459789a5b9193b2f11937d6192e26b7caf6d2e5a47edb0cc69351'
+            'a6edb1e19a58c43abb93b38e70eb327b2e8b0c15aa74abf31a187c0ee6a5d732')
+
+prepare() {
+  # The x86 sysroot: glibc and the kernel headers, plus gcc's start files and libgcc.
+  rm -rf x86sysroot vkinc
+  mkdir -p x86sysroot
+  local pkg
+  for pkg in x86sysroot-*.pkg.tar.zst; do
+    LC_ALL=C bsdtar -xpf "${pkg}" -C x86sysroot usr/include usr/lib
+  done
+  # The host's Vulkan headers serve both builds; only they are shared, not the rest of
+  # /usr/include.
+  mkdir -p vkinc
+  ln -s /usr/include/vulkan vkinc/vulkan
+  ln -s /usr/include/vk_video vkinc/vk_video
+}
+
+build() {
+  # aarch64 layer, with the bridge DLLs, under makepkg's usual (tuned) flags.
+  cmake -S neuralscale -B build-aarch64 -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DNEURALSCALE_BRIDGES=ON \
+    -DNEURALSCALE_MINGW_CC="${srcdir}/llvm-mingw-${_mingw}-ucrt-ubuntu-22.04-aarch64/bin/x86_64-w64-mingw32-clang"
+  cmake --build build-aarch64
+
+  # x86_64 layer. makepkg's flags are for the aarch64 host, so they stay out of this build.
+  env -u CFLAGS -u CXXFLAGS -u LDFLAGS -u CPPFLAGS \
+  cmake -S neuralscale -B build-x86_64 -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DCMAKE_SYSTEM_NAME=Linux \
+    -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
+    -DCMAKE_C_COMPILER=clang \
+    -DCMAKE_C_COMPILER_TARGET=x86_64-pc-linux-gnu \
+    -DCMAKE_SYSROOT="${srcdir}/x86sysroot" \
+    -DCMAKE_C_FLAGS="-isystem ${srcdir}/vkinc" \
+    -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
+    -DNEURALSCALE_LIBNAME=VkLayer_steamling_neuralscale_x86_64
+  env -u CFLAGS -u CXXFLAGS -u LDFLAGS -u CPPFLAGS cmake --build build-x86_64
+}
+
+package() {
+  DESTDIR="${pkgdir}" cmake --install build-aarch64
+
+  # The x86 layer and its manifest wait here for fex-rootfs, which installs them in its image
+  # under the paths the manifest names (/usr/lib, /usr/share/vulkan/explicit_layer.d).
+  DESTDIR="${srcdir}/x86-root" cmake --install build-x86_64
+  install -Dm755 "${srcdir}/x86-root/usr/lib/libVkLayer_steamling_neuralscale_x86_64.so" \
+    "${pkgdir}/usr/lib/neuralscale/x86_64/libVkLayer_steamling_neuralscale_x86_64.so"
+  install -Dm644 "${srcdir}/x86-root/usr/share/vulkan/explicit_layer.d/VkLayer_steamling_neuralscale.x86_64.json" \
+    "${pkgdir}/usr/lib/neuralscale/x86_64/VkLayer_steamling_neuralscale.x86_64.json"
+
+  # steamling-game-launch copies the assets into a writable folder per version, keyed on this.
+  printf '%s-%s\n' "${pkgver}" "${pkgrel}" > "${pkgdir}/usr/share/neuralscale/VERSION"
+
+  install -Dm644 neuralscale/COPYING "${pkgdir}/usr/share/licenses/${pkgname}/COPYING"
+}
