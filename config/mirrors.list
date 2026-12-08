@@ -24,6 +24,21 @@ mupen64plus-libretro-nx.git https://github.com/libretro/mupen64plus-libretro-nx.
 flycast.git                 https://github.com/flyinghead/flycast.git                       blobless
 swanstation.git             https://github.com/libretro/swanstation.git                     full
 libretro-core-info.git      https://github.com/libretro/libretro-core-info.git              full
+plymouth.git                https://gitlab.freedesktop.org/plymouth/plymouth.git            full
+dolphin.git                 https://github.com/dolphin-emu/dolphin.git                      blobless
+azahar.git                  https://github.com/azahar-emu/azahar.git                        blobless
+cemu.git                    https://github.com/cemu-project/Cemu.git                        blobless
+# KDE: the desktop-mode stack Plasma Mobile runs on.
+plasma-mobile.git           https://invent.kde.org/plasma/plasma-mobile.git                 full
+plasma-workspace.git        https://invent.kde.org/plasma/plasma-workspace.git              full
+kwin.git                    https://invent.kde.org/plasma/kwin.git                          full
+# Other SM8550 trees: armada (RP6 and Nova support, the cDSP runtime), PortareOS (Nova only),
+# and OpenABL, the bootloader.
+armada.git                  https://github.com/armada-os/armada.git                         blobless
+portareos.git               https://github.com/portare-ch/portareos.git                     blobless
+OpenABL.git                 https://github.com/OpenHandheldCollective/OpenABL.git           blobless
+# drm/msm: Adreno and display fixes land on msm-next / msm-fixes well before mainline.
+linux.git:msm               https://gitlab.freedesktop.org/drm/msm.git                      blobless
 # Retroid's own trees (retroidpocket/* branches). The kernel fork rides in linux.git as a second
 # remote so it shares mainline's objects instead of being a second multi-GB clone.
 linux.git:retroid           https://github.com/RetroidPocket/linux.git                      blobless  retroidpocket/*
@@ -53,3 +68,6 @@ fex-rootfs/RootFS_links.json          https://rootfs.fex-emu.gg/RootFS_links.jso
 # The ARM64 Protons we package: their release tags name each build.
 proton-cachyos.git                    https://github.com/CachyOS/proton-cachyos.git                       blobless
 proton-ge.git                         https://github.com/GloriousEggroll/proton-ge-custom.git             blobless
+# Valve's arm64 Steam client manifests, the files Steam itself reads to find each channel's build.
+steam-client/steam_client_steamdeck_stable_linuxarm64      https://client-update.steamstatic.com/steam_client_steamdeck_stable_linuxarm64      file
+steam-client/steam_client_steamdeck_publicbeta_linuxarm64  https://client-update.steamstatic.com/steam_client_steamdeck_publicbeta_linuxarm64  file
