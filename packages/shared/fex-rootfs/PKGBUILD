@@ -8,6 +8,9 @@ pkgname=fex-rootfs
 _rootfsdate=2026-01-08             # pinned dated image from FEX's rootfs CDN (immutable path)
 _mesaver=26.3.1-3                  # x86_64 turnip dropped INTO the image (see repack below)
 _gsver=3.16.19-3                   # x86_64 gamescope WSI layer dropped INTO the image (see below)
+# The neuralscale build whose x86 layer goes INTO the image. Pinned, so a new neuralscale can't
+# build without this package being rebuilt for it (check.sh holds the two together).
+_nsver=20261207-1
 # Per-game Mesa Version payloads (same pins as steamling-turnip-x86) must live INSIDE the image:
 # pressure-vessel captures graphics against this rootfs, not the host, so host-only payloads are
 # invisible to it. vk-x86-container.list ships to the host as steamling-game-launch's SLR pin gate.
@@ -19,7 +22,7 @@ arch=('aarch64')
 url="https://rootfs.fex-emu.gg/"
 license=('custom')                 # a full Arch x86 userland — mixed upstream licensing
 depends=('fex-emu' 'squashfuse' 'vulkan-freedreno')
-makedepends=('squashfs-tools' 'neuralscale')
+makedepends=('squashfs-tools' "neuralscale=${_nsver}")
 options=('!strip' '!debug')
 
 # Mesa overlay: the CDN image's bundled x86 turnip reports storageBuffer8BitAccess=false, which

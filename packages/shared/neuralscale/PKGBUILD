@@ -12,7 +12,8 @@
 #
 # The x86 layer is cross-compiled with clang against the same pinned Arch x86_64 sysroot packages
 # fex-emu uses for its guest thunks. A new neuralscale build only reaches x86 games once
-# fex-rootfs is rebuilt too, so bump its pkgrel alongside.
+# fex-rootfs is rebuilt too: fex-rootfs pins this pkgver-pkgrel in _nsver, and make check
+# fails until the two match.
 pkgname=neuralscale
 pkgver=20261207
 pkgrel=1

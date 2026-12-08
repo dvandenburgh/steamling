@@ -217,6 +217,13 @@ _cache="$(sed '/^$/d' <<< "${_cache}")"
 if [ -z "${_cache}" ]; then note "cached downloads" "ok"
 else note "cached downloads" "STALE RISK"; printf '%s\n' "${_cache}" | sed 's/^/    /'; fail=1; fi
 
+# fex-rootfs bakes neuralscale's x86 layer into its image, so a neuralscale bump has to come
+# with a fex-rootfs rebuild, or x86 games keep the old layer next to the new assets.
+_nsv="$(cd "${STEAMLING_ROOT}/packages/shared/neuralscale" && bash -c '. ./PKGBUILD >/dev/null 2>&1; echo "${pkgver}-${pkgrel}"')"
+_nsp="$(cd "${STEAMLING_ROOT}/packages/shared/fex-rootfs" && bash -c '. ./PKGBUILD >/dev/null 2>&1; echo "${_nsver:-}"')"
+if [ "${_nsv}" = "${_nsp}" ]; then note "fex-rootfs neuralscale pin" "ok (${_nsv})"
+else note "fex-rootfs neuralscale pin" "${_nsp:-none}, but neuralscale is ${_nsv}: bump fex-rootfs's _nsver and pkgrel"; fail=1; fi
+
 # --- code comments: no dead repo paths, provenance or ledger facts ------------
 if out="$(python3 "${STEAMLING_ROOT}/scripts/check-comments.py" 2>&1)"; then note "code comments" "ok"
 else note "code comments" "STALE"; printf '%s\n' "${out}" | sed 's/^/    /'; fail=1; fi
