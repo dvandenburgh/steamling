@@ -191,33 +191,33 @@ For numbers on top of the game itself, use the performance overlay above.
   shows live readings to check (a full push reads 100 at the edge, 0 at rest). **Save** keeps
   it across reboots, **Discard** drops it, **Reset to Defaults** returns to the driver's
   values. The controller is paused for Steam while it runs, so **Cancel** works by touch.
-  Handhelds whose controller can't be calibrated say so.
-- **Stick Response** (handhelds whose controller can be calibrated): per stick, the **dead
+  It works on the Retroid Pocket 6 and the Nova.
+- **Stick Response**: per stick, the **dead
   zone** (how far it moves before it registers, from half to three times the calibrated size)
   and **full tilt** (how far you push to reach 100%, from the edge in to 80% of the way). Raise
   the dead zone if a stick drifts; bring full tilt in if you can't quite reach the edge. They sit
   on top of the calibration, so recalibrating keeps them, and they apply everywhere, desktop
   mode included. For a response curve, use the game's controller settings in Steam.
-- **Face Buttons** (handhelds lettered the Nintendo way, like the Retroid Pocket 6): Steam's
+- **Face Buttons** (on a handheld lettered the Nintendo way, like the Retroid Pocket 6): Steam's
   menus go by position, so out of the box the button printed B confirms and A goes back.
   **Menus Follow the Letters** swaps them while Steam's own menus are up, so the printed A
   confirms and B goes back. As soon as a game starts the buttons go back to where Steam and the
   game expect them, so a Steam game gets A at the bottom and the emulators keep their A on the
   right. The in-game overlay keeps the game's layout too.
-- **Back Paddles** (handhelds with back buttons): make a paddle press another button (A, B, X,
+- **Back Paddles** (the Retroid Pocket 6; the Nova has none): make a paddle press another button (A, B, X,
   Y, a bumper, a stick click, Select or Start) everywhere: in game mode, desktop mode and
   emulators started outside Steam. **Confirm** and **Back** press Steam's A and B (the bottom
   and right buttons) everywhere, emulators included, so the paddles never swap sides when a game
-  starts. On the Retroid Pocket 6 the right paddle is Confirm
-  and the left one is Back out of the box. Set as **Back button** (the default on other
-  handhelds), Steam sees them as the Steam Deck's L4/R4 and you can map them per game in Steam
+  starts. Out of the box the right paddle is Confirm and the left one is Back. Set as **Back
+  button**, Steam sees them as the Steam Deck's L4/R4 and you can map them per game in Steam
   Input instead, which is usually the better choice for Steam games.
 - **Rumble**: **Enable Rumble** switches vibration on or off for every game, and **Strength**
-  sets it to 25, 50, 75 or 100%. Each shows only on handhelds whose drivers support it (the
-  Retroid Pocket 6 has both). The choice is kept across reboots.
-- **Stick Lights** (handhelds with lights around the sticks): **Enable**, **Link Left & Right** to give both
-  sticks one colour, **Side Lights** to match the side lighting to the sticks, then colour and
-  brightness per stick.
+  sets it to 25, 50, 75 or 100%. The choice is kept across reboots.
+- **Gyro** (the Retroid Pocket 6): switches the gyro off or on. Gyro aiming itself is set up per
+  game in Steam's controller settings; see [Supported devices](../1-getting-started/devices.md#gyro). Switching
+  restarts the controller, so it drops out for a moment.
+- **Stick Lights** (the Retroid Pocket 6): **Enable**, **Link Left & Right** to give both sticks
+  one colour, then colour and brightness per stick.
 
 ## Files
 

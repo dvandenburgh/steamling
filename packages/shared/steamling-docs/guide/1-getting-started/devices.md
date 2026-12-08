@@ -70,7 +70,8 @@ Two settings live in `/etc/steamling/gyro.conf`, a file you create yourself. You
 terminal: switch to desktop mode and open the **Konsole** app (or use
 [SSH](../2-playing/governor.md#remote-access) from a PC).
 
-- **Turning the gyro off.** Run these three lines:
+- **Turning the gyro off.** The easy way is the **Gyro** switch in
+  [Governor's Controller tab](../2-playing/governor.md#controller). The same thing by hand: run these three lines:
 
   ```bash
   sudo mkdir -p /etc/steamling
