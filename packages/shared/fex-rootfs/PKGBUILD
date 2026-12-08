@@ -104,8 +104,8 @@ package() {
   # gamescope's Vulkan WSI layer, x86_64 build. It is the piece that offers a game the HDR10 and
   # scRGB swapchain formats and passes its HDR metadata on to gamescope. The host's layer is
   # aarch64 and the CDN image has no gamescope at all, so without this an x86 game (an x86 Proton
-  # such as Proton-GE or proton-cachyos, or a native x86 Linux game) is never offered HDR,
-  # whatever DXVK_HDR and Steam's switch say. Valve's ARM Protons run Vulkan natively and use the
+  # such as Valve's Proton Experimental, or a native x86 Linux game) is never offered HDR,
+  # whatever DXVK_HDR and Steam's switch say. ARM Protons (ours included) run Vulkan natively and use the
   # host's aarch64 layer. It only switches on
   # under gamescope, which sets ENABLE_GAMESCOPE_WSI=1 for its clients. _gsver is the build
   # Arch had when the image was made, so it was compiled with the image's own GCC: newer ones
