@@ -56,8 +56,9 @@ prepare() {
   mkdir -p x86sysroot
   local pkg
   for pkg in x86sysroot-*.pkg.tar.zst; do
-    LC_ALL=C bsdtar -xpf "${pkg}" -C x86sysroot usr/include usr/lib
+    LC_ALL=C bsdtar -xpf "${pkg}" -C x86sysroot
   done
+  rm -f x86sysroot/.{BUILDINFO,INSTALL,MTREE,PKGINFO}
   # The host's Vulkan headers serve both builds; only they are shared, not the rest of
   # /usr/include.
   mkdir -p vkinc
@@ -87,6 +88,7 @@ build() {
     -DCMAKE_C_COMPILER_TARGET=x86_64-pc-linux-gnu \
     -DCMAKE_SYSROOT="${srcdir}/x86sysroot" \
     -DCMAKE_C_FLAGS="-isystem ${srcdir}/vkinc" \
+    -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
     -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
     -DNEURALSCALE_LIBNAME=VkLayer_steamling_neuralscale_x86_64
   env -u CFLAGS -u CXXFLAGS -u LDFLAGS -u CPPFLAGS cmake --build build-x86_64
