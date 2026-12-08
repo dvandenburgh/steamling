@@ -1,0 +1,101 @@
+From 71b1ea636178819bbe21d5915e9cdd21c06452e7 Mon Sep 17 00:00:00 2001
+From: Ali Milhim <alimilhim5@gmail.com>
+Date: Mon, 30 Nov 2026 16:17:28 +0200
+Subject: [PATCH] ir3/cf: only fold when all uses convert to the same size
+
+try_conversion_folding() retypes the sources of all uses of the folded
+instruction to the dst type of the conversion it folds.
+all_uses_safe_conv() only checks that each use changes the size, which
+was enough while the only sizes were 16 and 32 bits. But u8 lives in a
+16-bit register, so a 16-bit value can have both a u16->u8 and a
+u16->u32 use. Folding the first one turns the second one into
+cov.u8u32, which drops the upper 8 bits.
+
+For example, on an Adreno 740 uint(a) returns only the low byte of a:
+
+   uint16_t a = uint16_t(inp[gid]);
+   uint a7 = inp[gid + 64u];
+   for (uint i = 0u; i < 4u; i++) {
+      a ^= uint16_t(inp[i]);
+      if (uint8_t(a) != uint8_t(a7)) a7 += 1u;
+   }
+   outp[gid * 2u] = uint(a);
+
+Before ir3_cf:
+
+   xor.b hssa_554, ...
+   cov.u16u8 hssa_556, hssa_554     <- uint8_t(a)
+   cov.u16u32 ssa_568, hssa_554     <- uint(a)
+
+After:
+
+   xor.b hssa_554, ...
+   mov.u8u8 hssa_556, hssa_554
+   cov.u8u32 ssa_568, hssa_554      <- upper 8 bits of a lost
+
+Only fold when all uses convert to the same size as the folded
+conversion.
+
+Fixes: f58e1ef7ec5f ("tu: enable shaderInt8 support")
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46919>
+---
+ src/freedreno/ir3/ir3_cf.c | 17 ++++++++++++-----
+ 1 file changed, 12 insertions(+), 5 deletions(-)
+
+diff --git a/src/freedreno/ir3/ir3_cf.c b/src/freedreno/ir3/ir3_cf.c
+index 1874701ca5a..e0661625612 100644
+--- a/src/freedreno/ir3/ir3_cf.c
++++ b/src/freedreno/ir3/ir3_cf.c
+@@ -9,8 +9,8 @@
+ #include "ir3_shader.h"
+ 
+ static bool
+-is_safe_conv(struct ir3_instruction *instr, type_t src_type, opc_t *src_opc,
+-             struct ir3_instruction *src_instr)
++is_safe_conv(struct ir3_instruction *instr, type_t src_type, type_t dst_type,
++             opc_t *src_opc, struct ir3_instruction *src_instr)
+ {
+    if (instr->opc != OPC_MOV)
+       return false;
+@@ -22,6 +22,12 @@ is_safe_conv(struct ir3_instruction *instr, type_t src_type, opc_t *src_opc,
+        full_type(instr->cat1.src_type) != full_type(instr->cat1.dst_type))
+       return false;
+ 
++   /* All uses are retyped to dst_type, so they must convert to the same size
++    * (u8 is a half type, so u16->u8 and u16->u32 can't both fold).
++    */
++   if (type_size(instr->cat1.dst_type) != type_size(dst_type))
++      return false;
++
+    /* mul.s24/u24 always return 32b result regardless of its sources size,
+     * hence we cannot guarantee the high 16b of dst being zero or sign extended.
+     */
+@@ -80,13 +86,14 @@ is_safe_conv(struct ir3_instruction *instr, type_t src_type, opc_t *src_opc,
+ }
+ 
+ static bool
+-all_uses_safe_conv(struct ir3_instruction *conv_src, type_t src_type)
++all_uses_safe_conv(struct ir3_instruction *conv_src, type_t src_type,
++                   type_t dst_type)
+ {
+    opc_t opc = conv_src->opc;
+    bool first = true;
+    foreach_ssa_use (use, conv_src) {
+       opc_t new_opc = conv_src->opc;
+-      if (!is_safe_conv(use, src_type, &new_opc, conv_src))
++      if (!is_safe_conv(use, src_type, dst_type, &new_opc, conv_src))
+          return false;
+       /* Check if multiple uses have conflicting requirements on the opcode.
+        */
+@@ -210,7 +217,7 @@ try_conversion_folding(struct ir3_instruction *conv,
+ 
+       src->cat1.src_type = conv->cat1.src_type;
+       src->cat1.dst_type = conv->cat1.dst_type;
+-   } else if (!all_uses_safe_conv(src, src_type)) {
++   } else if (!all_uses_safe_conv(src, src_type, conv->cat1.dst_type)) {
+       return false;
+    }
+ 
+-- 
+2.34.1
+
