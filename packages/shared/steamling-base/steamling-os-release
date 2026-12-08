@@ -7,8 +7,8 @@ set -euo pipefail
 
 # Bump at each image cut. Each release also gets a codename, lowercase and one word: Steam shows
 # it as is under OS Codename.
-STEAMLING_VERSION=0.1.2
-STEAMLING_CODENAME=hatchling
+STEAMLING_VERSION=0.2.0
+STEAMLING_CODENAME=wormling
 
 osr=/usr/lib/os-release
 lock=/usr/share/steamling/steamling-base.lock
