@@ -35,10 +35,11 @@ source=("InputPlumber::git+https://github.com/ShadowBlip/InputPlumber.git#commit
         '0004-feat-ssc-mount-correction-from-the-environment.patch'
         '0005-fix-Hardware-Support-KONKR-Pocket-FIT-MCU-system-buttons.patch'
         '0006-feat-Hardware-Support-SSC-gyro-on-the-AYN-Odin-3-and-KONKR-Pocket-FIT.patch'
-        '0007-feat-Hardware-Support-SSC-gyro-on-the-AYANEO-Pocket-S2.patch')
+        '0007-feat-Hardware-Support-SSC-gyro-on-the-AYANEO-Pocket-S2.patch'
+        '0008-revert-steam-deck-imu-axis-order.patch')
 sha256sums=('SKIP'
             '5a30ce742be0835d9b23fc862db5cbbbc71464e1c9b1fca22917e10e4ba32a92'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 _toolchain() {
   export PATH="${srcdir}/rust/bin:${PATH}"

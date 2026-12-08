@@ -24,3 +24,7 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
 - `0007-feat-Hardware-Support-SSC-gyro-on-the-AYANEO-Pocket-S2.patch`: the same source on upstream's
   Pocket S2 config, with the Pocket DS mount matrix armada's `0007-` gives it (armada 4062110,
   checked with a tilt test), as `passthrough`.
+- `0008-revert-steam-deck-imu-axis-order.patch`: reverts upstream b3599bd from 0.86.0, which swaps
+  yaw and roll (and flips one of them) in the Steam Deck targets. The mount matrices above were
+  checked on hardware against the old order, so the gyro would come out with yaw and roll
+  swapped. Drop it once a tilt test in Steam on an SSC board shows which order is right.

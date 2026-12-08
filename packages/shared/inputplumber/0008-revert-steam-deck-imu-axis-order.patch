@@ -1,0 +1,110 @@
+From: Steamling
+Subject: [PATCH] Revert "fix(Steam Deck): write the IMU axes in the order a Deck uses"
+
+This reverts upstream b3599bd (v0.86.0). It swaps yaw and roll in the Steam Deck
+targets, and the SSC mount matrices in 0001/0006/0007 were checked on hardware
+against the old order. Kept out until the new order is tested on the SSC boards.
+---
+--- a/src/drivers/steam_deck/driver.rs
++++ b/src/drivers/steam_deck/driver.rs
+@@ -499,16 +499,16 @@
+                 &mut events,
+                 Event::Inertia(InertialEvent::Accelerometer(InertialInput {
+                     x: state.accel_x.to_primitive(),
+-                    y: -state.accel_y.to_primitive(),
+-                    z: state.accel_z.to_primitive(),
++                    y: state.accel_z.to_primitive(),
++                    z: -state.accel_y.to_primitive(),
+                 })),
+             );
+             self.emit(
+                 &mut events,
+                 Event::Inertia(InertialEvent::Gyroscope(InertialInput {
+                     x: state.pitch.to_primitive(),
+-                    y: -state.yaw.to_primitive(),
+-                    z: state.roll.to_primitive(),
++                    y: state.roll.to_primitive(),
++                    z: -state.yaw.to_primitive(),
+                 })),
+             );
+         };
+--- a/src/input/target/steam_deck.rs
++++ b/src/input/target/steam_deck.rs
+@@ -856,14 +856,14 @@
+                         ));
+                     }
+                     if let Some(y) = y {
+-                        self.state.yaw = Integer::from_primitive(denormalize_gyro_value_i16(
+-                            -y,
++                        self.state.roll = Integer::from_primitive(denormalize_gyro_value_i16(
++                            y,
+                             DECK_RAD_S_TO_GYRO_RAW,
+                         ));
+                     }
+                     if let Some(z) = z {
+-                        self.state.roll = Integer::from_primitive(denormalize_gyro_value_i16(
+-                            z,
++                        self.state.yaw = Integer::from_primitive(denormalize_gyro_value_i16(
++                            -z,
+                             DECK_RAD_S_TO_GYRO_RAW,
+                         ));
+                     }
+@@ -879,14 +879,14 @@
+                         ));
+                     }
+                     if let Some(y) = y {
+-                        self.state.accel_y = Integer::from_primitive(denormalize_accel_value_i16(
+-                            -y,
++                        self.state.accel_z = Integer::from_primitive(denormalize_accel_value_i16(
++                            y,
+                             DECK_MPS2_TO_ACCEL_RAW,
+                         ));
+                     }
+                     if let Some(z) = z {
+-                        self.state.accel_z = Integer::from_primitive(denormalize_accel_value_i16(
+-                            z,
++                        self.state.accel_y = Integer::from_primitive(denormalize_accel_value_i16(
++                            -z,
+                             DECK_MPS2_TO_ACCEL_RAW,
+                         ));
+                     }
+--- a/src/input/target/steam_deck_uhid.rs
++++ b/src/input/target/steam_deck_uhid.rs
+@@ -415,14 +415,14 @@
+                         ));
+                     }
+                     if let Some(y) = y {
+-                        self.state.yaw = Integer::from_primitive(denormalize_gyro_value_i16(
+-                            -y,
++                        self.state.roll = Integer::from_primitive(denormalize_gyro_value_i16(
++                            y,
+                             DECK_RAD_S_TO_GYRO_RAW,
+                         ));
+                     }
+                     if let Some(z) = z {
+-                        self.state.roll = Integer::from_primitive(denormalize_gyro_value_i16(
+-                            z,
++                        self.state.yaw = Integer::from_primitive(denormalize_gyro_value_i16(
++                            -z,
+                             DECK_RAD_S_TO_GYRO_RAW,
+                         ));
+                     }
+@@ -438,14 +438,14 @@
+                         ));
+                     }
+                     if let Some(y) = y {
+-                        self.state.accel_y = Integer::from_primitive(denormalize_accel_value_i16(
+-                            -y,
++                        self.state.accel_z = Integer::from_primitive(denormalize_accel_value_i16(
++                            y,
+                             DECK_MPS2_TO_ACCEL_RAW,
+                         ));
+                     }
+                     if let Some(z) = z {
+-                        self.state.accel_z = Integer::from_primitive(denormalize_accel_value_i16(
+-                            z,
++                        self.state.accel_y = Integer::from_primitive(denormalize_accel_value_i16(
++                            -z,
+                             DECK_MPS2_TO_ACCEL_RAW,
+                         ));
+                     }
