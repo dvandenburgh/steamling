@@ -86,11 +86,8 @@ source "${STEAMLING_ROOT}/devices/${DEVICE}/tuning.conf"
 : "${DEVICE_DIR:=${STEAMLING_ROOT}/devices/${DEVICE}}"
 : "${KERNEL_DIR:=${STEAMLING_ROOT}/kernel/${SOC}}"
 : "${ROCKNIX_DEVICE_DIR:=${ROCKNIX_PROJECT_DIR}/devices/${ROCKNIX_SOC:-}}"
-# Per-SoC pacman repo: tuned packages (mesa etc.) share pkgnames across SoCs
-# with different binaries, so each SoC gets its own localrepo/published tree.
-# packages/shared/* are byte-identical across SoCs: built once into the shared
-# localrepo, published once as [steamling-shared] (repo membership doubles as
-# delivery targeting).
+# The SoC's pacman repo ([steamling]) and the shared one ([steamling-shared]), kept from when
+# Steamling built several chips: handhelds already point at both.
 : "${LOCALREPO_DIR:=${BUILD_DIR}/localrepo/${SOC}}"
 : "${LOCALREPO_SHARED_DIR:=${BUILD_DIR}/localrepo/shared}"
 # Publish staging area (stage-repo.sh): a mirror of the LIVE repo with only the

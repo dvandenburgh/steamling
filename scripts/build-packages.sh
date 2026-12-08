@@ -13,12 +13,9 @@ need_linux
 need_root build-packages
 for t in curl tar rsync; do need_tool "$t"; done
 
-# Two repo trees: packages/soc/* are PER-SoC (tuned packages share
-# pkgnames across SoCs with different binaries; each SoC gets its own repo, and the
-# chroot is split too so one SoC's tuned makedepends can never leak into
-# another SoC's builds). packages/shared/* are byte-identical across SoCs:
-# built ONCE into the shared localrepo ([steamling-shared]) — whichever SoC runs
-# first builds them, the other run's incremental skip sees them up to date.
+# Two repo trees, kept from when Steamling built several chips: packages/soc/* and the device
+# packages go to the SoC's own localrepo ([steamling]), packages/shared/* to the shared one
+# ([steamling-shared]). Handhelds already point at both, so the split stays.
 BROOT="${BUILD_DIR}/pkgbuild-root-${SOC}"   # the makepkg build chroot (reused across runs)
 LOCALREPO="${LOCALREPO_DIR}"                # build/localrepo/${SOC} (set in lib.sh)
 LOCALREPO_SHARED="${LOCALREPO_SHARED_DIR}"  # build/localrepo/shared (set in lib.sh)
