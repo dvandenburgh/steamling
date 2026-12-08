@@ -16,16 +16,10 @@ depends=('systemd' 'libevdev' 'polkit' 'dbus' 'libcap')
 optdepends=('libssc: gyro and accelerometer on Qualcomm sensor core boards')
 makedepends=('git' 'pkgconf' 'clang')
 options=('!lto' '!debug')
-# Upstream device configs a steamling BSP replaces with its own: two configs matching one board
+# Upstream device configs the steamling BSP replaces with its own: two configs matching one board
 # compete for the same source devices, and which one grabs the pad is down to load order.
-# Boards no BSP config covers (Thor Lite, Pocket DS, Pocket S2, Odin 3, the KONKRs) keep
-# upstream's.
 _bsp_replaces=(
   50-retroid_pocket6.yaml 50-retroid_pocket_nova.yaml               # sm8550 01-rsinput
-  50-ayn_odin2.yaml 50-ayn_odin2_mini.yaml                          # sm8550 01-rsinput
-  50-ayn_thor.yaml                                                  # sm8550 02-ayn-thor
-  50-retroid_pocket5.yaml 50-retroid_pocket_mini.yaml               # sm8250 01-retroid
-  50-retroid_pocket_flip2.yaml                                      # sm8250 01-retroid-flip2
 )
 source=("InputPlumber::git+https://github.com/ShadowBlip/InputPlumber.git#commit=${_commit}"
         "https://static.rust-lang.org/dist/rust-${_rustver}-aarch64-unknown-linux-gnu.tar.xz"
@@ -33,13 +27,10 @@ source=("InputPlumber::git+https://github.com/ShadowBlip/InputPlumber.git#commit
         '0002-feat-ssc-gyro-auto-calibration.patch'
         '0003-feat-ssc-suspend-source-devices-across-system-sleep.patch'
         '0004-feat-ssc-mount-correction-from-the-environment.patch'
-        '0005-fix-Hardware-Support-KONKR-Pocket-FIT-MCU-system-buttons.patch'
-        '0006-feat-Hardware-Support-SSC-gyro-on-the-AYN-Odin-3-and-KONKR-Pocket-FIT.patch'
-        '0007-feat-Hardware-Support-SSC-gyro-on-the-AYANEO-Pocket-S2.patch'
         '0008-revert-steam-deck-imu-axis-order.patch')
 sha256sums=('SKIP'
             '5a30ce742be0835d9b23fc862db5cbbbc71464e1c9b1fca22917e10e4ba32a92'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 _toolchain() {
   export PATH="${srcdir}/rust/bin:${PATH}"

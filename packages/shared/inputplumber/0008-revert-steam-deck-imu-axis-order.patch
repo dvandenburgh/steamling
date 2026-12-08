@@ -2,8 +2,8 @@ From: Steamling
 Subject: [PATCH] Revert "fix(Steam Deck): write the IMU axes in the order a Deck uses"
 
 This reverts upstream b3599bd (v0.86.0). It swaps yaw and roll in the Steam Deck
-targets, and the SSC mount matrices in 0001/0006/0007 were checked on hardware
-against the old order. Kept out until the new order is tested on the SSC boards.
+targets, and the RP6's gyro config was set up against the old order. Kept out
+until the new order is tested on the RP6.
 ---
 --- a/src/drivers/steam_deck/driver.rs
 +++ b/src/drivers/steam_deck/driver.rs
