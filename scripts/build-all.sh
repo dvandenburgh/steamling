@@ -29,9 +29,6 @@ Image options
 Build options
   --<family>            build for that device family (they're listed below), the short way
                         to write --device <family>
-  --all                 every device family, one after another, with the same options; one that
-                        fails doesn't stop the rest, and the summary at the end names it
-                        (./build.sh --all --update --publish: every family's changed packages, published)
   -d, --device NAME     image target, a family under devices/ (listed below)
   -j, --jobs N          kernel compile jobs (default: every core)
   --update              only the kernel and the packages that changed, no rootfs or SD image:
@@ -39,10 +36,9 @@ Build options
   --publish             after the build, publish every package that's newer than the package
                         repo, both trees (make publish-changed; docs/building/publishing.md)
   --no-sd-image         stop at the finished rootfs (build/rootfs), without the SD image
-  --clean               delete what was built for this family and stop, without building: its
-                        packages, kernel, image and build chroot (./build.sh --sm8550 --clean).
-                        Packages shared by every family, other families and the download cache
-                        stay; make clean removes everything
+  --clean               delete the SM8550 build and stop, without building: its packages,
+                        kernel, image and build chroot (./build.sh --clean). The shared packages
+                        and the download cache stay; make clean removes everything
   --no-seed             compile every package instead of downloading the published ones
   --no-host-setup       stop when host packages are missing instead of installing them
   --no-status-bar       plain output, no status line at the bottom of the terminal
@@ -68,9 +64,7 @@ EOF
 }
 
 # --- options: before lib.sh, which reads DEVICE and the SD_* knobs from the environment --------
-as_root=0 build_base=0 all=0 device_set=0 clean=0
-pass=()   # every argument but --all, for --all's per-family runs
-for a in "$@"; do [ "${a}" = --all ] || pass+=("${a}"); done
+as_root=0 build_base=0 clean=0
 bad() { printf 'error: %s (./build.sh --help lists the options)\n' "$1" >&2; exit 2; }
 while [ "$#" -gt 0 ]; do
   opt="$1" val="" inline=0
@@ -93,8 +87,7 @@ while [ "$#" -gt 0 ]; do
     --wifi-country) export SD_WIFI_COUNTRY="${val^^}" ;;
     --emulation) export STEAMLING_EMULATION=1 ;;
     --cores) export STEAMLING_CORES=on ;;
-    -d|--device) export DEVICE="${val}"; device_set=1 ;;
-    --all) all=1 ;;
+    -d|--device) export DEVICE="${val}" ;;
     --clean) clean=1 ;;
     -j|--jobs) [[ "${val}" =~ ^[1-9][0-9]*$ ]] || bad "--jobs takes a number, not '${val}'"
                export JOBS="${val}" ;;
@@ -110,54 +103,11 @@ while [ "$#" -gt 0 ]; do
     --*) fam="${opt#--}"
          case "${fam}" in */*|.*|"") bad "unknown option '${opt}'" ;; esac
          [ -f "$(dirname "$0")/../devices/${fam}/profile.conf" ] || bad "unknown option '${opt}'"
-         export DEVICE="${fam}"; device_set=1 ;;
+         export DEVICE="${fam}" ;;
     *) bad "unknown option '${opt}'" ;;
   esac
   shift
 done
-
-[ "${clean}" = 0 ] || [ "${device_set}" = 1 ] || [ "${all}" = 1 ] \
-  || bad "--clean needs the family to clean, e.g. ./build.sh --sm8550 --clean (or --all --clean for every one)"
-
-# --all: this script once per family, in order, with the same options. The base, the package
-# cache and the shared packages are built by the first family and reused by the rest; with
-# --publish, each run publishes its own family's tree, and the shared tree whenever it has
-# something newer, so it goes out once.
-if [ "${all}" = 1 ] && [ "${as_root}" = 0 ]; then
-  [ "${device_set}" = 0 ] || bad "--all builds every family, so it doesn't take --device or --<family> as well"
-  [ "${build_base}" = 0 ] || bad "--all and --build-base don't go together: cut the base first with ./build.sh --build-base"
-  root="$(cd "$(dirname "$0")/.." && pwd)"
-  fams=()
-  for p in "${root}"/devices/*/profile.conf; do fams+=("$(basename "$(dirname "${p}")")"); done
-  [ "${#fams[@]}" -gt 0 ] || bad "no device families under ${root}/devices"
-  # One sudo for every family: a family's build can outlast sudo's timeout, so keep it fresh
-  # until the last one is done (killed on the way out).
-  if [ "$(id -u)" -ne 0 ]; then
-    sudo -v || exit 1
-    ( while sleep 120; do sudo -n -v 2>/dev/null || exit; done ) &
-    keepalive=$!
-    trap 'kill "${keepalive}" 2>/dev/null' EXIT
-  fi
-  ok_fams=() failed=() t0="$(date +%s)"
-  for f in "${fams[@]}"; do
-    printf '\n==> --all: %s (%d of %d)\n' "${f}" "$(( ${#ok_fams[@]} + ${#failed[@]} + 1 ))" "${#fams[@]}"
-    rc=0; "$0" "${pass[@]}" --device "${f}" || rc=$?
-    case "${rc}" in
-      0) ok_fams+=("${f}") ;;
-      130|143) printf '\n==> --all stopped at %s (interrupted); finished: %s\n' "${f}" "${ok_fams[*]:-none}"; exit "${rc}" ;;
-      *) failed+=("${f}") ;;
-    esac
-  done
-  d=$(( $(date +%s) - t0 ))
-  printf '\n==> --all done in %dh%02dm: %s %s' $((d / 3600)) $((d % 3600 / 60)) \
-    "$([ "${clean}" = 1 ] && echo cleaned || echo built)" "${ok_fams[*]:-nothing}"
-  if [ "${#failed[@]}" -gt 0 ]; then
-    printf '; FAILED %s (./build.sh --<family> with the same options runs one again)\n' "${failed[*]}"
-    exit 1
-  fi
-  printf '\n'
-  exit 0
-fi
 
 # --build-base: own-base.fish cuts the base and runs `make image` itself (twice), and those builds
 # read the options above from the environment, so it takes over from here.
@@ -172,8 +122,8 @@ source "${STEAMLING_ROOT}/scripts/progress.sh"
 need_linux
 S="${STEAMLING_ROOT}/scripts"
 
-# --clean: this family's build output only. The shared packages (build/localrepo/shared), the other
-# families, build/rootfs (shared, and wiped by every build anyway) and the download cache stay.
+# --clean: the SM8550 build output only. The shared packages (build/localrepo/shared), build/rootfs
+# (wiped by every build anyway) and the download cache stay.
 if [ "${clean}" = 1 ]; then
   targets=("${LOCALREPO_DIR}" "${BUILT_BASE_DIR}/${LOCALREPO_DIR##*/}" "${STAGE_DIR}"
            "${KERNEL_BUILD_DIR}" "${IMAGE_DIR}" "${BUILD_DIR}/pkgbuild-root-${SOC}")
