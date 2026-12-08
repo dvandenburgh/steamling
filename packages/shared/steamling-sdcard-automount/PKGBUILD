@@ -3,7 +3,7 @@
 # formatter. The kernel half is CONFIG_UNICODE (in scripts/build-kernel.sh): without it the
 # kernel refuses to mount a SteamOS-formatted card, which carries the ext4 `casefold` feature.
 pkgname=steamling-sdcard-automount
-pkgver=0.1.2
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="SteamOS-style microSD automount + format + Steam library registration for the gamescope session"
 arch=('any')

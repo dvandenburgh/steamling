@@ -9,7 +9,7 @@ pkgbase=libretro-cores-steamling
 _split=(fceumm snes9x gambatte mgba
         genesis_plus_gx picodrive yabasanshiro mednafen_pce_fast fbneo mednafen_ngp)
 pkgname=(libretro-cores-steamling "${_split[@]/#/libretro-cores-steamling-}")
-pkgver=0.1.2
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Curated prebuilt aarch64 libretro cores for the RP6 (vendored, ArkOS/TheRA set)"
 arch=('aarch64')

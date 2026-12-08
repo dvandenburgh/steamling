@@ -21,7 +21,7 @@ body:
         Steam's Settings → System shows it, as does the bottom of Governor's System tab.
         If you know the affected package, its version helps too
         (`pacman -Q steamling-steam`, `pacman -Qs linux-steamling`, ...).
-      placeholder: "0.1.2, or the output of pacman -Q <package>"
+      placeholder: "0.2.0, or the output of pacman -Q <package>"
     validations:
       required: true
   - type: dropdown
