@@ -21,7 +21,6 @@ import glob
 import json
 import os
 import struct
-import subprocess
 import sys
 import time
 
@@ -34,27 +33,12 @@ MODEINFO_SIZE = 68
 STEP = 4
 
 
-def panel_output():
-    # device.conf's STEAMLING_PANEL_OUTPUT: set only on boards with two screens.
-    try:
-        out = subprocess.run(
-            ["sh", "-c", 'for f in /usr/lib/steamling/device.conf /etc/steamling/device.conf; do '
-                         '[ -r "$f" ] && . "$f" >/dev/null 2>&1; done; printf %s "${STEAMLING_PANEL_OUTPUT:-}"'],
-            capture_output=True, text=True, timeout=5).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        out = ""
-    return out or None
+# The built-in panel's DRM connector. A dock's display is DP-N, so it is never measured by mistake.
+PANEL_CONNECTOR = "DSI-1"
 
 
 def panel():
     with_attrs = sorted(os.path.dirname(a) for a in glob.glob("/sys/bus/mipi-dsi/devices/*/frame_len_*"))
-    output = panel_output()
-    if output and output.startswith("DSI-") and output[4:].isdigit():
-        # msm numbers DSI connectors in DSI host order, so DSI-N is the Nth panel by host address.
-        hosts = sorted(glob.glob("/sys/bus/mipi-dsi/devices/*"))
-        n = int(output[4:]) - 1
-        if 0 <= n < len(hosts):
-            return hosts[n] if hosts[n] in with_attrs else None
     return with_attrs[0] if with_attrs else None
 
 
@@ -133,8 +117,8 @@ def address(buffer):
 
 
 def connector_pipe(output):
-    # The CRTC index driving the named connector, so a board with two screens measures the right
-    # one. None when it can't be told; the caller then takes the first pipe that ticks.
+    # The CRTC index driving the named connector, so a docked handheld measures its own panel and
+    # not the TV. None when it can't be told; the caller then takes the first pipe that ticks.
     for path in glob.glob(f"/sys/class/drm/card*-{output}"):
         try:
             with open(os.path.join(path, "connector_id")) as f:
@@ -172,8 +156,7 @@ def connector_pipe(output):
 
 
 def find_crtc():
-    output = panel_output()
-    found = connector_pipe(output) if output else None
+    found = connector_pipe(PANEL_CONNECTOR)
     if found:
         return found
     for card in sorted(glob.glob("/dev/dri/card*")):
