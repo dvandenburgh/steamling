@@ -46,22 +46,20 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         'steamling-volumed' 'steamling-volumed.service' '10-steamling-journal.conf'
         '20-steamling-wifi-backend.conf' '10-steamling-s2idle.conf'
         'steamling-panel-calibration' 'steamling-panel-calibration.service'
-        'steamling-gamepad-quirk' 'steamling-gamepad-quirk.service' 'steamling-board-env'
-        '99-steamling-usb-autosuspend.rules' '71-steamling-bottom-touch.rules'
-        'ayn.icna3512.oled.lua' 'ayn.icna3520.oled.lua' 'retroid.ch13726a.oled.lua'
+        'steamling-board-env'
+        '99-steamling-usb-autosuspend.rules'
         'retroid.il97680a.oled.lua' 'retroid.rp6.oled.lua'
         'steamling-ssc' 'steamling-ssc.service' 'inputplumber-gyro.conf'
         '61-steamling-power.rules' '61-steamling-usb-writeback.rules'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log' 'steamling-power-log.service' 'steamling-power-report')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
-  # gamescope panel profiles, one per panel, whichever family carries it: each matches on
-  # Steamling's board names (GAMESCOPE_INTERNAL_DEVICE_ID), so it does nothing on other boards.
+  # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
+  # (GAMESCOPE_INTERNAL_DEVICE_ID), so it does nothing on the other board.
   local lua
-  for lua in ayn.icna3512.oled.lua ayn.icna3520.oled.lua retroid.ch13726a.oled.lua \
-             retroid.il97680a.oled.lua retroid.rp6.oled.lua; do
+  for lua in retroid.il97680a.oled.lua retroid.rp6.oled.lua; do
     install -Dm644 "${srcdir}/${lua}" "${pkgdir}/usr/share/gamescope/scripts/10-steamling/displays/${lua}"
   done
 
@@ -101,8 +99,6 @@ package() {
   install -Dm644 "${srcdir}/steamling-storage.conf" "${pkgdir}/usr/share/steamling/storage.conf"
   install -Dm644 "${srcdir}/60-steamling-storage.rules" \
     "${pkgdir}/usr/lib/udev/rules.d/60-steamling-storage.rules"
-  install -Dm644 "${srcdir}/71-steamling-bottom-touch.rules" \
-    "${pkgdir}/usr/lib/udev/rules.d/71-steamling-bottom-touch.rules"
   install -Dm644 "${srcdir}/99-steamling-usb-autosuspend.rules" \
     "${pkgdir}/usr/lib/udev/rules.d/99-steamling-usb-autosuspend.rules"
 
@@ -225,13 +221,6 @@ package() {
   ln -sf "../steamling-panel-calibration.service" \
     "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-panel-calibration.service"
 
-  # Boards whose controller MCU needs a mode switch (AYANEO, KONKR) name it in device.conf
-  # (STEAMLING_GAMEPAD_QUIRK); everywhere else the unit runs and does nothing.
-  install -Dm755 "${srcdir}/steamling-gamepad-quirk" "${pkgdir}/usr/lib/steamling/steamling-gamepad-quirk"
-  install -Dm644 "${srcdir}/steamling-gamepad-quirk.service" \
-    "${pkgdir}/usr/lib/systemd/system/steamling-gamepad-quirk.service"
-  ln -sf "../steamling-gamepad-quirk.service" \
-    "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-gamepad-quirk.service"
   # Board-gated udev rules in the family BSPs import the board identity through this.
   install -Dm755 "${srcdir}/steamling-board-env" "${pkgdir}/usr/lib/steamling/steamling-board-env"
 }

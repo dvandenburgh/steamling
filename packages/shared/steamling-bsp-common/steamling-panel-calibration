@@ -3,7 +3,7 @@
 # Copyright (C) 2026-present ROCKNIX (https://github.com/ROCKNIX)
 #
 # steamling-panel-calibration - trim a DSI panel's refresh rate to its nominal value through the
-# panel driver's frame_len_<rate> attributes (the RP6, the ICNA35xx panels), and keep the result.
+# panel driver's frame_len_<rate> attributes (the RP6's), and keep the result.
 # Panels leave the factory a little fast or slow; emulators that pace to the display then drift
 # against their audio. The measuring loop is ROCKNIX's rocknix-panel-calibration.
 #
@@ -59,15 +59,7 @@ def panel():
 
 
 def frame_rate_ceiling(dev, rate):
-    # How far above nominal a calibrated rate may land. The ICNA3520 turns the picture grey past
-    # about 0.11% fast (measured on an Odin 3), so the ICNA35xx panels stop at 0.075%.
-    try:
-        with open(os.path.join(dev, "of_node", "compatible"), "rb") as f:
-            compatible = f.read().split(b"\0")[0].decode()
-    except OSError:
-        compatible = ""
-    if compatible.startswith("chipone,icna35"):
-        return rate * 0.00075
+    # How far above nominal a calibrated rate may land.
     return 0.05 if rate == 60 else 0.2
 
 
