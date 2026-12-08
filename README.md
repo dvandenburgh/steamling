@@ -51,16 +51,29 @@ open a terminal.
 
 ## Supported devices
 
-Steamling is made for the **Retroid Pocket 6** (Snapdragon 8 Gen 2, SM8550), and the Retroid
-Pocket Nova runs the same image.
+Steamling is made for Retroid's Snapdragon 8 Gen 2 (SM8550) handhelds. Each one gets its own
+settings automatically the first time it boots, so just grab the download for yours.
 
-| Handheld | Status | Image |
-|---|---|---|
-| **Retroid Pocket 6** (and TOP-DPAD) | ⭐ Reference device: game mode and desktop mode both work | **[Download](https://sourceforge.net/projects/steamling/files/0.1.2/steamling-sm8550-0.1.2-20261129-sd.img.xz/download)** |
-| Retroid Pocket Nova | 🧪 Test build | Same image |
+<table>
+  <tr>
+    <th align="left">Handheld</th>
+    <th align="left">Status</th>
+    <th align="center">Download (0.1.2)</th>
+  </tr>
+  <tr>
+    <td><b>Retroid Pocket 6</b><br><sub>and the RP6 TOP-DPAD</sub></td>
+    <td>⭐ <b>Reference device</b><br><sub>Game mode and desktop mode both work</sub></td>
+    <td align="center"><a href="https://sourceforge.net/projects/steamling/files/0.1.2/steamling-sm8550-0.1.2-20261129-sd.img.xz/download"><img alt="Download from SourceForge" src="https://img.shields.io/badge/Download-SourceForge-FF6600?style=for-the-badge&logo=sourceforge&logoColor=white"></a><br><a href="https://sourceforge.net/projects/steamling/files/0.1.2/"><img alt="All files and mirrors" src="https://img.shields.io/badge/Mirrors_%26_checksum-SourceForge-555?style=flat-square&logo=sourceforge&logoColor=white"></a> <a href="https://github.com/Steamling/steamling/releases/latest"><img alt="Release notes on GitHub" src="https://img.shields.io/badge/Release_notes-GitHub-24292F?style=flat-square&logo=github&logoColor=white"></a></td>
+  </tr>
+  <tr>
+    <td><b>Retroid Pocket Nova</b></td>
+    <td>🧪 <b>Test build</b><br><sub>Ready to try, and we'd love your report</sub></td>
+    <td align="center"><a href="https://sourceforge.net/projects/steamling/files/0.1.2/steamling-sm8550-0.1.2-20261129-sd.img.xz/download"><img alt="Download from SourceForge" src="https://img.shields.io/badge/Download-SourceForge-FF6600?style=for-the-badge&logo=sourceforge&logoColor=white"></a><br><a href="https://sourceforge.net/projects/steamling/files/0.1.2/"><img alt="All files and mirrors" src="https://img.shields.io/badge/Mirrors_%26_checksum-SourceForge-555?style=flat-square&logo=sourceforge&logoColor=white"></a> <a href="https://github.com/Steamling/steamling/releases/latest"><img alt="Release notes on GitHub" src="https://img.shields.io/badge/Release_notes-GitHub-24292F?style=flat-square&logo=github&logoColor=white"></a></td>
+  </tr>
+</table>
 
-The image picks the right settings for each when it boots. The
-[latest release](https://github.com/Steamling/steamling/releases/latest) has the checksums and
+The big orange button downloads the SD card image (`.img.xz`). If it's slow, **Mirrors & checksum**
+lets you pick another SourceForge mirror and has the file's sha256, and **Release notes** says
 what's new.
 
 The Nova is a test build: the image is ready and should start, but nobody has told us yet how
