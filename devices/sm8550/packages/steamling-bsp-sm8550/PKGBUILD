@@ -1,9 +1,9 @@
-# Board support for the SM8550 family: device.conf picks a boards/ file by devicetree model (the
+# Board support for the Retroid Pocket 6 and Nova (SM8550): device.conf picks a boards/ file by devicetree model (the
 # RP6 standard and TOP-DPAD models share rp6.conf) and the input maps are model-gated.
 pkgname=steamling-bsp-sm8550
 pkgver=0.2.0
 pkgrel=37
-pkgdesc="steamling board support: SM8550 family (Retroid Pocket 6, Nova; AYN Odin 2 / Mini / Portal, Thor; AYANEO Pocket ACE / DMG / DS / EVO / S) - board dispatch, input maps, suspend config, audio UCM"
+pkgdesc="steamling board support: Retroid Pocket 6 and Nova (SM8550) - board dispatch, input maps, suspend config, audio UCM"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')

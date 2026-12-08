@@ -2,14 +2,4 @@
 # The first row is also the fallback for an unknown or absent model (image-build chroot).
 rp6              Retroid Pocket 6
 rp6              Retroid Pocket 6 TOP-DPAD
-odin2            AYN Odin 2
-odin2mini        AYN Odin 2 Mini
-odin2portal      AYN Odin 2 Portal
-thor             AYN Thor
 rpnova           Retroid Pocket Nova
-pocketace        AYANEO Pocket ACE
-pocketdmg        AYANEO Pocket DMG
-pocketds         AYANEO Pocket DS
-pocketevo        AYANEO Pocket EVO
-pockets1k        AYANEO Pocket S 1K
-pockets2k        AYANEO Pocket S 2K
