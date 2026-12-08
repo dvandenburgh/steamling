@@ -6,9 +6,8 @@ from pathlib import Path
 from .system import atomically_write
 
 # Stick RGB rings are multicolor LED-class devices; sysfs resets on reboot, so state is
-# persisted here and re-applied from Plugin._main on load. Same multi_intensity/brightness
-# ABI on both node layouts: the RP6 names four ring segments per stick as
-# rgb:l1..l4 / rgb:r1..r4, Odin 2 names one node per stick (left-joystick, right-joystick).
+# persisted here and re-applied from Plugin._main on load. The RP6 names four ring segments per
+# stick, rgb:l1..l4 and rgb:r1..r4; the Nova has none, so the panel hides the controls there.
 LED_CONFIG = Path("/etc/steamling/led.json")
 LED_CLASS_DIR = Path("/sys/class/leds")
 
@@ -16,32 +15,18 @@ LED_CLASS_DIR = Path("/sys/class/leds")
 _LOCK = threading.Lock()
 
 
-def _segments(side):
+def _segments(side, led_dir=None):
     # Probed per call, not at import: plugin load can precede the LED driver.
-    segs = sorted(LED_CLASS_DIR.glob(f"rgb:{side[0]}[0-9]*"))
-    if segs:
-        return segs
-    node = LED_CLASS_DIR / f"{side}-joystick"
-    return [node] if node.is_dir() else []
-
-
-def _side_segments(side):
-    node = LED_CLASS_DIR / f"{side}-side"
-    return [node] if node.is_dir() else []
+    return sorted((led_dir or LED_CLASS_DIR).glob(f"rgb:{side[0]}[0-9]*"))
 
 
 def _available():
     return bool(_segments("left") or _segments("right"))
 
 
-def _sides_available():
-    return bool(_side_segments("left") or _side_segments("right"))
-
-
 DEFAULTS = {
     "enabled": False,
     "linked": True,
-    "sides": True,
     "left": {"r": 0, "g": 200, "b": 255, "brightness": 180},
     "right": {"r": 0, "g": 200, "b": 255, "brightness": 180},
 }
@@ -65,7 +50,6 @@ def _sanitize(data):
         return clean
     clean["enabled"] = bool(data.get("enabled", DEFAULTS["enabled"]))
     clean["linked"] = bool(data.get("linked", DEFAULTS["linked"]))
-    clean["sides"] = bool(data.get("sides", DEFAULTS["sides"]))
     for side in ("left", "right"):
         src = data.get(side)
         if isinstance(src, dict):
@@ -118,10 +102,8 @@ def _apply_side(segments, rgb, brightness):
 def _apply_config(data):
     left_leds = _segments("left")
     right_leds = _segments("right")
-    left_sides = _side_segments("left")
-    right_sides = _side_segments("right")
     if not data["enabled"]:
-        for led in left_leds + right_leds + left_sides + right_sides:
+        for led in left_leds + right_leds:
             try:
                 (led / "brightness").write_text("0\n", encoding="utf-8")
             except OSError:
@@ -131,20 +113,10 @@ def _apply_config(data):
     right = data["right"] if not data["linked"] else left
     _apply_side(left_leds, _rgb(left), left["brightness"])
     _apply_side(right_leds, _rgb(right), right["brightness"])
-    if data["sides"]:
-        _apply_side(left_sides, _rgb(left), left["brightness"])
-        _apply_side(right_sides, _rgb(right), right["brightness"])
-    else:
-        for led in left_sides + right_sides:
-            try:
-                (led / "brightness").write_text("0\n", encoding="utf-8")
-            except OSError:
-                pass
 
 
 def _with_available(data):
     data["available"] = _available()
-    data["sidesAvailable"] = _sides_available()
     return data
 
 
@@ -183,15 +155,6 @@ def set_led_enabled(enabled):
     with _LOCK:
         data = _load()
         data["enabled"] = bool(enabled)
-        _save(data)
-        _apply_config(data)
-        return _with_available(data)
-
-
-def set_led_sides(sides):
-    with _LOCK:
-        data = _load()
-        data["sides"] = bool(sides)
         _save(data)
         _apply_config(data)
         return _with_available(data)

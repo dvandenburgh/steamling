@@ -1,6 +1,6 @@
 import { PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import type { Dispatch, SetStateAction } from "react";
-import { setLed, setLedEnabled, setLedLinked, setLedSides } from "../backend";
+import { setLed, setLedEnabled, setLedLinked } from "../backend";
 import { BackPaddles } from "../components/BackPaddles";
 import { Calibration } from "../components/Calibration";
 import { ColorControls } from "../components/ColorControls";
@@ -77,21 +77,6 @@ function StickLights({ config, setConfig, reload }: TabProps) {
             }
           />
         </PanelSectionRow>
-        {led.sidesAvailable && (
-          <PanelSectionRow>
-            <ToggleField
-              label={t("Side Lights")}
-              description={t("Match the side lighting to the sticks")}
-              checked={led.sides}
-              disabled={!led.enabled}
-              onChange={(value) =>
-                setLedSides(value)
-                  .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-                  .catch(() => reload())
-              }
-            />
-          </PanelSectionRow>
-        )}
       </PanelSection>
 
       {led.enabled && (

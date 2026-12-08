@@ -13,7 +13,7 @@ from steamling_control.device import (
     usb_transfer_status,
 )
 from steamling_control.gamepad import sync_gamepad
-from steamling_control.led import restore_led, set_led, set_led_enabled, set_led_linked, set_led_sides
+from steamling_control.led import restore_led, set_led, set_led_enabled, set_led_linked
 from steamling_control.modes import fan_mode, lavd_mode, set_fan_mode, set_lavd_mode
 from steamling_control.overlay import overlay_status, reassert_in_background, set_overlay
 from steamling_control.paddles import paddle_status, set_face_unified, set_paddles, sync_layout
@@ -152,9 +152,6 @@ class Plugin:
 
     async def set_led_enabled(self, enabled):
         return await asyncio.to_thread(set_led_enabled, enabled)
-
-    async def set_led_sides(self, sides):
-        return await asyncio.to_thread(set_led_sides, sides)
 
     async def check_updates(self):
         return await asyncio.to_thread(check_updates)
