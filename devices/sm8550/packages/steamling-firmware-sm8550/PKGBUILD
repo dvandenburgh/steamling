@@ -6,7 +6,7 @@
 # package writes there, so linux-firmware updates never revert the ath12k board file wifi needs.
 pkgname=steamling-firmware-sm8550
 pkgver=0.1.2
-pkgrel=2
+pkgrel=3
 pkgdesc="Retroid Pocket 6 / Nova vendor firmware (wifi, ADSP/CDSP, audio, VPU, sensor data), immune to linux-firmware updates"
 arch=('any')
 url="https://github.com/Steamling/steamling"
