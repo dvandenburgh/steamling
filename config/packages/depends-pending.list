@@ -4,4 +4,3 @@
 # when it is being rebuilt anyway: add them to depends then and drop the line.
 cemu                  2.6.20261120.2f49c07-1               sdl2 glslang speexdsp
 dolphin-emu           2609b-1                              fmt miniupnpc
-wxwidgets-steamling   3.3.2-3                              sdl2

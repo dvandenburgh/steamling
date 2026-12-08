@@ -3,14 +3,14 @@
 # cemu's 'wxwidgets-gtk3>=3.3', so pacman falls through to this provider.
 pkgname=wxwidgets-steamling
 pkgver=3.3.2
-pkgrel=3
+pkgrel=4
 pkgdesc="wxWidgets 3.3 (gtk3, lean: no webview/media) — required by cemu, ALARM only has 3.2"
 arch=('aarch64')
 url="https://wxwidgets.org"
 license=('custom:wxWindows')
 provides=("wxwidgets-common=${pkgver}" "wxwidgets-gtk3=${pkgver}")
 conflicts=('wxwidgets-common' 'wxwidgets-gtk3')
-depends=('gtk3' 'libjpeg-turbo' 'libpng' 'libtiff' 'xz' 'expat' 'zlib' 'libnotify' 'libsm' 'glu')
+depends=('gtk3' 'libjpeg-turbo' 'libpng' 'libtiff' 'xz' 'expat' 'zlib' 'libnotify' 'libsm' 'glu' 'sdl2')
 makedepends=('cmake' 'git' 'ninja')
 source=("wxWidgets::git+https://github.com/wxWidgets/wxWidgets#tag=v${pkgver}")
 sha256sums=('SKIP')
