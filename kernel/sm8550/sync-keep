@@ -9,17 +9,21 @@
 -patches/30-sm8550/0502-wakeup-qcom-ipcc-remove-IRQF-NO-SUSPEND.patch
 dts/qcom/qcs8550-ayn-common.dtsi
 dts/qcom/qcs8550-retroidpocket-rp6.dts
-# Our DTS edits for these boards (what they are: PATCHES.md, kernel (sm8550) row):
-dts/qcom/qcs8550-ayaneo-pocket-common.dtsi
-dts/qcom/qcs8550-ayaneo-pocketace.dts
-dts/qcom/qcs8550-ayaneo-pocketdmg.dts
-dts/qcom/qcs8550-ayaneo-pocketds.dts
-dts/qcom/qcs8550-ayaneo-pockets1k.dts
-dts/qcom/qcs8550-ayaneo-pockets2k.dts
-dts/qcom/qcs8550-ayn-odin2portal.dts
+# Our DTS edits for the Nova (what they are: PATCHES.md, kernel (sm8550) row):
 dts/qcom/qcs8550-retroidpocket-rpnova.dts
-# The AYANEO Pocket S Mini (not on the supported list) and what only it uses.
+# Steamling builds only the Retroid Pockets; the other SM8550 boards' device trees stay out.
+-dts/qcom/qcs8550-ayaneo-pocket-common.dtsi
+-dts/qcom/qcs8550-ayaneo-pocketace.dts
+-dts/qcom/qcs8550-ayaneo-pocketdmg.dts
+-dts/qcom/qcs8550-ayaneo-pocketds.dts
+-dts/qcom/qcs8550-ayaneo-pocketevo.dts
+-dts/qcom/qcs8550-ayaneo-pockets1k.dts
+-dts/qcom/qcs8550-ayaneo-pockets2k.dts
 -dts/qcom/qcs8550-ayaneo-pocketsmini.dts
+-dts/qcom/qcs8550-ayn-odin2.dts
+-dts/qcom/qcs8550-ayn-odin2mini.dts
+-dts/qcom/qcs8550-ayn-odin2portal.dts
+-dts/qcom/qcs8550-ayn-thor.dts
 -patches/30-sm8550/0053-add-hynitron-touchscreen.patch.disabled
 -patches/30-sm8550/0507-wifi-ath12k-skip-11d-scan-on-ayaneo-pocket-s-mini.patch
 # Linux 7.3 (ROCKNIX is still on 7.2): ROCKNIX patches rebased onto it, and the ones 7.3 carries.
