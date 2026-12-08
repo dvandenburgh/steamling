@@ -5,7 +5,7 @@
 # a writable registry, and large callbacks.
 pkgname=hexagonrpc
 pkgver=0.5.0
-pkgrel=1
+pkgrel=2
 _commit=435ed1cd68e20f8a9fe4871233ed1f8ce7ccf9e8   # v0.5.0
 pkgdesc="FastRPC library and file server for Qualcomm DSPs"
 arch=('aarch64')
