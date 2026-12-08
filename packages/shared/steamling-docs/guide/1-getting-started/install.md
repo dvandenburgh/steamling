@@ -1,8 +1,8 @@
 # Install Steamling
 
-These steps are written for the Retroid Pocket 6. The other handhelds (all test builds, see
-[Supported devices](devices.md)) work the same way, but their Android menus and the model you
-pick in the boot menu are different; that page points to help for each model.
+These steps are written for the Retroid Pocket 6. The Retroid Pocket Nova (a test build, see
+[Supported devices](devices.md)) installs the same way: pick the Nova where these steps pick
+the RP6.
 
 Steamling runs from a microSD card, so Android stays on the handheld and keeps working. Once
 Steamling is up you can [move it to internal storage](install-to-internal.md) for faster loading.
@@ -28,10 +28,9 @@ larger is recommended.
 
 ## 1. Flash the SD card
 
-On your PC, download the image for your handheld's chip from the
-[latest release](https://github.com/Steamling/steamling/releases/latest). The
-`steamling-sm8550-...-sd.img.xz` file is the one for the Retroid Pocket 6 and the other
-Snapdragon 8 Gen 2 handhelds; [Supported devices](devices.md) says which chip the others have.
+On your PC, download the image from the
+[latest release](https://github.com/Steamling/steamling/releases/latest): the
+`steamling-sm8550-...-sd.img.xz` file, for the Retroid Pocket 6 and the Nova.
 Don't unzip it: the apps below take the `.img.xz` file as it is.
 
 Put the microSD card in your PC (with a card reader if it has no slot) and write the image to it
@@ -60,8 +59,7 @@ written, you'll need a PC to fix it.
 1. Put the flashed card in and let Android start. Copy the `openabl` folder from the card to the
    main folder of Android's internal storage (the one with `Download`, `DCIM` and so on in it),
    using Android's Files app. (Cards made before October 2026 call it `rocknix_abl`; either works.)
-2. Open **Settings → Handheld Settings → Advanced → Run Script as Root**. That's where it is on
-   Retroid handhelds; AYN, AYANEO and the others put it elsewhere. Go into the `openabl` folder
+2. Open **Settings → Handheld Settings → Advanced → Run Script as Root**. Go into the `openabl` folder
    you just copied and run `backup_abl.sh`. It saves your stock bootloader as `abl_a.img` and
    `abl_b.img` next to the scripts.
 3. Copy those two backups off the device, to your PC. Installing Steamling to internal storage later

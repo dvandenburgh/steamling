@@ -6,7 +6,7 @@ This guide takes you from nothing to a Steamling SD card image, the file you wri
 card to install Steamling. You don't need to know Linux. Copy each command, paste it into the terminal, press Enter, and wait for it to finish
 before moving on.
 
-**Only want to install Steamling?** There's no need to build: every chip has a ready-made image
+**Only want to install Steamling?** There's no need to build: there's a ready-made image
 on the [latest release](https://github.com/Steamling/steamling/releases/latest). Download yours and go straight to the
 [install guide](../install.md). Building is for changing Steamling yourself.
 
@@ -120,18 +120,10 @@ Use your own two-letter country code (US, GB, DE...); 5 GHz networks need it. Ad
 you'd like to control the handheld from your PC's terminal (most people don't need this). Without these, you pick a network in Steam's own setup on the
 first boot instead.
 
-### Building for a handheld other than the RP6
+### Building for the Nova
 
-`./build.sh` on its own builds for the Snapdragon 8 Gen 2 handhelds (the Retroid Pocket 6 and
-friends). For anything else, add your handheld's chip, which you'll find in
-[Supported devices](../devices.md). For example, for a Retroid Pocket 5:
-
-```bash
-./build.sh --sm8250
-```
-
-Keep in mind every handheld besides the RP6 is a test build. In the next steps, swap
-`sm8550` in the file names for your chip.
+The Retroid Pocket Nova uses the same image as the RP6, so `./build.sh` covers it too. Keep in
+mind the Nova is a test build (see [Supported devices](../devices.md)).
 
 ## Step 5: Find your image
 

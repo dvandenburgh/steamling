@@ -7,8 +7,8 @@ User guides for Steamling. New here? Start with the [project README](../README.m
 The same guides are on every handheld too, as plain text in `/usr/share/doc/steamling`, so you
 can read them without a connection.
 
-- [devices.md](devices.md) - every supported handheld, what "test build" means, docking to a
-  TV, the gyro, and how to help test one
+- [devices.md](devices.md) - the Retroid Pocket 6 and Nova, docking to a TV, the gyro, and how
+  to help test the Nova
 - [install.md](install.md) - writing Steamling to an SD card, installing the bootloader (OpenABL),
   and the first start
 - [updating.md](updating.md) - system updates, what they cover, and rolling one back

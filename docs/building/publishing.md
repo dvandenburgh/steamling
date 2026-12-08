@@ -18,10 +18,9 @@ key live in your account.
 
 ## The package repo
 
-Handhelds update Steamling's own packages from two pacman repos: `[steamling]`, one per chip family
-because those packages are tuned for the chip, and `[steamling-shared]` for everything that's the
-same on every handheld. On GitHub each is one release of Steamling/packages, named after its
-folder: `sm8550`, `sm8250` and so on, and `shared`.
+Handhelds update Steamling's own packages from two pacman repos: `[steamling]`, for the packages
+tuned for the SM8550 chip, and `[steamling-shared]` for everything else. On GitHub each is one
+release of Steamling/packages, named after its folder: `sm8550` and `shared`.
 
 ### One-time setup
 
@@ -57,8 +56,7 @@ folder: `sm8550`, `sm8250` and so on, and `shared`.
 
 ### The first publish
 
-Steamling's `sm8550` and `shared` trees are already up, so this is only for a chip family's first
-packages, or a fork's own repo. There's nothing live to compare against the first time, so each
+Steamling's `sm8550` and `shared` trees are already up, so this is only for a fork's own repo. There's nothing live to compare against the first time, so each
 tree goes up straight from the build's own packages:
 
 ```bash
@@ -66,8 +64,7 @@ STEAMLING_PUBLISH_FROM=localrepo make publish
 STEAMLING_PUBLISH_FROM=localrepo make publish-shared
 ```
 
-Do the first line once per chip family you build (`make publish DEVICE=sm8250` and so on). Then
-point builds at the repo by setting this in `config/steamling.conf`, and commit it:
+Then point builds at the repo by setting this in `config/steamling.conf`, and commit it:
 
 ```sh
 : "${STEAMLING_REPO_URL:=https://github.com/Steamling/packages/releases/download}"
@@ -97,20 +94,11 @@ The quick way builds what changed and publishes it in one go:
 
 `--update` builds only the kernel and the packages that changed, with no new SD image. `--publish`
 then compares what was built with the repo and publishes every package that's new or newer, the
-chip family's `[steamling]` tree first and then `[steamling-shared]`. It goes through the same
+`[steamling]` tree first and then `[steamling-shared]`. It goes through the same
 checks as the step-by-step way below, so a package that would break an install stops it before
 anything is uploaded. Run it as yourself: it checks your GitHub login and signing key before the
 build starts, so it won't fail hours in. If the build is already done, `make publish-changed`
 does just the publishing part.
-
-To do every chip family in one go, add `--all`:
-
-```bash
-./build.sh --all --update --publish
-```
-
-It runs the same build and publish for each family in turn. The shared packages go out with the
-first family that has something newer, so they're published once.
 
 Step by step, naming the packages yourself:
 
@@ -120,7 +108,7 @@ make publish
 ```
 
 `make stage` copies what's live, swaps in only the packages you named and checks the result can
-actually be installed on every family. `make publish` signs and uploads it. Shared packages go the
+actually be installed. `make publish` signs and uploads it. Shared packages go the
 same way with `make stage-shared` and `make publish-shared`. `DROP="name"` takes a package out of
 the repo, which `--publish` never does.
 
@@ -167,7 +155,7 @@ make publish-image
 
 That compresses the image to `.img.xz`, uploads it and its `.sha256` to a folder named after the
 version on SourceForge, and makes a **draft** release on Steamling/steamling with a download link
-for that chip family. Run it again for each family you build; their links sit side by side. The
+for it. The
 version and codename come from `packages/shared/steamling-base/steamling-os-release`, so bump
 those first for a new release.
 

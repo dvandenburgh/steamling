@@ -1,76 +1,28 @@
 # Supported devices
 
-Steamling runs on handhelds with a Qualcomm Snapdragon chip. Handhelds with the same chip share
-one image, which picks the right settings for yours when it starts. The lists below are grouped
-by chip, so find your handheld to know which image to download.
+Steamling is made for the Retroid Pocket 6, which runs Qualcomm's Snapdragon 8 Gen 2 (SM8550).
+It's the device Steamling is built and tested on every day. Game mode and desktop mode both work
+on it, but it's still early (see [Known issues](../4-when-something-is-wrong/known-issues.md)).
 
-**Please read this before you install anything.** Only the Retroid Pocket 6 is a reference
-device: it's the one Steamling is made and tested on every day. Game mode and desktop mode both
-work on it, but it's still early (see [Known issues](../4-when-something-is-wrong/known-issues.md)). Every other handheld
-below is on a **test build**. That means:
-
-- There's a **ready-made image** for it: every chip has one on the
-  [latest release](https://github.com/Steamling/steamling/releases/latest).
-- It **should start**: the support for these handhelds comes from
-  [armada](https://github.com/armada-os/armada), another project they already run on, and
-  Steamling uses the same bootloader.
-- **Nobody has reported back on it yet.** Expect things like a wrong screen rotation, controls
-  that need remapping, or audio that needs a fix. It might work perfectly, it might not.
-
-If you own one of these and you're happy to try an SD card, you can help a lot just by trying it
-and telling me what happened. Steamling runs from the card, so Android stays as it is. See [Help test a device](#help-test-a-device) below.
-
-## The list
-
-### Snapdragon 8 Gen 2 (SM8550): the `sm8550` image
+The Retroid Pocket Nova, Retroid's other handheld on the same chip, shares the RP6's image and
+starts with its own settings. It's a **test build**: nobody has reported back on Steamling on it
+yet, so expect things like controls that need remapping or audio that needs a fix. Steamling runs
+from the SD card, so Android stays as it is if you'd like to try it (see
+[Help test the Nova](#help-test-the-nova) below).
 
 | Handheld | Status |
 |---|---|
 | Retroid Pocket 6 (and TOP-DPAD) | Reference device: game mode and desktop mode both work |
 | Retroid Pocket Nova | Test build |
-| AYN Odin 2 | Test build |
-| AYN Odin 2 Mini | Test build |
-| AYN Odin 2 Portal | Test build |
-| AYN Thor | Test build (top screen only for now) |
-| AYANEO Pocket ACE | Test build |
-| AYANEO Pocket DMG | Test build |
-| AYANEO Pocket DS | Test build (top screen only for now) |
-| AYANEO Pocket EVO | Test build |
-| AYANEO Pocket S (1K and 2K) | Test build |
 
-### Snapdragon 865 (SM8250): the `sm8250` image
-
-| Handheld | Status |
-|---|---|
-| Retroid Pocket 5 (both panel types) | Test build |
-| Retroid Pocket Flip 2 (both panel types) | Test build |
-| Retroid Pocket Mini | Test build |
-| Retroid Pocket Mini V2 | Test build |
-| AYN Thor Lite | Test build (top screen only for now) |
-| MANGMI Air Y Pro | Test build |
-| MANGMI Pocket Max | Test build |
-| AYANEO Pocket MICRO 2 | Test build |
-
-### Snapdragon 8 Gen 3 (SM8650): the `sm8650` image
-
-| Handheld | Status |
-|---|---|
-| AYANEO Pocket S2 | Test build |
-| KONKR Pocket FIT | Test build |
-
-### Snapdragon 8 Elite (SM8750): the `sm8750` image
-
-| Handheld | Status |
-|---|---|
-| AYN Odin 3 | Test build |
-| AYN Odin 3 Portal | Test build |
-| KONKR Pocket FIT Elite | Test build |
+Both use the `sm8550` image from the
+[latest release](https://github.com/Steamling/steamling/releases/latest).
 
 ## Docking
 
 The Retroid Pocket 6 can show its picture on a TV or monitor over USB-C, through a dock or a USB-C
 to HDMI adapter. The adapter has to support video (look for "DisplayPort Alt Mode" on the box;
-most USB-C to HDMI adapters do). Other handhelds whose USB-C port carries video work the same way.
+most USB-C to HDMI adapters do). The Nova works the same way.
 Plug it in while game mode is running and
 Steam moves to the big screen, with sound following it. Unplug it and Steam comes back to the
 handheld's own screen. A headset plugged into the handheld still gets the sound while docked.
@@ -107,9 +59,8 @@ Controllers that work as soon as they're connected include Xbox, PlayStation, Sw
 
 ## Gyro
 
-A gyro lets you aim by tilting the handheld. On the Retroid Pocket 6, the AYN Odin 3 and Odin 3
-Portal, the AYANEO Pocket S2 and the KONKR Pocket FIT, the gyro shows up in Steam as part of the
-built-in controller, so you can set up gyro aiming in a game's controller settings like on a
+A gyro lets you aim by tilting the handheld. On the Retroid Pocket 6, the gyro shows up in Steam
+as part of the built-in controller, so you can set up gyro aiming in a game's controller settings like on a
 Steam Deck. The gyro calibrates itself whenever the handheld sits still for a moment.
 
 To check it, open any game's controller settings in Steam, pick a gyro option such as **Gyro
@@ -137,54 +88,45 @@ terminal: switch to desktop mode and open the **Konsole** app (or use
   so please [open an issue](https://github.com/Steamling/steamling/issues) with what you see
   instead: if every unit of your model does it, the fix belongs in Steamling.
 
-## Getting an image for your handheld
+## Getting an image
 
-Every chip has a ready-made image: download the one for your chip from the
-[latest release](https://github.com/Steamling/steamling/releases/latest). Its file name starts with the chip, like
-`steamling-sm8250-...-sd.img.xz` for the Snapdragon 865 handhelds.
+Download the `sm8550` image from the
+[latest release](https://github.com/Steamling/steamling/releases/latest). Its file name starts
+with the chip, like `steamling-sm8550-...-sd.img.xz`. The [install guide](install.md) walks
+through putting it on an SD card.
 
-If you'd rather build it yourself, follow the [build guide](../5-building/building.md), but add your
-chip from the list above to the build command. For example, for a Retroid Pocket 5:
+If you'd rather build it yourself, follow the [build guide](../5-building/building.md). The image ends
+up in `build/image/sm8550/`.
 
-```bash
-./build.sh --sm8250
-```
+## Installing on the Nova
 
-The image ends up in `build/image/sm8250/` (the folder is named after the chip).
-
-## Installing on something other than the RP6
-
-The [install guide](install.md) is written around the Retroid Pocket 6. It works the same way on
-the others: install the bootloader (OpenABL) once from Android, then start Steamling from the SD
-card. What differs between brands is where Android keeps its "run script as root" tool, and the
-handheld model you pick in the OpenABL menu. [armada's install guide](https://armadaos.dev/getting-started/flashing-to-an-sd-card/)
-covers the model-specific bits for every handheld above, and the same steps apply here.
+The [install guide](install.md) is written around the Retroid Pocket 6, and the Nova installs
+the same way: install the bootloader (OpenABL) once from Android, then start Steamling from the
+SD card. Pick the Nova in the OpenABL menu where the guide picks the RP6.
+[armada's install guide](https://armadaos.dev/getting-started/flashing-to-an-sd-card/) covers it
+too.
 
 Back up the bootloader your handheld came with (the guide shows how) before you install
 anything. It's your way back.
 
-To open the OpenABL menu, hold **Volume −** while powering on, as on the RP6. The AYANEO Pocket
-DMG is the exception: hold the **...** button above the volume wheel instead.
+## Help test the Nova
 
-## Help test a device
-
-If you try Steamling on one of the test builds, please
+If you try Steamling on a Nova, please
 [open an issue](https://github.com/Steamling/steamling/issues) with:
 
-- which handheld, and which panel version if it has more than one
 - whether it started and reached Steam, and how far it got if it didn't
 - what works and what doesn't: screen and touch, controls, sound, Wi-Fi, sleep, fan
 - the file `steamling-diag.txt`, if it's there. About a minute after every start, Steamling
   writes this report to the SD card, on the small drive with the `KERNEL` file. Put the card in
   your PC and it's there, even if the handheld's screen stayed black. It says which settings
-  Steamling picked for your handheld, and how the controls, sound, Wi-Fi, battery and screen look
-  to the system.
+  Steamling picked, and how the controls, sound, Wi-Fi, battery and screen look to the system.
 - if you can get to a terminal (Konsole in desktop mode, or SSH), the system log: run
   `journalctl -b > log.txt` and attach the `log.txt` file it makes in your home folder
 
 A short "it started, controls work, no sound" report is already useful. Fixes are even better:
-most per-handheld settings live in one small file, `devices/<chip>/packages/steamling-bsp-<chip>/boards/<board>.conf`,
-and [CONTRIBUTING.md](https://github.com/Steamling/steamling/blob/main/CONTRIBUTING.md) explains how to test a change on a running device.
+the Nova's settings live in one small file,
+`devices/sm8550/packages/steamling-bsp-sm8550/boards/rpnova.conf`, and
+[CONTRIBUTING.md](https://github.com/Steamling/steamling/blob/main/CONTRIBUTING.md) explains how to test a change on a running device.
 
-When a handheld has been tried and works well, its status here changes from "test build" to
+When the Nova has been tried and works well, its status here changes from "test build" to
 supported.
