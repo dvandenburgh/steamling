@@ -2,13 +2,14 @@
 # RP6 standard and TOP-DPAD models share rp6.conf) and the input maps are model-gated.
 pkgname=steamling-bsp-sm8550
 pkgver=0.2.0
-pkgrel=36
+pkgrel=37
 pkgdesc="steamling board support: SM8550 family (Retroid Pocket 6, Nova; AYN Odin 2 / Mini / Portal, Thor; AYANEO Pocket ACE / DMG / DS / EVO / S) - board dispatch, input maps, suspend config, audio UCM"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # The firmware reaches the fleet through this edge: -Syu never installs a new name alone.
-depends=('steamling-bsp-common>=0.1.1-1.6' 'steamling-firmware-sm8550>=0.1.1-2'
+depends=('fastrpc'  # the compute DSP (NPU) for apps that bring their own runtime
+         'steamling-bsp-common>=0.1.1-1.6' 'steamling-firmware-sm8550>=0.1.1-2'
          'hexagonrpc' 'libssc>=0.4.4-1.1')  # 1.6: steamling-ssc; 2: the RP6's sensor data
 # One BSP per device (wrong-device guard); replaces= migrates the retired per-device BSPs.
 provides=('steamling-bsp')

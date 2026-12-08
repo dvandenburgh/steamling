@@ -6,7 +6,7 @@
 # package writes there, so linux-firmware updates never revert the ath12k board file wifi needs.
 pkgname=steamling-firmware-sm8550
 pkgver=0.1.2
-pkgrel=1
+pkgrel=2
 pkgdesc="SM8550 handheld vendor firmware (wifi, ADSP/CDSP, audio, VPU, sensor data), immune to linux-firmware updates"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -168,6 +168,20 @@ for _b in "${_ssc_boards[@]}"; do
   source+=("ssc-${_b%% *}.tar.gz::https://raw.githubusercontent.com/armada-os/armada/${_ssc}/packages/armada-ssc/data/${_b#* }.tar.gz")
   noextract+=("ssc-${_b%% *}.tar.gz")
 done
+# The compute DSP's runtime, for apps that run code on it through fastrpc (the NPU): the
+# unsigned-process shell and the C++ libraries it loads, from the AYN boards and the Retroid Pockets' Android dsp partition. They
+# only fit the cDSP firmware build they came with (CDSP.HT.2.8-00906), so package() checks that build
+# is the one qcom/sm8550/ayn/cdsp.mbn above still carries. armada collected them; conf.d picks the set by model.
+_dsp=52fb0c37360855964f985f69d0442349175c6881   # armada-os/armada, system_files/usr/share/hexagon-dsp/
+_dsp_files=(
+  sm8550/ayn/dsp/cdsp/fastrpc_shell_unsigned_3
+  sm8550/ayn/dsp/cdsp/libc++.so.1
+  sm8550/ayn/dsp/cdsp/libc++abi.so.1
+)
+for _f in "${_dsp_files[@]}"; do
+  source+=("dsp_${_f//\//_}::https://raw.githubusercontent.com/armada-os/armada/${_dsp}/system_files/usr/share/hexagon-dsp/${_f}")
+done
+source+=('steamling-sm8550.yaml')
 sha256sums=(
   '5660a1aa3db12716b42c687b0c88ef4f6ac80bd46e42cfe3636ed332d3f6e6ee'
   '8cc9a64baf68681ece5e26a8445630749eccbfb4517bdbf6802856787afa7c2d'
@@ -299,6 +313,10 @@ sha256sums=(
   'a73ecfe2239a56eb7ad1573fa35977fd57557cfa7c220ba5437f88d256c907ad'
   'be8c6fba330908e4683fb6282761cb08485a302d6a66e09721e102e342f27236'
   '3e8e93bfd6048eb0b724015c1852a0dd31033daa1798da8f41600ddad65b486f'
+  'cb2a0a8ed448bd6e0fea0a81bd0c3892b93373f3eff5c43ca577c7a0628d7251'
+  '6050f67f1416a69a81d3b7f34fa4ccdca139d8c752a24698a7fd679bf418b90f'
+  '934f8039214f15b1a692a2278909a9468f1b5561affafbf60efb96e158583563'
+  'SKIP'
 )
 
 package() {
@@ -306,6 +324,16 @@ package() {
   for _f in "${_extrafw_files[@]}" "${_armada_files[@]}"; do
     install -Dm644 "${srcdir}/${_f//\//_}" "${pkgdir}/usr/lib/firmware/updates/${_f}"
   done
+
+  # The cDSP runtime (fastrpc) and the conf.d entry that points each model at it.
+  grep -qaF 'CDSP.HT.2.8-00906' "${pkgdir}/usr/lib/firmware/updates/qcom/sm8550/ayn/cdsp.mbn" || {
+    echo "qcom/sm8550/ayn/cdsp.mbn is no longer CDSP.HT.2.8-00906; its cDSP runtime has to come from the new build" >&2
+    return 1
+  }
+  for _f in "${_dsp_files[@]}"; do
+    install -Dm644 "${srcdir}/dsp_${_f//\//_}" "${pkgdir}/usr/share/hexagon-dsp/${_f}"
+  done
+  install -Dm644 "${srcdir}/steamling-sm8550.yaml" "${pkgdir}/usr/share/hexagon-dsp/conf.d/steamling-sm8550.yaml"
   # A symlink in extra-firmware (raw downloads would fetch the link text): the Thor's card loads
   # the Odin 2 topology under its own name.
   ln -s AYN-Odin2-tplg.bin "${pkgdir}/usr/lib/firmware/updates/qcom/sm8550/AYN-Thor-tplg.bin"
