@@ -34,7 +34,7 @@ export function BackPaddles() {
     paddleStatus().then(setStatus).catch(() => {});
   }, []);
 
-  if (!status?.available) return null;
+  if (!status?.pad) return null;
 
   const save = (left: string, right: string) => {
     setError("");
@@ -67,16 +67,20 @@ export function BackPaddles() {
               onChange={unify}
             />
           </PanelSectionRow>
+          {/* Without paddles the note below isn't shown, so a failed switch shows here. */}
+          {error && !status.available ? <div className="steamling-note">{error}</div> : null}
         </PanelSection>
       )}
-      <PanelSection title={t("BACK PADDLES")}>
-        <SelectEdit label={t("Left Paddle")} value={status.left} options={options("left", status.defaults?.left ?? "")} onChange={(v) => save(String(v), status.right)} />
-        <SelectEdit label={t("Right Paddle")} value={status.right} options={options("right", status.defaults?.right ?? "")} onChange={(v) => save(status.left, String(v))} />
-        <div className="steamling-note">
-          {error ||
-            t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back are Steam's A and B everywhere, emulators included, so the paddles never swap sides. Leave them as back buttons to map them per game in Steam Input instead.")}
-        </div>
-      </PanelSection>
+      {status.available && (
+        <PanelSection title={t("BACK PADDLES")}>
+          <SelectEdit label={t("Left Paddle")} value={status.left} options={options("left", status.defaults?.left ?? "")} onChange={(v) => save(String(v), status.right)} />
+          <SelectEdit label={t("Right Paddle")} value={status.right} options={options("right", status.defaults?.right ?? "")} onChange={(v) => save(status.left, String(v))} />
+          <div className="steamling-note">
+            {error ||
+              t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back are Steam's A and B everywhere, emulators included, so the paddles never swap sides. Leave them as back buttons to map them per game in Steam Input instead.")}
+          </div>
+        </PanelSection>
+      )}
     </>
   );
 }

@@ -285,8 +285,16 @@ export type TuningStatus = {
   right: StickTuning;
 };
 
+/** steamling_control/gyro.py: whether the board has a gyro to switch, and whether it is on. */
+export type GyroStatus = {
+  available: boolean;
+  enabled: boolean;
+};
+
 export type PaddleStatus = {
-  /** a pad with back paddles is connected */
+  /** the handheld's own pad is up in InputPlumber */
+  pad: boolean;
+  /** and it has back paddles */
   available: boolean;
   /** InputPlumber button name the paddle sends instead, "" = stays a back button; "Confirm" and
    * "Back" press whatever confirms or goes back in the app in front */

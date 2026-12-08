@@ -30,6 +30,9 @@ MEANINGS = {"Confirm": "South", "Back": "East"}
 TARGETS = ("", *MEANINGS, "South", "East", "West", "North", "LeftBumper", "RightBumper",
            "LeftStick", "RightStick", "Select", "Start")
 PADDLES = {"left": "LeftPaddle1", "right": "RightPaddle1"}
+# The handheld's own pad: the CompositeDevice name in steamling-bsp-sm8550's
+# inputplumber/devices/01-rsinput-controller.yaml. External controllers get no profile from here.
+BUILTIN_NAME = "Retroid Pocket 6 / Nova (RSInput)"
 # Some controllers report their back buttons as LeftTop/RightTop, which InputPlumber's stock
 # profile turns into the paddles; a remap has to catch those too.
 TOP_ALIASES = {"left": "LeftTop", "right": "RightTop"}
@@ -128,19 +131,25 @@ def _composites():
     return [p for p in proc.stdout.split() if p.rsplit("/", 1)[-1].startswith("CompositeDevice")]
 
 
-def _has_paddles(path):
-    proc = _host(["busctl", "--json=short", "get-property", SERVICE, path, IFACE, "Capabilities"])
+def _property(path, name):
+    proc = _host(["busctl", "--json=short", "get-property", SERVICE, path, IFACE, name])
     if proc is None or proc.returncode != 0:
-        return False
+        return None
     try:
-        caps = json.loads(proc.stdout).get("data", [])
+        return json.loads(proc.stdout).get("data")
     except ValueError:
-        return False
+        return None
+
+
+def _has_paddles(path):
+    caps = _property(path, "Capabilities") or []
     return any(f"Gamepad:Button:{p}" in caps for p in PADDLES.values())
 
 
 def _pads():
-    return [p for p in _composites() if _has_paddles(p)]
+    # The face-letter setting applies to the handheld's pad whether or not it has back paddles
+    # (the Nova has none), so the pad is found by name; one with paddles always counts.
+    return [p for p in _composites() if _property(p, "Name") == BUILTIN_NAME or _has_paddles(p)]
 
 
 def _load_profile(path, profile_path):
@@ -234,7 +243,8 @@ def _apply(running_appid):
 
 
 def paddle_status():
-    return {"available": bool(_pads()), **load(), "unified": face_unified(),
+    pads = _pads()
+    return {"pad": bool(pads), "available": any(_has_paddles(p) for p in pads), **load(), "unified": face_unified(),
             "letters": pad_letters(), "defaults": paddle_defaults()}
 
 

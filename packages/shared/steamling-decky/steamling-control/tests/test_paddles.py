@@ -1,5 +1,6 @@
 import json
 import unittest
+from pathlib import Path
 
 from tests.helpers import TempDirCase
 from steamling_control import paddles
@@ -224,3 +225,14 @@ class LoadTest(TempDirCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BuiltinPadTest(unittest.TestCase):
+    def test_name_matches_the_composite_device_file(self):
+        # paddles.BUILTIN_NAME finds the handheld's pad by the name InputPlumber gives it, which
+        # comes from the BSP's CompositeDevice file.
+        root = Path(__file__).resolve().parents[5]
+        yaml = root / "devices/sm8550/packages/steamling-bsp-sm8550/root/usr/share/inputplumber/devices/01-rsinput-controller.yaml"
+        names = [line.split(":", 1)[1].strip() for line in yaml.read_text().splitlines() if line.startswith("name:")]
+        self.assertEqual(names, [paddles.BUILTIN_NAME])
+
