@@ -1,5 +1,5 @@
 import { call } from "@decky/api";
-import type { CacheInfo, CalibrationStatus, Config, ConfigExportResult, ConfigImportResult, ConfigPreview, DeviceInfo, LedConfig, LedSideKey, OverlayStatus, PaddleStatus, PanelStatus, RumbleStatus, SdcardInfo, ShareStatus, SnapshotStatus, SyncStatus, SshStatus, SystemStats, TuningStatus, Tweaks, UpscalerStatus, UpdateInfo, UpdateStatus, UsbTransferStatus } from "./types";
+import type { CacheInfo, CalibrationStatus, Config, ConfigExportResult, ConfigImportResult, ConfigPreview, DeviceInfo, LedConfig, LedSideKey, OverlayStatus, PaddleStatus, GyroStatus, PanelStatus, RumbleStatus, SdcardInfo, ShareStatus, SnapshotStatus, SyncStatus, SshStatus, SystemStats, TuningStatus, Tweaks, UpscalerStatus, UpdateInfo, UpdateStatus, UsbTransferStatus } from "./types";
 
 export const getConfig = () => call<[], Config>("get_config");
 // The setters answer with only what they changed: a full get_config re-reads the whole Steam
@@ -49,6 +49,8 @@ export const panelCalibrate = () => call<[], PanelStatus>("panel_calibrate");
 export const panelReset = () => call<[], PanelStatus>("panel_reset");
 export const cacheInfo = (appid: string) => call<[string], CacheInfo>("cache_info", appid);
 export const clearCache = (appid: string) => call<[string], CacheInfo>("clear_cache", appid);
+export const gyroStatus = () => call<[], GyroStatus>("gyro_status");
+export const setGyro = (enabled: boolean) => call<[boolean], GyroStatus>("set_gyro", enabled);
 export const rumbleStatus = () => call<[], RumbleStatus>("rumble_status");
 export const setRumble = (enabled: boolean, strength: number) =>
   call<[boolean, number], RumbleStatus>("set_rumble", enabled, strength);

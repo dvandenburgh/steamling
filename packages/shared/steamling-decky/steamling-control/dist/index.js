@@ -67,6 +67,8 @@ const panelCalibrate = () => call("panel_calibrate");
 const panelReset = () => call("panel_reset");
 const cacheInfo = (appid) => call("cache_info", appid);
 const clearCache = (appid) => call("clear_cache", appid);
+const gyroStatus = () => call("gyro_status");
+const setGyro = (enabled) => call("set_gyro", enabled);
 const rumbleStatus = () => call("rumble_status");
 const setRumble = (enabled, strength) => call("set_rumble", enabled, strength);
 const tuningStatus = () => call("tuning_status");
@@ -549,7 +551,7 @@ function BackPaddles() {
     SP_REACT.useEffect(() => {
         paddleStatus().then(setStatus).catch(() => { });
     }, []);
-    if (!status?.available)
+    if (!status?.pad)
         return null;
     const save = (left, right) => {
         setError("");
@@ -567,8 +569,8 @@ function BackPaddles() {
     };
     // Only worth offering where the print and Steam disagree, or to turn it back off.
     const showFace = status.letters === "nintendo" || status.unified;
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [showFace && (SP_JSX.jsx(DFL.PanelSection, { title: t("FACE BUTTONS"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Menus Follow the Letters"), description: t("In Steam's menus the printed A confirms and B goes back. Games and emulators keep the layout they expect"), checked: status.unified, onChange: unify }) }) })), SP_JSX.jsxs(DFL.PanelSection, { title: t("BACK PADDLES"), children: [SP_JSX.jsx(SelectEdit, { label: t("Left Paddle"), value: status.left, options: options("left", status.defaults?.left ?? ""), onChange: (v) => save(String(v), status.right) }), SP_JSX.jsx(SelectEdit, { label: t("Right Paddle"), value: status.right, options: options("right", status.defaults?.right ?? ""), onChange: (v) => save(status.left, String(v)) }), SP_JSX.jsx("div", { className: "steamling-note", children: error ||
-                            t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back are Steam's A and B everywhere, emulators included, so the paddles never swap sides. Leave them as back buttons to map them per game in Steam Input instead.") })] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [showFace && (SP_JSX.jsxs(DFL.PanelSection, { title: t("FACE BUTTONS"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Menus Follow the Letters"), description: t("In Steam's menus the printed A confirms and B goes back. Games and emulators keep the layout they expect"), checked: status.unified, onChange: unify }) }), error && !status.available ? SP_JSX.jsx("div", { className: "steamling-note", children: error }) : null] })), status.available && (SP_JSX.jsxs(DFL.PanelSection, { title: t("BACK PADDLES"), children: [SP_JSX.jsx(SelectEdit, { label: t("Left Paddle"), value: status.left, options: options("left", status.defaults?.left ?? ""), onChange: (v) => save(String(v), status.right) }), SP_JSX.jsx(SelectEdit, { label: t("Right Paddle"), value: status.right, options: options("right", status.defaults?.right ?? ""), onChange: (v) => save(status.left, String(v)) }), SP_JSX.jsx("div", { className: "steamling-note", children: error ||
+                            t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back are Steam's A and B everywhere, emulators included, so the paddles never swap sides. Leave them as back buttons to map them per game in Steam Input instead.") })] }))] }));
 }
 
 function instruction(s) {
@@ -727,6 +729,31 @@ function ColorControls({ zone, hsv, brightness, onCommit }) {
       ` })] }));
 }
 
+/** Off or on means restarting InputPlumber, so the controller drops out for a second. */
+function Gyro() {
+    const [status, setStatus] = SP_REACT.useState(null);
+    const [busy, setBusy] = SP_REACT.useState(false);
+    const [error, setError] = SP_REACT.useState("");
+    SP_REACT.useEffect(() => {
+        gyroStatus().then(setStatus).catch(() => { });
+    }, []);
+    if (!status?.available)
+        return null;
+    const toggle = (enabled) => {
+        setError("");
+        setBusy(true);
+        setStatus({ ...status, enabled });
+        setGyro(enabled)
+            .then(setStatus)
+            .catch((err) => {
+            setError(errorText(err));
+            gyroStatus().then(setStatus).catch(() => { });
+        })
+            .finally(() => setBusy(false));
+    };
+    return (SP_JSX.jsx(DFL.PanelSection, { title: t("GYRO"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Gyro"), description: error || t("Tilt aiming, set up per game in Steam's controller settings. Switching it restarts the controller for a moment."), checked: status.enabled, disabled: busy, onChange: toggle }) }) }));
+}
+
 const STRENGTHS = [25, 50, 75, 100];
 function Rumble() {
     const [rumble, setRumbleState] = SP_REACT.useState(null);
@@ -851,7 +878,7 @@ function sideHsv(side) {
     return rgbToHsv(side.r, side.g, side.b);
 }
 function Controller(props) {
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Calibration, {}), SP_JSX.jsx(StickResponse, {}), SP_JSX.jsx(BackPaddles, {}), SP_JSX.jsx(Rumble, {}), props.config.led.available && SP_JSX.jsx(StickLights, { ...props })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Calibration, {}), SP_JSX.jsx(StickResponse, {}), SP_JSX.jsx(BackPaddles, {}), SP_JSX.jsx(Rumble, {}), SP_JSX.jsx(Gyro, {}), props.config.led.available && SP_JSX.jsx(StickLights, { ...props })] }));
 }
 function StickLights({ config, setConfig, reload }) {
     const led = config.led;

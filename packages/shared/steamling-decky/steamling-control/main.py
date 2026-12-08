@@ -13,6 +13,7 @@ from steamling_control.device import (
     usb_transfer_status,
 )
 from steamling_control.gamepad import sync_gamepad
+from steamling_control.gyro import gyro_status, set_gyro
 from steamling_control.led import restore_led, set_led, set_led_enabled, set_led_linked
 from steamling_control.modes import fan_mode, lavd_mode, set_fan_mode, set_lavd_mode
 from steamling_control.overlay import overlay_status, reassert_in_background, set_overlay
@@ -200,6 +201,12 @@ class Plugin:
 
     async def clear_cache(self, appid):
         return await asyncio.to_thread(clear_cache, str(appid), self._running_appid)
+
+    async def gyro_status(self):
+        return await asyncio.to_thread(gyro_status)
+
+    async def set_gyro(self, enabled):
+        return await asyncio.to_thread(set_gyro, bool(enabled))
 
     async def rumble_status(self):
         return await asyncio.to_thread(rumble_status)

@@ -4,6 +4,7 @@ import { setLed, setLedEnabled, setLedLinked } from "../backend";
 import { BackPaddles } from "../components/BackPaddles";
 import { Calibration } from "../components/Calibration";
 import { ColorControls } from "../components/ColorControls";
+import { Gyro } from "../components/Gyro";
 import { Rumble } from "../components/Rumble";
 import { StickResponse } from "../components/StickResponse";
 import { hsvToRgb, rgbToHsv } from "../lib/rgb";
@@ -36,6 +37,7 @@ export function Controller(props: TabProps) {
       <StickResponse />
       <BackPaddles />
       <Rumble />
+      <Gyro />
       {props.config.led.available && <StickLights {...props} />}
     </>
   );
