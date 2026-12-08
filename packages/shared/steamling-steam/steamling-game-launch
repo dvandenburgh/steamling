@@ -39,7 +39,8 @@ PIN_ENV_SNIPPET = '. /usr/lib/steamling/steamling-steam-env; env'
 NS_DATA = pathlib.Path("/usr/share/neuralscale")
 NS_LAYER = "VK_LAYER_WINLATOR_fsr4_npu"
 NS_LAYER_ARM = pathlib.Path("/usr/share/vulkan/explicit_layer.d/VkLayer_steamling_neuralscale.aarch64.json")
-NS_LAYER_X86 = pathlib.Path("/usr/lib/neuralscale/x86_64/libVkLayer_steamling_neuralscale_x86_64.so")
+# fex-rootfs writes this only when the x86 layer made it into its image.
+NS_LAYER_X86 = pathlib.Path("/usr/share/fex-emu/neuralscale-x86")
 NS_BACKENDS = ("auto", "fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu", "fsr4_1_full_npu")
 # Games find DLSS through the NGX core in system32; Proton's registry points NGX there.
 NS_PREFIX_DLLS = ("nvngx.dll", "_nvngx.dll")
@@ -327,13 +328,19 @@ def ns_stage_assets(base):
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.copytree(NS_DATA, tmp, ignore=shutil.ignore_patterns("dll"))
         (tmp / ".complete").touch()
-        shutil.rmtree(target, ignore_errors=True)
-        tmp.rename(target)
+        # A copy cut short (no .complete) goes. If another game's launch finished the same copy
+        # meanwhile, its folder stays, since that game may be using it already, and ours goes.
+        if target.is_dir() and not (target / ".complete").is_file():
+            shutil.rmtree(target, ignore_errors=True)
+        try:
+            tmp.rename(target)
+        except OSError:
+            shutil.rmtree(tmp, ignore_errors=True)
     os.utime(target)
     # An older version goes once no game has started on it for a day, so a game still running
     # on it keeps its files.
     for old in base.iterdir():
-        if old.is_dir() and not old.name.startswith(".") and old.name not in (version, "status") \
+        if old.is_dir() and old.name not in (version, "status", "ctrl") \
                 and old.stat().st_mtime < time.time() - 86400:
             shutil.rmtree(old, ignore_errors=True)
     return target
@@ -419,6 +426,15 @@ def ns_stage_npu(target):
     os.environ.setdefault("ADSP_LIBRARY_PATH", ";".join(paths))
 
 
+def ns_ctrl_text(backend, sharpness):
+    # The layer re-reads this ten times a second, so Governor rewrites it when the game's
+    # Upscaler or sharpness changes mid-game; an empty backend turns the upscaler off.
+    value = int(sharpness) / 100 if sharpness.isdigit() and int(sharpness) <= 100 else 0.55
+    if not backend:
+        return f"enabled=0\nsharpness={value:.2f}\n"
+    return f"enabled=1\nbackend={backend}\nsharpness={value:.2f}\n"
+
+
 def apply_upscaler(settings, game_id, tool):
     # NeuralScale: the layer runs the game's DLSS request through FSR 4, FSR 3 or SGSR 2. It
     # reports an RTX card so the game offers DLSS; the nvngx.dll bridge catches DLSS and hands
@@ -438,13 +454,20 @@ def apply_upscaler(settings, game_id, tool):
         ns_stage_npu(target)
     status = base / "status"
     status.mkdir(exist_ok=True)
+    ctrl = base / "ctrl"
+    ctrl.mkdir(exist_ok=True)
+    sharpness = str(settings.get("upscalerSharpness", "") or "").strip()
+    ctrl_file = ctrl / f"{game_id or 'global'}.txt"
+    tmp = ctrl_file.with_name(f".{ctrl_file.name}.{os.getpid()}")
+    tmp.write_text(ns_ctrl_text(backend, sharpness))
+    os.replace(tmp, ctrl_file)
     layers = [x for x in os.environ.get("VK_INSTANCE_LAYERS", "").split(":") if x]
     if NS_LAYER not in layers:
         os.environ["VK_INSTANCE_LAYERS"] = ":".join(layers + [NS_LAYER])
     os.environ.setdefault("WINLATOR_FSR4_DIR", str(target))
     os.environ.setdefault("WINLATOR_FSR4_BACKEND", backend)
     os.environ.setdefault("WINLATOR_FSR4_STATUS_FILE", str(status / f"{game_id or 'global'}.txt"))
-    sharpness = str(settings.get("upscalerSharpness", "") or "").strip()
+    os.environ.setdefault("WINLATOR_FSR4_CTRL_FILE", str(ctrl_file))
     if sharpness.isdigit() and int(sharpness) <= 100:
         os.environ.setdefault("WINLATOR_FSR4_SHARPNESS", f"{int(sharpness) / 100:.2f}")
     # Proton has no NGXCore registry path for a non-NVIDIA host, so the NGX loader in a game
