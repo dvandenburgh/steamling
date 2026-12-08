@@ -39,6 +39,9 @@ portareos.git               https://github.com/portare-ch/portareos.git         
 OpenABL.git                 https://github.com/OpenHandheldCollective/OpenABL.git           blobless
 # drm/msm: Adreno and display fixes land on msm-next / msm-fixes well before mainline.
 linux.git:msm               https://gitlab.freedesktop.org/drm/msm.git                      blobless
+# NeuralScale's upstream: Steamling/neuralscale re-imports its layer, bridges and assets from
+# here. Blobless, since its tree carries ~500 MB of mod packs we never read.
+winlator-neuralscale.git    https://github.com/michaelisomer-cyber/Winlator-NeuralScale.git blobless
 # Retroid's own trees (retroidpocket/* branches). The kernel fork rides in linux.git as a second
 # remote so it shares mainline's objects instead of being a second multi-GB clone.
 linux.git:retroid           https://github.com/RetroidPocket/linux.git                      blobless  retroidpocket/*
