@@ -342,11 +342,11 @@ else _bad="$(check_fallbacks "${_keys}" "${_ref}" "${_fb_allow}" "${_consumers[@
 if [ -z "${_bad}" ]; then note "device.conf fallbacks" "ok (reference ${_ref_board})"
 else note "device.conf fallbacks" "${_bad}"; fail=1; fi
 _t="$(mktemp -d)"
-printf '%s\n' 'w=${STEAMLING_PANEL_W:-1}' 'h=${STEAMLING_PANEL_H:-1920}' 'o=${STEAMLING_PANEL_OUTPUT:-DSI-9}' \
+printf '%s\n' 'w=${STEAMLING_PANEL_W:-1}' 'h=${STEAMLING_PANEL_H:-1920}' 'o=${STEAMLING_PAD_LETTERS:-nintendo}' \
   'r=${STEAMLING_ROTATE:-${STEAMLING_DESKTOP_ROTATE:-left}}' > "${_t}/stray"
 _out="$(check_fallbacks "${_keys}" $'STEAMLING_PANEL_W=1080\nSTEAMLING_PANEL_H=1920\nSTEAMLING_DESKTOP_ROTATE=left' \
           /dev/null "${_t}/stray")"
-if grep -q "required STEAMLING_PANEL_W falls back to '1'" <<< "${_out}" && grep -q 'optional STEAMLING_PANEL_OUTPUT' <<< "${_out}" &&
+if grep -q "required STEAMLING_PANEL_W falls back to '1'" <<< "${_out}" && grep -q 'optional STEAMLING_PAD_LETTERS' <<< "${_out}" &&
    ! grep -qE 'PANEL_H|ROTATE' <<< "${_out}"; then note "device.conf fallbacks self-test" "ok"
 else note "device.conf fallbacks self-test" "a wrong fallback went unflagged (or a right one was flagged)"; fail=1; fi
 rm -rf "${_t}"

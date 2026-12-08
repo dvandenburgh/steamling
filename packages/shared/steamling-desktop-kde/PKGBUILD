@@ -2,7 +2,7 @@
 # Build with ./nodeps: makepkg -s would drag all of KDE/Qt into the chroot for a data package.
 pkgname=steamling-desktop-kde
 pkgver=0.1.2
-pkgrel=1
+pkgrel=2
 pkgdesc="steamling KDE defaults shared by the Plasma desktop flavours"
 arch=('any')
 url="https://github.com/Steamling/steamling"

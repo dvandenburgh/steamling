@@ -85,23 +85,8 @@ esac
 
 # Output order, as a Steam Deck's session does it: any external display first (a TV or monitor on
 # a USB-C dock), so plugging one in moves game mode there and unplugging it comes back, then the
-# board's panel, then any other built-in panel (the bottom screen on dual-screen boards). gamescope
-# keeps the last position of a name it sees twice, so each panel is listed once.
-# A board without STEAMLING_PANEL_OUTPUT has one panel, on DSI-1.
-PANEL_OUT="${STEAMLING_PANEL_OUTPUT:-}"
-[ -n "${PANEL_OUT}" ] || PANEL_OUT=DSI-1
-OUTPUTS="*,${PANEL_OUT}"
-for _o in DSI-1 DSI-2; do
-  [ "${_o}" = "${PANEL_OUT}" ] || OUTPUTS="${OUTPUTS},${_o}"
-done
-GS_OUTPUT=(--prefer-output "${OUTPUTS}")
-
-# Rotation autodetects (scanout when the plane can, else composited).
-# Panels past the DPU rotator's 1088-line cap must opt in here or scan out black.
-GS_ROTATE=()
-if [ "${STEAMLING_PANEL_ROTATE_SHADER:-0}" = "1" ]; then
-  GS_ROTATE=(--force-composition-rotation)
-fi
+# built-in panel, DSI-1. Rotation autodetects (scanout when the plane can, else composited).
+GS_OUTPUT=(--prefer-output "*,DSI-1")
 
 # HDR: these OLEDs expose no EDID, so gamescope synthesizes an SDR one unless a panel profile
 # matches the board (bsp-common's /usr/share/gamescope/scripts/10-steamling/displays, keyed on
@@ -215,7 +200,7 @@ mark "starting gamescope"
 env -u WAYLAND_DISPLAY \
   GAMESCOPE_FAKE_OUTPUT_MM="${PANEL_MM}" "${GS_ENV[@]}" \
   gamescope "${GS_OUTPUT[@]}" -W "${GS_W}" -H "${GS_H}" -r "${REFRESH}" --rt --xwayland-count 2 --mangoapp --backend drm \
-    --force-orientation "${ORIENT}" "${GS_ROTATE[@]}" "${GS_HDR[@]}" -e -- \
+    --force-orientation "${ORIENT}" "${GS_HDR[@]}" -e -- \
     /usr/lib/steamling/steamling-steam-splash "${GS_W}x${GS_H}" -- \
     env LD_LIBRARY_PATH="${LDLP}" ${STEAM_PRELOAD:+LD_PRELOAD="${STEAM_PRELOAD}"} "${CLIENT}" -gamepadui -steamos3 -steampal -steamdeck -noverifyfiles -noshaders \
   >"${GS_LOG}" 2>&1

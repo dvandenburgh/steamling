@@ -25,7 +25,7 @@ done
 
 ROTATE="${STEAMLING_ROTATE:-${STEAMLING_DESKTOP_ROTATE:-left}}"
 SCALE="${STEAMLING_SCALE:-${STEAMLING_DESKTOP_SCALE:-2.5}}"
-OUTPUT="${STEAMLING_OUTPUT:-${STEAMLING_PANEL_OUTPUT:-}}"
+OUTPUT="${STEAMLING_OUTPUT:-}"
 
 have() { command -v "$1" >/dev/null 2>&1; }
 have kscreen-doctor || { echo "steamling-desktop-rotate: kscreen-doctor not found (install kscreen)" >&2; exit 1; }

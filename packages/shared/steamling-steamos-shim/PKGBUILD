@@ -2,7 +2,7 @@
 # (-steamos3 -steamdeck) shells out to; without them the OOBE "required update" step dead-ends.
 pkgname=steamling-steamos-shim
 pkgver=0.1.2
-pkgrel=1
+pkgrel=2
 pkgdesc="SteamOS update/branch/timezone/format/brightness helpers for the Steam Deck UI on a non-SteamOS base (until real OTA)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -10,9 +10,8 @@ license=('GPL-2.0-or-later')
 # The format shims pkexec /usr/lib/hwsupport/format-device.sh, shipped by steamling-sdcard-automount.
 depends=('steamling-sdcard-automount' 'polkit')
 source=('steamos-update' 'steamos-select-branch' 'steamos-set-timezone'
-        'steamos-format-device' 'steamos-format-sdcard' 'jupiter-biosupdate'
-        'steamos-priv-write' '54-steamling-priv-write.rules')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'steamos-format-device' 'steamos-format-sdcard' 'jupiter-biosupdate')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # Steam calls these helpers by their FULL /usr/bin/steamos-polkit-helpers/ path, not via PATH,
@@ -30,10 +29,6 @@ package() {
   # jupiter-biosupdate needs its OWN always-exit-0 stub, not steamos-update: see its header.
   install -Dm755 "${srcdir}/jupiter-biosupdate"    "${pkgdir}/usr/bin/steamos-polkit-helpers/jupiter-biosupdate"
   install -Dm755 "${srcdir}/jupiter-biosupdate"    "${pkgdir}/usr/bin/jupiter-biosupdate"
-  # Brightness on two-screen boards: see the helper's header. Only at Steam's full path.
-  install -Dm755 "${srcdir}/steamos-priv-write"    "${pkgdir}/usr/bin/steamos-polkit-helpers/steamos-priv-write"
-  install -Dm644 "${srcdir}/54-steamling-priv-write.rules" \
-    "${pkgdir}/usr/share/polkit-1/rules.d/54-steamling-priv-write.rules"
   # Do NOT add a jupiter-dock-updater stub: its presence makes Steam believe a dock is attached
   # and prompt for a dock update.
 }

@@ -137,10 +137,10 @@ OUT=/var/log/steamling-diag.txt
   for c in /sys/class/drm/card*-*; do
     [ -e "$c/status" ] && echo "$(basename "$c"): $(cat "$c/status") $(cat "$c/enabled" 2>/dev/null)"
   done
-  echo "board file: $(/usr/lib/steamling/steamling-board-env 2>/dev/null | sed -n 's/^STEAMLING_DEVICE=//p')"
   ( . /usr/lib/steamling/device.conf 2>/dev/null
+    echo "board file: ${STEAMLING_DEVICE}"
     [ "${STEAMLING_BOARD_UNKNOWN:-0}" = 1 ] && echo "board file: NOT MATCHED, this model fell back to the family default"
-    echo "panel: ${STEAMLING_PANEL_W}x${STEAMLING_PANEL_H}@${STEAMLING_PANEL_REFRESH} orient=${STEAMLING_PANEL_ORIENT} output=${STEAMLING_PANEL_OUTPUT}" )
+    echo "panel: ${STEAMLING_PANEL_W}x${STEAMLING_PANEL_H}@${STEAMLING_PANEL_REFRESH} orient=${STEAMLING_PANEL_ORIENT}" )
   printf '\n## controls: InputPlumber virtual pads (name, then the source and target devices)\n'
   echo "inputplumber: $(systemctl is-active inputplumber 2>/dev/null)"
   echo "gyro: steamling-ssc $(systemctl is-active steamling-ssc 2>/dev/null), $(cat /run/steamling/gyro.env 2>/dev/null | tr '\n' ' ')"
