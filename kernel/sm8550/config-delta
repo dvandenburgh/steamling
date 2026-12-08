@@ -1,3 +1,58 @@
-# Per-SoC kernel config deltas: scripts/config arguments, applied after build-kernel.sh's own
+# Kernel config deltas for this tree: scripts/config arguments, applied after build-kernel.sh's own
 # set and kernel/common/config-delta, before olddefconfig. make sync leaves this file alone.
-# Empty: everything SM8550 needs here is shared with the other trees (kernel/common/config-delta).
+#
+# ROCKNIX's config serves every SM8550 board and then some. Steamling builds for the Retroid
+# Pocket 6 and Nova only, so what follows switches off hardware neither has. USB devices someone
+# might plug in (Ethernet and Wi-Fi adapters, sound cards, controllers) and the networking that
+# Waydroid, Tailscale and WireGuard use all stay.
+
+# Other SoCs' clock and pin controllers, and the Arm reference board's oscillator.
+--disable CLK_X1E80100_GCC --disable CLK_X1P42100_CAMCC --disable CLK_X1P42100_VIDEOCC
+--disable CLK_GFM_LPASS_SM8250 --disable CLK_VEXPRESS_OSC
+--disable PINCTRL_IPQ9650 --disable PINCTRL_NORD --disable PINCTRL_SHIKRA
+
+# PHYs for other chips' PCIe, USB, Ethernet and CAN. The RP6 uses the SM8550's eUSB2 and QMP PHYs.
+--disable PHY_CAN_TRANSCEIVER --disable PHY_CADENCE_TORRENT --disable PHY_CADENCE_DPHY_RX
+--disable PHY_CADENCE_SIERRA --disable PHY_CADENCE_SALVO --disable PHY_QCOM_PCIE2
+--disable PHY_QCOM_QMP_PCIE_8996 --disable PHY_QCOM_QUSB2 --disable PHY_QCOM_M31_USB
+--disable PHY_QCOM_USB_HS --disable PHY_QCOM_USB_SNPS_FEMTO_V2 --disable PHY_QCOM_USB_HS_28NM
+--disable PHY_QCOM_USB_SS --disable PHY_QCOM_SGMII_ETH
+
+# No modem, no camera, and the SM8550's video decoder is iris, not venus.
+--disable QCOM_Q6V5_MSS --disable QCOM_WCNSS_PIL --disable QCOM_WCNSS_CTRL
+--disable MHI_BUS_PCI_GENERIC --disable MHI_NET
+--disable VIDEO_QCOM_VENUS --disable VIDEO_QCOM_CAMSS --disable VIDEO_MAX96712
+--disable SLIM_QCOM_NGD_CTRL --disable SLIMBUS
+
+# Display bridges and panels on neither board (the RP6's VTDR6130 and the Nova's IL97680A are
+# built in elsewhere).
+--disable DRM_I2C_NXP_TDA998X --disable DRM_LONTIUM_LT8912B --disable DRM_PANEL_LVDS
+--disable DRM_PANEL_EDP
+
+# Audio parts for NXP and older Qualcomm chips, and the WSA884x amps (the RP6 has AW88166s).
+--disable SND_SOC_FSL_ASRC --disable SND_SOC_FSL_SAI --disable SND_SOC_FSL_AUDMIX
+--disable SND_SOC_FSL_SSI --disable SND_SOC_FSL_SPDIF --disable SND_SOC_FSL_ESAI
+--disable SND_SOC_FSL_MICFIL --disable SND_SOC_FSL_EASRC --disable SND_SOC_IMX_AUDMUX
+--disable SND_SOC_APQ8016_SBC --disable SND_SOC_LPASS_APQ8016 --disable SND_SOC_WSA884X
+
+# USB-C controller chips the RP6 doesn't use (its port runs through the PMIC over pmic_glink), and
+# the Renesas USB controller the AYANEO Pockets have.
+--disable TYPEC_FUSB302 --disable TYPEC_TCPCI --disable UCSI_CCG --disable TYPEC_TPS6598X
+--disable TYPEC_HD3SS3220 --disable USB_XHCI_PCI_RENESAS
+
+# Touchpads and haptics from other boards (the RP6's touchscreen is Focaltech, its haptics the PMIC's).
+--disable I2C_HID_ACPI --disable I2C_HID_OF_ELAN --disable MOUSE_ELAN_I2C
+--disable INPUT_PM8XXX_VIBRATOR --disable INPUT_PWM_VIBRA
+
+# Server and other-platform hardware: PCIe test endpoints and other hosts, NAND flash, IPMI,
+# DesignWare SPI, server performance monitors and other vendors' crypto engines.
+--disable PCI_MESON --disable PCI_EPF_TEST --disable PCI_ENDPOINT_TEST --disable PCI_PWRCTRL_TC9563
+--disable MTD_NAND_BRCMNAND --disable MTD_UBI --disable MTD_HYPERBUS --disable UBIFS_FS
+--disable IPMI_HANDLER --disable SPI_DESIGNWARE --disable EEPROM_AT25 --disable ACPI_CPPC_CPUFREQ
+--disable ARM_CCI_PMU --disable ARM_CCN --disable ARM_CMN --disable ARM_SMMU_V3_PMU
+--disable ARM_DMC620_PMU --disable NVIDIA_CORESIGHT_PMU_ARCH_SYSTEM_PMU --disable NVMEM_LAYOUT_SL28_VPD
+--disable CRYPTO_DEV_CCREE --disable CRYPTO_DEV_HISI_SEC2 --disable CRYPTO_DEV_HISI_ZIP
+--disable CRYPTO_DEV_HISI_HPRE --disable CRYPTO_DEV_HISI_QM --disable CRYPTO_DEV_AMLOGIC_GXL
+
+# The old read-only NTFS driver; NTFS3 still reads and writes NTFS drives.
+--disable NTFS_FS
