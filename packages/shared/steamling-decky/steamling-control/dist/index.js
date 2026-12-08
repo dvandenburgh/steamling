@@ -1590,6 +1590,25 @@ const lavdOptions = [
     { data: "performance", label: t("Performance") },
 ];
 const globalChoice = { data: "", label: t("Same as Performance tab") };
+// NeuralScale: the game is told it has an RTX card, and its DLSS setting runs one of these on
+// the GPU instead. The NPU entry only shows once a QNN runtime has been supplied.
+const upscalerOptions = (npu) => [
+    { data: "", label: t("Off") },
+    { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
+    { data: "fsr4_1_full_gpu", label: t("FSR 4") },
+    { data: "fsr3", label: t("FSR 3") },
+    { data: "sgsr2", label: t("Snapdragon GSR 2") },
+    { data: "auto", label: t("Automatic") },
+    ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite on the NPU (experimental)") }] : []),
+];
+const sharpnessOptions = [
+    { data: "", label: t("Default") },
+    { data: "0", label: t("Off") },
+    { data: "25", label: "25%" },
+    { data: "50", label: "50%" },
+    { data: "75", label: "75%" },
+    { data: "100", label: "100%" },
+];
 function EnvVarsModal({ initial, onSave, closeModal }) {
     const [value, setValue] = SP_REACT.useState(initial);
     return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Environment Variables"), strDescription: t('Space-separated KEY=VALUE pairs; quote values with spaces, e.g. DXVK_CONFIG="dxgi.customDeviceDesc = GTX 480". Steam launch options win over these.'), strOKButtonText: t("Save"), onCancel: () => closeModal?.(), onOK: () => {
@@ -1609,7 +1628,15 @@ function TouchField({ values, patch }) {
 }
 /** What the handheld has; an older backend that doesn't say counts as having everything. */
 function hw(config) {
-    return { fan: true, scheduler: true, touchscreen: true, padSwitch: true, ...(config.hardware || {}) };
+    return {
+        fan: true,
+        scheduler: true,
+        touchscreen: true,
+        padSwitch: true,
+        upscaler: false,
+        npuUpscaler: false,
+        ...(config.hardware || {}),
+    };
 }
 /** Per-game fan/scheduler overrides ("" = follow the global mode); only the ones this handheld has. */
 function PerfFields({ config, values, patch }) {
@@ -1632,6 +1659,15 @@ function GamepadTypeField({ values, patch }) {
     const stored = String(values.gamepadType ?? "");
     const value = options.some((option) => option.data === stored) ? stored : "";
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Controller Type"), value: value, options: options, onChange: (id) => patch({ gamepadType: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("What the game sees while it runs. Only matters with Steam Input turned off for the game.") })] }));
+}
+/** Takes effect at the next launch. */
+function UpscalerFields({ config, values, patch }) {
+    const options = upscalerOptions(Boolean(hw(config).npuUpscaler));
+    const stored = String(values.upscaler ?? "");
+    const value = options.some((option) => option.data === stored) ? stored : "";
+    const sharpStored = String(values.upscalerSharpness ?? "");
+    const sharpValue = sharpnessOptions.some((option) => option.data === sharpStored) ? sharpStored : "";
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), value: value, options: options, onChange: (id) => patch({ upscaler: id }) }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler Sharpness"), value: sharpValue, options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.") })] })) : null] }));
 }
 /** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
  * is the Default every game starts from: the Proton pick, Mesa pin and controller type are a
@@ -1677,7 +1713,7 @@ function TweakFields({ config, appid, values, patch }) {
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [appid ? (SP_JSX.jsx(SelectEdit, { label: t("Proton Version"), value: compatValue, options: compatOptions, onChange: (name) => {
                     setCurrentTool(String(name));
                     setCompatTool(appid, String(name));
-                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
+                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, appid && hw(config).upscaler ? SP_JSX.jsx(UpscalerFields, { config: config, values: values, patch: patch }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
 }
 
 function PerformanceOverlay() {
@@ -2195,6 +2231,10 @@ function usable(config, settings) {
         delete out.touchDisabled;
     if (!has.padSwitch)
         delete out.gamepadType;
+    if (!has.upscaler || !upscalerOptions(Boolean(has.npuUpscaler)).some((o) => o.data === String(out.upscaler ?? ""))) {
+        delete out.upscaler;
+        delete out.upscalerSharpness;
+    }
     if (!(config.mesaVersions || []).some((v) => v.data === out.mesaVersion))
         delete out.mesaVersion;
     return out;
@@ -2221,6 +2261,8 @@ function describe(config, suggestion) {
         lines.push(s.disableXalia ? t("Xalia off") : t("Xalia on"));
     if (s.touchDisabled)
         lines.push(t("Touchscreen off while playing"));
+    if (s.upscaler)
+        lines.push(t("Upscaler: {value}", { value: pick(upscalerOptions(true), s.upscaler) }));
     if (s.envVars)
         lines.push(t("Environment: {value}", { value: s.envVars }));
     return lines;

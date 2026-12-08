@@ -26,6 +26,26 @@ export const lavdOptions = [
 ];
 const globalChoice = { data: "", label: t("Same as Performance tab") };
 
+// NeuralScale: the game is told it has an RTX card, and its DLSS setting runs one of these on
+// the GPU instead. The NPU entry only shows once a QNN runtime has been supplied.
+export const upscalerOptions = (npu: boolean) => [
+  { data: "", label: t("Off") },
+  { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
+  { data: "fsr4_1_full_gpu", label: t("FSR 4") },
+  { data: "fsr3", label: t("FSR 3") },
+  { data: "sgsr2", label: t("Snapdragon GSR 2") },
+  { data: "auto", label: t("Automatic") },
+  ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite on the NPU (experimental)") }] : []),
+];
+const sharpnessOptions = [
+  { data: "", label: t("Default") },
+  { data: "0", label: t("Off") },
+  { data: "25", label: "25%" },
+  { data: "50", label: "50%" },
+  { data: "75", label: "75%" },
+  { data: "100", label: "100%" },
+];
+
 function EnvVarsModal({ initial, onSave, closeModal }: { initial: string; onSave: (value: string) => void; closeModal?: () => void }) {
   const [value, setValue] = useState(initial);
   return (
@@ -90,7 +110,15 @@ function TouchField({ values, patch }: { values: Record<string, any>; patch: (pa
 
 /** What the handheld has; an older backend that doesn't say counts as having everything. */
 export function hw(config: Config) {
-  return { fan: true, scheduler: true, touchscreen: true, padSwitch: true, ...(config.hardware || {}) };
+  return {
+    fan: true,
+    scheduler: true,
+    touchscreen: true,
+    padSwitch: true,
+    upscaler: false,
+    npuUpscaler: false,
+    ...(config.hardware || {}),
+  };
 }
 
 /** Per-game fan/scheduler overrides ("" = follow the global mode); only the ones this handheld has. */
@@ -130,6 +158,32 @@ function GamepadTypeField({ values, patch }: { values: Record<string, any>; patc
       <div className="steamling-note">
         {t("What the game sees while it runs. Only matters with Steam Input turned off for the game.")}
       </div>
+    </>
+  );
+}
+
+/** Takes effect at the next launch. */
+function UpscalerFields({ config, values, patch }: {
+  config: Config;
+  values: Record<string, any>;
+  patch: (patch: Record<string, any>) => void;
+}) {
+  const options = upscalerOptions(Boolean(hw(config).npuUpscaler));
+  const stored = String(values.upscaler ?? "");
+  const value = options.some((option) => option.data === stored) ? stored : "";
+  const sharpStored = String(values.upscalerSharpness ?? "");
+  const sharpValue = sharpnessOptions.some((option) => option.data === sharpStored) ? sharpStored : "";
+  return (
+    <>
+      <SelectEdit label={t("Upscaler")} value={value} options={options} onChange={(id) => patch({ upscaler: id })} />
+      {value ? (
+        <>
+          <SelectEdit label={t("Upscaler Sharpness")} value={sharpValue} options={sharpnessOptions} onChange={(id) => patch({ upscalerSharpness: id })} />
+          <div className="steamling-note">
+            {t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.")}
+          </div>
+        </>
+      ) : null}
     </>
   );
 }
@@ -205,6 +259,7 @@ export function TweakFields({ config, appid, values, patch }: {
       <XaliaToggle values={values} patch={patch} />
       {hw(config).touchscreen ? <TouchField values={values} patch={patch} /> : null}
       {appid && hw(config).padSwitch ? <GamepadTypeField values={values} patch={patch} /> : null}
+      {appid && hw(config).upscaler ? <UpscalerFields config={config} values={values} patch={patch} /> : null}
       <EnvVarsButton value={String(values.envVars ?? "")} onSave={(next) => patch({ envVars: next })} />
     </>
   );

@@ -2,7 +2,7 @@ import { ButtonItem, Field, PanelSection, PanelSectionRow } from "@decky/ui";
 import { setCompatTool } from "../lib/compat";
 import { t } from "../i18n";
 import type { Config, GameSuggestion } from "../types";
-import { audioLatencyOptions, fanOptions, gamepadTypeOptions, hw, lavdOptions } from "./GameFields";
+import { audioLatencyOptions, fanOptions, gamepadTypeOptions, hw, lavdOptions, upscalerOptions } from "./GameFields";
 
 // A suggestion made on another handheld can name a fan or scheduler this one doesn't have.
 function usable(config: Config, settings: Record<string, any>): Record<string, any> {
@@ -12,6 +12,10 @@ function usable(config: Config, settings: Record<string, any>): Record<string, a
   if (!has.scheduler) delete out.lavdMode;
   if (!has.touchscreen) delete out.touchDisabled;
   if (!has.padSwitch) delete out.gamepadType;
+  if (!has.upscaler || !upscalerOptions(Boolean(has.npuUpscaler)).some((o) => o.data === String(out.upscaler ?? ""))) {
+    delete out.upscaler;
+    delete out.upscalerSharpness;
+  }
   if (!(config.mesaVersions || []).some((v) => v.data === out.mesaVersion)) delete out.mesaVersion;
   return out;
 }
@@ -30,6 +34,7 @@ function describe(config: Config, suggestion: GameSuggestion): string[] {
   if (s.gamepadType) lines.push(t("Controller Type: {value}", { value: pick(gamepadTypeOptions(), s.gamepadType) }));
   if (s.disableXalia !== undefined) lines.push(s.disableXalia ? t("Xalia off") : t("Xalia on"));
   if (s.touchDisabled) lines.push(t("Touchscreen off while playing"));
+  if (s.upscaler) lines.push(t("Upscaler: {value}", { value: pick(upscalerOptions(true), s.upscaler) }));
   if (s.envVars) lines.push(t("Environment: {value}", { value: s.envVars }));
   return lines;
 }

@@ -18,6 +18,10 @@ interface GameTweak {
   touchDisabled?: boolean;
   /** Virtual pad while this game runs (steamling_control/gamepad.py); "" = game mode's Steam Deck pad. */
   gamepadType?: string;
+  /** NeuralScale backend steamling-game-launch turns the game's DLSS into; "" = off. */
+  upscaler?: string;
+  /** Upscaler sharpening in percent; "" = the layer's default. */
+  upscalerSharpness?: string;
   [key: string]: any;
 }
 
@@ -56,7 +60,14 @@ export interface Config {
   suggestions?: Record<string, GameSuggestion>;
   led: LedConfig;
   /** What this handheld has; controls for anything missing are hidden. */
-  hardware?: { fan: boolean; scheduler: boolean; touchscreen: boolean; padSwitch: boolean };
+  hardware?: {
+    fan: boolean;
+    scheduler: boolean;
+    touchscreen: boolean;
+    padSwitch: boolean;
+    upscaler?: boolean;
+    npuUpscaler?: boolean;
+  };
   game?: GameRef | null;
   selectedGame?: GameRef | null;
 }
