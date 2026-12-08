@@ -104,14 +104,13 @@ if [ -n "${STEAMLING_IMAGE_GITHUB}" ]; then
 
 ## Download
 
-Each image covers every handheld on one chip, and picks the right settings for yours when it boots.
-The [device list](https://github.com/${repo}/blob/main/docs/devices.md) says which one yours is.
+The image covers the Retroid Pocket 6 and the Retroid Pocket Nova, and picks the right settings for yours when it boots.
 
 [//]: # (downloads)
 
 The Retroid Pocket 6 is the reference device.
-Every other handheld is on a **test build**: the image is ready and should boot, but nobody has reported back on one yet.
-If you own one, [trying it and reporting back](https://github.com/${repo}/blob/main/docs/devices.md#help-test-a-device) helps a lot.
+The Nova is a **test build**: the image is ready and should boot, but nobody has reported back on it yet.
+If you own one, [trying it and reporting back](https://github.com/${repo}/blob/main/docs/devices.md#help-test-the-nova) helps a lot.
 
 To check a download, put its checksum file next to the image and run \`sha256sum -c <file>.sha256\`.
 
