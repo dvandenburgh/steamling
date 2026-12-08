@@ -25,13 +25,8 @@ class StickParamsTest(unittest.TestCase):
 
 
 class TriggerParamsTest(unittest.TestCase):
-    def test_coupled_trigger_moves_its_reference_to_rest(self):
-        p = calibration.trigger_params("trigger_left", 1500, 100, coupled=True)
-        self.assertEqual(p["trigger_left_max"], 1400)
-        self.assertEqual(p["trigger_left_deadzone"], 5)
-
     def test_fixed_reference_trigger_covers_its_rest_reading(self):
-        p = calibration.trigger_params("trigger_right", 1500, 100, coupled=False)
+        p = calibration.trigger_params("trigger_right", 1500, 100)
         self.assertEqual(p["trigger_right_max"], 1500)
         self.assertEqual(p["trigger_right_deadzone"], 105)
 

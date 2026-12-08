@@ -31,9 +31,9 @@ class RumbleTest(TempDirCase):
         self.assertEqual((ev_type, code), (rumble.EV_FF, rumble.FF_GAIN))
         self.assertEqual(value, round(0x7FFF / 2))
 
-    def test_gain_scales_per_driver(self):
+    def test_gain_scales_with_strength(self):
         self.assertEqual(rumble.gain_for(100, 0x7FFF), 0x7FFF)
-        self.assertEqual(rumble.gain_for(25, 0xFFFF), 16384)
+        self.assertEqual(rumble.gain_for(25, 0x7FFF), 8192)
 
     def test_bad_saved_values_fall_back(self):
         (self.tmp / "rumble.json").write_text(json.dumps({"enabled": "yes", "strength": 33}))

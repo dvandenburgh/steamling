@@ -17,12 +17,9 @@ DEFAULTS = Path("/run/steamling/gamepad-calibration.defaults")
 # composite left in intercept, for recover() after a crash
 INTERCEPT_MARK = Path("/run/steamling/calibration-intercept")
 
-# coupled: the driver converts triggers as trigger_*_max - raw, so max is also the zero
-# reference (retroid, mangmi). rsinput carries a fixed 0x610 reference (kernel 1064).
+# The RP6's and the Nova's RSInput driver; its triggers carry a fixed 0x610 reference (kernel 1064).
 DRIVERS = {
-    "rsinput": {"phys": "rsinput-gamepad/", "triggers": (2, 5), "coupled": False},
-    "retroid": {"phys": "retroid-pocket-gamepad/", "triggers": (20, 21), "coupled": True},
-    "mangmi_pocket_max": {"phys": "mangmi-pocket-max/", "triggers": (20, 21), "coupled": True},
+    "rsinput": {"phys": "rsinput-gamepad/", "triggers": (2, 5)},
 }
 STICK_CODES = {"axis_leftx": 0, "axis_lefty": 1, "axis_rightx": 3, "axis_righty": 4}
 AXIS_SUFFIXES = ("max", "min", "center", "deadzone", "antideadzone")
@@ -35,8 +32,6 @@ AXIS_ANTIDEADZONE_PERCENT = 80
 TRIGGER_MAX_PERCENT = 100
 TRIGGER_DEADZONE_PERCENT = 105
 TRIGGER_ANTIDEADZONE_PERCENT = 80
-# Above any raw reading, so a coupled-trigger capture is not cut short.
-COUPLED_TRIGGER_CAPTURE_MAX = 0x755
 
 HOLD_S = 0.5
 HOLD_TOLERANCE = 0.03
@@ -211,15 +206,10 @@ def stick_params(control, pos_extreme, pos_settle, neg_extreme, neg_settle):
     }
 
 
-def trigger_params(control, full, settle, coupled):
-    if coupled:
-        # max is also the zero reference here, so it moves down to the rest point.
-        maximum = TRIGGER_MAX_PERCENT * (full - settle) / 100
-        deadzone = (TRIGGER_DEADZONE_PERCENT - 100) * settle / 100
-    else:
-        # Fixed reference: rest still reads `settle`, so the deadzone must cover it.
-        maximum = TRIGGER_MAX_PERCENT * full / 100
-        deadzone = TRIGGER_DEADZONE_PERCENT * settle / 100
+def trigger_params(control, full, settle):
+    # Fixed reference: rest still reads `settle`, so the deadzone must cover it.
+    maximum = TRIGGER_MAX_PERCENT * full / 100
+    deadzone = TRIGGER_DEADZONE_PERCENT * settle / 100
     return {
         f"{control}_max": int(maximum),
         f"{control}_deadzone": int(deadzone),
@@ -325,7 +315,7 @@ def _capture(fd, info, params, neutral_scale):
             scale = neutral_scale[control]
             full = _hold(fd, code, lambda v, s=scale: v > s / 2, scale, "push")
             settle = _hold(fd, code, lambda v, s=scale: v < s / 2, scale, "release")
-            result.update(trigger_params(control, full, settle, info["coupled"]))
+            result.update(trigger_params(control, full, settle))
     return result
 
 
@@ -413,10 +403,7 @@ def start():
                             f"{control}_deadzone": 0, f"{control}_antideadzone": 0})
             neutral_scale[control] = rng
         for control in ("trigger_left", "trigger_right"):
-            if info["coupled"]:
-                ref = COUPLED_TRIGGER_CAPTURE_MAX
-            else:
-                ref = defaults.get(f"{control}_max", backup.get(f"{control}_max", 0x610))
+            ref = defaults.get(f"{control}_max", backup.get(f"{control}_max", 0x610))
             neutral.update({f"{control}_max": ref, f"{control}_deadzone": 0, f"{control}_antideadzone": 0})
             neutral_scale[control] = ref
         node = _event_node(info["phys"])

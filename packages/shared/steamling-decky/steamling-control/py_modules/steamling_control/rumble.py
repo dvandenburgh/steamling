@@ -5,20 +5,19 @@ from pathlib import Path
 
 from .system import atomically_write
 
-# Rumble on these handhelds runs through the gamepad driver into a separate vibration motor
+# Rumble on the RP6 and the Nova runs through the RSInput gamepad driver into the PMIC's haptics
 # driver. Two knobs exist, both lost at reboot, so the choice is kept here and re-applied when
 # the plugin loads:
-#  - rumble_enable, a parameter of the gamepad drivers (rsinput, retroid): on or off.
+#  - rumble_enable, a parameter of the rsinput driver: on or off.
 #  - the force-feedback gain of the motor's own input device: how strong.
 CONFIG = Path("/etc/steamling/rumble.json")
 MODULES = Path("/sys/module")
 INPUT = Path("/sys/class/input")
 DEV_INPUT = Path("/dev/input")
 
-# Motor drivers whose gain we set, and the gain that means full strength for each. The Qualcomm
-# haptics driver scales by gain/0x7fff (anything above counts as full); ff-memless ones by
-# gain/0xffff.
-MOTORS = {"qcom-hv-haptics": 0x7FFF, "pwm-vibrator": 0xFFFF, "gpio-vibrator": 0xFFFF}
+# The motor driver whose gain we set, and the gain that means full strength: the Qualcomm
+# haptics driver scales by gain/0x7fff (anything above counts as full).
+MOTORS = {"qcom-hv-haptics": 0x7FFF}
 STRENGTHS = (25, 50, 75, 100)
 DEFAULTS = {"enabled": True, "strength": 100}
 
