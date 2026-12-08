@@ -1,0 +1,56 @@
+# fastrpc - Qualcomm's FastRPC library and cDSP listener, so apps that bring their own NPU runtime
+# (Vela, say) can run code on the compute DSP. Steamling only runs the cDSP side: hexagonrpcd
+# already answers the ADSP for the gyro (steamling-ssc), and a second ADSP daemon would compete
+# with it for the device node. So this ships cdsprpcd's unit and a cDSP-only udev rule, not
+# upstream's units and rules for every DSP. The DSP-side runtime each board's cDSP firmware needs
+# comes with that family's firmware package, with the conf.d file that picks it by model.
+pkgname=fastrpc
+pkgver=1.0.10
+pkgrel=1
+_commit=84e3eff90ab902b39ec07eb1b4a87d796b507fcc   # v1.0.10
+pkgdesc="Qualcomm FastRPC library and cDSP listener, for apps that run code on the compute DSP (NPU)"
+arch=('aarch64')
+url="https://github.com/qualcomm/fastrpc"
+license=('BSD-3-Clause')
+depends=('glibc' 'libyaml' 'libbsd')
+makedepends=('git' 'autoconf' 'automake' 'libtool' 'pkgconf')
+source=("fastrpc::git+https://github.com/qualcomm/fastrpc.git#commit=${_commit}"
+        '70-steamling-fastrpc.rules'
+        'cdsprpcd.service.d-steamling.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+prepare() {
+  cd fastrpc
+  autoreconf --force --install
+}
+
+build() {
+  cd fastrpc
+  # The config and DSP library base is /usr/share/hexagon-dsp, as Fedora and armada lay it out:
+  # <base>/conf.d/*.yaml picks <base>/<DSP_LIBRARY_PATH> by the device tree's model.
+  ./configure --prefix=/usr --sbindir=/usr/bin \
+    --with-systemdsystemunitdir=/usr/lib/systemd/system \
+    --with-udevrulesdir=/usr/lib/udev/rules.d \
+    --with-sysusersdir=/usr/lib/sysusers.d \
+    --with-config-base-dir=/usr/share/hexagon-dsp
+  make
+}
+
+package() {
+  cd fastrpc
+  make DESTDIR="${pkgdir}" install
+  find "${pkgdir}" -name '*.la' -delete
+  # Only the cDSP: drop every other DSP's daemon unit and upstream's rules, whose adsp lines would
+  # start adsprpcd next to hexagonrpcd. The daemons themselves stay, unused.
+  local u
+  for u in "${pkgdir}"/usr/lib/systemd/system/*.service; do
+    [ "$(basename "${u}")" = cdsprpcd.service ] || rm -f "${u}"
+  done
+  rm -f "${pkgdir}/usr/lib/udev/rules.d/60-fastrpc.rules"
+  install -Dm644 "${srcdir}/70-steamling-fastrpc.rules" \
+    "${pkgdir}/usr/lib/udev/rules.d/70-steamling-fastrpc.rules"
+  install -Dm644 "${srcdir}/cdsprpcd.service.d-steamling.conf" \
+    "${pkgdir}/usr/lib/systemd/system/cdsprpcd.service.d/10-steamling.conf"
+  install -dm755 "${pkgdir}/usr/share/hexagon-dsp/conf.d"
+  install -Dm644 LICENSE.txt "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

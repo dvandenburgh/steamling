@@ -1,0 +1,5 @@
+# The compute DSP (the NPU) and the system DMA heap its buffers come from, for the user at the
+# seat (uaccess) and the fastrpc group, which sysusers creates. The other FastRPC nodes keep the
+# kernel's root-only default: hexagonrpcd uses the ADSP's for the gyro.
+ACTION=="add", SUBSYSTEM=="misc", KERNEL=="fastrpc-cdsp", GROUP="fastrpc", MODE="0660", TAG+="uaccess", TAG+="systemd", ENV{SYSTEMD_WANTS}+="cdsprpcd.service"
+ACTION=="add", SUBSYSTEM=="dma_heap", KERNEL=="system", GROUP="fastrpc", MODE="0660", TAG+="uaccess"
