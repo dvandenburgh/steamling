@@ -442,8 +442,11 @@ def apply_upscaler(settings, game_id, tool):
     backend = str(settings.get("upscaler", "") or "").strip()
     layer = NS_LAYER_ARM if is_arm(tool) else NS_LAYER_X86
     on = backend in NS_BACKENDS and tool is not None and layer.is_file() and (NS_DATA / "VERSION").is_file()
-    if backend and backend in NS_BACKENDS and not on:
-        log("upscaler: NeuralScale isn't installed for this Proton, so the game runs without it")
+    if backend in NS_BACKENDS and not on:
+        if tool is None:
+            log("upscaler: only games that run through Proton can use it")
+        else:
+            log("upscaler: NeuralScale isn't installed for this Proton, so the game runs without it")
     ns_place_dlls(on)
     if not on:
         return
@@ -483,7 +486,8 @@ def apply_upscaler(settings, game_id, tool):
             ns_copy(NS_DATA / "dll" / name, ngx / name)
     os.environ.setdefault("NVIDIA_WINE_DLL_DIR", str(ngx))
     for key, value in (("WINLATOR_FSR4_GPU_SPOOF", "rtx"), ("WINLATOR_FSR4_SPOOF_DLSS", "1"),
-                       ("PROTON_ENABLE_NVAPI", "1"), ("DXVK_ENABLE_NVAPI", "1")):
+                       ("PROTON_ENABLE_NVAPI", "1"), ("DXVK_ENABLE_NVAPI", "1"),
+                       ("WINE_HIDE_NVIDIA_GPU", "0")):
         os.environ.setdefault(key, value)
 
 
