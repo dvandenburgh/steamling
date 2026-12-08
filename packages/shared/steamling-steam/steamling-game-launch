@@ -8,6 +8,7 @@ import os
 import pathlib
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -33,6 +34,20 @@ LAVD_MODES = ("autopilot", "performance", "balanced", "powersave")
 # them, a launch option that already changed them wins.
 PIN_KEYS = ("STEAM_LAUNCH_WRAPPER_AFFINITY_LIST", "WINE_CPU_TOPOLOGY", "PROTON_CPU_TOPOLOGY")
 PIN_ENV_SNIPPET = '. /usr/lib/steamling/steamling-steam-env; env'
+# NeuralScale (the neuralscale package): per-game "upscaler" backend for the Vulkan layer. The
+# ids are the layer's own backend names; "_npu" ones need a QNN runtime the user supplies.
+NS_DATA = pathlib.Path("/usr/share/neuralscale")
+NS_LAYER = "VK_LAYER_WINLATOR_fsr4_npu"
+NS_LAYER_ARM = pathlib.Path("/usr/share/vulkan/explicit_layer.d/VkLayer_steamling_neuralscale.aarch64.json")
+NS_LAYER_X86 = pathlib.Path("/usr/lib/neuralscale/x86_64/libVkLayer_steamling_neuralscale_x86_64.so")
+NS_BACKENDS = ("auto", "fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu", "fsr4_1_full_npu")
+# Games find DLSS through the NGX core in system32; Proton's registry points NGX there.
+NS_PREFIX_DLLS = ("nvngx.dll", "_nvngx.dll")
+NS_PREFIX_MARKER = ".steamling-neuralscale"
+NS_QNN_DIR = pathlib.Path.home() / ".local/share/neuralscale/qnn"
+NS_CDSPRPC = pathlib.Path("/usr/lib/libcdsprpc.so.1")
+NS_DSP_BASE = pathlib.Path("/usr/share/hexagon-dsp")
+NS_GLIBC_LIBS = ("libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so", "ld-linux")
 
 
 def log(msg):
@@ -284,6 +299,159 @@ def apply_xalia(settings):
         os.environ["PROTON_USE_XALIA"] = "0"
 
 
+def ns_cache_dir():
+    cache = os.environ.get("XDG_CACHE_HOME", "")
+    base = pathlib.Path(cache) if cache.startswith("/") else pathlib.Path.home() / ".cache"
+    return base / "steamling-neuralscale"
+
+
+def ns_copy(src, dst):
+    # The QNN runtime runs to ~100 MB, so a file already copied is left alone.
+    try:
+        a, b = src.stat(), dst.stat()
+        if a.st_size == b.st_size and int(a.st_mtime) == int(b.st_mtime):
+            return
+    except OSError:
+        pass
+    shutil.copy2(src, dst)
+
+
+def ns_stage_assets(base):
+    # The layer writes its NPU graph cache and status next to the assets, and the game's
+    # container can't see /usr/share, so it gets a copy under the cache dir (shared into the
+    # container like $HOME), one per package version.
+    version = (NS_DATA / "VERSION").read_text().strip()
+    target = base / version
+    if not (target / ".complete").is_file():
+        tmp = base / f".{version}.{os.getpid()}"
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.copytree(NS_DATA, tmp, ignore=shutil.ignore_patterns("dll"))
+        (tmp / ".complete").touch()
+        shutil.rmtree(target, ignore_errors=True)
+        tmp.rename(target)
+    os.utime(target)
+    # An older version goes once no game has started on it for a day, so a game still running
+    # on it keeps its files.
+    for old in base.iterdir():
+        if old.is_dir() and not old.name.startswith(".") and old.name not in (version, "status") \
+                and old.stat().st_mtime < time.time() - 86400:
+            shutil.rmtree(old, ignore_errors=True)
+    return target
+
+
+def ns_place_dlls(on):
+    # The NGX core bridge goes into the prefix's system32, where games look for DLSS. A marker
+    # lists what we put there, so turning the upscaler off takes away only our files.
+    compat = os.environ.get("STEAM_COMPAT_DATA_PATH", "").strip()
+    if not compat:
+        return
+    system32 = pathlib.Path(compat) / "pfx/drive_c/windows/system32"
+    marker = system32 / NS_PREFIX_MARKER
+    if not on:
+        if marker.is_file():
+            for name in marker.read_text().split():
+                if name in NS_PREFIX_DLLS:
+                    (system32 / name).unlink(missing_ok=True)
+            marker.unlink()
+        return
+    # The first launch runs before Proton has made the prefix; the next one gets the files.
+    if not system32.is_dir():
+        return
+    placed = []
+    for name in NS_PREFIX_DLLS:
+        src = NS_DATA / "dll" / name
+        dst = system32 / name
+        if not src.is_file():
+            continue
+        if dst.is_symlink() or not dst.is_file() or dst.read_bytes() != src.read_bytes():
+            dst.unlink(missing_ok=True)
+            shutil.copyfile(src, dst)
+        placed.append(name)
+    marker.write_text("\n".join(placed) + "\n")
+
+
+def ns_device_dsp_dir():
+    # fastrpc's conf.d names this model's DSP runtime folder (DSP_LIBRARY_PATH).
+    try:
+        model = pathlib.Path("/proc/device-tree/model").read_bytes().decode("utf-8", "replace").strip("\x00").strip()
+    except OSError:
+        return None
+    for conf in sorted((NS_DSP_BASE / "conf.d").glob("*.yaml")):
+        current = None
+        for line in conf.read_text(errors="replace").splitlines():
+            m = re.match(r"^  (\S.*):\s*$", line)
+            if m:
+                current = m.group(1).strip().strip('"')
+                continue
+            m = re.match(r"^\s+DSP_LIBRARY_PATH:\s*(\S+)", line)
+            if m and current == model:
+                return NS_DSP_BASE / m.group(1) / "cdsp"
+    return None
+
+
+def ns_stage_npu(target):
+    # Everything the NPU path needs inside the game's container, which has none of it: the QNN
+    # runtime you supply (libraries in ~/.local/share/neuralscale/qnn, skels in its adsp/), the
+    # host's libcdsprpc with the libraries it links, and this model's cDSP runtime.
+    if not NS_CDSPRPC.is_file() or not (NS_QNN_DIR / "libQnnHtp.so").is_file():
+        log("upscaler: an NPU backend needs fastrpc and a QNN runtime in ~/.local/share/neuralscale/qnn")
+        return
+    for src in NS_QNN_DIR.glob("*.so"):
+        ns_copy(src, target / src.name)
+    (target / "adsp").mkdir(exist_ok=True)
+    for src in (NS_QNN_DIR / "adsp").glob("*.so"):
+        ns_copy(src, target / "adsp" / src.name)
+    preload = target / "native/preload"
+    shutil.rmtree(preload, ignore_errors=True)
+    preload.mkdir(parents=True)
+    shutil.copyfile(NS_CDSPRPC, preload / NS_CDSPRPC.name)
+    (preload / "libcdsprpc.so").symlink_to(NS_CDSPRPC.name)
+    out = subprocess.run(["ldd", str(NS_CDSPRPC)], capture_output=True, text=True, timeout=5).stdout
+    for m in re.finditer(r"^\s*(\S+) => (/\S+)", out, re.M):
+        if not m.group(1).startswith(NS_GLIBC_LIBS):
+            shutil.copyfile(m.group(2), preload / m.group(1))
+    os.environ["WINLATOR_FSR4_NATIVELIB_DIR"] = str(target / "native")
+    paths = [str(target / "adsp")]
+    dsp = ns_device_dsp_dir()
+    if dsp and dsp.is_dir():
+        shutil.copytree(dsp, target / "dsp", dirs_exist_ok=True)
+        paths.append(str(target / "dsp"))
+    os.environ.setdefault("ADSP_LIBRARY_PATH", ";".join(paths))
+
+
+def apply_upscaler(settings, game_id, tool):
+    # NeuralScale: the layer runs the game's DLSS request through FSR 4, FSR 3 or SGSR 2. It
+    # reports an RTX card so the game offers DLSS; the nvngx.dll bridge catches DLSS and hands
+    # the frame to the layer.
+    backend = str(settings.get("upscaler", "") or "").strip()
+    layer = NS_LAYER_ARM if is_arm(tool) else NS_LAYER_X86
+    on = backend in NS_BACKENDS and tool is not None and layer.is_file() and (NS_DATA / "VERSION").is_file()
+    if backend and backend in NS_BACKENDS and not on:
+        log("upscaler: NeuralScale isn't installed for this Proton, so the game runs without it")
+    ns_place_dlls(on)
+    if not on:
+        return
+    base = ns_cache_dir()
+    base.mkdir(parents=True, exist_ok=True)
+    target = ns_stage_assets(base)
+    if backend.endswith("_npu"):
+        ns_stage_npu(target)
+    status = base / "status"
+    status.mkdir(exist_ok=True)
+    layers = [x for x in os.environ.get("VK_INSTANCE_LAYERS", "").split(":") if x]
+    if NS_LAYER not in layers:
+        os.environ["VK_INSTANCE_LAYERS"] = ":".join(layers + [NS_LAYER])
+    os.environ.setdefault("WINLATOR_FSR4_DIR", str(target))
+    os.environ.setdefault("WINLATOR_FSR4_BACKEND", backend)
+    os.environ.setdefault("WINLATOR_FSR4_STATUS_FILE", str(status / f"{game_id or 'global'}.txt"))
+    sharpness = str(settings.get("upscalerSharpness", "") or "").strip()
+    if sharpness.isdigit() and int(sharpness) <= 100:
+        os.environ.setdefault("WINLATOR_FSR4_SHARPNESS", f"{int(sharpness) / 100:.2f}")
+    for key, value in (("WINLATOR_FSR4_GPU_SPOOF", "rtx"), ("WINLATOR_FSR4_SPOOF_DLSS", "1"),
+                       ("PROTON_ENABLE_NVAPI", "1"), ("DXVK_ENABLE_NVAPI", "1")):
+        os.environ.setdefault(key, value)
+
+
 def heal_arm_prefix(tool):
     # Steam's first-time setup runs VC-redist installers that plant amd64 CRT DLLs (real files)
     # into the prefix; wine's NATIVE arm64 services then die c000007b at boot, and
@@ -329,6 +497,7 @@ def main():
                  lambda: apply_env_vars(settings),
                  lambda: apply_xalia(settings),
                  lambda: apply_game_modes(settings),
+                 lambda: apply_upscaler(settings, game_id, tool),
                  lambda: heal_arm_prefix(tool)):
         try:
             step()
