@@ -9,6 +9,9 @@ SCHED_EXT = Path("/sys/kernel/sched_ext")
 LAVD_MODE = Path("/usr/bin/steamling-lavd-mode")
 INPUTPLUMBER = Path("/usr/bin/inputplumber")
 GAMEPAD_TARGET = Path("/usr/bin/steamling-gamepad-target")
+NEURALSCALE = Path("/usr/share/neuralscale/VERSION")
+CDSPRPC = Path("/usr/lib/libcdsprpc.so.1")
+QNN_RUNTIME = Path("/home/deck/.local/share/neuralscale/qnn/libQnnHtp.so")
 
 
 def has_fan(hwmon=HWMON):
@@ -27,10 +30,23 @@ def has_pad_switch(daemon=INPUTPLUMBER, tool=GAMEPAD_TARGET):
     return daemon.exists() and tool.exists()
 
 
+def has_upscaler(data=NEURALSCALE):
+    # The NeuralScale package; steamling-game-launch turns it on per game.
+    return data.exists()
+
+
+def has_npu_upscaler(data=NEURALSCALE, fastrpc=CDSPRPC, runtime=QNN_RUNTIME):
+    # The NPU backends also need fastrpc and a Qualcomm QNN runtime, which only the owner can
+    # supply.
+    return data.exists() and fastrpc.exists() and runtime.exists()
+
+
 def hardware():
     return {
         "fan": has_fan(),
         "scheduler": has_scheduler(),
         "touchscreen": bool(touchscreens()),
         "padSwitch": has_pad_switch(),
+        "upscaler": has_upscaler(),
+        "npuUpscaler": has_npu_upscaler(),
     }
