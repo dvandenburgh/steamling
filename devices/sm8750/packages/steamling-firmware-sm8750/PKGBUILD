@@ -3,7 +3,7 @@
 # in git; installed under /usr/lib/firmware/updates/, which wins the kernel's search.
 pkgname=steamling-firmware-sm8750
 pkgver=0.1.2
-pkgrel=3
+pkgrel=4
 pkgdesc="SM8750 handheld vendor firmware (wifi, bluetooth, ADSP/CDSP, SoCCP, GPU zap, audio, VPU, Odin 3 and Odin 3 Portal sensor data)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -95,6 +95,20 @@ done
 # install, so the capture itself stays a straight copy.
 _ssc_island_off=(odin3 odin3portal)
 source+=('ssc-turn-off-island-mode.patch')
+# The compute DSP's runtime, for apps that run code on it through fastrpc (the NPU): the
+# unsigned-process shell and the C++ libraries it loads, from the Odin 3 and Odin 3 Portal' Android dsp partition. They
+# only fit the cDSP firmware build they came with (CDSP.HT.3.1-00847.1), so package() checks that build
+# is the one qcom/sm8750/ayn/odin3/cdsp.mbn above still carries. armada collected them; conf.d picks the set by model.
+_dsp=52fb0c37360855964f985f69d0442349175c6881   # armada-os/armada, system_files/usr/share/hexagon-dsp/
+_dsp_files=(
+  sm8750/ayn/odin3/dsp/cdsp/fastrpc_shell_unsigned_3
+  sm8750/ayn/odin3/dsp/cdsp/libc++.so.1
+  sm8750/ayn/odin3/dsp/cdsp/libc++abi.so.1
+)
+for _f in "${_dsp_files[@]}"; do
+  source+=("dsp_${_f//\//_}::https://raw.githubusercontent.com/armada-os/armada/${_dsp}/system_files/usr/share/hexagon-dsp/${_f}")
+done
+source+=('steamling-sm8750.yaml')
 sha256sums=(
   'bbdfeec01b7de20e89c7e6906d7ea3fd89b896862de29396696a93dbb59fc77a'
   '2b2eef47107e1c61e1f809371c7413867cf748fb57a2887cc4ff4d386b680fad'
@@ -141,6 +155,10 @@ sha256sums=(
   'cfcc5c30430306f494c94738596839417e5b42d3d5a37663c1ea872ec678ee69'
   '76654e266419174bd971da98402d05a2d6fdf992de3b3aa1542c3a50e517711a'
   '343309e78776b10e1c53497ba624cd2aa4428e7f7fd707f22503d92a6b4661eb'
+  '24f6e95e2b3aaf014f3853958a1106f6b071ae3918357532e8f0222e65f7d624'
+  '43c7b5220b20e31c462b088c04401fab675982c6120312076d730e70c57c40bc'
+  'c29fe8ca1e6d57c11183fd33368dc789850784d1afacd60f2af74de956838909'
+  'SKIP'
 )
 
 package() {
@@ -148,6 +166,16 @@ package() {
   for _f in "${_extrafw_files[@]}" "${_armada_files[@]}"; do
     install -Dm644 "${srcdir}/${_f//\//_}" "${pkgdir}/usr/lib/firmware/updates/${_f}"
   done
+
+  # The cDSP runtime (fastrpc) and the conf.d entry that points each model at it.
+  grep -qaF 'CDSP.HT.3.1-00847.1' "${pkgdir}/usr/lib/firmware/updates/qcom/sm8750/ayn/odin3/cdsp.mbn" || {
+    echo "qcom/sm8750/ayn/odin3/cdsp.mbn is no longer CDSP.HT.3.1-00847.1; its cDSP runtime has to come from the new build" >&2
+    return 1
+  }
+  for _f in "${_dsp_files[@]}"; do
+    install -Dm644 "${srcdir}/dsp_${_f//\//_}" "${pkgdir}/usr/share/hexagon-dsp/${_f}"
+  done
+  install -Dm644 "${srcdir}/steamling-sm8750.yaml" "${pkgdir}/usr/share/hexagon-dsp/conf.d/steamling-sm8750.yaml"
 
   local _b _board _dest _e _fw
   for _b in "${_ssc_boards[@]}"; do
