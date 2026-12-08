@@ -4,7 +4,7 @@
 # dir: makepkg strips local source entries to their basename.
 pkgname=mangohud
 pkgver=0.8.4
-pkgrel=4
+pkgrel=5
 pkgdesc="Vulkan/OpenGL FPS/frametime/CPU/GPU overlay + mangoapp for the gamescope Steam session"
 arch=('aarch64')
 url="https://github.com/flightlessmango/MangoHud"
