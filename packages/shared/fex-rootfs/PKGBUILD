@@ -133,6 +133,8 @@ package() {
   if _fits_rootfs "${nsdir}/${nslayer}"; then
     install -Dm0755 "${nsdir}/${nslayer}" "${srcdir}/rootfs/usr/lib/${nslayer}"
     install -Dm0644 "${nsdir}/${nsjson}" "${srcdir}/rootfs/usr/share/vulkan/explicit_layer.d/${nsjson}"
+    # steamling-game-launch only names the layer for an x86 game when this says it is there.
+    install -Dm0644 /usr/share/neuralscale/VERSION "${pkgdir}/usr/share/fex-emu/neuralscale-x86"
   else
     warning "NeuralScale's x86 layer can't load in this image, so x86 games get no upscaler"
   fi
