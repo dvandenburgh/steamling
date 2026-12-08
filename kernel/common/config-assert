@@ -13,3 +13,5 @@ PREEMPT_DYNAMIC
 # TCP's default congestion control, from config-delta.
 TCP_CONG_BBR
 DEFAULT_BBR
+# The system DMA heap the cDSP's NPU runtimes allocate from (fastrpc), from config-delta.
+DMABUF_HEAPS_SYSTEM

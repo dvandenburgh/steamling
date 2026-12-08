@@ -74,3 +74,9 @@
 --enable TCP_CONG_BBR
 --enable DEFAULT_BBR
 --disable DEFAULT_CUBIC
+
+# The system DMA heap, built in: NPU runtimes on the compute DSP (fastrpc) share their buffers
+# with it through /dev/dma_heap/system, which has to be there without a module load. The SM8550
+# tree had no DMA heaps at all, the shared tree only as modules (armada builds it in too).
+--enable DMABUF_HEAPS
+--enable DMABUF_HEAPS_SYSTEM
