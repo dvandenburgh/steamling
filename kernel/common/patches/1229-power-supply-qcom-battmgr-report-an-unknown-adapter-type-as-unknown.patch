@@ -1,0 +1,29 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] power: supply: qcom_battmgr: report an unknown adapter type as unknown
+
+The firmware answers USB_ADAP_TYPE with its own adapter code, and on the
+SM8550 that can be a value past the end of enum power_supply_usb_type
+(seen with a charger plugged in). usb_type then holds a value the
+power supply core can't show, and every read of the usb_type attribute
+logs "driver reporting unavailable enum value", unratelimited. With
+something polling the USB supply that is over a hundred lines a second
+for as long as the charger is in, and journald writing them out costs
+real CPU and I/O.
+
+Report anything outside the enum as POWER_SUPPLY_USB_TYPE_UNKNOWN,
+which both USB supply descriptions list as available.
+---
+diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
+--- a/drivers/power/supply/qcom_battmgr.c
++++ b/drivers/power/supply/qcom_battmgr.c
+@@ -1541,7 +1541,10 @@
+ 			battmgr->usb.current_limit = le32_to_cpu(resp->intval.value);
+ 			break;
+ 		case USB_ADAP_TYPE:
+ 			battmgr->usb.usb_type = le32_to_cpu(resp->intval.value);
++			/* firmware adapter codes past the enum read as unknown */
++			if (battmgr->usb.usb_type > POWER_SUPPLY_USB_TYPE_APPLE_BRICK_ID)
++				battmgr->usb.usb_type = POWER_SUPPLY_USB_TYPE_UNKNOWN;
+ 			break;
+ 		default:
+ 			dev_warn(battmgr->dev, "unknown property %#x\n", property);
