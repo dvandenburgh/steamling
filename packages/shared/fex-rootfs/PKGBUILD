@@ -13,13 +13,13 @@ _gsver=3.16.19-3                   # x86_64 gamescope WSI layer dropped INTO the
 # invisible to it. vk-x86-container.list ships to the host as steamling-game-launch's SLR pin gate.
 _vkvers=('25.2.7-1' '25.3.5-1' '26.0.6-1' '26.1.6-1' '26.2.4-1' "${_mesaver}")
 pkgver=${_rootfsdate//-/}          # 20260108
-pkgrel=13
+pkgrel=14
 pkgdesc="x86_64 ArchLinux RootFS for FEX (x86 game userland + native Turnip GPU passthrough)"
 arch=('aarch64')
 url="https://rootfs.fex-emu.gg/"
 license=('custom')                 # a full Arch x86 userland — mixed upstream licensing
 depends=('fex-emu' 'squashfuse' 'vulkan-freedreno')
-makedepends=('squashfs-tools')
+makedepends=('squashfs-tools' 'neuralscale')
 options=('!strip' '!debug')
 
 # Mesa overlay: the CDN image's bundled x86 turnip reports storageBuffer8BitAccess=false, which
@@ -120,6 +120,21 @@ package() {
     install -Dm0644 "${srcdir}/gamescope-x86/${gsjson}" "${srcdir}/rootfs/${gsjson}"
   else
     warning "gamescope ${_gsver}'s x86 WSI layer can't load in this image, so x86 games get no HDR"
+  fi
+
+  # NeuralScale's x86_64 Vulkan layer (the neuralscale package builds it): the upscaler for x86
+  # Protons and native x86 games, whose Vulkan stack runs under FEX against this image. It is an
+  # explicit layer, so it does nothing until steamling-game-launch names it in VK_INSTANCE_LAYERS
+  # for a game. A build that can't load in the image is left out with a warning, and those games
+  # simply get no upscaler.
+  local nsdir=/usr/lib/neuralscale/x86_64
+  local nslayer=libVkLayer_steamling_neuralscale_x86_64.so
+  local nsjson=VkLayer_steamling_neuralscale.x86_64.json
+  if _fits_rootfs "${nsdir}/${nslayer}"; then
+    install -Dm0755 "${nsdir}/${nslayer}" "${srcdir}/rootfs/usr/lib/${nslayer}"
+    install -Dm0644 "${nsdir}/${nsjson}" "${srcdir}/rootfs/usr/share/vulkan/explicit_layer.d/${nsjson}"
+  else
+    warning "NeuralScale's x86 layer can't load in this image, so x86 games get no upscaler"
   fi
 
   # Same payload layout + icd rewrite as steamling-turnip-x86; the paths must resolve identically
