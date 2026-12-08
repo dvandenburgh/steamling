@@ -23,8 +23,8 @@ makedepends=(
 options=(!lto)
 # Turnip and freedreno fixes the 26.3 branch does not have yet. 0001 is still an open merge request
 # and 0002 is on main only; 0004 is a shader compiler crash fix armada carries
-# until upstream has one; 0005 and 0010 are on main only; 0011/0012
-# fix A8xx GL hangs with no upstream fix yet (PATCHES.md says where each comes from). Each stays
+# until upstream has one; 0005 and 0010 are on main only (PATCHES.md says where each comes
+# from). Each stays
 # until a release has it (gaps in the numbers are patches a release took). 0013 is the other half of steamling-steam's
 # GAMESCOPE_LIMITER_FILE and is kept across Mesa releases. 0014/0015 let freedreno GL time GMEM
 # against sysmem on A7xx and up and keep the faster one; FD_AUTOTUNE_ALGO=samples turns it off.
@@ -40,7 +40,6 @@ options=(!lto)
 # 0027 fixes NIR's varying optimiser on geometry shaders that store outputs in a loop (26.3 branch).
 # 0028 keeps a DRM swapchain's image type, so implicit sync is chosen again (26.3 branch).
 # 0029 makes Turnip wait for query writes before copying results with their availability (main).
-# 0030 doubles private memory per wave on the first A8xx generation, the A830's erratum (main).
 # 0031/0032 make Turnip's multisampled-render-to-single-sampled path use the right input
 # attachments when a game leaves their indices at the defaults (main).
 # 0033 stops empty Turnip shaders overwriting the dynamic buffer layout of a pipeline built from
@@ -53,8 +52,8 @@ options=(!lto)
 # 0037/0038 make Turnip's occlusion queries wait for the GPU's late result writes: availability is
 # written after the accumulated result, and a reset can't be overwritten by a write still in flight
 # (main; 0037 rebased by hand onto the stable branch's epilogue_cs).
-# 0039 caps the combined image samplers Turnip preloads per stage at 16 on the A6xx (SM8250), where a
-# large array cost two packets per element on every rebind for no gain (main).
+# 0039 caps the combined image samplers Turnip preloads per stage at 16, where a large array cost
+# two packets per element on every rebind for no gain (main).
 # 0040 links a Turnip pipeline with rasterizer discard and no fragment shader library, which DXVK
 # builds for stream output with graphics pipeline libraries (main).
 # 0041 makes freedreno GL grow its A6xx primitive stream when it overflows, instead of mistaking it
@@ -74,14 +73,11 @@ options=(!lto)
 # geometry on the A7xx (the A740 included) with its native 128 MiB SSBO limit (main).
 # 0051 makes NIR's range analysis follow every component of a vector phi in a loop, so an upper
 # bound it works out can no longer miss the value a swizzle feeds in from another component (main).
-# 0052 resets the LRZ state at the end of every tiled pass on the A8xx (the SM8750 boards' A830), a
-# workaround for GPU hangs in Persona 3 Reload and Burnout Paradise on the Odin 3; the cause is not
-# known yet (DroidDeck's patch, as armada carries it).
 # 0053/0054 teach driconf (Mesa's per-game settings) to match a single version and an engine's
 # version, which 0055 uses to turn on 0050's SSBO emulation for every D3D12 game vkd3d-proton
 # reports as Unreal Engine 5 (or an Unreal it can't place), since many need it (main). 0056 lets
-# vkd3d-proton use all five descriptor sets on the A6xx (the SM8250 boards' A650), which its 3.0
-# needs for root constant buffers alongside static samplers (main).
+# vkd3d-proton use all five descriptor sets, which its 3.0 needs for root constant buffers
+# alongside static samplers (main).
 # 0057 the Vulkan runtime keeps its own copy of a render pass's sample locations, which apps may
 # free right after vkCmdBeginRenderPass (main). 0058 Turnip puts the visibility stream packets the
 # GPU patches into IB2s, so the CP can't prefetch them before the patch lands and a simultaneous-use
@@ -90,8 +86,6 @@ options=(!lto)
 # 0060 ir3 keeps the (ss)/(sy) sync on a jump it later removes, so code after a barrier no longer
 # reads texture and memory results before they arrive (garbage on the A740) (main). 0061 ir3's
 # predicate register allocator no longer reuses a reload that doesn't dominate the join (main).
-# 0062 Turnip forces LATE_Z for EARLY_Z_LATE_Z draws with stencil on, on the A6xx (the SM8250
-# boards' A650): two such draws back to back with and without stencil can hang the GPU (main).
 # 0063/0064 Turnip and freedreno resolve multisampled 4444 and 1555 images through CP_BLIT
 # instead of the GMEM blit event, which doesn't average their samples, as the blob driver does (main).
 # 0065 ir3 puts a (sy)nop before shpe on the A740 (a7xx gen2) when an early preamble's
@@ -115,8 +109,6 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0004-ir3-array_to_ssa-follow-trivial-phi-chains.patch'
         '0005-freedreno-Take-only-in-fence-as-a-hint-for-explicit-sync.patch'
         '0010-tu-Clear-unused-SP_xS_BASEs.patch'
-        '0011-freedreno-a8xx-wait-for-zpass-sample-counts.patch'
-        '0012-freedreno-a8xx-rb-done-ts-after-each-draw.patch'
         '0013-dri3-gamescope-limiter-swap-interval-override.patch'
         '0014-freedreno-a7xx-write-the-autotune-fence.patch'
         '0015-freedreno-pick-gmem-or-sysmem-by-gpu-time.patch'
@@ -133,7 +125,6 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0027-nir-opt_varyings-clear-output_equal_mask-when-GS-has.patch'
         '0028-vulkan-wsi-Preserve-the-swapchain-image-type.patch'
         '0029-tu-Properly-wait-for-mem-writes-to-finish-in-emit_copy_query_pool_results.patch'
-        '0030-freedreno-a8xx-Implement-QCTDD10982019-for-gen8.patch'
         '0031-tu-Use-TU_DYN_INPUT_ATT_OFFSET-consistently.patch'
         '0032-tu-Update-input-attachment-idx-when-MSRTSS-internal-is-used.patch'
         '0033-tu-mark-dynamic-descriptor-sizes-of-empty-shaders-unknown.patch'
@@ -155,7 +146,6 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0049-tu-Track-heap-budget-across-instances.patch'
         '0050-tu-Enable-SSBO-emulation-for-Memories-in-Orbit-and-Uncharted-4.patch'
         '0051-nir-range_analysis-track-visited-components-when-walking-loop-phis.patch'
-        '0052-tu-a8xx-reset-LRZ_CNTL-after-the-LRZ-flush.patch'
         '0053-driconf-Allow-ranges-to-match-a-single-value.patch'
         '0054-driconf-Support-application_versions-attribute-on-engine.patch'
         '0055-tu-Apply-tu_enable_ssbo_emulation-workaround-to-all-UE5-games.patch'
@@ -165,7 +155,6 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0059-tu-Don-t-load-dynamic-descriptor-offsets-for-the-empty-FS.patch'
         '0060-ir3-legalize-keep-ss-sy-of-jumps-removed-by-opt-jump.patch'
         '0061-ir3-ra-compare-reloaded-defs-when-merging-live-in-predicates.patch'
-        '0062-tu-a6xx-Add-and-handle-QCTDD05884411-stencil-toggle-quirk.patch'
         '0063-tu-Avoid-GMEM-blit-event-resolves-for-4444-and-1555-formats.patch'
         '0064-freedreno-Avoid-GMEM-blit-event-resolves-for-4444-and-1555-formats.patch'
         '0065-ir3-a7xx-Add-and-handle-QCTDD11168486-ep-ldc-k-sync-quirk.patch'
@@ -182,8 +171,6 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '876e395ae200b6ba675889537e4c9e62da3449da7662cf665e7056e711a7c185'
             '6f4813950202a925df5d014a8d4665c1274a710ccd6779350bbc3b36cc5ffff2'
             'a664c683a68911d647c7b6e2437829126e0791ff1f2405f881d8a3c2422ddc34'
-            '5f221633956a3dcc18bee93ff24fb55b2be7a4999921bdb3595b8d2f25420110'
-            '4cbf76a691177761669610e052f0e9c8f2a20835db1d313ef159f40fbbe72840'
             '0359c7c8dfcd5fbf652d2e3d168a501b4de2a7aa55e3bfb8a18c5971e10abdc4'
             '528ff9c28c08aa8db2ca0a566866bd664688b98f20d75a132841bdf4e4e3ef8f'
             '847d8168eb9ccd2e67859cb8dae1203ed9f4166e26bbe08cc3e1260d601abb13'
@@ -200,7 +187,6 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'a4503e4f1b0abd3e8d31f5f26ed453edc4b7655f76f2b5f050f594a0360edeed'
             '4077b243e12eac178e4894f26a7338779a3939d7080046d74cc9632167977661'
             'ce88c95e94e18af5a90583dcf1072de6aa382b6f6525db4b851f32564cafa447'
-            '3acd9ab8695c4d7c021b58b9d2e18ba84babf6d62f54975e89170ec8431fa2b3'
             '8103884c199c04bf72675649ebbcc3e4ab6bf440983e0d75bfa6f704641accc8'
             '77087f3139dec8ab1fdeef461e4271da3bf0dcca787862e341bdddfca9c4fd42'
             'fb0cacbc0430963aaf8afe00f85e6021bb3f7790f1df65efa6fe9b4a6c6c7c25'
@@ -222,7 +208,6 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '5fa0adfedae068964a70a1ad360e48befc8208c9ce441e229fc9b50ab692e340'
             '7590abbfc85ad659b3575ae34286881a2b61c072b9ed66113324ad9ad2d73e2f'
             '0e3c393de91bc8be4537ff69a0dbd945cd2d750bcb3024ebce466980bfb8be62'
-            '97314733f941c7a9d5c4af34a39c60367e051d3c3188c4d7734b697d8917eef5'
             '10f84c32d5c830a36bfcc9b58e762c2678f55131ff74cbb495ea0aabc9ea0625'
             'bfb5da7c0c6e4bf9382dae6a5262bbc65b914f5dd0c412e1d8d3033124533194'
             'ec90c78aa41d6268310ba7100c0280c2a0a08348998fd43419b763623975fb2b'
@@ -232,7 +217,6 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '006cbe55e15947a4fda2bf9b539226f05f7347a97069cccfb678b3c762a04eca'
             '7abf61b66ea8984174b2f77c38274465f9387104e95c786f0ae357bb849b6645'
             'bda91e6e74aa30b28310b9110407756257e4698e6bf24fbccbb7d10a4bb17197'
-            '4097c2c0b8de50ee3785ac298555e647f1be27c2b77adcf86b174ac80aaa236e'
             '765745bb7b71ff37ad3200896cf0d97955a1388a3449cfe650993957f372d09b'
             'e98486e23986f43bfbd6b680b7b06356fc15af5dbb5118c931337408992490ed'
             '809d569510ab75b4ba473f6c988da10f84af967b2d3fc8829ea7b0e468a9fcde'
