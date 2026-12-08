@@ -6,7 +6,7 @@
 # installed devices (e.g. an internal-installed RP6) on their next pacman -Syu.
 pkgname=steamling-device-sm8550
 pkgver=0.2.0
-pkgrel=12
+pkgrel=13
 pkgdesc="steamling device metapackage: Retroid Pocket 6 and Nova (SM8550)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
