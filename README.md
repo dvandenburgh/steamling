@@ -36,8 +36,8 @@ open a terminal.
 - **Tuned out of the box.** The system, the fan and the graphics drivers are all set up so games
   run smoothly. Set a frame limit and play.
 - **Governor**, Steamling's own menu inside Steam's Quick Access Menu (the **...** button). It
-  has per-game settings, fan and performance modes, controller and screen calibration, stick
-  lights, SD card formatting, file sharing with your PC, emulator save syncing, and remote
+  has per-game settings, fan and performance modes, controller and screen calibration, the gyro
+  switch, stick lights, SD card formatting, file sharing with your PC, emulator save syncing, and remote
   access.
 - **FSR 4 for DLSS games.** Turn on Governor's Upscaler for a game, pick DLSS in its settings,
   and it runs FSR 4, FSR 3 or Snapdragon GSR 2 on the handheld's GPU instead.
@@ -97,7 +97,7 @@ You don't need to build anything yourself. If you want to anyway, the
 
 ## Docs
 
-- [Supported devices](docs/devices.md): the RP6 and Nova, docking, the gyro, and how to help test the Nova
+- [Supported devices](docs/devices.md): the RP6 and Nova, docking, the gyro, the NPU, and how to help test the Nova
 - [Install guide](docs/install.md): putting Steamling on an SD card, and the first start
 - [Install to internal storage](docs/install-to-internal.md): faster loading, uninstalling, and going back to Android
 - [Governor](docs/governor.md): Steamling's menu in Steam
@@ -115,7 +115,7 @@ You don't need to build anything yourself. If you want to anyway, the
 Steamling stands on a lot of other people's work. It started life as a fork of
 [Pocknix](https://github.com/shuuri-labs/pocknix-os) by shuuri-labs, its kernel and device
 support come from [ROCKNIX](https://github.com/ROCKNIX/distribution), and much of the handheld
-polish, and the support for every handheld besides the RP6, comes from
+polish, and the Nova's support, comes from
 [armada](https://github.com/armada-os/armada). The full list, with my thanks,
 is in [About Steamling](docs/about.md).
 

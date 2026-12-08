@@ -29,7 +29,7 @@ labels: specced
 
 - [ ] `pkgrel` bump, so installed devices get the change via `pacman -Syu`
 - [ ] Lives in a robust location (survives `make sync`, session restart, reboot)
-- [ ] Covers both SoC families, or states why it is scoped to one
+- [ ] Covers both the Retroid Pocket 6 and the Nova, or states why it is scoped to one
 
 ## Acceptance
 
