@@ -1,0 +1,41 @@
+From ed5259cc0fc9d83a9d4a941f2ca3771915fa875b Mon Sep 17 00:00:00 2001
+From: Trigger Huang <Trigger.Huang@amd.com>
+Date: Fri, 27 Nov 2026 18:04:12 +0800
+Subject: [PATCH] vulkan/graphics_state: fix replacing incomplete render pass
+ state
+
+c09c086c120 inverted the check on the new render pass state in
+vk_graphics_pipeline_state_fill(), so the incomplete render pass state
+of a shader library is no longer replaced by the complete one of the
+fragment output interface specified in the create info.
+
+On RADV, the pipeline then has no color attachments, so its static
+color blend state is dropped and nothing is rendered. This is hit by
+ANGLE with VK_EXT_graphics_pipeline_library enabled. And this can fix
+SimpleOperationTest.DrawQuad/ES2_Vulkan with the following setting:
+ANGLE_FEATURE_OVERRIDES_ENABLED=supportsGraphicsPipelineLibrary
+
+Fixes: c09c086c120a ("vulkan: Add a vk_render_pass_state_has_attachment_info() helper")
+Signed-off-by: Trigger Huang <Trigger.Huang@amd.com>
+Reviewed-by: Samuel Pitoiset <samuel.pitoiset@gmail.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46833>
+---
+ src/vulkan/runtime/vk_graphics_state.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/vulkan/runtime/vk_graphics_state.c b/src/vulkan/runtime/vk_graphics_state.c
+index f772d43ead7..afdd844f912 100644
+--- a/src/vulkan/runtime/vk_graphics_state.c
++++ b/src/vulkan/runtime/vk_graphics_state.c
+@@ -1642,7 +1642,7 @@ vk_graphics_pipeline_state_fill(const struct vk_device *device,
+        */
+       if (state->rp != NULL &&
+           !vk_render_pass_state_has_attachment_info(state->rp) &&
+-          !vk_render_pass_state_has_attachment_info(&rp))
++          vk_render_pass_state_has_attachment_info(&rp))
+          state->rp = NULL;
+    }
+ 
+-- 
+2.34.1
+
