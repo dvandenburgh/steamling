@@ -1,0 +1,19 @@
+# The deck user joins the fastrpc group, which owns the compute DSP's node and the DMA heap its
+# buffers come from: games reach the NPU through those. It takes effect at the next login. A
+# fresh image creates deck after its packages are installed, and adds the group itself.
+_steamling_deck_fastrpc() {
+  # sysusers runs as a hook at the end of the transaction, after this; make the group now.
+  systemd-sysusers fastrpc.conf >/dev/null 2>&1 || true
+  getent group fastrpc >/dev/null || return 0
+  id deck >/dev/null 2>&1 || return 0
+  id -nG deck | tr ' ' '\n' | grep -qx fastrpc && return 0
+  usermod -aG fastrpc deck && echo "  -> added deck to the fastrpc group; it applies from the next login"
+}
+
+post_install() {
+  _steamling_deck_fastrpc
+}
+
+post_upgrade() {
+  _steamling_deck_fastrpc
+}

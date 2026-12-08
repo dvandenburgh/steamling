@@ -94,6 +94,9 @@ EOF
   log "creating non-root 'deck' session user (audio + Proton need a normal user)"
   chroot "${root}" useradd -m -u 1001 -U -s /bin/bash -G video,render,input,audio,seat,wheel deck 2>/dev/null || true
   echo "deck:${SD_DECK_PASSWORD:-${SD_ROOT_PASSWORD}}" | chroot "${root}" chpasswd
+  # The compute DSP's node and DMA heap belong to fastrpc (the fastrpc package's sysusers group).
+  # Apart from the useradd, so a group that isn't there can't stop deck being created.
+  chroot "${root}" usermod -aG fastrpc deck 2>/dev/null || true
   # ALARM's default login (password `alarm`, wheel) is a known root credential once SSH is on.
   chroot "${root}" userdel -r alarm 2>/dev/null || true
   # XDG dirs exist from first boot, before xdg-user-dirs writes its config at first login.

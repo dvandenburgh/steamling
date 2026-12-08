@@ -6,7 +6,7 @@
 # with the family's firmware package, with the conf.d file that picks it by model.
 pkgname=fastrpc
 pkgver=1.0.10
-pkgrel=2
+pkgrel=3
 _commit=84e3eff90ab902b39ec07eb1b4a87d796b507fcc   # v1.0.10
 pkgdesc="Qualcomm FastRPC library and cDSP listener, for apps that run code on the compute DSP (NPU)"
 arch=('aarch64')
@@ -14,6 +14,7 @@ url="https://github.com/qualcomm/fastrpc"
 license=('BSD-3-Clause')
 depends=('glibc' 'libyaml' 'libbsd')
 makedepends=('git' 'autoconf' 'automake' 'libtool' 'pkgconf')
+install=fastrpc.install
 source=("fastrpc::git+https://github.com/qualcomm/fastrpc.git#commit=${_commit}"
         '70-steamling-fastrpc.rules'
         'cdsprpcd.service.d-steamling.conf')
