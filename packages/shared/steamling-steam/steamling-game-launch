@@ -451,7 +451,11 @@ def apply_upscaler(settings, game_id, tool):
     base.mkdir(parents=True, exist_ok=True)
     target = ns_stage_assets(base)
     if backend.endswith("_npu"):
-        ns_stage_npu(target)
+        if is_arm(tool):
+            ns_stage_npu(target)
+        else:
+            # An x86 Proton runs the layer under FEX, which can't reach the DSP: it uses FSR 3.
+            log("upscaler: the NPU needs an ARM Proton; this game gets FSR 3 instead")
     status = base / "status"
     status.mkdir(exist_ok=True)
     ctrl = base / "ctrl"
