@@ -5,7 +5,7 @@
 # this one wins from [steamling-shared].
 pkgname=libssc
 pkgver=0.4.4
-pkgrel=1.1
+pkgrel=2
 pkgdesc="Library to access sensors managed by the Qualcomm Sensor Core"
 arch=('aarch64')
 url="https://codeberg.org/DylanVanAssche/libssc"
