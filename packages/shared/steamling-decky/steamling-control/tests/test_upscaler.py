@@ -1,5 +1,17 @@
+from pathlib import Path
+
 from tests.helpers import TempDirCase
 from steamling_control import upscaler
+
+# The launcher writes the first control file and the plugin rewrites it mid-game, so the two
+# have to agree on the backends and the file's lines.
+LAUNCHER = Path(__file__).resolve().parents[3] / "steamling-steam" / "steamling-game-launch"
+
+
+def launcher():
+    namespace = {"__name__": "steamling_game_launch"}
+    exec(compile(LAUNCHER.read_text(), str(LAUNCHER), "exec"), namespace)
+    return namespace
 
 
 def tweaks(backend, sharpness="", enabled=True):
@@ -36,3 +48,10 @@ class UpscalerTest(TempDirCase):
                                   "output": "1920x1080", "gpuMs": 3.2, "reason": "ok"})
         self.assertIsNone(upscaler.upscaler_status("5", base=self.tmp, now=mtime + 10))
         self.assertIsNone(upscaler.upscaler_status("6", base=self.tmp, now=mtime))
+
+    def test_the_launcher_agrees(self):
+        launch = launcher()
+        self.assertEqual(tuple(launch["NS_BACKENDS"]), upscaler.BACKENDS)
+        for backend in ("", "fsr3", "sgsr2"):
+            for sharpness in ("", "0", "40", "100", "250", "x"):
+                self.assertEqual(launch["ns_ctrl_text"](backend, sharpness), upscaler.ctrl_text(backend, sharpness))
