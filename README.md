@@ -39,6 +39,8 @@ open a terminal.
   has per-game settings, fan and performance modes, controller and screen calibration, stick
   lights, SD card formatting, file sharing with your PC, emulator save syncing, and remote
   access.
+- **FSR 4 for DLSS games.** Turn on Governor's Upscaler for a game, pick DLSS in its settings,
+  and it runs FSR 4, FSR 3 or Snapdragon GSR 2 on the handheld's GPU instead.
 - **Epic, GOG and Amazon games** through the Heroic Games Launcher, right in your Steam library.
 - **Emulation** through ES-DE and a full set of emulators, if you want it.
 - **Gyro aiming** (tilt the handheld to aim), and **TV docking**:

@@ -65,6 +65,22 @@ settings are also reachable from its library page: **Manage → Governor Setting
   DualSense for a game or emulator with native PlayStation support, or an Xbox pad for one that
   can't find the controller at all. It switches when the game starts and goes back when it
   closes.
+- **Upscaler** (per game only): makes a game's DLSS setting run another upscaler on the
+  handheld's GPU: **FSR 4 Lite**, **FSR 4**, **FSR 3**, **Snapdragon GSR 2** or **Automatic**,
+  which switches between them as the frame rate changes. The game is told it has an NVIDIA RTX
+  card so it offers DLSS at all; pick DLSS in its graphics settings, at the quality level you
+  want. It only helps games that have DLSS, and it starts working from the game's next launch
+  (the very first launch of a new game sets up the game's Windows files first, so give it two).
+  FSR 4 looks best and costs the most; FSR 4 Lite is the balance to try first. **Upscaler
+  Sharpness** sets how much it sharpens the result. If a game misbehaves while it thinks it has
+  an RTX card, set the Upscaler back to **Off**. This is
+  [NeuralScale](https://github.com/Steamling/neuralscale), made for Winlator by
+  michaelisomer-cyber.
+
+  An **FSR 4 Lite on the NPU** choice appears too if you have put Qualcomm's QNN runtime
+  (from Qualcomm's AI Engine Direct SDK, which you download yourself under Qualcomm's terms) in
+  `~/.local/share/neuralscale/qnn`, with the Hexagon v73 skel in its `adsp` folder. It is
+  experimental: the NPU code was made for newer chips and hasn't been tried on the RP6 yet.
 - **Environment Variables**: for advanced users, extra settings passed to the game when it
   starts, the same as a Steam launch option. Leave it empty if you don't know you need it.
 

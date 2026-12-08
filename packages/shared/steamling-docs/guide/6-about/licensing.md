@@ -45,6 +45,7 @@ not and cannot relicense them. The main ones:
 | gamescope + patch set | `packages/soc/gamescope` | BSD-2-Clause (the patch set: GPL-2.0; origins in PATCHES.md) |
 | Mesa | `packages/soc/mesa` | MIT |
 | MangoHud | `packages/shared/mangohud` | MIT |
+| NeuralScale (Steamling/neuralscale, from Winlator-NeuralScale) | `packages/shared/neuralscale` | GPL-3.0-or-later; its FSR shaders and weights MIT (AMD), SGSR 2 BSD-3-Clause (Qualcomm) |
 | FEX-Emu | `packages/soc/fex-emu` | MIT |
 | SteamOS Vapor desktop theme (Valve) | `packages/shared/steamos-vapor-theme` | GPL-2.0-or-later, GPL-3.0 (per its metadata) |
 | alsa-ucm-conf material | `devices/*` BSPs | BSD-3-Clause |

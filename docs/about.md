@@ -61,6 +61,10 @@ these projects some love too.
   runs on, and **[InputPlumber](https://github.com/ShadowBlip/InputPlumber)** by ShadowBlip for
   controller handling.
 - **[MangoHud](https://github.com/flightlessmango/MangoHud)**, for the performance overlay.
+- **michaelisomer-cyber**, for
+  [Winlator-NeuralScale](https://github.com/michaelisomer-cyber/Winlator-NeuralScale), the
+  in-game upscaler behind Governor's Upscaler setting, and AMD and Qualcomm for the FSR and
+  Snapdragon GSR upscalers it runs.
 - **GPcal** by Kdog (Cyril Delétré), whose stick calibration math lives on in Governor.
 - **[ES-DE](https://es-de.org/)**, **[RetroArch and libretro](https://www.libretro.com/)**,
   christianhaitian's ArkOS cores, and every emulator project packaged here: Dolphin, Cemu,
