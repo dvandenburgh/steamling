@@ -415,14 +415,18 @@ pkg_name() {  # $1 = package dir
 }
 
 # makepkg's environment for a package dir. Every makepkg call needs it, --packagelist included:
-# the kernel recipe's name and version come from it. Shared packages get NO SoC/tuning env: they
-# must be byte-stable whichever SoC's run builds them. STEAMLING_BASE_*: steamling-lock-migrate stamps
+# the kernel recipe's name and version come from it. Shared packages get the CPU tuning too, since
+# every package now runs on the one chip: STEAMLING_TUNE_SHARED makes build-packages.sh's makepkg.conf.d
+# swap ALARM's generic -march for it. A package dir with a ./notune marker opts out. STEAMLING_BASE_*: steamling-lock-migrate stamps
 # the target snapshot URL and repo name into its script, so snapshot bumps re-target the migrator on rebuild.
 pkg_env() {  # $1 = package dir
   printf ' %s=%q' STEAMLING_BASE_URL "${STEAMLING_BASE_URL}" STEAMLING_BASE_SNAPSHOT "${STEAMLING_BASE_SNAPSHOT}" \
     STEAMLING_BASE_REPO "${STEAMLING_BASE_REPO}" STEAMLING_BASE_PARTS "${STEAMLING_BASE_PARTS}" \
     STEAMLING_REPO_URL "${STEAMLING_REPO_URL}"
-  case "$1" in */packages/shared/*) return ;; esac
+  case "$1" in */packages/shared/*)
+    [ -f "$1/notune" ] || printf ' %s=%q' STEAMLING_TUNE_SHARED 1 STEAMLING_TUNE_CFLAGS "${STEAMLING_TUNE_CFLAGS}"
+    return ;;
+  esac
   printf ' %s=%q' \
     STEAMLING_SOC "${SOC}" \
     STEAMLING_TUNE_CFLAGS "${STEAMLING_TUNE_CFLAGS}" \

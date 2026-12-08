@@ -237,6 +237,11 @@ setup_chroot() {
   printf '%s\n' "PKGEXT='.pkg.tar.zst'" 'MAKEFLAGS="-j$(nproc)"' \
     "BUILDENV=(!distcc color ${buildenv} check !sign)" \
     "export CCACHE_DIR=/build/ccache CCACHE_MAXSIZE=${STEAMLING_CCACHE_SIZE} CCACHE_COMPRESS=1" \
+    '# Shared packages: the chip tuning in place of ALARM'"'"'s generic -march (pkg_env sets these).' \
+    'if [ -n "${STEAMLING_TUNE_SHARED:-}" ] && [ -n "${STEAMLING_TUNE_CFLAGS:-}" ]; then' \
+    '  CFLAGS="${CFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"' \
+    '  CXXFLAGS="${CXXFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"' \
+    'fi' \
     > "${BROOT}/etc/makepkg.conf.d/steamling.conf"
 
   # Local [steamling] repo so a package can depend on another locally-built one. Points at
