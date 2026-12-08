@@ -76,7 +76,9 @@ settings are also reachable from its library page: **Manage → Governor Setting
 - **Upscaler** (per game only): makes a game's DLSS setting run another upscaler on the
   handheld's GPU: **FSR 4 Lite**, **FSR 4**, **FSR 3** or **Snapdragon GSR 2**. The game is told
   it has an NVIDIA RTX card so it offers DLSS at all; pick DLSS in its graphics settings, at the
-  quality level you want. It only helps games that have DLSS. Turning it on takes effect from the
+  quality level you want. Keep the game's own resolution at the screen's (1920x1080 on the RP6, which is
+  also the size FSR 4 works at) and leave Steam's Game Resolution at its default: DLSS's quality
+  level is what lowers the size the game draws at. It only helps games that have DLSS. Turning it on takes effect from the
   game's next launch (a brand-new game sets up its Windows files on the first launch, so give it
   two). After that you can switch between upscalers, change **Upscaler Sharpness** or set it to
   **Off** while the game runs, and the change shows straight away; while a game runs, a line

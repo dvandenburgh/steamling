@@ -16,6 +16,13 @@ Open an [issue on GitHub](https://github.com/Steamling/steamling/issues).
   for real play. Honestly, consider this a feature: stop staring at the numbers and enjoy the
   game 😃
 
+- **The Upscaler is new and still being tried.** It works by telling the game it has an NVIDIA
+  RTX card, and a game that believes that can offer settings the handheld can't run (ray tracing,
+  NVIDIA Reflex) or take a code path that fails. If a game crashes or looks wrong with the
+  Upscaler on, set it back to **Off** in Governor and restart the game. Games with anti-cheat may
+  object to it too. The full FSR 4 can leave trails behind moving things; FSR 4 Lite doesn't as
+  much.
+
 ## Hardware
 
 - **No battery charge limit on the Retroid Pocket 6.** Its battery firmware refuses a charge
