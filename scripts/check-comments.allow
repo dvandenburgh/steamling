@@ -20,3 +20,5 @@ scripts/lib.sh :: dead path :: config/local\.conf
 scripts/own-base.fish :: dead path :: config/local\.conf
 config/steamling.conf :: dead path :: config/local\.conf
 packages/soc/steamling-bootloader/PKGBUILD :: provenance/status :: ROCKNIX's own kit
+devices/*/packages/steamling-firmware-*/PKGBUILD :: version :: CDSP\.HT\.
+devices/*/packages/steamling-firmware-*/steamling-*.yaml :: version :: CDSP\.HT\.

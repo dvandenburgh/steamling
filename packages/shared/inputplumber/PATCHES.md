@@ -17,5 +17,5 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
   Pocket S2 (armada); retired with those boards.
 - `0008-revert-steam-deck-imu-axis-order.patch`: reverts upstream b3599bd from 0.86.0, which swaps
   yaw and roll (and flips one of them) in the Steam Deck targets. The RP6's gyro config
-  (steamling-bsp-sm8550) was set up against the old order, so the gyro would come out with yaw
+  (the family BSP's RSInput config) was set up against the old order, so the gyro would come out with yaw
   and roll swapped. Drop it once a tilt test in Steam on the RP6 shows which order is right.

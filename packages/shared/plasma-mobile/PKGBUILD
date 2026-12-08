@@ -31,7 +31,7 @@ depends=('gcc-libs' 'glibc'
 # without them, reports Qt6Gui as not found, so Qt6Quick and everything after it fails to configure.
 makedepends=('extra-cmake-modules' 'git' 'plasma-wayland-protocols' 'vulkan-headers')
 optdepends=('plasma-settings: the settings app the mobile shell opens')
-# Fixes from upstream's Plasma/6.8 branch that came after the 6.8.4 tag; see PATCHES.md.
+# Fixes from upstream's Plasma/6.8 branch that came after the pinned tag; see PATCHES.md.
 source=("plasma-mobile::git+https://github.com/KDE/plasma-mobile.git#commit=${_commit}"
         '0001-taskswitcher-work-around-qt-6.12.patch'
         '0002-actiondrawer-avoid-shadowing-quick-settings-enabled.patch'
