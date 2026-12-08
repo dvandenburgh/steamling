@@ -1,4 +1,0 @@
-# <board> <devicetree model>: what /proc/device-tree/model reads -> boards/<board>.conf.
-# The first row is also the fallback for an unknown or absent model (image-build chroot).
-pockets2         AYANEO Pocket S2
-pocketfit        KONKR Pocket FIT

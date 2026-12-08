@@ -1,5 +1,0 @@
-# kernel/common patches the shared Steamling tree leaves out: it already carries each of them, or its
-# own version of the fix.
-1001-scsi-ufs-qcom-balance-irq-on-host-reset-error.patch   # in armada
-1024-wifi-ath12k-convert-scan-timeout-to-wiphy-delayed-work.patch   # armada 1021
-1047-regulator-core-apply-mem-state-for-s2idle.patch   # armada (PR #545)

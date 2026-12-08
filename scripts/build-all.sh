@@ -40,7 +40,7 @@ Build options
                         repo, both trees (make publish-changed; docs/building/publishing.md)
   --no-sd-image         stop at the finished rootfs (build/rootfs), without the SD image
   --clean               delete what was built for this family and stop, without building: its
-                        packages, kernel, image and build chroot (./build.sh --sm8250 --clean).
+                        packages, kernel, image and build chroot (./build.sh --sm8550 --clean).
                         Packages shared by every family, other families and the download cache
                         stay; make clean removes everything
   --no-seed             compile every package instead of downloading the published ones
@@ -117,7 +117,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "${clean}" = 0 ] || [ "${device_set}" = 1 ] || [ "${all}" = 1 ] \
-  || bad "--clean needs the family to clean, e.g. ./build.sh --sm8250 --clean (or --all --clean for every one)"
+  || bad "--clean needs the family to clean, e.g. ./build.sh --sm8550 --clean (or --all --clean for every one)"
 
 # --all: this script once per family, in order, with the same options. The base, the package
 # cache and the shared packages are built by the first family and reused by the rest; with

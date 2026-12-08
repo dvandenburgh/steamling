@@ -1,4 +1,0 @@
-# Symbols every board on this tree needs built in, beyond kernel/common/config-assert (the display
-# and storage paths every SoC shares). build-kernel.sh fails the build if one is not =y.
-# The USB-C SBU mux in the SM8250 boards' connector graph, which the display waits behind.
-TYPEC_MUX_GPIO_SBU

@@ -1,7 +1,0 @@
-# fastrpc: each model's cDSP runtime under /usr/share/hexagon-dsp, matched to the cDSP firmware
-# build its device tree loads (CDSP.HT.3.0-00888.1).
-machines:
-  AYANEO Pocket S2:
-    DSP_LIBRARY_PATH: sm8650/ayaneo/ps2/dsp
-  KONKR Pocket FIT:
-    DSP_LIBRARY_PATH: sm8650/ayaneo/ps2/dsp

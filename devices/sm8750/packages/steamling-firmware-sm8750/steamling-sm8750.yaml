@@ -1,7 +1,0 @@
-# fastrpc: each model's cDSP runtime under /usr/share/hexagon-dsp, matched to the cDSP firmware
-# build its device tree loads (CDSP.HT.3.1-00847.1).
-machines:
-  AYN Odin 3:
-    DSP_LIBRARY_PATH: sm8750/ayn/odin3/dsp
-  AYN Odin 3 Portal:
-    DSP_LIBRARY_PATH: sm8750/ayn/odin3/dsp
