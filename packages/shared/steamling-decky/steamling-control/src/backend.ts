@@ -1,5 +1,5 @@
 import { call } from "@decky/api";
-import type { CacheInfo, CalibrationStatus, Config, ConfigExportResult, ConfigImportResult, ConfigPreview, DeviceInfo, LedConfig, LedSideKey, OverlayStatus, PaddleStatus, PanelStatus, RumbleStatus, SdcardInfo, ShareStatus, SnapshotStatus, SyncStatus, SshStatus, SystemStats, TuningStatus, Tweaks, UpdateInfo, UpdateStatus, UsbTransferStatus } from "./types";
+import type { CacheInfo, CalibrationStatus, Config, ConfigExportResult, ConfigImportResult, ConfigPreview, DeviceInfo, LedConfig, LedSideKey, OverlayStatus, PaddleStatus, PanelStatus, RumbleStatus, SdcardInfo, ShareStatus, SnapshotStatus, SyncStatus, SshStatus, SystemStats, TuningStatus, Tweaks, UpscalerStatus, UpdateInfo, UpdateStatus, UsbTransferStatus } from "./types";
 
 export const getConfig = () => call<[], Config>("get_config");
 // The setters answer with only what they changed: a full get_config re-reads the whole Steam
@@ -62,3 +62,4 @@ export const setFaceUnified = (unified: boolean) => call<[boolean], PaddleStatus
 export const overlayStatus = () => call<[], OverlayStatus>("overlay_status");
 export const setOverlay = (level: string) => call<[string], OverlayStatus>("set_overlay", level);
 export const systemStats = () => call<[], SystemStats>("system_stats");
+export const upscalerStatus = (appid: string) => call<[string], UpscalerStatus | null>("upscaler_status", appid);

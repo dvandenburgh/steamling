@@ -1,10 +1,12 @@
 import { ButtonItem, ConfirmModal, PanelSectionRow, TextField, ToggleField, showModal } from "@decky/ui";
 import { useEffect, useState } from "react";
+import { upscalerStatus } from "../backend";
+import { useQamVisible } from "../hooks/useQamVisible";
 import { availableCompatTools, registerForCompatTool, setCompatTool } from "../lib/compat";
 import type { CompatTool } from "../lib/compat";
 import { t } from "../i18n";
 import { SelectEdit } from "./widgets";
-import type { Config } from "../types";
+import type { Config, UpscalerStatus } from "../types";
 
 // Audio buffer (PULSE_LATENCY_MSEC): absorbs FEX-mixer overruns (SFX-burst crackle) at the
 // cost of audio latency — keep rhythm games on Game default.
@@ -27,14 +29,14 @@ export const lavdOptions = [
 const globalChoice = { data: "", label: t("Same as Performance tab") };
 
 // NeuralScale: the game is told it has an RTX card, and its DLSS setting runs one of these on
-// the GPU instead. The NPU entry only shows once a QNN runtime has been supplied.
+// the GPU instead. The NPU entry only shows once a QNN runtime has been supplied. The layer's
+// "auto" is left out: without an NPU it always picks FSR 3.
 export const upscalerOptions = (npu: boolean) => [
   { data: "", label: t("Off") },
   { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
   { data: "fsr4_1_full_gpu", label: t("FSR 4") },
   { data: "fsr3", label: t("FSR 3") },
   { data: "sgsr2", label: t("Snapdragon GSR 2") },
-  { data: "auto", label: t("Automatic") },
   ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite on the NPU (experimental)") }] : []),
 ];
 const sharpnessOptions = [
@@ -162,9 +164,47 @@ function GamepadTypeField({ values, patch }: { values: Record<string, any>; patc
   );
 }
 
-/** Takes effect at the next launch. */
-function UpscalerFields({ config, values, patch }: {
+const STATUS_MS = 2000;
+
+/** While the game runs: what the upscaler is doing, read from the layer's status file. */
+function UpscalerNow({ appid }: { appid: string }) {
+  const [status, setStatus] = useState<UpscalerStatus | null>(null);
+  const visible = useQamVisible();
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    const tick = () =>
+      upscalerStatus(appid)
+        .then((next) => {
+          if (!cancelled) setStatus(next);
+        })
+        .catch(() => {});
+    tick();
+    const timer = window.setInterval(tick, STATUS_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [appid, visible]);
+  const text = !status
+    ? t("Not working in this game yet. It starts once the game uses DLSS, or at the next launch if the game was started with the Upscaler off.")
+    : !status.enabled
+      ? t("Off for now: the game gets a plain stretch.")
+      : !status.active
+        ? t("Waiting for the game to use DLSS.")
+        : t("{backend}: {render} to {output}, {ms} ms a frame", {
+          backend: status.backend,
+          render: status.render,
+          output: status.output,
+          ms: status.gpuMs,
+        });
+  return <div className="steamling-note">{text}</div>;
+}
+
+/** Changes reach a running game straight away when it was started with the upscaler on. */
+function UpscalerFields({ config, appid, values, patch }: {
   config: Config;
+  appid: string;
   values: Record<string, any>;
   patch: (patch: Record<string, any>) => void;
 }) {
@@ -184,6 +224,7 @@ function UpscalerFields({ config, values, patch }: {
           </div>
         </>
       ) : null}
+      {config.game?.appid === appid ? <UpscalerNow appid={appid} /> : null}
     </>
   );
 }
@@ -259,7 +300,7 @@ export function TweakFields({ config, appid, values, patch }: {
       <XaliaToggle values={values} patch={patch} />
       {hw(config).touchscreen ? <TouchField values={values} patch={patch} /> : null}
       {appid && hw(config).padSwitch ? <GamepadTypeField values={values} patch={patch} /> : null}
-      {appid && hw(config).upscaler ? <UpscalerFields config={config} values={values} patch={patch} /> : null}
+      {appid && hw(config).upscaler ? <UpscalerFields config={config} appid={appid} values={values} patch={patch} /> : null}
       <EnvVarsButton value={String(values.envVars ?? "")} onSave={(next) => patch({ envVars: next })} />
     </>
   );

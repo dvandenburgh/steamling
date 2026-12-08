@@ -86,6 +86,17 @@ export interface DropdownChoice {
   label: string;
 }
 
+/** What NeuralScale is doing in the running game (steamling_control/upscaler.py). */
+export interface UpscalerStatus {
+  enabled: boolean;
+  active: boolean;
+  backend: string;
+  render: string;
+  output: string;
+  gpuMs: number;
+  reason: string;
+}
+
 export interface UpdateInfo {
   name: string;
   current: string;

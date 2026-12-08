@@ -78,6 +78,7 @@ const setFaceUnified = (unified) => call("set_face_unified", unified);
 const overlayStatus = () => call("overlay_status");
 const setOverlay = (level) => call("set_overlay", level);
 const systemStats = () => call("system_stats");
+const upscalerStatus = (appid) => call("upscaler_status", appid);
 
 // One entry per language, keyed by its two-letter code ("de", "es", ...). English is the source
 // text in the code, so it needs no catalog.
@@ -1591,14 +1592,14 @@ const lavdOptions = [
 ];
 const globalChoice = { data: "", label: t("Same as Performance tab") };
 // NeuralScale: the game is told it has an RTX card, and its DLSS setting runs one of these on
-// the GPU instead. The NPU entry only shows once a QNN runtime has been supplied.
+// the GPU instead. The NPU entry only shows once a QNN runtime has been supplied. The layer's
+// "auto" is left out: without an NPU it always picks FSR 3.
 const upscalerOptions = (npu) => [
     { data: "", label: t("Off") },
     { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
     { data: "fsr4_1_full_gpu", label: t("FSR 4") },
     { data: "fsr3", label: t("FSR 3") },
     { data: "sgsr2", label: t("Snapdragon GSR 2") },
-    { data: "auto", label: t("Automatic") },
     ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite on the NPU (experimental)") }] : []),
 ];
 const sharpnessOptions = [
@@ -1660,14 +1661,50 @@ function GamepadTypeField({ values, patch }) {
     const value = options.some((option) => option.data === stored) ? stored : "";
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Controller Type"), value: value, options: options, onChange: (id) => patch({ gamepadType: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("What the game sees while it runs. Only matters with Steam Input turned off for the game.") })] }));
 }
-/** Takes effect at the next launch. */
-function UpscalerFields({ config, values, patch }) {
+const STATUS_MS = 2000;
+/** While the game runs: what the upscaler is doing, read from the layer's status file. */
+function UpscalerNow({ appid }) {
+    const [status, setStatus] = SP_REACT.useState(null);
+    const visible = useQamVisible();
+    SP_REACT.useEffect(() => {
+        if (!visible)
+            return;
+        let cancelled = false;
+        const tick = () => upscalerStatus(appid)
+            .then((next) => {
+            if (!cancelled)
+                setStatus(next);
+        })
+            .catch(() => { });
+        tick();
+        const timer = window.setInterval(tick, STATUS_MS);
+        return () => {
+            cancelled = true;
+            window.clearInterval(timer);
+        };
+    }, [appid, visible]);
+    const text = !status
+        ? t("Not working in this game yet. It starts once the game uses DLSS, or at the next launch if the game was started with the Upscaler off.")
+        : !status.enabled
+            ? t("Off for now: the game gets a plain stretch.")
+            : !status.active
+                ? t("Waiting for the game to use DLSS.")
+                : t("{backend}: {render} to {output}, {ms} ms a frame", {
+                    backend: status.backend,
+                    render: status.render,
+                    output: status.output,
+                    ms: status.gpuMs,
+                });
+    return SP_JSX.jsx("div", { className: "steamling-note", children: text });
+}
+/** Changes reach a running game straight away when it was started with the upscaler on. */
+function UpscalerFields({ config, appid, values, patch }) {
     const options = upscalerOptions(Boolean(hw(config).npuUpscaler));
     const stored = String(values.upscaler ?? "");
     const value = options.some((option) => option.data === stored) ? stored : "";
     const sharpStored = String(values.upscalerSharpness ?? "");
     const sharpValue = sharpnessOptions.some((option) => option.data === sharpStored) ? sharpStored : "";
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), value: value, options: options, onChange: (id) => patch({ upscaler: id }) }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler Sharpness"), value: sharpValue, options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.") })] })) : null] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), value: value, options: options, onChange: (id) => patch({ upscaler: id }) }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler Sharpness"), value: sharpValue, options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.") })] })) : null, config.game?.appid === appid ? SP_JSX.jsx(UpscalerNow, { appid: appid }) : null] }));
 }
 /** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
  * is the Default every game starts from: the Proton pick, Mesa pin and controller type are a
@@ -1713,7 +1750,7 @@ function TweakFields({ config, appid, values, patch }) {
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [appid ? (SP_JSX.jsx(SelectEdit, { label: t("Proton Version"), value: compatValue, options: compatOptions, onChange: (name) => {
                     setCurrentTool(String(name));
                     setCompatTool(appid, String(name));
-                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, appid && hw(config).upscaler ? SP_JSX.jsx(UpscalerFields, { config: config, values: values, patch: patch }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
+                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, appid && hw(config).upscaler ? SP_JSX.jsx(UpscalerFields, { config: config, appid: appid, values: values, patch: patch }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
 }
 
 function PerformanceOverlay() {
