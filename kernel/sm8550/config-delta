@@ -1,7 +1,7 @@
 # Kernel config deltas for this tree: scripts/config arguments, applied after build-kernel.sh's own
 # set and kernel/common/config-delta, before olddefconfig. make sync leaves this file alone.
 #
-# ROCKNIX's config serves every SM8550 board and then some. Steamling builds for the Retroid
+# The synced config serves every SM8550 board and then some. Steamling builds for the Retroid
 # Pocket 6 and Nova only, so what follows switches off hardware neither has. USB devices someone
 # might plug in (Ethernet and Wi-Fi adapters, sound cards, controllers) and the networking that
 # Waydroid, Tailscale and WireGuard use all stay.

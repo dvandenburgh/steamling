@@ -296,12 +296,6 @@ check it, which is the single biggest reason a PR stalls.
   key devices/README.md marks required and 0 or empty for an optional one; an exception gets a
   row with its reason in `scripts/fallbacks.allow` (`<key> :: <reason>`). `make check` fails on
   a fallback that breaks the rule without a row and on a row that matches no fallback.
-- **Shared code does not name a chip.** A code line outside `devices/`, `kernel/`, the family
-  docs and `packages/soc/<name>-<soc>/` that names an SoC (`sm8550`) handles today's chips and
-  mishandles the next one. Make it chip-neutral (read device.conf or the build's `SOC`); a
-  deliberate exception gets a row in `scripts/soc-ids.allow` (`<path glob> :: <regex> ::
-  <reason>`). `make check` fails on an uncovered chip id and on a row that matches nothing, so
-  fixing a leak deletes its row.
 - **Do not touch `vendor/`.** `make sync` regenerates it.
 
 ## Requesting a package

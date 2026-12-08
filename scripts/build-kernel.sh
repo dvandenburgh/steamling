@@ -84,25 +84,18 @@ fetch_source() {
 }
 
 # kernel/common goes last: its patches sit on top of SoC-dir prerequisites
-# (1062 needs the SoC dir's 0504). kernel/<soc>/common-skip lists common patches a
-# SoC leaves out because they don't apply or aren't validated there; SoC-specific
-# behaviour belongs gated inside the patch, the skip list is the fallback.
+# (1062 needs the SoC dir's 0504).
 apply_patches() {
-  local d p n stray skip=""
+  local d p n stray
   # Every file under patches/ is applied, so files git does not track there (an old
   # STEAMLING_SYNC_SCOPE=all sync, a half-done edit) are the usual reason a patch stops applying.
   stray="$(git -c safe.directory='*' -C "${STEAMLING_ROOT}" status --porcelain -- \
              "${KERNEL_DIR#"${STEAMLING_ROOT}/"}/patches" kernel/common/patches 2>/dev/null || true)"
-  [ -f "${KERNEL_DIR}/common-skip" ] && \
-    skip="$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "${KERNEL_DIR}/common-skip")"
   for d in "${KERNEL_DIR}"/patches/*/ "${STEAMLING_ROOT}/kernel/common/patches/"; do
     [ -d "${d}" ] || continue
     n=0
     for p in "${d}"*.patch; do
       [ -f "${p}" ] || continue
-      if [ "${d}" = "${STEAMLING_ROOT}/kernel/common/patches/" ] && grep -qxF "${p##*/}" <<<"${skip}"; then
-        log "  skipped ${p##*/} (${SOC} common-skip)"; continue
-      fi
       patch -p1 -d "${KSRC}" < "${p}" >/dev/null || die "patch failed to apply: ${p}${stray:+
   kernel/${SOC}/patches or kernel/common/patches differs from what git has committed:
 ${stray}
@@ -284,20 +277,11 @@ configure() {
   done
 }
 
-# A tree several SoCs share (KERNEL_TREE) carries every SoC's boards; kernel.conf's
-# KERNEL_DTB_PREFIXES (file-name prefixes, space-separated) keeps this SoC's. Unset: all.
-soc_board() {
-  local name p; name="$(basename "$1")"
-  [ -n "${KERNEL_DTB_PREFIXES:-}" ] || return 0
-  for p in ${KERNEL_DTB_PREFIXES}; do case "${name}" in "${p}"*) return 0 ;; esac; done
-  return 1
-}
-
 build_kernel() {
   # Only the boards kernel/<soc>/dts ships: `make dtbs` would also build ~400 that stage_dtbs drops.
   local dts dtbs=()
   for dts in "${KERNEL_DIR}"/dts/*/*.dts; do
-    [ -f "${dts}" ] && soc_board "${dts}" || continue
+    [ -f "${dts}" ] || continue
     dtbs+=("$(basename "$(dirname "${dts}")")/$(basename "${dts}" .dts).dtb")
   done
   log "building Image + modules + ${#dtbs[@]} dtbs (-j${JOBS}) — this takes a while"
@@ -310,7 +294,7 @@ build_kernel() {
 stage_dtbs() {
   local dts name src n=0
   for dts in "${KERNEL_DIR}"/dts/*/*.dts; do
-    [ -f "${dts}" ] && soc_board "${dts}" || continue
+    [ -f "${dts}" ] || continue
     name="$(basename "${dts}" .dts)"
     src="$(find "${KSRC}/arch/arm64/boot/dts" -name "${name}.dtb" -print -quit)"
     [ -n "${src}" ] || die "dtb not built for shipped board ${name}.dts — is it registered in the qcom Makefile? (install_dts)"

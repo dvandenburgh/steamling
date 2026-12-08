@@ -3,7 +3,6 @@
 # Add one only when the number or path IS the mechanism (a threshold the code tests, a dependency
 # floor, a foreign tree path) or the wording is a licence attribution, never for a ledger fact.
 kernel/*/kernel.conf :: ROCKNIX's
-scripts/build-kernel.sh :: common-skip
 scripts/build-kernel.sh :: __assign_str
 packages/shared/steamling-branding/steamling-branding.install :: version :: 0\.1\.0-1
 packages/shared/steamling-steam/steamling-game-launch :: c000007b

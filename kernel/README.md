@@ -1,10 +1,10 @@
-# kernel/ - committed kernel inputs, one tree per SoC family
+# kernel/ - committed kernel inputs for the RP6's SM8550 tree
 
 Everything needed to build a SoC's kernel is committed here, so a clone builds the same
 kernel with no ROCKNIX checkout. Only the stock kernel.org source and the firmware blobs
 are fetched at build time, both pinned. The device profile (`devices/<soc>/profile.conf`)
-selects the SoC; every board on a SoC shares its tree and every board's dtb ships (the ABL
-picks one by board id).
+selects the SoC; the RP6 and Nova share its tree and both dtbs ship (the ABL picks one by
+board id).
 
 This file describes the layout and the rules. What is carried and why (patch by patch, the
 pinned versions, the ROCKNIX commit we synced to) lives in one place only: the kernel rows of
@@ -28,7 +28,6 @@ kernel/
     sync-keep            our local delta inside the synced dirs
     config-delta         scripts/config arguments on top of the synced config (optional)
     config-assert        symbols that must end up =y (optional)
-    common-skip          common patches this SoC leaves out (optional)
 ```
 
 ## Build = pinned source + patches in order + config
@@ -53,8 +52,6 @@ picks it by the board's `STEAMLING_BOOT_STYLE`, so a new SoC adds no boot script
 - **Needs a SoC-dir patch first**, or touches only one SoC's dtsi/driver:
   `kernel/<soc>/patches/30-<soc>/`, numbered 1000+.
 - **ROCKNIX's**: stays where `make sync` puts it; our edits to it are listed in `sync-keep`.
-- **A common patch that doesn't apply or isn't validated on one SoC**: one line in that SoC's
-  `common-skip` (file name + `# why`). `make check` fails on a name that no longer exists.
 - **Config**: never edit `config/`; add a `scripts/config` delta (in `kernel/common/config-delta`
   for every SoC, in that tree's `config-delta` for one).
 
