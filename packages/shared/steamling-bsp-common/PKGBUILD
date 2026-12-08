@@ -17,7 +17,7 @@ conflicts=('linux-steamling-sm8550<7.2.10-3')
 optdepends=('inputplumber: the 001-inputplumber suspend hooks manage its USB/IP deck target'
             'scx-scheds: scx_lavd for steamling-lavd.service (unit self-skips without it)'
             'hexagonrpc: the gyro on boards whose firmware package ships sensor core data'
-            'fastrpc: the compute DSP (NPU) on boards whose firmware package ships its runtime')
+            'fastrpc: the compute DSP (NPU), whose runtime steamling-firmware-sm8550 ships')
 install=steamling-bsp-common.install
 backup=('etc/security/limits.d/60-steamling-deck.conf')
 source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'

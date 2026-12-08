@@ -2,8 +2,8 @@
 # (Vela, say) can run code on the compute DSP. Steamling only runs the cDSP side: hexagonrpcd
 # already answers the ADSP for the gyro (steamling-ssc), and a second ADSP daemon would compete
 # with it for the device node. So this ships cdsprpcd's unit and a cDSP-only udev rule, not
-# upstream's units and rules for every DSP. The DSP-side runtime each board's cDSP firmware needs
-# comes with that family's firmware package, with the conf.d file that picks it by model.
+# upstream's units and rules for every DSP. The DSP-side runtime the cDSP firmware needs comes
+# with steamling-firmware-sm8550, with the conf.d file that picks it by model.
 pkgname=fastrpc
 pkgver=1.0.10
 pkgrel=1
