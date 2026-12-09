@@ -14,7 +14,7 @@ the Governor icon (a little steam-engine governor; plain Decky shows a plug ther
 
 ![The Decky tab with the Governor icon: Governor at the top, then Decky Store and Decky Settings](images/governor-decky-tab.jpeg)
 
-The plugin is split into six tabs - switch between them with **L1/R1** or by tapping the icons:
+The plugin is split into six tabs. Switch between them with **L1/R1** or by tapping the icons:
 
 | Tab (icon) | What it does |
 |---|---|
@@ -54,10 +54,11 @@ settings are also reachable from its library page: **Manage → Governor Setting
   games made for PC chips, by translating them as they run. **Fast** cuts some corners for more
   frames per second; **Compatible** translates more carefully, so try it if a game misbehaves
   (crashes, strange physics, odd audio).
-- **Audio Buffer**: **Game default**, **60**, **90**, or **120 ms**. Raising the buffer
-  stops audio crackling in busy scenes, at the cost of the sound arriving a tiny bit later. 120 ms clears crackle and is inaudible in most games. Keep it low (or
-  on Game default) for timing-sensitive titles - rhythm games, fighting games, anything where
-  you play to the beat or need tight audio cues.
+- **Audio Buffer**: **Game default**, **60**, **90**, or **120 ms**. Raising the buffer stops
+  audio crackling in busy scenes, at the cost of the sound arriving a tiny bit later. 120 ms
+  clears crackle and is inaudible in most games. Keep it low (or on Game default) for
+  timing-sensitive games: rhythm games, fighting games, anything where you play to the beat or
+  need tight audio cues.
 - **Mesa Version** (per game only): run the game on a different Turnip (GPU driver) build
   than the system default, when more than one is installed.
 - **Disable Xalia**: on by default. Xalia is Proton's controller-navigation helper and costs

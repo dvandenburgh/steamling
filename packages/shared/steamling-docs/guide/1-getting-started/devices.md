@@ -42,7 +42,7 @@ Plug in or pair a controller while the handheld is driving a TV, and it becomes 
 built-in controller steps aside for as long as you're docked with that controller connected, so
 games and emulators answer to the controller in your hands rather than the one sitting by the
 TV. Unplug the TV, or turn the controller off, and the built-in controls come straight back.
-The volume buttons keep working the whole time. To open the Quick Access menu (and Governor)
+The volume buttons keep working the whole time. To open the Quick Access Menu (and Governor)
 from the controller, hold its Home button and press A; Home on its own opens the Steam menu.
 
 If you'd rather keep the built-in controller as a second player while docked, switch to desktop

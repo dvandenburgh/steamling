@@ -151,8 +151,8 @@ that comes with Windows, macOS and Linux, with no extra software on either end.
 
 Turn it on in either place:
 
-- **Game Mode**: Quick Access Menu → **Governor** → **Files** → *Share My Home Folder*
-- **Desktop**: **Steamling Tools** → *File sharing (SMB) is off - turn it on...*
+- **Game mode**: Quick Access Menu → **Governor** → **Files** → *Share My Home Folder*
+- **Desktop mode**: **Steamling Tools** → *File sharing (SMB) is off - turn it on...*
 
 The first time, it offers a small download (the sharing software isn't included until you need
 it). It then stays on, even after a restart, until you turn it off in the same place.
@@ -165,7 +165,7 @@ Once it is on, open one of these from the other computer:
 | Windows | Explorer address bar: `\\steamling.local` |
 | Linux | Files → *Other Locations* → `smb://steamling.local` |
 
-**Connect as Guest - there is no password.** Two shares appear:
+**Connect as Guest: there is no password.** Two shares appear:
 
 - **deck** - your home folder, so `Emulation/` for ROMs and BIOS, and the per-emulator folders
   described above for firmware and keys
@@ -180,7 +180,7 @@ Once it is on, open one of these from the other computer:
 ## Getting games into Steam
 
 Favorite a game in ES-DE (the Favorite button), quit ES-DE, and go back to game mode. The game
-appears in your Steam library in a "Steamling" collection, ready to start straight from Steam. Un-favorite to remove it. Favorites are synced when you enter Game Mode, so they show up
+appears in your Steam library in a "Steamling" collection, ready to start straight from Steam. Un-favorite to remove it. Favorites are synced when you enter game mode, so they show up
 on the next entry, never mid-session. Two favorites with the same name, like Tetris on Game Boy
 and on NES, get their system added in Steam (`Tetris (gb)`) so they keep separate artwork and
 play time.

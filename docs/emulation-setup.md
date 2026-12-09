@@ -171,7 +171,7 @@ Once it is on, open one of these from the other computer:
 | Windows | Explorer address bar: `\\steamling.local` |
 | Linux | Files → *Other Locations* → `smb://steamling.local` |
 
-**Connect as Guest - there is no password.** Two shares appear:
+**Connect as Guest: there is no password.** Two shares appear:
 
 - **deck** - your home folder, so `Emulation/` for ROMs and BIOS, and the per-emulator folders
   described above for firmware and keys
