@@ -34,7 +34,7 @@ interface GameTweak {
   upscalerVramMb?: string;
   /** Red Dead Redemption 2's DLSS unlock patch. */
   upscalerRdr2?: boolean;
-  /** NeuralScale's info-level messages in the game's output. */
+  /** NeuralScale's detailed messages and Proton's log, saved under ~/.cache/steamling-neuralscale/logs. */
   upscalerLog?: boolean;
   [key: string]: any;
 }

@@ -171,7 +171,7 @@ export function LogField({ values, patch }: Props) {
   return (
     <Toggle
       label={t("Detailed Log")}
-      description={t("Adds NeuralScale's step-by-step messages to the game's output, for a bug report. From the next launch.")}
+      description={t("Saves NeuralScale's step-by-step messages, with Proton's log, to ~/.cache/steamling-neuralscale/logs for a bug report. From the next launch.")}
       checked={values.upscalerLog === true}
       onChange={(on) => patch({ upscalerLog: on })}
     />

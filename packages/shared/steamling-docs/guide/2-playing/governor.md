@@ -172,8 +172,10 @@ the Upscaler is on, and apply from the game's next launch.
 
 ### Troubleshooting
 
-**Detailed Log** adds NeuralScale's step-by-step messages to the game's output, from the next
-launch. Turn it on when you're reporting a problem with the upscaler, and off again after.
+**Detailed Log** saves NeuralScale's step-by-step messages, along with Proton's log for the game,
+to `~/.cache/steamling-neuralscale/logs/steam-<appid>.log`, from the next launch. It also lists
+the DLLs the game loads, which shows whether it picked up the DLSS bridge. Turn it on when you're
+reporting a problem with the upscaler, attach that file, and turn it off again after.
 
 ### Launch options
 
