@@ -37,19 +37,19 @@ open a terminal.
 - **Steam's game mode**, the same screens and menus as on a Steam Deck.
 - **Tuned out of the box.** The system, the fan and the graphics drivers are all set up so games
   run smoothly. Set a frame limit and play.
-- **Governor**, Steamling's own menu inside Steam's Quick Access Menu (the **...** button). It
-  has per-game settings, fan and performance modes, controller and screen calibration, the gyro
-  switch, stick lights, SD card formatting, file sharing with your PC, emulator save syncing, and remote
-  access.
 - **FSR 4 for DLSS games.** Pick an upscaler for a game on Governor's NeuralScale tab, pick DLSS
   in its settings, and it runs FSR 4, FSR 3 or Snapdragon GSR 2 on the handheld's GPU instead.
+- **Governor**, Steamling's own menu inside Steam's Quick Access Menu (the **...** button):
+  per-game settings, performance and fan modes, controller and screen calibration, stick lights,
+  file sharing, emulator save syncing, remote access and more.
 - **Epic, GOG and Amazon games** through the Heroic Games Launcher, right in your Steam library.
 - **Emulation** through ES-DE and a full set of emulators, if you want it.
-- **Gyro aiming** (tilt the handheld to aim), and **TV docking**:
-  plug into a USB-C dock and Steam moves to the TV.
-- **Steady updates.** The system is built from a fixed, tested set of Arch Linux ARM packages, so
-  nothing changes under you until a Steamling update says so. If you'd rather have the newest of
-  everything as soon as Arch releases it, you can switch to that.
+- **Gyro aiming** (tilt the handheld to aim), and **TV docking**: plug into a USB-C dock and
+  Steam moves to the TV.
+- **Updates you can undo.** Updates install from game mode, and a copy of the system is saved
+  first, so a bad one can be undone with one button. They come from a fixed, tested set of Arch
+  Linux ARM packages, so nothing changes under you until a Steamling update says so. If you'd rather
+  have the newest of everything as soon as Arch releases it, you can switch to that.
 
 ## Supported devices
 
