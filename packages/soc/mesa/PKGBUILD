@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.1
 _srcver=${pkgver}
-pkgrel=14
+pkgrel=15
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -31,6 +31,8 @@ options=(!lto)
 # 0016/0017 fix shader integer division that came out wrong for some large divisors (main only).
 # 0018/0019 keep Turnip images a game may view in a second format tiled and compressed on the
 # A740 and older, where upstream stores them linear; TU_Z_MUTABLE=0 goes back to upstream's layout.
+# An image whose format list has a view with a different component swap stays linear, as upstream,
+# since that view would read red as blue (armada).
 # 0020 is the one Turnip fix the previous series had that this branch has not picked up.
 # 0022 fixes a use-after-free when Turnip fails to place a descriptor set in its pool (main only).
 # 0023 keeps Turnip's descriptor sets 64-byte aligned after a pool reset (main only).
@@ -176,7 +178,7 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '847d8168eb9ccd2e67859cb8dae1203ed9f4166e26bbe08cc3e1260d601abb13'
             '58a6a3046ea6f013e364c75a1a51dcdb0570e638adfc4fbe1e360a9d7b372342'
             '0cfa987df3056671ac3480d9ea148f13d222d7232635ff5c767408099d82d8c8'
-            '6ae155c176d79bdca0f7d3885a8e44dce4da68210c44d48561c6bfdfd5efffbc'
+            'd384e4be0514e21ecdb772339fbb4ab713c0f3b75bb16e8ffc20576a59501329'
             '24c20cd1c8ba6810f8c9eb4bc01ac67755e33b3d2a004567b4b2cf083a9c8662'
             '8ac0ae731202cdee5c728e4fe07b1328898bb3285f289cb6f095ca64bcd8aab5'
             'c9c9e6d01d37dcd98507faee8022e574f166f72edf49df475dc9a40297322aa0'
