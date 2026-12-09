@@ -1,12 +1,11 @@
 import { PanelSection, ToggleField } from "@decky/ui";
-import { useMemo } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { ConfigSection } from "../components/ConfigSection";
 import { ShaderCache } from "../components/ShaderCache";
 import { Suggestion } from "../components/Suggestion";
 import { PerfFields, hw, TweakFields } from "../components/GameFields";
 import { SelectEdit } from "../components/widgets";
-import { availableGames, editTargetOptions } from "../lib/games";
+import { useGameEditor } from "../hooks/useGameEditor";
 import { clone } from "../lib/util";
 import type { Config } from "../types";
 import { t } from "../i18n";
@@ -19,41 +18,8 @@ export function ThisGame({ config, setConfig, reload }: {
   reload: () => void;
 }) {
   const runtimeGame = config.game;
-  // One app-store lookup per game: worth doing once per library change, not on every render.
-  const games = useMemo(() => availableGames(config), [config.installedGames, config.tweaks.games]);
-  const targetOptions = useMemo(() => editTargetOptions(games), [games]);
-  const game = config.selectedGame || runtimeGame || null;
-  const tweaks = config.tweaks;
-  const gameSettings = game?.appid ? tweaks.games[game.appid] || {} : {};
-  const editingDefault = !game?.appid;
-  const perGameEnabled = !!(game?.appid && gameSettings.enabled === true);
-  const values = editingDefault || !perGameEnabled ? tweaks.global : { ...tweaks.global, ...gameSettings };
-  const patchSettings = (patch: Record<string, any>) => {
-    setConfig((current) => {
-      if (!current) return current;
-      const next = { ...current, tweaks: clone(current.tweaks) };
-      if (editingDefault) {
-        Object.assign(next.tweaks.global, patch);
-      } else if (perGameEnabled) {
-        const existing = next.tweaks.games[game!.appid] || {};
-        next.tweaks.games[game!.appid] = { ...existing, enabled: true, name: game!.name || "", ...patch };
-      }
-      return next;
-    });
-  };
-  const setPerGameEnabled = (enabled: boolean) => {
-    if (!game?.appid) return;
-    setConfig((current) => {
-      if (!current) return current;
-      const next = { ...current, tweaks: clone(current.tweaks) };
-      next.tweaks.games[game.appid] = {
-        ...(next.tweaks.games[game.appid] || {}),
-        enabled,
-        name: game.name || "",
-      };
-      return next;
-    });
-  };
+  const { targetOptions, game, editingDefault, perGameEnabled, values, patchSettings, setPerGameEnabled, setSelectedGame } =
+    useGameEditor(config, setConfig);
   // A suggestion turns per-game settings on and fills them in, in one save.
   const applySuggestion = (settings: Record<string, any>) => {
     if (!game?.appid) return;
@@ -68,17 +34,6 @@ export function ThisGame({ config, setConfig, reload }: {
       };
       return next;
     });
-  };
-  // "" is the explicit Default target, not "nothing selected"; store a sentinel
-  // so it doesn't fall back to the running game in the selectedGame derivation.
-  const setSelectedGame = (appid: any) => {
-    const id = String(appid);
-    if (!id) {
-      setConfig((current) => (current ? { ...current, selectedGame: { appid: "", name: t("Default") } } : current));
-      return;
-    }
-    const saved = games.find((candidate) => candidate.appid === id);
-    setConfig((current) => (current ? { ...current, selectedGame: saved || null } : current));
   };
 
   const showFields = editingDefault || perGameEnabled;
