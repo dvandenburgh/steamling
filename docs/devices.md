@@ -1,4 +1,4 @@
-![The steamling pointing excitedly at a shelf of different handhelds](images/headers/devices.png)
+![The steamling cheering beside his Retroid Pocket 6, docked and playing on a TV](images/headers/devices.png)
 
 # Supported devices
 

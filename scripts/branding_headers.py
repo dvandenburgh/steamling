@@ -365,41 +365,6 @@ def handheld(x, y, w=200, screen="steam", angle=0):
             + ink("Silver", shell) + "".join(face) + "".join(scr) + '</g>')
 
 
-def clamshell(x, y, w=150):
-    """A flip handheld, opened: screen half on top, sticks, d-pad and face buttons below."""
-    h = w * 0.62
-    lo = h * 0.8
-    st, br = w * 0.05, w * 0.016
-    return (f'<g transform="translate({x},{y})">'
-            + ink("Silver", f'<rect x="{-w / 2}" y="{-h}" width="{w}" height="{h}" rx="{w * .1}" fill="url(#shellG)" stroke="#6B6F78" stroke-width="2.5"/>'
-                            f'<rect x="{-w / 2}" y="4" width="{w}" height="{lo}" rx="{w * .1}" fill="url(#shellG)" stroke="#6B6F78" stroke-width="2.5"/>')
-            + f'<rect x="{-w * .41}" y="{-h * .88}" width="{w * .82}" height="{h * .76}" rx="5" fill="#0B0C10"/>'
-            f'<rect x="{-w * .38}" y="{-h * .84}" width="{w * .76}" height="{h * .68}" rx="4" fill="url(#screenG)"/>'
-            f'<path d="M{-w * .34},{lo * .32} h{w * .1} M{-w * .29},{lo * .32 - w * .05} v{w * .1}" stroke="#4E525B" stroke-width="{w * .03}" stroke-linecap="round"/>'
-            + "".join(f'<circle cx="{w * .29 + ox * w * .04}" cy="{lo * .32 + oy * w * .04}" r="{br}" fill="{c}"/>'
-                      for ox, oy, c in ((0, -1, "#F6B83A"), (1, 0, "#D7262E"), (0, 1, "#5FB0E6"), (-1, 0, "#6CCB6C")))
-            + f'<circle cx="{-w * .13}" cy="{lo * .66}" r="{st}" fill="#33363E" stroke="#4E525B" stroke-width="1.5"/>'
-            f'<circle cx="{w * .13}" cy="{lo * .66}" r="{st}" fill="#33363E" stroke="#4E525B" stroke-width="1.5"/>'
-            '</g>')
-
-
-def dualscreen(x, y, w=160):
-    """A two-screen handheld, opened: the main screen on top, a smaller one between the controls."""
-    h = w * 0.58
-    st, br = w * 0.045, w * 0.014
-    return (f'<g transform="translate({x},{y})">'
-            + ink("Silver", f'<rect x="{-w / 2}" y="{-h - 2}" width="{w}" height="{h}" rx="{w * .09}" fill="url(#shellG)" stroke="#6B6F78" stroke-width="2.5"/>'
-                            f'<rect x="{-w / 2}" y="4" width="{w}" height="{h}" rx="{w * .09}" fill="url(#shellG)" stroke="#6B6F78" stroke-width="2.5"/>')
-            + f'<rect x="{-w * .38}" y="{-h * .9}" width="{w * .76}" height="{h * .78}" rx="5" fill="url(#screenG)"/>'
-            f'<rect x="{-w * .22}" y="{h * .16}" width="{w * .44}" height="{h * .64}" rx="4" fill="url(#screenG)" fill-opacity="0.8"/>'
-            f'<circle cx="{-w * .37}" cy="{h * .3}" r="{st}" fill="#33363E" stroke="#4E525B" stroke-width="1.5"/>'
-            f'<path d="M{-w * .41},{h * .62} h{w * .08} M{-w * .37},{h * .62 - w * .04} v{w * .08}" stroke="#4E525B" stroke-width="{w * .025}" stroke-linecap="round"/>'
-            + "".join(f'<circle cx="{w * .37 + ox * w * .034}" cy="{h * .3 + oy * w * .034}" r="{br}" fill="{c}"/>'
-                      for ox, oy, c in ((0, -1, "#F6B83A"), (1, 0, "#D7262E"), (0, 1, "#5FB0E6"), (-1, 0, "#6CCB6C")))
-            + f'<circle cx="{w * .37}" cy="{h * .62}" r="{st}" fill="#33363E" stroke="#4E525B" stroke-width="1.5"/>'
-            '</g>')
-
-
 def sd_card(x, y, s=1.0, angle=0):
     """A microSD card: notched shape, gold contacts, a red label band."""
     d = "M-30,-40 L18,-40 L30,-28 L30,40 L-30,40 L-30,4 L-24,-2 L-24,-12 L-30,-18 Z"
@@ -732,19 +697,45 @@ def install():
     return field(400) + at(380, 158, 0.72, dragon) + scene
 
 
+def tv(x, y, w=320, screen="steam"):
+    """A TV on a little stand, its screen centred on x,y, showing Steam's library tiles."""
+    h = w * 0.56
+    tw = (w * .78 - 18) / 4
+    tiles = "".join(f'<rect x="{x - w * .39 + 6 + i * (tw + 2)}" y="{y - h * .06}" width="{tw}" height="{h * .38}" rx="4" '
+                    f'fill="{("#D7262E", "#3F6FB5", "#E0A23A", "#5BA36A")[i]}" fill-opacity="0.85"/>' for i in range(4))
+    return (ink("Silver", f'<path d="M{x - w * .12},{y + h / 2 + 30} L{x + w * .12},{y + h / 2 + 30} L{x + w * .05},{y + h / 2} '
+                          f'L{x - w * .05},{y + h / 2} Z" fill="url(#shellG)" stroke="#6B6F78" stroke-width="2.5"/>'
+                          f'<rect x="{x - w / 2}" y="{y - h / 2}" width="{w}" height="{h}" rx="14" fill="url(#shellG)" '
+                          'stroke="#6B6F78" stroke-width="3"/>')
+            + f'<rect x="{x - w / 2 + 12}" y="{y - h / 2 + 12}" width="{w - 24}" height="{h - 24}" rx="6" fill="url(#screenG)"/>'
+            + f'<rect x="{x - w * .39 + 6}" y="{y - h * .3}" width="{w * .26}" height="{h * .07}" rx="3" fill="#FFFFFF" fill-opacity="0.5"/>'
+            + tiles
+            + f'<path d="M{x - w / 2 + 12},{y - h / 2 + 12} L{x - w * .1},{y - h / 2 + 12} L{x - w / 2 + 12},{y + h * .2} Z" '
+              'fill="#FFFFFF" fill-opacity="0.06"/>')
+
+
+def dock(x, y, w=150):
+    """A small handheld stand, its top edge centred on x,y, with a USB-C cable out of the back."""
+    return ink("Silver", f'<path d="M{x - w / 2},{y} L{x + w / 2},{y} L{x + w * .42},{y + 26} L{x - w * .42},{y + 26} Z" '
+                         'fill="url(#shellG)" stroke="#6B6F78" stroke-width="2.5" stroke-linejoin="round"/>')
+
+
 def devices():
-    """Devices: turned towards a shelf of different handhelds, excited, pointing out the one he
-    wants to try next."""
+    """Devices: cheering beside his Retroid Pocket 6, docked and playing on the TV."""
     dragon = sitting_three_quarter(
         arm("M180,288 C168,296 162,304 160,312") + arm("M300,290 C334,284 358,266 372,246")
         + paw(158, 316) + paw(376, 242, claws="left"),
         look=(16, 2), mood="excited")
-    shelf = ('<rect x="470" y="232" width="710" height="16" rx="8" fill="#3B3E46"/>'
-             '<rect x="470" y="246" width="710" height="10" rx="5" fill="#1C1D21"/>')
-    scene = (shelf + handheld(590, 190, w=200, angle=0) + clamshell(790, 200, w=130)
-             + dualscreen(960, 168, w=140) + handheld(1104, 196, w=140, screen="blank", angle=0)
-             + star(560, 70, 8) + star(860, 60, 10) + star(1130, 90, 7))
-    return field(330) + scene + at(320, 160, 0.72, dragon)
+    cable = ('<path d="M650,256 C700,282 780,282 850,272 C900,266 930,262 952,262" fill="none" stroke="#0B0C10" '
+             'stroke-width="7" stroke-linecap="round"/>'
+             '<path d="M650,256 C700,282 780,282 850,272 C900,266 930,262 952,262" fill="none" stroke="#3B3E46" '
+             'stroke-width="3" stroke-linecap="round"/>')
+    scene = (ground(600, 268, 120, 0.5) + ground(960, 272, 170, 0.45)
+             + cable + tv(960, 120, w=330)
+             + dock(600, 238, w=150) + handheld(600, 196, w=230, screen="steam", angle=-4)
+             + check(712, 128, r=22)
+             + star(520, 70, 8) + star(780, 44, 9) + star(1150, 230, 7) + star(1150, 60, 10))
+    return field(330, 820) + scene + at(320, 160, 0.72, dragon)
 
 
 def updating():
