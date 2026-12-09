@@ -111,6 +111,8 @@ options=(!lto)
 # 0074 lets ir3 move descriptor loads into the early preamble again, as before 26.3, which DX12
 # games lost on most shaders and ran up to 10% slower for; TU_DEBUG=strictspec restores upstream's
 # checks if an out-of-bounds index faults (armada).
+# 0075 reports Turnip's software fp64 to DIRT 5 alone (a driconf option), which vkd3d-proton needs
+# before it builds the game's pipelines; without it the game quits at startup (armada).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -174,7 +176,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0071-freedreno-report-YUV-dmabuf-formats-as-external-only.patch'
         '0072-vulkan-graphics_state-fix-replacing-incomplete-render-pass-state.patch'
         '0073-ir3-allow-const-src1-src3-for-dp2acc-dp4acc-on-a7xx-gen2.patch'
-        '0074-tu-ir3-treat-descriptor-loads-as-speculatable-again.patch')
+        '0074-tu-ir3-treat-descriptor-loads-as-speculatable-again.patch'
+        '0075-tu-expose-soft-float-fp64-behind-a-driconf-option.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -238,7 +241,8 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '0d3e308fbe9b5450251d3e15b05dda0b67850ac64ff6ed1254448a58995cd9f8'
             '28a6201c02747ba6d910cb37bc29a062ba6667f6e4735462c399bc8ecde4a751'
             'af6d0e88022eff20cf48c4858bc03c26cb9e2394181ef7433d94180a81f7dd72'
-            'cab272c9c385e7c7b8b4492ce5d38ce64675bbf30a51f782b1c6e9fb4371f008')
+            'cab272c9c385e7c7b8b4492ce5d38ce64675bbf30a51f782b1c6e9fb4371f008'
+            'b57a03d63f9b34501551ecb62e5fc59ed4432e04b4cbfff8b39b5f9aa2e22c31')
 
 prepare() {
   cd "mesa-${_srcver}"
