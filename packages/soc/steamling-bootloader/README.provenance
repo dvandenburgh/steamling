@@ -3,10 +3,10 @@
 abl_signed-<SOC>.elf is NOT committed here - the PKGBUILD fetches it from the
 official OpenABL release, pinned by tag + sha256:
 
-  release:  https://github.com/OpenHandheldCollective/OpenABL/releases/tag/v1.2
-  asset:    openabl-v1.2.tar.gz (one folder per SoC)
-  tarball sha256: 28cb97d1b387f28ddba28ed57fdc7d8b1c2ac2cdcd26af9c672620d41abddd4f
-  (the same pin ROCKNIX's openabl package.mk carries, ROCKNIX 73ffb8ee37)
+  release:  https://github.com/OpenHandheldCollective/OpenABL/releases/tag/v1.3
+  asset:    openabl-v1.3.tar.gz (one folder per SoC)
+  tarball sha256: f8f67da02124cd8e57a248461e119484b870469600d13fd406fcd0326fb7dcee
+  (the same pin ROCKNIX's openabl package.mk carries, ROCKNIX 67941f4741)
   v1.1 reset the device while starting an Android boot image: BootLinux checked its
   stack canary with the MMU off and could read a stale cached value (OpenABL dad6370,
   issue #29, first in v1.1.1).
