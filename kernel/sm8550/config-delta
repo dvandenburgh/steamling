@@ -56,3 +56,8 @@
 
 # The old read-only NTFS driver; NTFS3 still reads and writes NTFS drives.
 --disable NTFS_FS
+
+# Bluetooth headsets' hands-free profile (their microphone, and call audio) runs over RFCOMM. The
+# synced config leaves it out, so PipeWire could only offer a headset as headphones and BlueZ
+# logged "Protocol not supported" for both hands-free roles at every boot.
+--module BT_RFCOMM --enable BT_RFCOMM_TTY
