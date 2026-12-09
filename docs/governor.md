@@ -129,6 +129,8 @@ be passed to other Steamling users. Importing overwrites that game's settings.
 
 ## NeuralScale
 
+![The NeuralScale tab, the brain icon in Governor's tab row: what it does, the Game picker, and Launch Options](images/governor-neuralscale.jpeg)
+
 **NeuralScale** makes a game's DLSS setting run another upscaler on the handheld's GPU: **FSR 4
 Lite**, **FSR 4**, **FSR 3** or **Snapdragon GSR 2**. The game is told it has an NVIDIA RTX card
 so it offers DLSS at all; pick DLSS in its graphics settings, at the quality level you want. It
@@ -158,12 +160,16 @@ the change shows straight away; while a game runs, a line under the settings sho
 upscaler is working and at what resolution. If a game misbehaves while it thinks it has an RTX
 card, set the Upscaler back to **Off** and restart the game.
 
+![The Upscaler list: Off, FSR 4 Lite, FSR 4, FSR 3, Snapdragon GSR 2, and FSR 4 Lite on the NPU (experimental)](images/governor-neuralscale-upscalers.jpeg)
+
 An **FSR 4 Lite on the NPU** choice appears too once Qualcomm's QNN runtime is on the handheld;
 [Supported devices](devices.md#the-npu) shows how to fetch it, and the **NPU** section at the
 bottom of the tab says whether it's ready. It is experimental: the NPU code was made for newer
 chips and hasn't been proven on the RP6 yet.
 
 ### Game fixes
+
+![The game fixes under FSR 4 Lite: Color Fix off, Force Auto Exposure off, Low-Res Motion Data off](images/governor-neuralscale-fixes.jpeg)
 
 Only for a game that looks wrong with the upscaler on; leave them alone otherwise. They show once
 the Upscaler is on, and apply from the game's next launch.
@@ -198,7 +204,11 @@ nothing has to be typed. Pick the settings in the menu that opens, then:
 - **Remove from Game** takes NeuralScale's launch options back out.
 
 Launch options win over the tab's settings for that game, and the tab says so when a game has
-some. A copied line looks like this:
+some.
+
+![The Launch Options menu with FSR 4 Lite picked, the line it builds, and the Copy and Close buttons](images/governor-neuralscale-launch-options.jpeg)
+
+A copied line looks like this:
 
 ```text
 NEURALSCALE=fsr4_1_lite_gpu NEURALSCALE_SHARPNESS=50 steamling-game-launch %command%
@@ -465,7 +475,7 @@ Steam's own **Settings → System** page shows the same details too: the OS name
 codename, which handheld it is under **OS Variant**, the version, the kernel, and under **OS Build** the
 Arch Linux ARM base snapshot it's on.
 
-![Steam's System settings: Steamling OS, codename hatchling, OS Variant Retroid Pocket 6 (SM8550), version 0.1.2, OS Build 20261121.1 and kernel 7.3.6](images/steam-settings-system.jpeg)
+![Steam's System settings: Steamling OS, codename wormling, OS Variant Retroid Pocket 6 (SM8550), version 0.2.0, OS Build 20261206 and kernel 7.3.8](images/steam-settings-system.jpeg)
 
 **Restart Game Mode** closes Steam and brings game mode back up, for the times Steam or the
 screen gets stuck. Anything unsaved in a running game is lost.

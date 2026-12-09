@@ -190,7 +190,9 @@ nothing has to be typed. Pick the settings in the menu that opens, then:
 - **Remove from Game** takes NeuralScale's launch options back out.
 
 Launch options win over the tab's settings for that game, and the tab says so when a game has
-some. A copied line looks like this:
+some.
+
+A copied line looks like this:
 
 ```text
 NEURALSCALE=fsr4_1_lite_gpu NEURALSCALE_SHARPNESS=50 steamling-game-launch %command%
