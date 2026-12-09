@@ -819,6 +819,15 @@
 	};
 };
 
+/*
+ * Linux 7.3 makes CRYPTO_DEV_QCE depend on BROKEN, so nothing binds this node. Left enabled it is
+ * a consumer that never probes: the interconnect providers never reach sync_state, and every NoC
+ * node stays voted at its maximum bandwidth (ROCKNIX 94dea08b73).
+ */
+&crypto {
+	status = "disabled";
+};
+
 &gpi_dma1 {
 	status = "okay";
 };
