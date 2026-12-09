@@ -16,7 +16,7 @@ _nsver=20261207-1
 # invisible to it. vk-x86-container.list ships to the host as steamling-game-launch's SLR pin gate.
 _vkvers=('25.2.7-1' '25.3.5-1' '26.0.6-1' '26.1.6-1' '26.2.4-1' "${_mesaver}")
 pkgver=${_rootfsdate//-/}          # 20260108
-pkgrel=14
+pkgrel=15
 pkgdesc="x86_64 ArchLinux RootFS for FEX (x86 game userland + native Turnip GPU passthrough)"
 arch=('aarch64')
 url="https://rootfs.fex-emu.gg/"
@@ -100,6 +100,23 @@ package() {
     error "${lib##*/} from a newer Arch build can't load in the ${_rootfsdate} image"
     return 1
   done
+
+  # Only Turnip can drive the RP6's GPU, but FEX's image builds Mesa with every Vulkan driver (AMD,
+  # Intel, nouveau, Broadcom, Panfrost, Asahi, virtio and lavapipe). The loader opens each driver
+  # it has a manifest for, so every x86 Vulkan program had FEX translate eight drivers just to
+  # learn there is no such GPU, pressure-vessel copied them all into the Steam Runtime container,
+  # and lavapipe offered a CPU device a game could pick. Their manifests go, and so do the
+  # libraries a manifest names by full path.
+  local icd icdlib
+  for icd in "${srcdir}"/rootfs/usr/share/vulkan/icd.d/*.json; do
+    [ -e "${icd}" ] || continue
+    case "${icd##*/}" in freedreno_icd*) continue ;; esac
+    icdlib="$(sed -n 's/.*"library_path": *"\([^"]*\)".*/\1/p' "${icd}")"
+    rm -f "${icd}"
+    case "${icdlib}" in /*) rm -f "${srcdir}/rootfs${icdlib}" ;; esac
+  done
+  ls "${srcdir}"/rootfs/usr/share/vulkan/icd.d/freedreno_icd*.json >/dev/null 2>&1 \
+    || { error "the image has no Turnip manifest left"; return 1; }
 
   # gamescope's Vulkan WSI layer, x86_64 build. It is the piece that offers a game the HDR10 and
   # scRGB swapchain formats and passes its HDR metadata on to gamescope. The host's layer is
