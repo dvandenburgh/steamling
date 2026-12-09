@@ -108,15 +108,15 @@ options=(!lto)
 # 0073 lets ir3 read dp2acc/dp4acc's first and accumulator sources from the const file on the
 # A740 (a7xx gen2) instead of copying them to registers first: FSR 4's upscale went from 17.1 to
 # 14.8 ms a frame on an A740 at 680 MHz, output bit-identical (armada).
-# 0074 lets ir3 move descriptor loads into the early preamble again, as before 26.3, which DX12
-# games lost on most shaders and ran up to 10% slower for; TU_DEBUG=strictspec restores upstream's
-# checks if an out-of-bounds index faults (armada).
+# 0074 lets ir3 move descriptor loads into the early preamble again, undoing merge request 42159's
+# speculation checks, which cost DX12 games the early preamble on most shaders and up to 10% of
+# their speed; TU_DEBUG=strictspec restores upstream's checks if an out-of-bounds index faults (armada).
 # 0075 reports Turnip's software fp64 to DIRT 5 alone (a driconf option), which vkd3d-proton needs
 # before it builds the game's pipelines; without it the game quits at startup (armada).
 # 0076 Turnip closes its VM_BIND fence fd only after the last buffers are freed, so tearing a
 # device down no longer closes it twice and leaks the new one (main, mesa-stable; backported).
 # 0077 Turnip clears attachments with the generic clear on every A7xx, as the blob driver does on
-# the A740, instead of the A750 only (main, tested on the A740).
+# the A740, instead of the A750 only; upstream found no regressions on the A740 (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
