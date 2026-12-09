@@ -1,9 +1,13 @@
-import { PanelSection, ToggleField } from "@decky/ui";
+import { ButtonItem, PanelSection, PanelSectionRow, ToggleField, showModal } from "@decky/ui";
+import { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { hw } from "../components/GameFields";
+import { LaunchOptionsModal } from "../components/LaunchOptionsModal";
 import { FixFields, LogField, UpscalerFields } from "../components/NeuralScaleFields";
 import { SelectEdit } from "../components/widgets";
 import { useGameEditor } from "../hooks/useGameEditor";
+import { useQamVisible } from "../hooks/useQamVisible";
+import { getLaunchOptions, neuralScaleTokens } from "../lib/launchOptions";
 import type { Config } from "../types";
 import { t } from "../i18n";
 
@@ -19,6 +23,31 @@ export function NeuralScale({ config, setConfig }: {
   const appid = editingDefault ? "" : game!.appid;
   const editing = !!appid && perGameEnabled;
   const fields = { config, appid, values, patch: patchSettings };
+  // Launch options set in Steam win over everything here, so say when the game has some. Read
+  // again on every open: they can be changed in the game's Properties meanwhile.
+  const visible = useQamVisible();
+  const [onGame, setOnGame] = useState<string[]>([]);
+  const [checked, setChecked] = useState(0);
+  useEffect(() => {
+    setOnGame([]);
+    if (!appid || !visible) return;
+    let live = true;
+    getLaunchOptions(appid).then((current) => {
+      if (live) setOnGame(current ? neuralScaleTokens(current) : []);
+    });
+    return () => {
+      live = false;
+    };
+  }, [appid, visible, checked]);
+  const openLaunchOptions = () =>
+    showModal(
+      <LaunchOptionsModal
+        config={config}
+        game={appid ? game : null}
+        initial={editing ? values : {}}
+        onChange={() => setChecked((n) => n + 1)}
+      />
+    );
   return (
     <>
       <PanelSection title={t("NEURALSCALE")}>
@@ -36,6 +65,11 @@ export function NeuralScale({ config, setConfig }: {
             onChange={setPerGameEnabled}
           />
         ) : null}
+        {onGame.length ? (
+          <div className="steamling-note">
+            {t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") })}
+          </div>
+        ) : null}
       </PanelSection>
       {editing ? (
         <>
@@ -50,6 +84,14 @@ export function NeuralScale({ config, setConfig }: {
           </PanelSection>
         </>
       ) : null}
+      <PanelSection title={t("LAUNCH OPTIONS")}>
+        <div className="steamling-note">
+          {t("Rather use Steam's launch options? Build these settings into a line to copy, or add it to the game for you, without typing.")}
+        </div>
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={openLaunchOptions}>{t("Launch Options…")}</ButtonItem>
+        </PanelSectionRow>
+      </PanelSection>
       <PanelSection title={t("NPU")}>
         <div className="steamling-note">
           {hw(config).npuUpscaler

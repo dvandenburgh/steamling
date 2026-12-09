@@ -320,6 +320,7 @@ const LAUNCHER = "steamling-game-launch";
 const COMMAND = "%command%";
 // Written by this plugin before the launcher existed; the launcher exports it itself now.
 const FEX_TOKEN = /STEAM_COMPAT_FEX_CONFIG=("[^"]*"|\S*)\s*/g;
+/** The game's launch options as Steam has them; null when they can't be read. */
 function getLaunchOptions(appid) {
     return new Promise((resolve) => {
         const apps = window.SteamClient?.Apps;
@@ -358,6 +359,32 @@ function wrapLaunchOptions(current) {
         return stripped.replace(COMMAND, `${LAUNCHER} ${COMMAND}`);
     // Without %command% Steam appends bare options as arguments, so they stay after it.
     return [`${LAUNCHER} ${COMMAND}`, stripped].filter(Boolean).join(" ");
+}
+// NeuralScale's own launch options (lib/neuralscale.ts), wherever they sit.
+const NS_TOKEN = /(^|\s)NEURALSCALE\w*=("[^"]*"|\S*)/g;
+/** The NEURALSCALE... settings in a game's launch options. */
+function neuralScaleTokens(current) {
+    return Array.from(current.matchAll(NS_TOKEN), (match) => match[0].trim());
+}
+/** The launch options with `tokens` in place of any NeuralScale ones. They go first, where the
+ * shell takes them as settings for everything after, the launcher included; the rest stay as
+ * they were. */
+function withNeuralScale(current, tokens) {
+    const rest = current.replace(NS_TOKEN, "").trim();
+    return [...tokens, wrapLaunchOptions(rest) ?? rest].join(" ");
+}
+/** What to paste into a game's empty launch options. */
+const neuralScaleLine = (tokens) => withNeuralScale("", tokens);
+/** Bails rather than clobber when the current value can't be read. */
+async function setNeuralScaleOptions(appid, tokens) {
+    const apps = window.SteamClient?.Apps;
+    if (!apps?.SetAppLaunchOptions)
+        return false;
+    const current = await getLaunchOptions(appid);
+    if (current === null)
+        return false;
+    apps.SetAppLaunchOptions(Number(appid), withNeuralScale(current, tokens));
+    return true;
 }
 /** Bails rather than clobber when the current value can't be read. */
 async function ensureLaunchWrapper(appid) {
@@ -1715,6 +1742,36 @@ function Files() {
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AddGameSection, {}), SP_JSX.jsx(FileSharing, {}), SP_JSX.jsx(RemoteAccess, {}), SP_JSX.jsx(SaveSync, {}), SP_JSX.jsx(UsbTransfer, {}), SP_JSX.jsx(SdCard, {})] }));
 }
 
+/** Puts text on the clipboard. The quick access menu has no clipboard API of its own, so this
+ * selects the text in a hidden box and copies it the old way, as Decky's own settings do. */
+async function copyText(text, doc = document) {
+    const area = doc.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    Object.assign(area.style, { position: "fixed", top: "0", left: "0", opacity: "0" });
+    const previous = doc.activeElement;
+    doc.body.appendChild(area);
+    area.focus();
+    area.select();
+    let copied = false;
+    try {
+        copied = doc.execCommand("copy");
+    }
+    catch (error) {
+    }
+    doc.body.removeChild(area);
+    previous?.focus?.();
+    if (copied)
+        return true;
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    }
+    catch (error) {
+        return false;
+    }
+}
+
 // NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
 // steamling-game-launch turns each setting into the layer's own WINLATOR_FSR4_* variable.
 /** The game is told it has an RTX card, and its DLSS setting runs one of these on the GPU
@@ -1762,6 +1819,32 @@ const isNpuBackend = (backend) => backend.endsWith("_npu");
 function pick(options, stored) {
     const value = String(stored ?? "");
     return options.some((option) => option.data === value) ? value : "";
+}
+/** The settings as Steam launch options, read by steamling-game-launch. Off still says so, to
+ * turn off an upscaler Governor has on for the game. */
+function launchTokens(values) {
+    const backend = String(values.upscaler ?? "");
+    if (!backend)
+        return ["NEURALSCALE=off"];
+    const tokens = [`NEURALSCALE=${backend}`];
+    const add = (name, value) => {
+        if (value)
+            tokens.push(`${name}=${value}`);
+    };
+    add("NEURALSCALE_SHARPNESS", pick(sharpnessOptions, values.upscalerSharpness));
+    if (isNpuBackend(backend))
+        add("NEURALSCALE_POWER", pick(powerOptions, values.upscalerPower));
+    add("NEURALSCALE_COLOR", pick(colorOptions, values.upscalerColor));
+    if (values.upscalerAutoExposure === true)
+        tokens.push("NEURALSCALE_AUTO_EXPOSURE=1");
+    if (values.upscalerNoDisplayMv === true)
+        tokens.push("NEURALSCALE_NO_DISPLAY_MV=1");
+    add("NEURALSCALE_VRAM_MB", pick(vramOptions, values.upscalerVramMb));
+    if (values.upscalerRdr2 === true)
+        tokens.push("NEURALSCALE_RDR2=1");
+    if (values.upscalerLog === true)
+        tokens.push("NEURALSCALE_LOG=2");
+    return tokens;
 }
 
 const STATUS_MS = 2000;
@@ -1823,6 +1906,55 @@ function LogField({ values, patch }) {
 /** Everything at once, for the library modal. */
 function NeuralScaleFields(props) {
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(UpscalerFields, { ...props }), props.values.upscaler ? SP_JSX.jsx(FixFields, { ...props }) : null, SP_JSX.jsx(LogField, { ...props })] }));
+}
+
+const codeStyle = {
+    fontFamily: "monospace",
+    fontSize: "13px",
+    lineHeight: "18px",
+    wordBreak: "break-all",
+    padding: "8px 10px",
+    margin: "8px 0",
+    borderRadius: "4px",
+    background: "rgba(255, 255, 255, 0.08)",
+};
+/** Builds NeuralScale's settings into Steam launch options: copied to paste wherever they're
+ * wanted, or put straight onto the game, keeping whatever else its launch options say. */
+function LaunchOptionsModal({ config, game, initial, onChange, closeModal }) {
+    const [values, setValues] = SP_REACT.useState(() => ({ ...initial }));
+    const [current, setCurrent] = SP_REACT.useState(null);
+    const appid = game?.appid || "";
+    const name = game?.name || "";
+    const tokens = launchTokens(values);
+    const line = neuralScaleLine(tokens);
+    const onGame = current ? neuralScaleTokens(current) : [];
+    const reread = () => {
+        if (appid)
+            getLaunchOptions(appid).then(setCurrent);
+    };
+    SP_REACT.useEffect(reread, [appid]);
+    const copy = async (event) => {
+        // The button's own window: the one that has focus, so the copy is allowed.
+        const doc = event.currentTarget?.ownerDocument || document;
+        const copied = await copyText(line, doc);
+        toaster.toast(copied
+            ? { title: t("Launch options copied"), body: t("Paste them into the game's Properties, under Launch Options.") }
+            : { title: t("Couldn't copy"), body: t("Use Add to Game instead, or type the line in.") });
+    };
+    const put = async (next) => {
+        const done = await setNeuralScaleOptions(appid, next);
+        if (!done) {
+            toaster.toast({ title: t("Couldn't change the launch options"), body: t("Steam didn't answer. Try again in a moment.") });
+            return;
+        }
+        toaster.toast({
+            title: next.length ? t("Added to {name}", { name }) : t("Removed from {name}", { name }),
+            body: t("From the game's next launch."),
+        });
+        reread();
+        onChange?.();
+    };
+    return (SP_JSX.jsxs(DFL.ModalRoot, { closeModal: closeModal, children: [SP_JSX.jsx(ModalTitle, { children: t("NeuralScale Launch Options") }), SP_JSX.jsx("div", { style: { fontSize: "13px", opacity: 0.75 }, children: t("The same settings as the NeuralScale tab, as Steam launch options for one game. Launch options win over Governor's settings, and they stay with the game. Pick the settings, then copy the line or add it to the game.") }), SP_JSX.jsx(NeuralScaleFields, { config: { ...config, game: null }, appid: appid, values: values, patch: (patch) => setValues((old) => ({ ...old, ...patch })) }), SP_JSX.jsx("div", { style: codeStyle, children: line }), onGame.length ? (SP_JSX.jsx("div", { style: { fontSize: "13px", opacity: 0.75 }, children: t("{name}'s launch options already set: {tokens}", { name, tokens: onGame.join(" ") }) })) : null, SP_JSX.jsxs(DFL.Focusable, { style: { display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }, children: [SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, onClick: copy, children: t("Copy") }), appid ? (SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, disabled: current === null, onClick: () => put(tokens), children: t("Add to Game") })) : null, onGame.length ? (SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, onClick: () => put([]), children: t("Remove from Game") })) : null, SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, onClick: () => closeModal?.(), children: t("Close") })] })] }));
 }
 
 /** Which game a tab edits, and how its settings change. The This Game and NeuralScale tabs share
@@ -1889,7 +2021,26 @@ function NeuralScale({ config, setConfig }) {
     const appid = editingDefault ? "" : game.appid;
     const editing = !!appid && perGameEnabled;
     const fields = { config, appid, values, patch: patchSettings };
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("NEURALSCALE"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Turns a game's DLSS setting into FSR 4, FSR 3 or Snapdragon GSR 2. The game is told it has an RTX card, so pick DLSS in its graphics settings.") }), SP_JSX.jsx(SelectEdit, { label: t("Game"), value: appid, options: gameOptions, onChange: setSelectedGame }), !appid ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick a game: each game keeps its own upscaler settings.") })) : !perGameEnabled ? (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: t("The upscaler is set for one game at a time, so this game needs its own settings."), checked: false, onChange: setPerGameEnabled })) : null] }), editing ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("UPSCALER"), children: SP_JSX.jsx(UpscalerFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("GAME FIXES"), children: SP_JSX.jsx(FixFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("TROUBLESHOOTING"), children: SP_JSX.jsx(LogField, { ...fields }) })] })) : null, SP_JSX.jsx(DFL.PanelSection, { title: t("NPU"), children: SP_JSX.jsx("div", { className: "steamling-note", children: hw(config).npuUpscaler
+    // Launch options set in Steam win over everything here, so say when the game has some. Read
+    // again on every open: they can be changed in the game's Properties meanwhile.
+    const visible = useQamVisible();
+    const [onGame, setOnGame] = SP_REACT.useState([]);
+    const [checked, setChecked] = SP_REACT.useState(0);
+    SP_REACT.useEffect(() => {
+        setOnGame([]);
+        if (!appid || !visible)
+            return;
+        let live = true;
+        getLaunchOptions(appid).then((current) => {
+            if (live)
+                setOnGame(current ? neuralScaleTokens(current) : []);
+        });
+        return () => {
+            live = false;
+        };
+    }, [appid, visible, checked]);
+    const openLaunchOptions = () => DFL.showModal(SP_JSX.jsx(LaunchOptionsModal, { config: config, game: appid ? game : null, initial: editing ? values : {}, onChange: () => setChecked((n) => n + 1) }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("NEURALSCALE"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Turns a game's DLSS setting into FSR 4, FSR 3 or Snapdragon GSR 2. The game is told it has an RTX card, so pick DLSS in its graphics settings.") }), SP_JSX.jsx(SelectEdit, { label: t("Game"), value: appid, options: gameOptions, onChange: setSelectedGame }), !appid ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick a game: each game keeps its own upscaler settings.") })) : !perGameEnabled ? (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: t("The upscaler is set for one game at a time, so this game needs its own settings."), checked: false, onChange: setPerGameEnabled })) : null, onGame.length ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") }) })) : null] }), editing ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("UPSCALER"), children: SP_JSX.jsx(UpscalerFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("GAME FIXES"), children: SP_JSX.jsx(FixFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("TROUBLESHOOTING"), children: SP_JSX.jsx(LogField, { ...fields }) })] })) : null, SP_JSX.jsxs(DFL.PanelSection, { title: t("LAUNCH OPTIONS"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Rather use Steam's launch options? Build these settings into a line to copy, or add it to the game for you, without typing.") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: openLaunchOptions, children: t("Launch Options…") }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: t("NPU"), children: SP_JSX.jsx("div", { className: "steamling-note", children: hw(config).npuUpscaler
                         ? t("Ready: FSR 4 Lite on the NPU is in the Upscaler list. It needs an ARM Proton; other games get FSR 3.")
                         : t("Not set up. The Supported devices page of Steamling's guides shows how to add Qualcomm's NPU runtime.") }) })] }));
 }

@@ -56,3 +56,23 @@ export function pick(options: { data: string }[], stored: any): string {
   const value = String(stored ?? "");
   return options.some((option) => option.data === value) ? value : "";
 }
+
+/** The settings as Steam launch options, read by steamling-game-launch. Off still says so, to
+ * turn off an upscaler Governor has on for the game. */
+export function launchTokens(values: Record<string, any>): string[] {
+  const backend = String(values.upscaler ?? "");
+  if (!backend) return ["NEURALSCALE=off"];
+  const tokens = [`NEURALSCALE=${backend}`];
+  const add = (name: string, value: string) => {
+    if (value) tokens.push(`${name}=${value}`);
+  };
+  add("NEURALSCALE_SHARPNESS", pick(sharpnessOptions, values.upscalerSharpness));
+  if (isNpuBackend(backend)) add("NEURALSCALE_POWER", pick(powerOptions, values.upscalerPower));
+  add("NEURALSCALE_COLOR", pick(colorOptions, values.upscalerColor));
+  if (values.upscalerAutoExposure === true) tokens.push("NEURALSCALE_AUTO_EXPOSURE=1");
+  if (values.upscalerNoDisplayMv === true) tokens.push("NEURALSCALE_NO_DISPLAY_MV=1");
+  add("NEURALSCALE_VRAM_MB", pick(vramOptions, values.upscalerVramMb));
+  if (values.upscalerRdr2 === true) tokens.push("NEURALSCALE_RDR2=1");
+  if (values.upscalerLog === true) tokens.push("NEURALSCALE_LOG=2");
+  return tokens;
+}

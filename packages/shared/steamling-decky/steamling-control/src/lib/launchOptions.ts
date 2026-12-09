@@ -8,7 +8,8 @@ const COMMAND = "%command%";
 // Written by this plugin before the launcher existed; the launcher exports it itself now.
 const FEX_TOKEN = /STEAM_COMPAT_FEX_CONFIG=("[^"]*"|\S*)\s*/g;
 
-function getLaunchOptions(appid: string): Promise<string | null> {
+/** The game's launch options as Steam has them; null when they can't be read. */
+export function getLaunchOptions(appid: string): Promise<string | null> {
   return new Promise((resolve) => {
     const apps = window.SteamClient?.Apps;
     if (!apps?.RegisterForAppDetails) return resolve(null);
@@ -41,6 +42,35 @@ function wrapLaunchOptions(current: string): string | null {
   if (stripped.includes(COMMAND)) return stripped.replace(COMMAND, `${LAUNCHER} ${COMMAND}`);
   // Without %command% Steam appends bare options as arguments, so they stay after it.
   return [`${LAUNCHER} ${COMMAND}`, stripped].filter(Boolean).join(" ");
+}
+
+// NeuralScale's own launch options (lib/neuralscale.ts), wherever they sit.
+const NS_TOKEN = /(^|\s)NEURALSCALE\w*=("[^"]*"|\S*)/g;
+
+/** The NEURALSCALE... settings in a game's launch options. */
+export function neuralScaleTokens(current: string): string[] {
+  return Array.from(current.matchAll(NS_TOKEN), (match) => match[0].trim());
+}
+
+/** The launch options with `tokens` in place of any NeuralScale ones. They go first, where the
+ * shell takes them as settings for everything after, the launcher included; the rest stay as
+ * they were. */
+export function withNeuralScale(current: string, tokens: string[]): string {
+  const rest = current.replace(NS_TOKEN, "").trim();
+  return [...tokens, wrapLaunchOptions(rest) ?? rest].join(" ");
+}
+
+/** What to paste into a game's empty launch options. */
+export const neuralScaleLine = (tokens: string[]) => withNeuralScale("", tokens);
+
+/** Bails rather than clobber when the current value can't be read. */
+export async function setNeuralScaleOptions(appid: string, tokens: string[]): Promise<boolean> {
+  const apps = window.SteamClient?.Apps;
+  if (!apps?.SetAppLaunchOptions) return false;
+  const current = await getLaunchOptions(appid);
+  if (current === null) return false;
+  apps.SetAppLaunchOptions(Number(appid), withNeuralScale(current, tokens));
+  return true;
 }
 
 /** Bails rather than clobber when the current value can't be read. */
