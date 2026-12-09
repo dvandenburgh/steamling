@@ -4,7 +4,7 @@
 # dir: makepkg strips local source entries to their basename.
 pkgname=mangohud
 pkgver=0.8.4
-pkgrel=5
+pkgrel=6
 pkgdesc="Vulkan/OpenGL FPS/frametime/CPU/GPU overlay + mangoapp for the gamescope Steam session"
 arch=('aarch64')
 url="https://github.com/flightlessmango/MangoHud"
@@ -25,8 +25,9 @@ source=("git+https://github.com/flightlessmango/MangoHud.git#tag=v${pkgver}"
         '0008-gpu_fdinfo-skip-unreadable-fdinfo.patch'
         '0009-vulkan-use-vkGetDeviceQueue2-for-flagged-queues.patch'
         '0010-battery-only-count-discharging-batteries-toward-drain.patch'
-        '0011-msm-report-gpu-memory.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0011-msm-report-gpu-memory.patch'
+        '0012-mangoapp-skip-the-focus-query-while-hidden.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd MangoHud
@@ -37,7 +38,8 @@ prepare() {
            0008-gpu_fdinfo-skip-unreadable-fdinfo \
            0009-vulkan-use-vkGetDeviceQueue2-for-flagged-queues \
            0010-battery-only-count-discharging-batteries-toward-drain \
-           0011-msm-report-gpu-memory; do
+           0011-msm-report-gpu-memory \
+           0012-mangoapp-skip-the-focus-query-while-hidden; do
     echo "  applying ${p}.patch"
     git apply -p1 "${srcdir}/${p}.patch"
   done

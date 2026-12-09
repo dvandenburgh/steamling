@@ -1,0 +1,31 @@
+From: steamling
+Subject: [PATCH] mangoapp: don't ask Xwayland which app has focus while hidden
+
+UPSTREAM STATUS: not upstream; master (5cb6252, 2026-12-04) still asks on every message.
+
+WHY (measured on the RP6, 0.2.0 audit): with the performance overlay off, sitting on the
+Steam home screen, mangoapp still used 8-10% of a core and Xwayland 12-15%. gamescope
+sends mangoapp a message for every frame it composites, and for each one the message
+thread reads GAMESCOPE_FOCUSED_APP_GFX off the root window: an XGetWindowProperty round
+trip to Xwayland, 60-120 times a second, whether the overlay shows or not. Only the
+visible overlay uses the answer (to hide itself over Steam's own UI), and the main loop
+only draws after a message that arrives while it's visible, so the first such message
+reads it again before anything is drawn.
+
+diff --git a/src/app/main.cpp b/src/app/main.cpp
+index 42386c6..2a66393 100644
+--- a/src/app/main.cpp
++++ b/src/app/main.cpp
+@@ -214,7 +214,11 @@ static void msg_read_thread(){
+                         else
+                         HUDElements.g_fsrSharpness = real_params->fsr_steam_sharpness - mangoapp_v1->fsrSharpness;
+                     }
+-                    if (!real_params->enabled[OVERLAY_PARAM_ENABLED_mangoapp_steam]){
++                    // Only the visible overlay uses this, and asking costs a round trip to
++                    // Xwayland on every gamescope frame message, hidden or not.
++                    if (real_params->no_display){
++                        // Read again by the first message after the overlay shows.
++                    } else if (!real_params->enabled[OVERLAY_PARAM_ENABLED_mangoapp_steam]){
+                         steam_focused = get_prop("GAMESCOPE_FOCUSED_APP_GFX") == 769;
+                     } else {
+                         steam_focused = false;
