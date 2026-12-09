@@ -2,12 +2,14 @@
   <img src="docs/images/steamling-social.png" alt="Steamling: a little red dragon absorbed in his handheld, beside the steamling wordmark" width="760">
 </p>
 
-<h3 align="center">A SteamOS-style gaming system for the Retroid Pocket 6, built on Arch Linux ARM</h3>
+<h3 align="center">Steam's game mode on the Retroid Pocket 6, built on Arch Linux ARM</h3>
 
 <p align="center">Turn it on, land in Steam, pick a game and play.</p>
 
 <p align="center">
-  <a href="LICENSE.md"><img alt="license: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue"></a>
+  <a href="https://github.com/Steamling/steamling/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Steamling/steamling?label=release"></a>
+  <img alt="Architecture: arm64" src="https://img.shields.io/badge/arch-arm64-informational">
+  <a href="LICENSE.md"><img alt="License: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue"></a>
 </p>
 
 <p align="center">
