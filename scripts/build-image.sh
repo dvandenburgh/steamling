@@ -30,6 +30,10 @@ STEAMLING_NOEXTRACT="${STEAMLING_NOEXTRACT-usr/share/doc/* usr/share/gtk-doc/* u
 # are platforms no Steamling board is, about 430 MB on a card (measured on an RP6). They join
 # NoExtract, so updates on the handheld leave them out too; set it empty to keep them all.
 STEAMLING_FIRMWARE_SKIP="${STEAMLING_FIRMWARE_SKIP-x1e80100 sc8280xp kaanapali sa8775p qcs6490 sdm845 qcm2290 maili glymur apq8096 qcm6490 hawi qrb4210 qdu100 nord apq8016 qcs615}"
+# The same for other vendors' firmware a Snapdragon handheld can never load: desktop GPUs (NVIDIA,
+# AMD, Intel) and Intel Wi-Fi, which only comes as PCIe cards: a few hundred MB of the linux-firmware
+# packages on an RP6. Firmware for USB adapters (Wi-Fi, Bluetooth, Ethernet, sound) all stays.
+STEAMLING_FIRMWARE_SKIP_OTHER="${STEAMLING_FIRMWARE_SKIP_OTHER-nvidia amdgpu radeon i915 xe iwlwifi-*}"
 # The image used to carry a copy of every installed package in /var/cache/pacman/pkg, several GB
 # on the card that nothing on the device reads. =1 brings it back (an offline reinstall source).
 STEAMLING_IMAGE_PKG_CACHE="${STEAMLING_IMAGE_PKG_CACHE:-0}"
@@ -39,7 +43,11 @@ render_pacman_conf() {
   log "rendering pacman.conf (base: ${STEAMLING_BASE_SNAPSHOT:-live ALARM})"
   render_base_pacman_conf "${out}"
   local skip="${STEAMLING_NOEXTRACT}" fw
+  local -; set -f   # the skip lists hold globs for pacman, not for this shell
   for fw in ${STEAMLING_FIRMWARE_SKIP}; do skip+=" usr/lib/firmware/qcom/${fw}/*"; done
+  for fw in ${STEAMLING_FIRMWARE_SKIP_OTHER}; do
+    case "${fw}" in *\**) skip+=" usr/lib/firmware/${fw}" ;; *) skip+=" usr/lib/firmware/${fw}/*" ;; esac
+  done
   skip="${skip# }"
   [ -z "${skip}" ] || sed -i "/^\[options\]$/a NoExtract   = ${skip}" "${out}"
 }
@@ -47,11 +55,21 @@ render_pacman_conf() {
 # The base tarball already holds the firmware NoExtract would have left out.
 strip_firmware() {
   local root="$1" d n=0
+  local -; set -f
   for d in ${STEAMLING_FIRMWARE_SKIP}; do
     [ -d "${root}/usr/lib/firmware/qcom/${d}" ] || continue
     find "${root}/usr/lib/firmware/qcom/${d}" -mindepth 1 -delete; n=$((n + 1))
   done
   [ "${n}" -eq 0 ] || log "left out the firmware of ${n} Qualcomm platforms no board uses"
+  n=0
+  for d in ${STEAMLING_FIRMWARE_SKIP_OTHER}; do
+    case "${d}" in
+      *\**) n=$((n + $(find "${root}/usr/lib/firmware" -maxdepth 1 -name "${d}" -print -delete 2>/dev/null | wc -l))) ;;
+      *) [ -d "${root}/usr/lib/firmware/${d}" ] || continue
+         find "${root}/usr/lib/firmware/${d}" -mindepth 1 -delete; n=$((n + 1)) ;;
+    esac
+  done
+  [ "${n}" -eq 0 ] || log "left out ${n} firmware folders and files for hardware no board has"
 }
 
 strip_docs() {
