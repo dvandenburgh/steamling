@@ -2,7 +2,8 @@ import { ButtonItem, Field, PanelSection, PanelSectionRow } from "@decky/ui";
 import { setCompatTool } from "../lib/compat";
 import { t } from "../i18n";
 import type { Config, GameSuggestion } from "../types";
-import { audioLatencyOptions, fanOptions, gamepadTypeOptions, hw, lavdOptions, upscalerOptions } from "./GameFields";
+import { upscalerOptions } from "../lib/neuralscale";
+import { audioLatencyOptions, fanOptions, gamepadTypeOptions, hw, lavdOptions } from "./GameFields";
 
 // A suggestion made on another handheld can name a fan or scheduler this one doesn't have.
 function usable(config: Config, settings: Record<string, any>): Record<string, any> {
@@ -13,8 +14,7 @@ function usable(config: Config, settings: Record<string, any>): Record<string, a
   if (!has.touchscreen) delete out.touchDisabled;
   if (!has.padSwitch) delete out.gamepadType;
   if (!has.upscaler || !upscalerOptions(Boolean(has.npuUpscaler)).some((o) => o.data === String(out.upscaler ?? ""))) {
-    delete out.upscaler;
-    delete out.upscalerSharpness;
+    for (const key of Object.keys(out)) if (key.startsWith("upscaler")) delete out[key];
   }
   if (!(config.mesaVersions || []).some((v) => v.data === out.mesaVersion)) delete out.mesaVersion;
   return out;

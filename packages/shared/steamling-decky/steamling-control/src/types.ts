@@ -22,6 +22,20 @@ interface GameTweak {
   upscaler?: string;
   /** Upscaler sharpening in percent; "" = the layer's default. */
   upscalerSharpness?: string;
+  /** NPU power profile for an "_npu" upscaler ("turbo", "burst"); "" = balanced. */
+  upscalerPower?: string;
+  /** Color fix for a game whose frames aren't linear HDR ("srgb", "pq"); "" = none. */
+  upscalerColor?: string;
+  /** The game's DLSS gets auto exposure turned on. */
+  upscalerAutoExposure?: boolean;
+  /** The game's motion vectors count as render-size, not display-size. */
+  upscalerNoDisplayMv?: boolean;
+  /** GPU memory in MB the game is told it has; "" = what the driver says. */
+  upscalerVramMb?: string;
+  /** Red Dead Redemption 2's DLSS unlock patch. */
+  upscalerRdr2?: boolean;
+  /** NeuralScale's info-level messages in the game's output. */
+  upscalerLog?: boolean;
   [key: string]: any;
 }
 
@@ -95,6 +109,8 @@ export interface UpscalerStatus {
   output: string;
   gpuMs: number;
   reason: string;
+  /** The game's Steam launch options picked the upscaler; Governor's picks wait. */
+  launchOptions?: boolean;
 }
 
 export interface UpdateInfo {

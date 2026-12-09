@@ -294,6 +294,8 @@ const tabIcons = {
     Performance: (SP_JSX.jsx(Icon, { path: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("path", { d: "M3.34 19a10 10 0 1 1 17.32 0" }), SP_JSX.jsx("path", { d: "M6 14h1.5" }), SP_JSX.jsx("path", { d: "M12 6.5V8" }), SP_JSX.jsx("path", { d: "M16.5 14H18" }), SP_JSX.jsx("path", { d: "m12 14 4.5-4.5" }), SP_JSX.jsx("circle", { cx: "12", cy: "14", r: "1.5", fill: "currentColor" })] }) })),
     // The gamepad: calibration, stick response, paddles and rumble all live under this tab.
     Controller: (SP_JSX.jsx(Icon, { path: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("line", { x1: "6", x2: "10", y1: "11", y2: "11" }), SP_JSX.jsx("line", { x1: "8", x2: "8", y1: "9", y2: "13" }), SP_JSX.jsx("line", { x1: "15", x2: "15.01", y1: "12", y2: "12" }), SP_JSX.jsx("line", { x1: "18", x2: "18.01", y1: "10", y2: "10" }), SP_JSX.jsx("path", { d: "M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z" })] }) })),
+    // NeuralScale: a brain, for the upscaler's neural FSR 4 and the NPU it can run on.
+    NeuralScale: (SP_JSX.jsx(Icon, { path: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("path", { d: "M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" }), SP_JSX.jsx("path", { d: "M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" }), SP_JSX.jsx("path", { d: "M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" }), SP_JSX.jsx("path", { d: "M17.599 6.5a3 3 0 0 0 .399-1.375" }), SP_JSX.jsx("path", { d: "M6.003 5.125A3 3 0 0 0 6.401 6.5" }), SP_JSX.jsx("path", { d: "M3.477 10.896a4 4 0 0 1 .585-.396" }), SP_JSX.jsx("path", { d: "M19.938 10.5a4 4 0 0 1 .585.396" }), SP_JSX.jsx("path", { d: "M6 18a4 4 0 0 1-1.967-.516" }), SP_JSX.jsx("path", { d: "M19.967 17.484A4 4 0 0 1 18 18" })] }) })),
     // Files: a folder, for adding games, moving files on and off the handheld, and SSH.
     Files: (SP_JSX.jsx(Icon, { path: SP_JSX.jsx("path", { d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" }) })),
     // System: a gear, for updates, the set-once screen settings and versions.
@@ -309,6 +311,354 @@ const pluginIcon = governorMark("1.75em");
 /** Decky's own two pages, drawn for the big buttons under the plugin list (lib/deckyChrome). */
 const storeIcon = (SP_JSX.jsxs("svg", { style: { display: "block" }, width: "1.75em", height: "1.75em", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [SP_JSX.jsx("path", { d: "M3 9 4.5 4h15L21 9" }), SP_JSX.jsx("path", { d: "M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" }), SP_JSX.jsx("path", { d: "M5 11.5V20h14v-8.5" }), SP_JSX.jsx("path", { d: "M10 20v-5h4v5" })] }));
 const settingsIcon = (SP_JSX.jsxs("svg", { style: { display: "block" }, width: "1.75em", height: "1.75em", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [SP_JSX.jsx("circle", { cx: "12", cy: "12", r: "3" }), SP_JSX.jsx("path", { d: "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" })] }));
+
+// Every Steam game and every non-Steam shortcut (emulator tiles, ROM managers, a Windows .exe on
+// Proton) launches through steamling-game-launch, which applies the per-game tweaks at launch
+// time, so a settings change never has to touch launch options.
+// Bare name: Steam runs launch options through a shell with the system PATH (/usr/bin).
+const LAUNCHER = "steamling-game-launch";
+const COMMAND = "%command%";
+// Written by this plugin before the launcher existed; the launcher exports it itself now.
+const FEX_TOKEN = /STEAM_COMPAT_FEX_CONFIG=("[^"]*"|\S*)\s*/g;
+function getLaunchOptions(appid) {
+    return new Promise((resolve) => {
+        const apps = window.SteamClient?.Apps;
+        if (!apps?.RegisterForAppDetails)
+            return resolve(null);
+        let registration;
+        let timer;
+        let done = false;
+        const finish = (value) => {
+            if (done)
+                return;
+            done = true;
+            if (timer !== undefined)
+                window.clearTimeout(timer);
+            // Steam may call back before RegisterForAppDetails returns; unregister on a microtask.
+            Promise.resolve().then(() => registration?.unregister?.());
+            resolve(value);
+        };
+        timer = window.setTimeout(() => finish(null), 3000);
+        try {
+            registration = apps.RegisterForAppDetails(Number(appid), (details) => {
+                finish(String(details?.strLaunchOptions ?? ""));
+            });
+        }
+        catch (error) {
+            finish(null);
+        }
+    });
+}
+/** null = already wrapped. Keeps the user's own options around %command%. */
+function wrapLaunchOptions(current) {
+    const stripped = current.replace(FEX_TOKEN, "").trim();
+    if (stripped.includes(LAUNCHER))
+        return stripped === current.trim() ? null : stripped;
+    if (stripped.includes(COMMAND))
+        return stripped.replace(COMMAND, `${LAUNCHER} ${COMMAND}`);
+    // Without %command% Steam appends bare options as arguments, so they stay after it.
+    return [`${LAUNCHER} ${COMMAND}`, stripped].filter(Boolean).join(" ");
+}
+/** Bails rather than clobber when the current value can't be read. */
+async function ensureLaunchWrapper(appid) {
+    const apps = window.SteamClient?.Apps;
+    if (!apps?.SetAppLaunchOptions)
+        return false;
+    const current = await getLaunchOptions(appid);
+    if (current === null)
+        return false;
+    const next = wrapLaunchOptions(current);
+    if (next !== null)
+        apps.SetAppLaunchOptions(Number(appid), next);
+    return true;
+}
+async function wrapShortcuts(appids) {
+    for (const appid of appids)
+        await ensureLaunchWrapper(appid);
+}
+async function wrapAllGames(appids) {
+    let next = 0;
+    const worker = async () => {
+        while (next < appids.length)
+            await ensureLaunchWrapper(appids[next++]);
+    };
+    await Promise.all(Array.from({ length: Math.min(8, appids.length) }, worker));
+}
+/** New installs get wrapped once their download queues; returns the unregister. */
+function registerDownloadWrapper(isGame) {
+    const downloads = window.SteamClient?.Downloads;
+    if (!downloads?.RegisterForDownloadItems)
+        return () => { };
+    const pending = new Set();
+    let timer;
+    const flush = () => {
+        timer = undefined;
+        const ids = Array.from(pending);
+        pending.clear();
+        wrapAllGames(ids.filter(isGame));
+    };
+    // Each queue item is { item_data: [{ appid, ... }] }: the appids live in item_data.
+    const handle = downloads.RegisterForDownloadItems((_paused, items) => {
+        if (!Array.isArray(items))
+            return;
+        for (const item of items) {
+            for (const entry of Object.values(item?.item_data || {})) {
+                const appid = String(entry?.appid ?? "");
+                if (appid && appid !== "0")
+                    pending.add(appid);
+            }
+        }
+        if (timer === undefined)
+            timer = window.setTimeout(flush, 1500);
+    });
+    return () => {
+        if (timer !== undefined)
+            window.clearTimeout(timer);
+        try {
+            handle?.unregister?.();
+        }
+        catch (error) {
+        }
+    };
+}
+
+// Drives the same state as Steam's own per-game compatibility dropdown (SpecifyCompatTool +
+// app details), so never store a shadow copy: the two UIs stay in sync by construction.
+
+// Steam's tool list is only reachable through its react-query hook, which throws
+// without Steam's QueryClient in context; a throwaway root under Steam's provider
+// works from any tree (QAM panel, modals, import flow).
+const steam = {
+    hook: null,
+    provider: null,
+    client: null,
+    createRoot: null,
+};
+function findSteam() {
+    steam.hook || (steam.hook = DFL.findModuleExport((e) => typeof e === "function" && e.toString().includes("Failed to fetch available compat tools")));
+    steam.provider || (steam.provider = DFL.findModuleExport((e) => {
+        if (typeof e !== "function")
+            return false;
+        const src = e.toString();
+        return src.length < 400 && /\.mount\(\)/.test(src) && /unmount\(\)/.test(src) && /children/.test(src);
+    }));
+    steam.client || (steam.client = DFL.findModuleExport((e) => e && typeof e === "object" && typeof e.getQueryCache === "function" && typeof e.invalidateQueries === "function"));
+    steam.createRoot || (steam.createRoot = DFL.findModule((m) => typeof m?.createRoot === "function")?.createRoot);
+    return !!(steam.hook && steam.provider && steam.client && steam.createRoot);
+}
+class ProbeBoundary extends SP_REACT.Component {
+    constructor() {
+        super(...arguments);
+        this.state = { failed: false };
+    }
+    static getDerivedStateFromError() {
+        return { failed: true };
+    }
+    componentDidCatch(error) {
+        this.props.onError(error);
+    }
+    render() {
+        return this.state.failed ? null : this.props.children;
+    }
+}
+function steamCompatTools(appid) {
+    return new Promise((resolve) => {
+        let root = null;
+        const finish = (tools) => {
+            clearTimeout(timer);
+            resolve(tools);
+            setTimeout(() => root?.unmount(), 0);
+        };
+        const timer = setTimeout(() => finish([]), 10000);
+        const Probe = () => {
+            const [query] = steam.hook(Number(appid));
+            if (query.status === "success")
+                finish(fromSteam(query.data));
+            else if (query.status === "error")
+                finish([]);
+            return null;
+        };
+        try {
+            root = steam.createRoot(document.createElement("div"));
+            root.render(SP_REACT.createElement(ProbeBoundary, { onError: () => finish([]) }, SP_REACT.createElement(steam.provider, { client: steam.client }, SP_REACT.createElement(Probe))));
+        }
+        catch {
+            finish([]);
+        }
+    });
+}
+function fromSteam(data) {
+    return (data?.tools ?? [])
+        .filter((tool) => !tool.is_incompatible)
+        .map((tool) => ({ name: String(tool.name ?? ""), label: String(tool.display_name || tool.name || "") }))
+        .filter((tool) => tool.name);
+}
+async function availableCompatTools(appid) {
+    const apps = window.SteamClient?.Apps;
+    try {
+        if (apps?.GetAvailableCompatTools) {
+            const tools = await apps.GetAvailableCompatTools(Number(appid));
+            if (!Array.isArray(tools))
+                return [];
+            return tools
+                .map((tool) => ({
+                name: String(tool?.strToolName ?? ""),
+                label: String(tool?.strDisplayName ?? tool?.strToolName ?? ""),
+            }))
+                .filter((tool) => tool.name);
+        }
+        return findSteam() ? await steamCompatTools(appid) : [];
+    }
+    catch {
+        return [];
+    }
+}
+/** Live view of the game's current tool; fires again when it changes anywhere (incl. Steam's UI). */
+function registerForCompatTool(appid, onChange) {
+    const apps = window.SteamClient?.Apps;
+    if (!apps?.RegisterForAppDetails)
+        return () => { };
+    const registration = apps.RegisterForAppDetails(Number(appid), (details) => {
+        onChange(String(details?.strCompatToolName ?? ""));
+    });
+    return () => registration?.unregister?.();
+}
+function setCompatTool(appid, tool) {
+    window.SteamClient?.Apps?.SpecifyCompatTool?.(Number(appid), tool);
+    // A shortcut picked up after the load-time sweep still gets the launcher.
+    if (tool && Number(appid) >= 0x80000000)
+        ensureLaunchWrapper(appid);
+}
+/** Resolve an imported Proton pick against this device's tools. Unknown ARM-named tools
+ *  fall back to the cachy ARM Proton; unknown x86-named ones to a Proton 11. */
+function resolveCompatTool(wanted, tools) {
+    if (!wanted)
+        return { tool: "", fallback: false };
+    if (tools.some((tool) => tool.name === wanted))
+        return { tool: wanted, fallback: false };
+    const haystack = (tool) => `${tool.name} ${tool.label}`;
+    const isArm = /arm/i.test(wanted);
+    const fallback = isArm
+        ? tools.find((tool) => /cachy/i.test(haystack(tool)) && !/x86/i.test(haystack(tool)))
+        : tools.find((tool) => /(^|\D)11(\D|$)/.test(haystack(tool)) && !/arm|cachy/i.test(haystack(tool)));
+    return { tool: fallback?.name || "", fallback: true };
+}
+
+// Audio buffer (PULSE_LATENCY_MSEC): absorbs FEX-mixer overruns (SFX-burst crackle) at the
+// cost of audio latency — keep rhythm games on Game default.
+const audioLatencyOptions = [
+    { data: "", label: t("Game default") },
+    { data: "60", label: t("60 ms") },
+    { data: "90", label: t("90 ms") },
+    { data: "120", label: t("120 ms") },
+];
+const fanOptions = [
+    { data: "quiet", label: t("Quiet") },
+    { data: "moderate", label: t("Moderate") },
+    { data: "performance", label: t("Performance") },
+];
+const lavdOptions = [
+    { data: "autopilot", label: t("Autopilot") },
+    { data: "performance", label: t("Performance") },
+];
+const globalChoice = { data: "", label: t("Same as Performance tab") };
+function EnvVarsModal({ initial, onSave, closeModal }) {
+    const [value, setValue] = SP_REACT.useState(initial);
+    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Environment Variables"), strDescription: t('Space-separated KEY=VALUE pairs; quote values with spaces, e.g. DXVK_CONFIG="dxgi.customDeviceDesc = GTX 480". Steam launch options win over these.'), strOKButtonText: t("Save"), onCancel: () => closeModal?.(), onOK: () => {
+            onSave(value.trim());
+            closeModal?.();
+        }, children: SP_JSX.jsx(DFL.TextField, { label: t("Variables"), value: value, onChange: (event) => setValue(event.target.value) }) }));
+}
+function EnvVarsButton({ value, onSave }) {
+    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: value ? value : t("None set"), onClick: () => DFL.showModal(SP_JSX.jsx(EnvVarsModal, { initial: value, onSave: onSave })), children: t("Environment Variables") }) }));
+}
+function XaliaToggle({ values, patch }) {
+    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Disable Xalia"), description: t("Proton's controller-navigation helper; costs CPU in every game"), checked: values.disableXalia !== false, onChange: (checked) => patch({ disableXalia: checked }) }) }));
+}
+/** Applies live: the backend re-syncs the running game's touchscreen on every save. */
+function TouchField({ values, patch }) {
+    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Disable Touchscreen"), description: t("While the game is running, to stop stray touches"), checked: values.touchDisabled === true, onChange: (on) => patch({ touchDisabled: on }) }) }));
+}
+/** What the handheld has; an older backend that doesn't say counts as having everything. */
+function hw(config) {
+    return {
+        fan: true,
+        scheduler: true,
+        touchscreen: true,
+        padSwitch: true,
+        upscaler: false,
+        npuUpscaler: false,
+        ...(config.hardware || {}),
+    };
+}
+/** Per-game fan/scheduler overrides ("" = follow the global mode); only the ones this handheld has. */
+function PerfFields({ config, values, patch }) {
+    const has = hw(config);
+    const perGameFan = [globalChoice, ...fanOptions];
+    const perGameLavd = [globalChoice, ...lavdOptions];
+    const fanValue = perGameFan.some((option) => option.data === String(values.fanMode ?? "")) ? String(values.fanMode ?? "") : "";
+    const lavdValue = perGameLavd.some((option) => option.data === String(values.lavdMode ?? "")) ? String(values.lavdMode ?? "") : "";
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [has.scheduler ? SP_JSX.jsx(SelectEdit, { label: t("CPU Scheduler"), value: lavdValue, options: perGameLavd, onChange: (id) => patch({ lavdMode: id }) }) : null, has.fan ? SP_JSX.jsx(SelectEdit, { label: t("Fan Curve"), value: fanValue, options: perGameFan, onChange: (id) => patch({ fanMode: id }) }) : null] }));
+}
+/** Applies live, like the touchscreen: the backend switches the pad when the game starts or stops. */
+const gamepadTypeOptions = () => [
+    { data: "", label: t("Steam Deck (default)") },
+    { data: "xb360", label: t("Xbox 360") },
+    { data: "xbox-series", label: t("Xbox Series") },
+    { data: "ds5", label: t("DualSense") },
+];
+function GamepadTypeField({ values, patch }) {
+    const options = gamepadTypeOptions();
+    const stored = String(values.gamepadType ?? "");
+    const value = options.some((option) => option.data === stored) ? stored : "";
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Controller Type"), value: value, options: options, onChange: (id) => patch({ gamepadType: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("What the game sees while it runs. Only matters with Steam Input turned off for the game.") })] }));
+}
+/** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
+ * is the Default every game starts from: the Proton pick, Mesa pin and controller type are a
+ * single game's choices, so only the rest show there. */
+function TweakFields({ config, appid, values, patch }) {
+    // Proton pick is Steam's own per-game compat setting (see lib/compat.ts) — read live and
+    // written straight back to Steam, so it mirrors the game-properties dropdown both ways.
+    const [compatTools, setCompatTools] = SP_REACT.useState([]);
+    const [currentTool, setCurrentTool] = SP_REACT.useState("");
+    SP_REACT.useEffect(() => {
+        setCompatTools([]);
+        setCurrentTool("");
+        if (!appid)
+            return;
+        let live = true;
+        availableCompatTools(appid).then((tools) => {
+            if (live)
+                setCompatTools(tools);
+        });
+        const unregister = registerForCompatTool(appid, (tool) => {
+            if (live)
+                setCurrentTool(tool);
+        });
+        return () => {
+            live = false;
+            unregister();
+        };
+    }, [appid]);
+    const compatOptions = [
+        { data: "", label: t("Steam default") },
+        ...compatTools.map((tool) => ({ data: tool.name, label: tool.label })),
+    ];
+    const compatValue = compatOptions.some((option) => option.data === currentTool) ? currentTool : "";
+    const presets = config.fexProfiles || {};
+    const storedProfile = values.fexProfile;
+    const fexValue = storedProfile && presets[storedProfile] ? storedProfile : "default";
+    const fexOptions = Object.entries(presets).map(([id, profile]) => ({ data: id, label: profile.label }));
+    const storedLatency = String(values.audioLatency ?? "");
+    const audioValue = audioLatencyOptions.some((option) => option.data === storedLatency) ? storedLatency : "";
+    const mesaOptions = [{ data: "", label: t("System default") }, ...(config.mesaVersions || [])];
+    const storedMesa = String(values.mesaVersion ?? "");
+    const mesaValue = mesaOptions.some((option) => option.data === storedMesa) ? storedMesa : "";
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [appid ? (SP_JSX.jsx(SelectEdit, { label: t("Proton Version"), value: compatValue, options: compatOptions, onChange: (name) => {
+                    setCurrentTool(String(name));
+                    setCompatTool(appid, String(name));
+                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
+}
 
 function gameDisplayName(game) {
     if (!game?.appid)
@@ -894,116 +1244,6 @@ function StickLights({ config, setConfig, reload }) {
                                 .catch(() => reload()) }) })] }), led.enabled && (led.linked ? (SP_JSX.jsx(DFL.PanelSection, { title: t("BOTH STICKS"), children: SP_JSX.jsx(ColorControls, { zone: "both", hsv: leftHsv, brightness: led.left.brightness, onCommit: commitBoth }) })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("LEFT STICK"), children: SP_JSX.jsx(ColorControls, { zone: "left", hsv: leftHsv, brightness: led.left.brightness, onCommit: commitLeft }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("RIGHT STICK"), children: SP_JSX.jsx(ColorControls, { zone: "right", hsv: rightHsv, brightness: led.right.brightness, onCommit: commitRight }) })] })))] }));
 }
 
-// Every Steam game and every non-Steam shortcut (emulator tiles, ROM managers, a Windows .exe on
-// Proton) launches through steamling-game-launch, which applies the per-game tweaks at launch
-// time, so a settings change never has to touch launch options.
-// Bare name: Steam runs launch options through a shell with the system PATH (/usr/bin).
-const LAUNCHER = "steamling-game-launch";
-const COMMAND = "%command%";
-// Written by this plugin before the launcher existed; the launcher exports it itself now.
-const FEX_TOKEN = /STEAM_COMPAT_FEX_CONFIG=("[^"]*"|\S*)\s*/g;
-function getLaunchOptions(appid) {
-    return new Promise((resolve) => {
-        const apps = window.SteamClient?.Apps;
-        if (!apps?.RegisterForAppDetails)
-            return resolve(null);
-        let registration;
-        let timer;
-        let done = false;
-        const finish = (value) => {
-            if (done)
-                return;
-            done = true;
-            if (timer !== undefined)
-                window.clearTimeout(timer);
-            // Steam may call back before RegisterForAppDetails returns; unregister on a microtask.
-            Promise.resolve().then(() => registration?.unregister?.());
-            resolve(value);
-        };
-        timer = window.setTimeout(() => finish(null), 3000);
-        try {
-            registration = apps.RegisterForAppDetails(Number(appid), (details) => {
-                finish(String(details?.strLaunchOptions ?? ""));
-            });
-        }
-        catch (error) {
-            finish(null);
-        }
-    });
-}
-/** null = already wrapped. Keeps the user's own options around %command%. */
-function wrapLaunchOptions(current) {
-    const stripped = current.replace(FEX_TOKEN, "").trim();
-    if (stripped.includes(LAUNCHER))
-        return stripped === current.trim() ? null : stripped;
-    if (stripped.includes(COMMAND))
-        return stripped.replace(COMMAND, `${LAUNCHER} ${COMMAND}`);
-    // Without %command% Steam appends bare options as arguments, so they stay after it.
-    return [`${LAUNCHER} ${COMMAND}`, stripped].filter(Boolean).join(" ");
-}
-/** Bails rather than clobber when the current value can't be read. */
-async function ensureLaunchWrapper(appid) {
-    const apps = window.SteamClient?.Apps;
-    if (!apps?.SetAppLaunchOptions)
-        return false;
-    const current = await getLaunchOptions(appid);
-    if (current === null)
-        return false;
-    const next = wrapLaunchOptions(current);
-    if (next !== null)
-        apps.SetAppLaunchOptions(Number(appid), next);
-    return true;
-}
-async function wrapShortcuts(appids) {
-    for (const appid of appids)
-        await ensureLaunchWrapper(appid);
-}
-async function wrapAllGames(appids) {
-    let next = 0;
-    const worker = async () => {
-        while (next < appids.length)
-            await ensureLaunchWrapper(appids[next++]);
-    };
-    await Promise.all(Array.from({ length: Math.min(8, appids.length) }, worker));
-}
-/** New installs get wrapped once their download queues; returns the unregister. */
-function registerDownloadWrapper(isGame) {
-    const downloads = window.SteamClient?.Downloads;
-    if (!downloads?.RegisterForDownloadItems)
-        return () => { };
-    const pending = new Set();
-    let timer;
-    const flush = () => {
-        timer = undefined;
-        const ids = Array.from(pending);
-        pending.clear();
-        wrapAllGames(ids.filter(isGame));
-    };
-    // Each queue item is { item_data: [{ appid, ... }] }: the appids live in item_data.
-    const handle = downloads.RegisterForDownloadItems((_paused, items) => {
-        if (!Array.isArray(items))
-            return;
-        for (const item of items) {
-            for (const entry of Object.values(item?.item_data || {})) {
-                const appid = String(entry?.appid ?? "");
-                if (appid && appid !== "0")
-                    pending.add(appid);
-            }
-        }
-        if (timer === undefined)
-            timer = window.setTimeout(flush, 1500);
-    });
-    return () => {
-        if (timer !== undefined)
-            window.clearTimeout(timer);
-        try {
-            handle?.unregister?.();
-        }
-        catch (error) {
-        }
-    };
-}
-
 // Replaces the stock "Add a Non-Steam Game" flow: Steam's file browser cannot open a new
 // window under the Plasma Mobile X11 session, so Decky's in-UI picker feeds this instead.
 const WINDOWS_EXE = /\.(exe|bat|msi)$/i;
@@ -1475,149 +1715,11 @@ function Files() {
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AddGameSection, {}), SP_JSX.jsx(FileSharing, {}), SP_JSX.jsx(RemoteAccess, {}), SP_JSX.jsx(SaveSync, {}), SP_JSX.jsx(UsbTransfer, {}), SP_JSX.jsx(SdCard, {})] }));
 }
 
-// Drives the same state as Steam's own per-game compatibility dropdown (SpecifyCompatTool +
-// app details), so never store a shadow copy: the two UIs stay in sync by construction.
-
-// Steam's tool list is only reachable through its react-query hook, which throws
-// without Steam's QueryClient in context; a throwaway root under Steam's provider
-// works from any tree (QAM panel, modals, import flow).
-const steam = {
-    hook: null,
-    provider: null,
-    client: null,
-    createRoot: null,
-};
-function findSteam() {
-    steam.hook || (steam.hook = DFL.findModuleExport((e) => typeof e === "function" && e.toString().includes("Failed to fetch available compat tools")));
-    steam.provider || (steam.provider = DFL.findModuleExport((e) => {
-        if (typeof e !== "function")
-            return false;
-        const src = e.toString();
-        return src.length < 400 && /\.mount\(\)/.test(src) && /unmount\(\)/.test(src) && /children/.test(src);
-    }));
-    steam.client || (steam.client = DFL.findModuleExport((e) => e && typeof e === "object" && typeof e.getQueryCache === "function" && typeof e.invalidateQueries === "function"));
-    steam.createRoot || (steam.createRoot = DFL.findModule((m) => typeof m?.createRoot === "function")?.createRoot);
-    return !!(steam.hook && steam.provider && steam.client && steam.createRoot);
-}
-class ProbeBoundary extends SP_REACT.Component {
-    constructor() {
-        super(...arguments);
-        this.state = { failed: false };
-    }
-    static getDerivedStateFromError() {
-        return { failed: true };
-    }
-    componentDidCatch(error) {
-        this.props.onError(error);
-    }
-    render() {
-        return this.state.failed ? null : this.props.children;
-    }
-}
-function steamCompatTools(appid) {
-    return new Promise((resolve) => {
-        let root = null;
-        const finish = (tools) => {
-            clearTimeout(timer);
-            resolve(tools);
-            setTimeout(() => root?.unmount(), 0);
-        };
-        const timer = setTimeout(() => finish([]), 10000);
-        const Probe = () => {
-            const [query] = steam.hook(Number(appid));
-            if (query.status === "success")
-                finish(fromSteam(query.data));
-            else if (query.status === "error")
-                finish([]);
-            return null;
-        };
-        try {
-            root = steam.createRoot(document.createElement("div"));
-            root.render(SP_REACT.createElement(ProbeBoundary, { onError: () => finish([]) }, SP_REACT.createElement(steam.provider, { client: steam.client }, SP_REACT.createElement(Probe))));
-        }
-        catch {
-            finish([]);
-        }
-    });
-}
-function fromSteam(data) {
-    return (data?.tools ?? [])
-        .filter((tool) => !tool.is_incompatible)
-        .map((tool) => ({ name: String(tool.name ?? ""), label: String(tool.display_name || tool.name || "") }))
-        .filter((tool) => tool.name);
-}
-async function availableCompatTools(appid) {
-    const apps = window.SteamClient?.Apps;
-    try {
-        if (apps?.GetAvailableCompatTools) {
-            const tools = await apps.GetAvailableCompatTools(Number(appid));
-            if (!Array.isArray(tools))
-                return [];
-            return tools
-                .map((tool) => ({
-                name: String(tool?.strToolName ?? ""),
-                label: String(tool?.strDisplayName ?? tool?.strToolName ?? ""),
-            }))
-                .filter((tool) => tool.name);
-        }
-        return findSteam() ? await steamCompatTools(appid) : [];
-    }
-    catch {
-        return [];
-    }
-}
-/** Live view of the game's current tool; fires again when it changes anywhere (incl. Steam's UI). */
-function registerForCompatTool(appid, onChange) {
-    const apps = window.SteamClient?.Apps;
-    if (!apps?.RegisterForAppDetails)
-        return () => { };
-    const registration = apps.RegisterForAppDetails(Number(appid), (details) => {
-        onChange(String(details?.strCompatToolName ?? ""));
-    });
-    return () => registration?.unregister?.();
-}
-function setCompatTool(appid, tool) {
-    window.SteamClient?.Apps?.SpecifyCompatTool?.(Number(appid), tool);
-    // A shortcut picked up after the load-time sweep still gets the launcher.
-    if (tool && Number(appid) >= 0x80000000)
-        ensureLaunchWrapper(appid);
-}
-/** Resolve an imported Proton pick against this device's tools. Unknown ARM-named tools
- *  fall back to the cachy ARM Proton; unknown x86-named ones to a Proton 11. */
-function resolveCompatTool(wanted, tools) {
-    if (!wanted)
-        return { tool: "", fallback: false };
-    if (tools.some((tool) => tool.name === wanted))
-        return { tool: wanted, fallback: false };
-    const haystack = (tool) => `${tool.name} ${tool.label}`;
-    const isArm = /arm/i.test(wanted);
-    const fallback = isArm
-        ? tools.find((tool) => /cachy/i.test(haystack(tool)) && !/x86/i.test(haystack(tool)))
-        : tools.find((tool) => /(^|\D)11(\D|$)/.test(haystack(tool)) && !/arm|cachy/i.test(haystack(tool)));
-    return { tool: fallback?.name || "", fallback: true };
-}
-
-// Audio buffer (PULSE_LATENCY_MSEC): absorbs FEX-mixer overruns (SFX-burst crackle) at the
-// cost of audio latency — keep rhythm games on Game default.
-const audioLatencyOptions = [
-    { data: "", label: t("Game default") },
-    { data: "60", label: t("60 ms") },
-    { data: "90", label: t("90 ms") },
-    { data: "120", label: t("120 ms") },
-];
-const fanOptions = [
-    { data: "quiet", label: t("Quiet") },
-    { data: "moderate", label: t("Moderate") },
-    { data: "performance", label: t("Performance") },
-];
-const lavdOptions = [
-    { data: "autopilot", label: t("Autopilot") },
-    { data: "performance", label: t("Performance") },
-];
-const globalChoice = { data: "", label: t("Same as Performance tab") };
-// NeuralScale: the game is told it has an RTX card, and its DLSS setting runs one of these on
-// the GPU instead. The NPU entry only shows once a QNN runtime has been supplied. The layer's
-// "auto" is left out: without an NPU it always picks FSR 3.
+// NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
+// steamling-game-launch turns each setting into the layer's own WINLATOR_FSR4_* variable.
+/** The game is told it has an RTX card, and its DLSS setting runs one of these on the GPU
+ * instead. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
+ * left out: without an NPU it always picks FSR 3. */
 const upscalerOptions = (npu) => [
     { data: "", label: t("Off") },
     { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
@@ -1634,57 +1736,34 @@ const sharpnessOptions = [
     { data: "75", label: "75%" },
     { data: "100", label: "100%" },
 ];
-function EnvVarsModal({ initial, onSave, closeModal }) {
-    const [value, setValue] = SP_REACT.useState(initial);
-    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Environment Variables"), strDescription: t('Space-separated KEY=VALUE pairs; quote values with spaces, e.g. DXVK_CONFIG="dxgi.customDeviceDesc = GTX 480". Steam launch options win over these.'), strOKButtonText: t("Save"), onCancel: () => closeModal?.(), onOK: () => {
-            onSave(value.trim());
-            closeModal?.();
-        }, children: SP_JSX.jsx(DFL.TextField, { label: t("Variables"), value: value, onChange: (event) => setValue(event.target.value) }) }));
-}
-function EnvVarsButton({ value, onSave }) {
-    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: value ? value : t("None set"), onClick: () => DFL.showModal(SP_JSX.jsx(EnvVarsModal, { initial: value, onSave: onSave })), children: t("Environment Variables") }) }));
-}
-function XaliaToggle({ values, patch }) {
-    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Disable Xalia"), description: t("Proton's controller-navigation helper; costs CPU in every game"), checked: values.disableXalia !== false, onChange: (checked) => patch({ disableXalia: checked }) }) }));
-}
-/** Applies live: the backend re-syncs the running game's touchscreen on every save. */
-function TouchField({ values, patch }) {
-    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Disable Touchscreen"), description: t("While the game is running, to stop stray touches"), checked: values.touchDisabled === true, onChange: (on) => patch({ touchDisabled: on }) }) }));
-}
-/** What the handheld has; an older backend that doesn't say counts as having everything. */
-function hw(config) {
-    return {
-        fan: true,
-        scheduler: true,
-        touchscreen: true,
-        padSwitch: true,
-        upscaler: false,
-        npuUpscaler: false,
-        ...(config.hardware || {}),
-    };
-}
-/** Per-game fan/scheduler overrides ("" = follow the global mode); only the ones this handheld has. */
-function PerfFields({ config, values, patch }) {
-    const has = hw(config);
-    const perGameFan = [globalChoice, ...fanOptions];
-    const perGameLavd = [globalChoice, ...lavdOptions];
-    const fanValue = perGameFan.some((option) => option.data === String(values.fanMode ?? "")) ? String(values.fanMode ?? "") : "";
-    const lavdValue = perGameLavd.some((option) => option.data === String(values.lavdMode ?? "")) ? String(values.lavdMode ?? "") : "";
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [has.scheduler ? SP_JSX.jsx(SelectEdit, { label: t("CPU Scheduler"), value: lavdValue, options: perGameLavd, onChange: (id) => patch({ lavdMode: id }) }) : null, has.fan ? SP_JSX.jsx(SelectEdit, { label: t("Fan Curve"), value: fanValue, options: perGameFan, onChange: (id) => patch({ fanMode: id }) }) : null] }));
-}
-/** Applies live, like the touchscreen: the backend switches the pad when the game starts or stops. */
-const gamepadTypeOptions = () => [
-    { data: "", label: t("Steam Deck (default)") },
-    { data: "xb360", label: t("Xbox 360") },
-    { data: "xbox-series", label: t("Xbox Series") },
-    { data: "ds5", label: t("DualSense") },
+/** How hard the NPU may clock; "balanced" is the layer's own default. */
+const powerOptions = [
+    { data: "", label: t("Balanced") },
+    { data: "turbo", label: t("Turbo") },
+    { data: "burst", label: t("Maximum") },
 ];
-function GamepadTypeField({ values, patch }) {
-    const options = gamepadTypeOptions();
-    const stored = String(values.gamepadType ?? "");
-    const value = options.some((option) => option.data === stored) ? stored : "";
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Controller Type"), value: value, options: options, onChange: (id) => patch({ gamepadType: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("What the game sees while it runs. Only matters with Steam Input turned off for the game.") })] }));
+/** For a game whose colors come out wrong: its frames aren't the linear HDR FSR expects. */
+const colorOptions = [
+    { data: "", label: t("Off") },
+    { data: "srgb", label: t("Standard (sRGB)") },
+    { data: "pq", label: t("HDR (PQ)") },
+];
+/** The GPU memory the game is told it has; the handheld's GPU shares the system RAM. */
+const vramOptions = [
+    { data: "", label: t("Default") },
+    { data: "4096", label: "4 GB" },
+    { data: "6144", label: "6 GB" },
+    { data: "8192", label: "8 GB" },
+];
+/** Red Dead Redemption 2 on Steam; the layer only patches a process it knows is RDR2. */
+const RDR2_APPID = "1174180";
+const isNpuBackend = (backend) => backend.endsWith("_npu");
+/** One of `options`' values, or "" when the stored one isn't (any more). */
+function pick(options, stored) {
+    const value = String(stored ?? "");
+    return options.some((option) => option.data === value) ? value : "";
 }
+
 const STATUS_MS = 2000;
 /** While the game runs: what the upscaler is doing, read from the layer's status file. */
 function UpscalerNow({ appid }) {
@@ -1719,62 +1798,100 @@ function UpscalerNow({ appid }) {
                     output: status.output,
                     ms: status.gpuMs,
                 });
-    return SP_JSX.jsx("div", { className: "steamling-note", children: text });
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "steamling-note", children: text }), status?.launchOptions ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("This game's Steam launch options picked the upscaler, so changes here wait until they're removed.") })) : null] }));
 }
-/** Changes reach a running game straight away when it was started with the upscaler on. */
+/** Changes reach a running game straight away when it was started with the upscaler on; the
+ * NPU's power setting is read when the game starts. */
 function UpscalerFields({ config, appid, values, patch }) {
     const options = upscalerOptions(Boolean(hw(config).npuUpscaler));
-    const stored = String(values.upscaler ?? "");
-    const value = options.some((option) => option.data === stored) ? stored : "";
-    const sharpStored = String(values.upscalerSharpness ?? "");
-    const sharpValue = sharpnessOptions.some((option) => option.data === sharpStored) ? sharpStored : "";
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), value: value, options: options, onChange: (id) => patch({ upscaler: id }) }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler Sharpness"), value: sharpValue, options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.") })] })) : null, config.game?.appid === appid ? SP_JSX.jsx(UpscalerNow, { appid: appid }) : null] }));
+    const value = pick(options, values.upscaler);
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), value: value, options: options, onChange: (id) => patch({ upscaler: id }) }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Sharpness"), value: pick(sharpnessOptions, values.upscalerSharpness), options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), isNpuBackend(value) ? (SP_JSX.jsx(SelectEdit, { label: t("NPU Power"), value: pick(powerOptions, values.upscalerPower), options: powerOptions, onChange: (id) => patch({ upscalerPower: id }) })) : null, SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.") })] })) : null, config.game?.appid === appid ? SP_JSX.jsx(UpscalerNow, { appid: appid }) : null] }));
 }
-/** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
- * is the Default every game starts from: the Proton pick, Mesa pin and controller type are a
- * single game's choices, so only the rest show there. */
-function TweakFields({ config, appid, values, patch }) {
-    // Proton pick is Steam's own per-game compat setting (see lib/compat.ts) — read live and
-    // written straight back to Steam, so it mirrors the game-properties dropdown both ways.
-    const [compatTools, setCompatTools] = SP_REACT.useState([]);
-    const [currentTool, setCurrentTool] = SP_REACT.useState("");
-    SP_REACT.useEffect(() => {
-        setCompatTools([]);
-        setCurrentTool("");
-        if (!appid)
+function Toggle({ label, description, checked, onChange }) {
+    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: label, description: description, checked: checked, onChange: onChange }) }));
+}
+/** For a game that looks or behaves wrong upscaled. The layer reads these when the game starts. */
+function FixFields({ appid, values, patch }) {
+    if (!values.upscaler) {
+        return SP_JSX.jsx("div", { className: "steamling-note", children: t("These show once the Upscaler is on.") });
+    }
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Only for a game that looks wrong upscaled. These apply the next time the game starts.") }), SP_JSX.jsx(SelectEdit, { label: t("Color Fix"), value: pick(colorOptions, values.upscalerColor), options: colorOptions, onChange: (id) => patch({ upscalerColor: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("When colors come out washed out, too dark or too bright: Standard for most games, HDR for a game running in HDR.") }), SP_JSX.jsx(Toggle, { label: t("Force Auto Exposure"), description: t("When the picture flickers or jumps between too bright and too dark"), checked: values.upscalerAutoExposure === true, onChange: (on) => patch({ upscalerAutoExposure: on }) }), SP_JSX.jsx(Toggle, { label: t("Low-Res Motion Data"), description: t("When moving things smear or leave trails"), checked: values.upscalerNoDisplayMv === true, onChange: (on) => patch({ upscalerNoDisplayMv: on }) }), SP_JSX.jsx(SelectEdit, { label: t("Reported Video Memory"), value: pick(vramOptions, values.upscalerVramMb), options: vramOptions, onChange: (id) => patch({ upscalerVramMb: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("For a game that won't start, or keeps its textures low, because it thinks the graphics card is too small. The GPU shares the handheld's memory, so stay under what yours has.") }), appid === RDR2_APPID ? (SP_JSX.jsx(Toggle, { label: t("Unlock DLSS in Red Dead Redemption 2"), description: t("Patches the game in memory so its menu offers DLSS. Only works on versions without Arxan anti-tamper."), checked: values.upscalerRdr2 === true, onChange: (on) => patch({ upscalerRdr2: on }) })) : null] }));
+}
+function LogField({ values, patch }) {
+    return (SP_JSX.jsx(Toggle, { label: t("Detailed Log"), description: t("Adds NeuralScale's step-by-step messages to the game's output, for a bug report. From the next launch."), checked: values.upscalerLog === true, onChange: (on) => patch({ upscalerLog: on }) }));
+}
+/** Everything at once, for the library modal. */
+function NeuralScaleFields(props) {
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(UpscalerFields, { ...props }), props.values.upscaler ? SP_JSX.jsx(FixFields, { ...props }) : null, SP_JSX.jsx(LogField, { ...props })] }));
+}
+
+/** Which game a tab edits, and how its settings change. The This Game and NeuralScale tabs share
+ * the pick (config.selectedGame), so switching game on one switches the other too. */
+function useGameEditor(config, setConfig) {
+    // One app-store lookup per game: worth doing once per library change, not on every render.
+    const games = SP_REACT.useMemo(() => availableGames(config), [config.installedGames, config.tweaks.games]);
+    const targetOptions = SP_REACT.useMemo(() => editTargetOptions(games), [games]);
+    const game = config.selectedGame || config.game || null;
+    const tweaks = config.tweaks;
+    const gameSettings = game?.appid ? tweaks.games[game.appid] || {} : {};
+    const editingDefault = !game?.appid;
+    const perGameEnabled = !!(game?.appid && gameSettings.enabled === true);
+    const values = editingDefault || !perGameEnabled ? tweaks.global : { ...tweaks.global, ...gameSettings };
+    const patchSettings = (patch) => {
+        setConfig((current) => {
+            if (!current)
+                return current;
+            const next = { ...current, tweaks: clone(current.tweaks) };
+            if (editingDefault) {
+                Object.assign(next.tweaks.global, patch);
+            }
+            else if (perGameEnabled) {
+                const existing = next.tweaks.games[game.appid] || {};
+                next.tweaks.games[game.appid] = { ...existing, enabled: true, name: game.name || "", ...patch };
+            }
+            return next;
+        });
+    };
+    const setPerGameEnabled = (enabled) => {
+        if (!game?.appid)
             return;
-        let live = true;
-        availableCompatTools(appid).then((tools) => {
-            if (live)
-                setCompatTools(tools);
+        setConfig((current) => {
+            if (!current)
+                return current;
+            const next = { ...current, tweaks: clone(current.tweaks) };
+            next.tweaks.games[game.appid] = {
+                ...(next.tweaks.games[game.appid] || {}),
+                enabled,
+                name: game.name || "",
+            };
+            return next;
         });
-        const unregister = registerForCompatTool(appid, (tool) => {
-            if (live)
-                setCurrentTool(tool);
-        });
-        return () => {
-            live = false;
-            unregister();
-        };
-    }, [appid]);
-    const compatOptions = [
-        { data: "", label: t("Steam default") },
-        ...compatTools.map((tool) => ({ data: tool.name, label: tool.label })),
-    ];
-    const compatValue = compatOptions.some((option) => option.data === currentTool) ? currentTool : "";
-    const presets = config.fexProfiles || {};
-    const storedProfile = values.fexProfile;
-    const fexValue = storedProfile && presets[storedProfile] ? storedProfile : "default";
-    const fexOptions = Object.entries(presets).map(([id, profile]) => ({ data: id, label: profile.label }));
-    const storedLatency = String(values.audioLatency ?? "");
-    const audioValue = audioLatencyOptions.some((option) => option.data === storedLatency) ? storedLatency : "";
-    const mesaOptions = [{ data: "", label: t("System default") }, ...(config.mesaVersions || [])];
-    const storedMesa = String(values.mesaVersion ?? "");
-    const mesaValue = mesaOptions.some((option) => option.data === storedMesa) ? storedMesa : "";
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [appid ? (SP_JSX.jsx(SelectEdit, { label: t("Proton Version"), value: compatValue, options: compatOptions, onChange: (name) => {
-                    setCurrentTool(String(name));
-                    setCompatTool(appid, String(name));
-                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, appid && hw(config).upscaler ? SP_JSX.jsx(UpscalerFields, { config: config, appid: appid, values: values, patch: patch }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
+    };
+    // "" is the explicit Default target, not "nothing selected"; store a sentinel
+    // so it doesn't fall back to the running game in the selectedGame derivation.
+    const setSelectedGame = (appid) => {
+        const id = String(appid);
+        if (!id) {
+            setConfig((current) => (current ? { ...current, selectedGame: { appid: "", name: t("Default") } } : current));
+            return;
+        }
+        const saved = games.find((candidate) => candidate.appid === id);
+        setConfig((current) => (current ? { ...current, selectedGame: saved || null } : current));
+    };
+    return { games, targetOptions, game, editingDefault, perGameEnabled, values, patchSettings, setPerGameEnabled, setSelectedGame };
+}
+
+// NeuralScale, the upscaler that turns a game's DLSS into FSR 4, FSR 3 or Snapdragon GSR 2. Its
+// settings belong to one game, so this tab edits the game the This Game tab has picked.
+function NeuralScale({ config, setConfig }) {
+    const { targetOptions, game, editingDefault, perGameEnabled, values, patchSettings, setPerGameEnabled, setSelectedGame } = useGameEditor(config, setConfig);
+    const gameOptions = targetOptions.filter((option) => option.data !== "");
+    const appid = editingDefault ? "" : game.appid;
+    const editing = !!appid && perGameEnabled;
+    const fields = { config, appid, values, patch: patchSettings };
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("NEURALSCALE"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Turns a game's DLSS setting into FSR 4, FSR 3 or Snapdragon GSR 2. The game is told it has an RTX card, so pick DLSS in its graphics settings.") }), SP_JSX.jsx(SelectEdit, { label: t("Game"), value: appid, options: gameOptions, onChange: setSelectedGame }), !appid ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick a game: each game keeps its own upscaler settings.") })) : !perGameEnabled ? (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: t("The upscaler is set for one game at a time, so this game needs its own settings."), checked: false, onChange: setPerGameEnabled })) : null] }), editing ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("UPSCALER"), children: SP_JSX.jsx(UpscalerFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("GAME FIXES"), children: SP_JSX.jsx(FixFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("TROUBLESHOOTING"), children: SP_JSX.jsx(LogField, { ...fields }) })] })) : null, SP_JSX.jsx(DFL.PanelSection, { title: t("NPU"), children: SP_JSX.jsx("div", { className: "steamling-note", children: hw(config).npuUpscaler
+                        ? t("Ready: FSR 4 Lite on the NPU is in the Upscaler list. It needs an ARM Proton; other games get FSR 3.")
+                        : t("Not set up. The Supported devices page of Steamling's guides shows how to add Qualcomm's NPU runtime.") }) })] }));
 }
 
 function PerformanceOverlay() {
@@ -2293,8 +2410,9 @@ function usable(config, settings) {
     if (!has.padSwitch)
         delete out.gamepadType;
     if (!has.upscaler || !upscalerOptions(Boolean(has.npuUpscaler)).some((o) => o.data === String(out.upscaler ?? ""))) {
-        delete out.upscaler;
-        delete out.upscalerSharpness;
+        for (const key of Object.keys(out))
+            if (key.startsWith("upscaler"))
+                delete out[key];
     }
     if (!(config.mesaVersions || []).some((v) => v.data === out.mesaVersion))
         delete out.mesaVersion;
@@ -2345,45 +2463,7 @@ function Suggestion({ config, appid, apply }) {
 // scheduler and fan curve are on the Performance tab; a game here can override them.
 function ThisGame({ config, setConfig, reload }) {
     const runtimeGame = config.game;
-    // One app-store lookup per game: worth doing once per library change, not on every render.
-    const games = SP_REACT.useMemo(() => availableGames(config), [config.installedGames, config.tweaks.games]);
-    const targetOptions = SP_REACT.useMemo(() => editTargetOptions(games), [games]);
-    const game = config.selectedGame || runtimeGame || null;
-    const tweaks = config.tweaks;
-    const gameSettings = game?.appid ? tweaks.games[game.appid] || {} : {};
-    const editingDefault = !game?.appid;
-    const perGameEnabled = !!(game?.appid && gameSettings.enabled === true);
-    const values = editingDefault || !perGameEnabled ? tweaks.global : { ...tweaks.global, ...gameSettings };
-    const patchSettings = (patch) => {
-        setConfig((current) => {
-            if (!current)
-                return current;
-            const next = { ...current, tweaks: clone(current.tweaks) };
-            if (editingDefault) {
-                Object.assign(next.tweaks.global, patch);
-            }
-            else if (perGameEnabled) {
-                const existing = next.tweaks.games[game.appid] || {};
-                next.tweaks.games[game.appid] = { ...existing, enabled: true, name: game.name || "", ...patch };
-            }
-            return next;
-        });
-    };
-    const setPerGameEnabled = (enabled) => {
-        if (!game?.appid)
-            return;
-        setConfig((current) => {
-            if (!current)
-                return current;
-            const next = { ...current, tweaks: clone(current.tweaks) };
-            next.tweaks.games[game.appid] = {
-                ...(next.tweaks.games[game.appid] || {}),
-                enabled,
-                name: game.name || "",
-            };
-            return next;
-        });
-    };
+    const { targetOptions, game, editingDefault, perGameEnabled, values, patchSettings, setPerGameEnabled, setSelectedGame } = useGameEditor(config, setConfig);
     // A suggestion turns per-game settings on and fills them in, in one save.
     const applySuggestion = (settings) => {
         if (!game?.appid)
@@ -2400,17 +2480,6 @@ function ThisGame({ config, setConfig, reload }) {
             };
             return next;
         });
-    };
-    // "" is the explicit Default target, not "nothing selected"; store a sentinel
-    // so it doesn't fall back to the running game in the selectedGame derivation.
-    const setSelectedGame = (appid) => {
-        const id = String(appid);
-        if (!id) {
-            setConfig((current) => (current ? { ...current, selectedGame: { appid: "", name: t("Default") } } : current));
-            return;
-        }
-        const saved = games.find((candidate) => candidate.appid === id);
-        setConfig((current) => (current ? { ...current, selectedGame: saved || null } : current));
     };
     const showFields = editingDefault || perGameEnabled;
     const has = hw(config);
@@ -2500,6 +2569,10 @@ function Content() {
     const tabContent = (content) => (SP_JSX.jsx("div", { className: "steamling-control-tab-content", children: content }));
     const tabs = [
         { id: "ThisGame", title: tabIcons.ThisGame, content: tabContent(SP_JSX.jsx(ThisGame, { config: config, setConfig: setConfig, reload: load })) },
+        // Only on a handheld with the neuralscale package.
+        ...(hw(config).upscaler
+            ? [{ id: "NeuralScale", title: tabIcons.NeuralScale, content: tabContent(SP_JSX.jsx(NeuralScale, { config: config, setConfig: setConfig })) }]
+            : []),
         { id: "Performance", title: tabIcons.Performance, content: tabContent(SP_JSX.jsx(Performance, { config: config, setConfig: setConfig, reload: load })) },
         { id: "Controller", title: tabIcons.Controller, content: tabContent(SP_JSX.jsx(Controller, { config: config, setConfig: setConfig, reload: load })) },
         { id: "Files", title: tabIcons.Files, content: tabContent(SP_JSX.jsx(Files, {})) },
@@ -2542,7 +2615,7 @@ function GameSettingsModal({ appid, name, closeModal }) {
                     update((next) => {
                         next.tweaks.games[appid] = { ...(next.tweaks.games[appid] || {}), enabled: on, name };
                     });
-                } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), SP_JSX.jsx(ConfigSection, { game: { appid, name }, reload: () => getConfig().then(setConfig).catch(() => { }) })] })) : null, error ? SP_JSX.jsx("div", { style: { marginTop: "8px", color: "#ff8080" }, children: t("Not saved: {error}", { error }) }) : null] }));
+                } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), hw(config).upscaler ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { style: { marginTop: "16px", fontWeight: 600 }, children: t("NeuralScale") }), SP_JSX.jsx(NeuralScaleFields, { config: config, appid: appid, values: values, patch: patch })] })) : null, SP_JSX.jsx(ConfigSection, { game: { appid, name }, reload: () => getConfig().then(setConfig).catch(() => { }) })] })) : null, error ? SP_JSX.jsx("div", { style: { marginTop: "8px", color: "#ff8080" }, children: t("Not saved: {error}", { error }) }) : null] }));
 }
 
 // LibraryContextMenu is not a module export, so it is reached by classname marker ->

@@ -4,7 +4,8 @@ import { getConfig, saveTweaks } from "../backend";
 import { clone } from "../lib/util";
 import type { Config } from "../types";
 import { ConfigSection } from "./ConfigSection";
-import { PerfFields, TweakFields } from "./GameFields";
+import { hw, PerfFields, TweakFields } from "./GameFields";
+import { NeuralScaleFields } from "./NeuralScaleFields";
 import { t } from "../i18n";
 import { errorText } from "../lib/util";
 import { ModalTitle } from "./widgets";
@@ -58,6 +59,12 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
         <>
           <TweakFields config={config} appid={appid} values={values} patch={patch} />
           <PerfFields config={config} values={values} patch={patch} />
+          {hw(config).upscaler ? (
+            <>
+              <div style={{ marginTop: "16px", fontWeight: 600 }}>{t("NeuralScale")}</div>
+              <NeuralScaleFields config={config} appid={appid} values={values} patch={patch} />
+            </>
+          ) : null}
           <ConfigSection game={{ appid, name }} reload={() => getConfig().then(setConfig).catch(() => {})} />
         </>
       ) : null}

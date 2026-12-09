@@ -7,11 +7,13 @@ import { MenuWidthStyle } from "./components/MenuWidth";
 import { useDebouncedSave } from "./hooks/useDebouncedSave";
 import { QamVisible } from "./hooks/useQamVisible";
 import { tabIcons } from "./icons";
+import { hw } from "./components/GameFields";
 import { currentGame } from "./lib/games";
 import { onGameLifetime } from "./lib/touch";
 import { styles } from "./styles";
 import { Controller } from "./tabs/Controller";
 import { Files } from "./tabs/Files";
+import { NeuralScale } from "./tabs/NeuralScale";
 import { Performance } from "./tabs/Performance";
 import { System } from "./tabs/System";
 import { ThisGame } from "./tabs/ThisGame";
@@ -96,6 +98,10 @@ export function Content() {
   );
   const tabs = [
     { id: "ThisGame", title: tabIcons.ThisGame, content: tabContent(<ThisGame config={config} setConfig={setConfig} reload={load} />) },
+    // Only on a handheld with the neuralscale package.
+    ...(hw(config).upscaler
+      ? [{ id: "NeuralScale", title: tabIcons.NeuralScale, content: tabContent(<NeuralScale config={config} setConfig={setConfig} />) }]
+      : []),
     { id: "Performance", title: tabIcons.Performance, content: tabContent(<Performance config={config} setConfig={setConfig} reload={load} />) },
     { id: "Controller", title: tabIcons.Controller, content: tabContent(<Controller config={config} setConfig={setConfig} reload={load} />) },
     { id: "Files", title: tabIcons.Files, content: tabContent(<Files />) },
