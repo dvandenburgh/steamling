@@ -3,7 +3,7 @@
 # docs/ written by scripts/render-os-docs.py; edit docs/, then run that, never this copy.
 pkgname=steamling-docs
 pkgver=0.2.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Steamling's user and build guides, readable offline on the handheld"
 arch=('any')
 url="https://github.com/Steamling/steamling"

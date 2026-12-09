@@ -14,11 +14,12 @@ the Governor icon (a little steam-engine governor; plain Decky shows a plug ther
 
 ![The Decky tab with the Governor icon: Governor at the top, then Decky Store and Decky Settings](images/governor-decky-tab.jpeg)
 
-The plugin is split into five tabs - switch between them with **L1/R1** or by tapping the icons:
+The plugin is split into six tabs - switch between them with **L1/R1** or by tapping the icons:
 
 | Tab (icon) | What it does |
 |---|---|
 | This Game (a cartridge) | One game's settings, or the Default for every game: suggested settings, game tweaks, per-game performance, the shader cache, sharing a game's config |
+| NeuralScale (a brain) | The upscaler for one game: which one, its sharpness, fixes for a game that looks wrong upscaled, Steam launch options to copy or add, and whether the NPU is set up |
 | Performance (a gauge) | The performance overlay, the CPU scheduler and fan curve, a live system monitor |
 | Controller (a gamepad) | Stick and trigger calibration, stick dead zone and full tilt, face button letters, back paddles, rumble, stick lights |
 | Files (a folder) | Add non-Steam games, share your files over the network or a USB cable, SSH, sync emulator saves with a PC, format a microSD card for Steam |
@@ -73,24 +74,6 @@ settings are also reachable from its library page: **Manage → Governor Setting
   DualSense for a game or emulator with native PlayStation support, or an Xbox pad for one that
   can't find the controller at all. It switches when the game starts and goes back when it
   closes.
-- **Upscaler** (per game only): makes a game's DLSS setting run another upscaler on the
-  handheld's GPU: **FSR 4 Lite**, **FSR 4**, **FSR 3** or **Snapdragon GSR 2**. The game is told
-  it has an NVIDIA RTX card so it offers DLSS at all; pick DLSS in its graphics settings, at the
-  quality level you want. Keep the game's own resolution at the screen's (1920x1080 on the RP6, which is
-  also the size FSR 4 works at) and leave Steam's Game Resolution at its default: DLSS's quality
-  level is what lowers the size the game draws at. It only helps games that have DLSS. Turning it on takes effect from the
-  game's next launch (a brand-new game sets up its Windows files on the first launch, so give it
-  two). After that you can switch between upscalers, change **Upscaler Sharpness** or set it to
-  **Off** while the game runs, and the change shows straight away; while a game runs, a line
-  under the setting shows which upscaler is working and at what resolution. FSR 4 Lite is the one
-  to try first; the full FSR 4 costs more, and its author has seen ghosting with it. If a game
-  misbehaves while it thinks it has an RTX card, set the Upscaler back to **Off** and restart
-  the game. This is [NeuralScale](https://github.com/Steamling/neuralscale), made for Winlator
-  by michaelisomer-cyber.
-
-  An **FSR 4 Lite on the NPU** choice appears too once Qualcomm's QNN runtime is on the
-  handheld; [Supported devices](devices.md#the-npu) shows how to fetch it. It is experimental:
-  the NPU code was made for newer chips and hasn't been proven on the RP6 yet.
 - **Environment Variables**: for advanced users, extra settings passed to the game when it
   starts, the same as a Steam launch option. Leave it empty if you don't know you need it.
 
@@ -142,6 +125,98 @@ through. It's greyed out while the game is running.
 With per-game settings on, the **Share Settings** section exports the game's settings to a
 `<name>.steamling.json` file in `~/SteamlingGameConfigs`, and imports one, so a tuned setup can
 be passed to other Steamling users. Importing overwrites that game's settings.
+
+## NeuralScale
+
+**NeuralScale** makes a game's DLSS setting run another upscaler on the handheld's GPU: **FSR 4
+Lite**, **FSR 4**, **FSR 3** or **Snapdragon GSR 2**. The game is told it has an NVIDIA RTX card
+so it offers DLSS at all; pick DLSS in its graphics settings, at the quality level you want. It
+only helps games that have DLSS. This is [NeuralScale](https://github.com/Steamling/neuralscale),
+made for Winlator by michaelisomer-cyber. The tab shows when the NeuralScale package is
+installed.
+
+Its settings belong to one game at a time. The **Game** dropdown is the same pick as on the This
+Game tab (switching one switches the other), and the game needs **Use Per-Game Settings** on. The
+same settings are in the game's **Manage → Governor Settings** too.
+
+### Upscaler
+
+- **Upscaler**: which upscaler the game's DLSS runs, or **Off**. FSR 4 Lite is the one to try
+  first; the full FSR 4 costs more, and its author has seen ghosting with it.
+- **Sharpness**: how much the upscaled picture is sharpened, from **Off** to **100%**.
+- **NPU Power** (only for the NPU choice): **Balanced**, **Turbo** or **Maximum**. Higher keeps
+  the NPU clocked up for steadier frame times, and costs battery and heat. It's read when the
+  game starts.
+
+Keep the game's own resolution at the screen's (1920x1080 on the RP6, which is also the size FSR
+4 works at) and leave Steam's Game Resolution at its default: DLSS's quality level is what lowers
+the size the game draws at. Turning the upscaler on takes effect from the game's next launch (a
+brand-new game sets up its Windows files on the first launch, so give it two). After that you
+can switch between upscalers, change the sharpness or set it to **Off** while the game runs, and
+the change shows straight away; while a game runs, a line under the settings shows which
+upscaler is working and at what resolution. If a game misbehaves while it thinks it has an RTX
+card, set the Upscaler back to **Off** and restart the game.
+
+An **FSR 4 Lite on the NPU** choice appears too once Qualcomm's QNN runtime is on the handheld;
+[Supported devices](devices.md#the-npu) shows how to fetch it, and the **NPU** section at the
+bottom of the tab says whether it's ready. It is experimental: the NPU code was made for newer
+chips and hasn't been proven on the RP6 yet.
+
+### Game fixes
+
+Only for a game that looks wrong with the upscaler on; leave them alone otherwise. They show once
+the Upscaler is on, and apply from the game's next launch.
+
+- **Color Fix**: for colors that come out washed out, too dark or too bright. **Standard (sRGB)**
+  suits most games; **HDR (PQ)** is for a game running in HDR.
+- **Force Auto Exposure**: for a picture that flickers, or jumps between too bright and too dark.
+- **Low-Res Motion Data**: for moving things that smear or leave trails.
+- **Reported Video Memory**: **4**, **6** or **8 GB**, for a game that won't start, or keeps its
+  textures low, because it thinks the graphics card is too small. The GPU shares the handheld's
+  memory, so stay under what yours has.
+- **Unlock DLSS in Red Dead Redemption 2** (only shown for that game): patches the game in memory
+  so its menu offers DLSS. It only works on versions without Arxan anti-tamper.
+
+### Troubleshooting
+
+**Detailed Log** adds NeuralScale's step-by-step messages to the game's output, from the next
+launch. Turn it on when you're reporting a problem with the upscaler, and off again after.
+
+### Launch options
+
+Some people would rather keep a game's settings in Steam's launch options, where they stay with
+the game. **Launch Options...** builds the tab's settings into a launch options line for you, so
+nothing has to be typed. Pick the settings in the menu that opens, then:
+
+- **Copy** puts the line on the clipboard. In Steam, open the game's **Properties**, and paste it
+  into **Launch Options**.
+- **Add to Game** writes it into the game's launch options for you, keeping anything else that's
+  already there.
+- **Remove from Game** takes NeuralScale's launch options back out.
+
+Launch options win over the tab's settings for that game, and the tab says so when a game has
+some. A copied line looks like this:
+
+```text
+NEURALSCALE=fsr4_1_lite_gpu NEURALSCALE_SHARPNESS=50 steamling-game-launch %command%
+```
+
+Each setting has its own launch option:
+
+| Launch option | Setting |
+|---|---|
+| `NEURALSCALE=fsr4_1_lite_gpu`, `fsr4_1_full_gpu`, `fsr3`, `sgsr2`, `fsr4_1_lite_npu` or `off` | Upscaler |
+| `NEURALSCALE_SHARPNESS=0` to `100` | Sharpness |
+| `NEURALSCALE_POWER=turbo` or `burst` | NPU Power (Turbo or Maximum) |
+| `NEURALSCALE_COLOR=srgb` or `pq` | Color Fix |
+| `NEURALSCALE_AUTO_EXPOSURE=1` | Force Auto Exposure |
+| `NEURALSCALE_NO_DISPLAY_MV=1` | Low-Res Motion Data |
+| `NEURALSCALE_VRAM_MB=6144` (in MB) | Reported Video Memory |
+| `NEURALSCALE_RDR2=1` | Unlock DLSS in Red Dead Redemption 2 |
+| `NEURALSCALE_LOG=2` | Detailed Log |
+
+`steamling-game-launch %command%` at the end is what Governor puts in every game's launch options
+anyway; it's what reads the rest.
 
 ## Performance
 

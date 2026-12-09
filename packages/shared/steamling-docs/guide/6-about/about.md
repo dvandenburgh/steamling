@@ -61,7 +61,7 @@ these projects some love too.
 - **[MangoHud](https://github.com/flightlessmango/MangoHud)**, for the performance overlay.
 - **michaelisomer-cyber**, for
   [Winlator-NeuralScale](https://github.com/michaelisomer-cyber/Winlator-NeuralScale), the
-  in-game upscaler behind Governor's Upscaler setting, and AMD and Qualcomm for the FSR and
+  in-game upscaler behind Governor's NeuralScale tab, and AMD and Qualcomm for the FSR and
   Snapdragon GSR upscalers it runs.
 - **GPcal** by Kdog (Cyril Delétré), whose stick calibration math lives on in Governor.
 - **[ES-DE](https://es-de.org/)**, **[RetroArch and libretro](https://www.libretro.com/)**,
