@@ -52,6 +52,16 @@ NS_GLIBC_LIBS = ("libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so", 
 # The NPU's power profiles past the layer's own "balanced", and the color fixes it knows.
 NS_POWER = ("turbo", "burst")
 NS_COLOR = {"srgb": "1", "pq": "pq"}
+# Steam launch options can carry NeuralScale picks of their own (Governor's NeuralScale tab
+# writes them for you), and like any launch option they win over Governor's per-game settings.
+NS_LAUNCH_OPTIONS = (("NEURALSCALE", "upscaler"), ("NEURALSCALE_SHARPNESS", "upscalerSharpness"),
+                     ("NEURALSCALE_POWER", "upscalerPower"), ("NEURALSCALE_COLOR", "upscalerColor"),
+                     ("NEURALSCALE_AUTO_EXPOSURE", "upscalerAutoExposure"),
+                     ("NEURALSCALE_NO_DISPLAY_MV", "upscalerNoDisplayMv"),
+                     ("NEURALSCALE_VRAM_MB", "upscalerVramMb"), ("NEURALSCALE_RDR2", "upscalerRdr2"))
+# The last line of a control file the launch options wrote, so Governor leaves it alone; the
+# layer skips lines it doesn't know.
+NS_FROM_LAUNCH_OPTIONS = "source=launch-options\n"
 
 
 def log(msg):
@@ -469,10 +479,21 @@ def ns_game_fixes(settings):
         os.environ.setdefault("WINLATOR_FSR4_LOG", "2")
 
 
+def ns_launch_options(settings):
+    # NEURALSCALE=off turns the upscaler off for a game Governor has it on for.
+    picked = {key: os.environ[name].strip() for name, key in NS_LAUNCH_OPTIONS if name in os.environ}
+    if picked.get("upscaler", "").lower() == "off":
+        picked["upscaler"] = ""
+    elif picked.get("upscaler") and picked["upscaler"] not in NS_BACKENDS:
+        log(f"upscaler: NEURALSCALE={picked['upscaler']} isn't one of {', '.join(NS_BACKENDS)}")
+    return {**settings, **picked}, bool(picked)
+
+
 def apply_upscaler(settings, game_id, tool):
     # NeuralScale: the layer runs the game's DLSS request through FSR 4, FSR 3 or SGSR 2. It
     # reports an RTX card so the game offers DLSS; the nvngx.dll bridge catches DLSS and hands
     # the frame to the layer.
+    settings, from_launch_options = ns_launch_options(settings)
     backend = str(settings.get("upscaler", "") or "").strip()
     layer = NS_LAYER_ARM if is_arm(tool) else NS_LAYER_X86
     on = backend in NS_BACKENDS and tool is not None and layer.is_file() and (NS_DATA / "VERSION").is_file()
@@ -500,7 +521,7 @@ def apply_upscaler(settings, game_id, tool):
     sharpness = str(settings.get("upscalerSharpness", "") or "").strip()
     ctrl_file = ctrl / f"{game_id or 'global'}.txt"
     tmp = ctrl_file.with_name(f".{ctrl_file.name}.{os.getpid()}")
-    tmp.write_text(ns_ctrl_text(backend, sharpness))
+    tmp.write_text(ns_ctrl_text(backend, sharpness) + (NS_FROM_LAUNCH_OPTIONS if from_launch_options else ""))
     os.replace(tmp, ctrl_file)
     layers = [x for x in os.environ.get("VK_INSTANCE_LAYERS", "").split(":") if x]
     if NS_LAYER not in layers:
