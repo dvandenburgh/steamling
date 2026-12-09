@@ -3,7 +3,7 @@ in each one, among things from that page. scripts/render-branding.py writes them
 docs/images/headers/ (SVG, plus a PNG the docs link to).
 
 The character is drawn here from one set of parts (round head and snout, big glossy amber eyes,
-ringed ivory horns, ear fins, clawed wings, cream belly, a tail ending in a cloud of steam), and
+ringed ivory horns, clawed wings, cream belly, a tail ending in a cloud of steam), and
 the figure itself is one more pose of them: figure() below, which render-branding.py writes into
 steamling-figure.svg. Everything is shaded by that file's ink filters and gradients, which every
 banner carries over, so a change to the figure's colours or shading shows up here too.
@@ -51,18 +51,6 @@ def horn_shine(x, y, lean, length=46):
 
 # His head shares headSkin, one gradient laid across the whole head (132,72 216x192 in
 # steamling-figure.svg); the boot splash's blinking lids use the same one (steamling.awk).
-
-
-def frill(x, y, s=1.0, side=-1):
-    """A scalloped ear fin on the side of his head, its root at x,y, pointing out to `side`
-    (-1 left, 1 right). Drawn before the head so the head covers the root."""
-    d = ("M0,-14 C-18,-32 -44,-40 -62,-32 C-52,-22 -48,-14 -49,-6 C-60,0 -62,12 -53,18 "
-         "C-40,18 -18,17 2,22 Z")
-    ribs = "M-6,-8 C-22,-20 -38,-28 -56,-30 M-6,6 C-22,4 -36,2 -48,-4 M-6,14 C-22,14 -36,16 -50,16"
-    t = f'translate({x},{y}) scale({-side * s},{s})'
-    return (ink("Dark", f'<path transform="{t}" d="{d}" fill="url(#wingG)"/>')
-            + f'<path transform="{t}" d="{ribs}" fill="none" stroke="#5E0A16" stroke-width="2" '
-              'stroke-linecap="round" stroke-opacity="0.6"/>')
 
 
 def eye(cx, cy, rx=24, ry=30, lx=0, ly=5):
@@ -151,7 +139,6 @@ def head_front(look=(0, 5), mood="calm", tilt=0):
         mouth = '<path d="M228,254 Q234,248 240,253 T252,252" fill="none" stroke="#4A0A10" stroke-width="2.8" stroke-linecap="round"/>'
     sn, light = snout(240, 244, 40, 27)
     return (f'<g transform="rotate({tilt} 240 200)">'
-            + frill(146, 128, s=0.85, side=-1) + frill(334, 128, s=0.85, side=1)
             + ink("Ivory", horn(186, 96, -12) + horn(294, 96, 12))
             + horn_shine(186, 96, -12) + horn_shine(294, 96, 12)
             + ink("Red", '<ellipse cx="240" cy="168" rx="108" ry="96" fill="url(#headSkin)"/>' + sn)
@@ -171,8 +158,7 @@ def head_three_quarter(look=(6, 5), mood="calm"):
     eyes = (eye(216, 180, rx=23, ry=30, lx=lx, ly=ly) + eye(296, 178, rx=17, ry=28, lx=lx, ly=ly)) if mood != "happy" \
         else (happy_eye(216, 186) + happy_eye(296, 184, rx=14))
     sn, light = snout(286, 236, 44, 27)
-    return (frill(144, 130, s=0.85, side=-1) + frill(340, 124, s=0.6, side=1)
-            + ink("Ivory", horn(302, 92, 14, length=42) + horn(198, 94, -8))
+    return (ink("Ivory", horn(302, 92, 14, length=42) + horn(198, 94, -8))
             + horn_shine(198, 94, -8)
             + ink("Red", '<ellipse cx="240" cy="168" rx="106" ry="96" fill="url(#headSkin)"/>' + sn)
             + light
@@ -190,8 +176,7 @@ def head_profile(look=(10, 5), mood="calm"):
     lx, ly = look
     e = eye(288, 176, rx=17, ry=29, lx=lx, ly=ly) if mood != "happy" else happy_eye(288, 182, rx=14)
     sn, light = snout(322, 228, 52, 29)
-    return (frill(150, 132, s=0.85, side=-1)
-            + ink("Ivory", horn(214, 90, -18, length=40))
+    return (ink("Ivory", horn(214, 90, -18, length=40))
             + ink("Ivory", horn(260, 84, -14, length=48))
             + horn_shine(260, 84, -14, length=48)
             + ink("Red", '<ellipse cx="236" cy="168" rx="104" ry="96" fill="url(#headSkin)"/>' + sn)
