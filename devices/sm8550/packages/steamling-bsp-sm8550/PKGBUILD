@@ -2,7 +2,7 @@
 # RP6 standard and TOP-DPAD models share rp6.conf) and the input maps are model-gated.
 pkgname=steamling-bsp-sm8550
 pkgver=0.2.0
-pkgrel=38
+pkgrel=39
 pkgdesc="steamling board support: Retroid Pocket 6 and Nova (SM8550) - board dispatch, input maps, suspend config, audio UCM"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -24,8 +24,15 @@ package() {
   # scripts/render-bsp.sh renders device.conf and family.conf into ./staged (build-packages.sh).
   install -Dm644 "${startdir}/staged/device.conf" "${pkgdir}/usr/lib/steamling/device.conf"
   # root/ is the install tree. makepkg's umask 022 turns git's exec bit into 755/644, and
-  # files created under fakeroot are root-owned; -d keeps the UCM symlinks as links.
+  # files created under fakeroot are root-owned.
   cp -dr "${startdir}/root/." "${pkgdir}/"
+  # ALSA finds a card's UCM through conf.d/<driver>/<card name>.conf. It's made here rather than
+  # kept in git as a symlink: a Windows checkout turns a symlink into a text file holding its
+  # target, which once shipped and left the RP6 with no sound (ALSA can't parse the file, so
+  # WirePlumber turns the card off).
+  install -d "${pkgdir}/usr/share/alsa/ucm2/conf.d/sm8550"
+  ln -s ../../RetroidPocket/SM8550/SM8550-RetroidPocket-I2S.conf \
+    "${pkgdir}/usr/share/alsa/ucm2/conf.d/sm8550/SM8550-RetroidPocket-I2S.conf"
   # The on-device boot image rebuild bakes this in; build-packages.sh stages it from the profile.
   install -Dm644 "${startdir}/staged/kernel-cmdline" "${pkgdir}/usr/lib/steamling/kernel-cmdline"
   # boards/ also comes from startdir (build-packages.sh copies the whole package dir);
