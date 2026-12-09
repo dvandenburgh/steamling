@@ -115,6 +115,8 @@ options=(!lto)
 # before it builds the game's pipelines; without it the game quits at startup (armada).
 # 0076 Turnip closes its VM_BIND fence fd only after the last buffers are freed, so tearing a
 # device down no longer closes it twice and leaks the new one (main, mesa-stable; backported).
+# 0077 Turnip clears attachments with the generic clear on every A7xx, as the blob driver does on
+# the A740, instead of the A750 only (main, tested on the A740).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -180,7 +182,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0073-ir3-allow-const-src1-src3-for-dp2acc-dp4acc-on-a7xx-gen2.patch'
         '0074-tu-ir3-treat-descriptor-loads-as-speculatable-again.patch'
         '0075-tu-expose-soft-float-fp64-behind-a-driconf-option.patch'
-        '0076-tu-dont-close-vm_bind_fence_fd-before-finishing-remaining-BOs.patch')
+        '0076-tu-dont-close-vm_bind_fence_fd-before-finishing-remaining-BOs.patch'
+        '0077-tu-Enable-generic-clear-on-all-A7XX.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -246,7 +249,8 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'af6d0e88022eff20cf48c4858bc03c26cb9e2394181ef7433d94180a81f7dd72'
             'cab272c9c385e7c7b8b4492ce5d38ce64675bbf30a51f782b1c6e9fb4371f008'
             'b57a03d63f9b34501551ecb62e5fc59ed4432e04b4cbfff8b39b5f9aa2e22c31'
-            'b8ff0cc197546034d3ef5d0cb0fdea24078abbbf4d931bfc3e045f7c34126351')
+            'b8ff0cc197546034d3ef5d0cb0fdea24078abbbf4d931bfc3e045f7c34126351'
+            '0b67564901045ab688fb50a5e4b5917c2d81d0b82b6d52b79607eba705d72d63')
 
 prepare() {
   cd "mesa-${_srcver}"
