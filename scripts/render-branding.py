@@ -50,7 +50,7 @@ def logo(tile):
 
 
 # What the banner says under the wordmark, and the pills naming what Steamling is built on.
-TAGLINE = "Steam, on Snapdragon handhelds."
+TAGLINE = "Steam, on the Retroid Pocket 6."
 PILLS = ["Arch Linux ARM", "gamescope", "FEX-Emu"]
 FONT = 'font-family="DejaVu Sans, Helvetica, Arial, sans-serif"'
 
