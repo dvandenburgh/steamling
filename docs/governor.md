@@ -8,7 +8,7 @@ terminal. It's named after the spinning part that keeps a steam engine at the ri
 used to be called Steamling Control. (Under the hood it's a plugin for Decky, a popular add-on
 system for Steam's game mode.)
 
-To open it, press the **...** button to bring up Steam's **Quick Access menu**, go to the tab with
+To open it, press the **...** button to bring up Steam's **Quick Access Menu**, go to the tab with
 the Governor icon (a little steam-engine governor; plain Decky shows a plug there), and pick
 **Governor**. The **Decky Store** and **Decky Settings** rows sit under it.
 
@@ -224,7 +224,7 @@ How hard the handheld runs, and the numbers that show whether a change helped.
 
 ### On a charger
 
-Steam's power profile (Performance, Balanced or Powersave, in the Quick Access menu) saves
+Steam's power profile (Performance, Balanced or Powersave, in the Quick Access Menu) saves
 battery by holding the chip's speed down. While the handheld is on a charger or a powered dock,
 there's no battery to save, so it runs at full Performance speed instead. Unplug it and your
 profile's own speed comes back. Steam keeps showing the profile you picked the whole time.
@@ -245,7 +245,7 @@ Leave the value empty to turn it off, or write `Balanced`. Then run
 Shows live numbers on top of the game: **FPS only**, a **Compact bar** (FPS, CPU, GPU, RAM and
 battery in one line along the top), **Detailed** (adds clock speeds, temperatures and power
 draw) or **Everything**. It's the same overlay as Steam's own **Performance Overlay** setting in
-the quick access menu, so changing either one changes it. The level you pick here stays from
+the Quick Access Menu, so changing either one changes it. The level you pick here stays from
 game to game (Steam's own setting resets with every game it starts).
 
 ![The Performance tab: the overlay on the Compact bar, then the CPU scheduler on Autopilot and the fan curve on Moderate](images/governor-overlay.jpeg)
@@ -425,7 +425,7 @@ System updates, without leaving game mode:
 
 That covers all of Steamling ([what an update covers](updating.md#what-an-update-covers)).
 
-The update keeps running even if you close the Quick Access menu; reopen the tab to check on it. If you prefer, the same update is just `sudo pacman -Syu` in a terminal, or the
+The update keeps running even if you close the Quick Access Menu; reopen the tab to check on it. If you prefer, the same update is just `sudo pacman -Syu` in a terminal, or the
 **Steamling Updater** shortcut in desktop mode.
 
 ### Rolling back an update
@@ -453,7 +453,7 @@ less on these small screens.
 
 ### About
 
-The bottom of the tab shows your Steamling OS version and the base snapshot it's on, the kernel,
+The bottom of the tab shows your Steamling version and the base snapshot it's on, the kernel,
 and whether the bootloader on internal storage is the OpenABL this build ships. Handy when you're filing a bug.
 
 ![The About section: Steamling OS 0.1.2 (base 20261121.1), kernel 7.3.7, OpenABL 1.2 up to date, and Restart Game Mode](images/governor-about.jpeg)
