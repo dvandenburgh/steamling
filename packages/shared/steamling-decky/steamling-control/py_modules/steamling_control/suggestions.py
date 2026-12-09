@@ -11,7 +11,9 @@ LOCAL = Path("/etc/steamling/game-suggestions.json")
 
 # Only tweaks steamling-game-launch and the plugin understand; anything else in a file is ignored.
 SETTING_KEYS = ("fexProfile", "audioLatency", "mesaVersion", "envVars", "fanMode", "lavdMode",
-                "disableXalia", "touchDisabled", "gamepadType", "upscaler", "upscalerSharpness")
+                "disableXalia", "touchDisabled", "gamepadType", "upscaler", "upscalerSharpness",
+                "upscalerPower", "upscalerColor", "upscalerVramMb", "upscalerAutoExposure",
+                "upscalerNoDisplayMv", "upscalerRdr2")
 
 
 def _read(path):

@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest import mock
 
 from tests.helpers import TempDirCase
 from steamling_control import upscaler
@@ -39,13 +40,21 @@ class UpscalerTest(TempDirCase):
         self.assertEqual(ctrl.read_text(), "enabled=0\nsharpness=0.55\n")
         self.assertIsNone(upscaler.sync_upscaler(None, tweaks("fsr3"), base=self.tmp))
 
+    def test_sync_leaves_a_game_its_launch_options_set_up(self):
+        text = "enabled=1\nbackend=sgsr2\nsharpness=0.55\nsource=launch-options\n"
+        ctrl = self.write("ctrl/5.txt", text)
+        upscaler.sync_upscaler("5", tweaks(""), base=self.tmp)
+        self.assertEqual(ctrl.read_text(), text)
+
     def test_status_only_while_fresh(self):
         path = self.write("status/5.txt", "enabled=1\nactive=1\nbackend_tag=FSR3.1-GPU\nrender=1280x720\n"
                                           "output=1920x1080\ngpu_us=3240\nreason=ok\n")
         mtime = path.stat().st_mtime
         status = upscaler.upscaler_status("5", base=self.tmp, now=mtime + 1)
         self.assertEqual(status, {"enabled": True, "active": True, "backend": "FSR3.1-GPU", "render": "1280x720",
-                                  "output": "1920x1080", "gpuMs": 3.2, "reason": "ok"})
+                                  "output": "1920x1080", "gpuMs": 3.2, "reason": "ok", "launchOptions": False})
+        self.write("ctrl/5.txt", "enabled=1\nbackend=fsr3\nsharpness=0.55\nsource=launch-options\n")
+        self.assertTrue(upscaler.upscaler_status("5", base=self.tmp, now=mtime + 1)["launchOptions"])
         self.assertIsNone(upscaler.upscaler_status("5", base=self.tmp, now=mtime + 10))
         self.assertIsNone(upscaler.upscaler_status("6", base=self.tmp, now=mtime))
 
@@ -55,3 +64,15 @@ class UpscalerTest(TempDirCase):
         for backend in ("", "fsr3", "sgsr2"):
             for sharpness in ("", "0", "40", "100", "250", "x"):
                 self.assertEqual(launch["ns_ctrl_text"](backend, sharpness), upscaler.ctrl_text(backend, sharpness))
+        self.assertEqual(launch["NS_FROM_LAUNCH_OPTIONS"], upscaler.FROM_LAUNCH_OPTIONS + "\n")
+
+    def test_launch_options_win_over_the_saved_settings(self):
+        launch = launcher()
+        saved = {"upscaler": "fsr3", "upscalerSharpness": "40"}
+        with mock.patch.dict("os.environ", {"NEURALSCALE": "sgsr2", "NEURALSCALE_COLOR": "pq"}):
+            self.assertEqual(launch["ns_launch_options"](saved),
+                             ({"upscaler": "sgsr2", "upscalerSharpness": "40", "upscalerColor": "pq"}, True))
+        with mock.patch.dict("os.environ", {"NEURALSCALE": "off"}):
+            self.assertEqual(launch["ns_launch_options"](saved)[0]["upscaler"], "")
+        with mock.patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(launch["ns_launch_options"](saved), (saved, False))

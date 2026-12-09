@@ -17,9 +17,10 @@ MAX_IMPORT_BYTES = 512 * 1024
 MAX_FIELD_LEN = 4096
 
 GAME_KEYS = ("fexProfile", "audioLatency", "mesaVersion", "envVars", "lavdMode", "gamepadType",
-             "upscaler", "upscalerSharpness")
+             "upscaler", "upscalerSharpness", "upscalerPower", "upscalerColor", "upscalerVramMb")
 # Booleans travel as-is: the string filter below would drop an explicit False.
-GAME_BOOL_KEYS = ("disableXalia", "touchDisabled")
+GAME_BOOL_KEYS = ("disableXalia", "touchDisabled", "upscalerAutoExposure", "upscalerNoDisplayMv",
+                  "upscalerRdr2")
 # What an import leaves as it was on this handheld: the fan curve belongs to the hardware.
 LOCAL_KEYS = ("fanMode",)
 
