@@ -1,6 +1,7 @@
 # Trim the pacman cache after every transaction: pacman keeps every version it downloads and nothing
 # on stock Arch prunes it, on the one rw filesystem. paccache comes from pacman-contrib, a depends.
-# -rk2 keeps 2 versions of each installed package; -ruk0 drops uninstalled ones entirely.
+# -rk1 keeps only the installed version of each package (an offline reinstall), not the one before
+# it: undoing an update is a snapshot's job, not pacman's. -ruk0 drops uninstalled ones entirely.
 # 95-: after the 90- kernel and binfmt hooks. Non-fatal by design, a full cache must not break -Syu.
 [Trigger]
 Operation = Install
@@ -12,4 +13,4 @@ Target = *
 [Action]
 Description = Trimming the pacman package cache...
 When = PostTransaction
-Exec = /usr/bin/sh -c '/usr/bin/paccache -rk2 >/dev/null 2>&1; /usr/bin/paccache -ruk0 >/dev/null 2>&1; exit 0'
+Exec = /usr/bin/sh -c '/usr/bin/paccache -rk1 >/dev/null 2>&1; /usr/bin/paccache -ruk0 >/dev/null 2>&1; exit 0'
