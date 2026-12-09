@@ -125,3 +125,6 @@ is in [About Steamling](docs/about.md).
 
 [GPL-2.0-or-later](LICENSE.md). Third-party parts keep their own licenses; see
 [docs/licensing.md](docs/licensing.md).
+
+<sub>Steamling is an independent project and is not affiliated with Valve Corporation or with any
+handheld manufacturer.</sub>
