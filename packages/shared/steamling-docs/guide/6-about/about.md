@@ -32,8 +32,8 @@ these projects some love too.
   Collective, the bootloader Steamling installs today, which carried the ROCKNIX ABL on.
 - **[armada](https://github.com/armada-os/armada)**, for the HDR and color work, the suspend
   fixes, the gamescope and MangoHud patches, the RP6 firmware and a long list of kernel fixes.
-  armada is also where Steamling's support for every handheld besides the RP6 comes from: their
-  combined kernel, device trees, controller and audio setups made those ports possible.
+  armada is also where Steamling's Retroid Pocket Nova support comes from: their kernel, device
+  tree, controller and audio setup made that port possible.
 - **[PortareOS](https://github.com/portare-ch/portareos)**, whose Retroid Pocket Nova work brought
   a handful of SM8550 kernel fixes, with the measurements behind them.
 - **[thorch](https://github.com/thorch-os/thorch)**, for the power and suspend work shared

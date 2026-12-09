@@ -80,10 +80,9 @@ settings are also reachable from its library page: **Manage → Governor Setting
   the game. This is [NeuralScale](https://github.com/Steamling/neuralscale), made for Winlator
   by michaelisomer-cyber.
 
-  An **FSR 4 Lite on the NPU** choice appears too if you have put Qualcomm's QNN runtime
-  (from Qualcomm's AI Engine Direct SDK, which you download yourself under Qualcomm's terms) in
-  `~/.local/share/neuralscale/qnn`, with the Hexagon v73 skel in its `adsp` folder. It is
-  experimental: the NPU code was made for newer chips and hasn't been tried on the RP6 yet.
+  An **FSR 4 Lite on the NPU** choice appears too once Qualcomm's QNN runtime is on the
+  handheld; [Supported devices](../1-getting-started/devices.md#the-npu) shows how to fetch it. It is experimental:
+  the NPU code was made for newer chips and hasn't been proven on the RP6 yet.
 - **Environment Variables**: for advanced users, extra settings passed to the game when it
   starts, the same as a Steam launch option. Leave it empty if you don't know you need it.
 

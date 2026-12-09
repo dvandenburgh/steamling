@@ -38,8 +38,9 @@ Open an [issue on GitHub](https://github.com/Steamling/steamling/issues).
 - **Gyro works through Steam's controller settings only.** On the RP6, the gyro works for gyro
   aiming set up in Steam's controller settings, in any game. Emulators that read motion themselves (motion controls
   in Wii U and 3DS games) don't get it yet, because they see Steam's virtual controller rather
-  than the handheld's. The Nova's motion sensor isn't working yet. If the gyro reads its axes
-  turned on your unit, or you'd rather have it off, see `/etc/steamling/gyro.conf` in [Supported devices](../1-getting-started/devices.md#gyro).
+  than the handheld's. The Nova's motion sensor isn't working yet. To turn it off, use the
+  **Gyro** switch in Governor's Controller tab. If it reads its axes turned on your unit, see
+  `/etc/steamling/gyro.conf` in [Supported devices](../1-getting-started/devices.md#gyro).
 
 ## The Nova (test build)
 

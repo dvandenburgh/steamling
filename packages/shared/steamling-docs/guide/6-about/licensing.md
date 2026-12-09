@@ -8,7 +8,7 @@ Copyright (C) 2026 David J. Vandenburgh and the Steamling contributors.
 Copyright (C) 2026 shuuri-labs and the pocknix-os contributors. Steamling began as a fork of
 [Pocknix](https://github.com/shuuri-labs/pocknix-os), and much of this repo is their work.
 
-The support for every handheld besides the Retroid Pocket 6, and many of the patches, come from
+The Retroid Pocket Nova's support, and many of the patches, come from
 [armada](https://github.com/armada-os/armada) (GPL-2.0-or-later, copyright the armada
 contributors), renamed to fit Steamling. [PATCHES.md](https://github.com/Steamling/steamling/blob/main/PATCHES.md) says which parts.
 

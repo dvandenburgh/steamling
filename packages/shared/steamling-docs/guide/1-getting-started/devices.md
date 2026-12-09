@@ -4,8 +4,8 @@ Steamling is made for the Retroid Pocket 6, which runs Qualcomm's Snapdragon 8 G
 It's the device Steamling is built and tested on every day. Game mode and desktop mode both work
 on it, but it's still early (see [Known issues](../4-when-something-is-wrong/known-issues.md)).
 
-The Retroid Pocket Nova, Retroid's other handheld on the same chip, shares the RP6's image and
-starts with its own settings. It's a **test build**: nobody has reported back on Steamling on it
+The Retroid Pocket Nova, Retroid's other handheld on the same chip, gets its own settings
+automatically the first time it boots. It's a **test build**: nobody has reported back on Steamling on it
 yet, so expect things like controls that need remapping or audio that needs a fix. Steamling runs
 from the SD card, so Android stays as it is if you'd like to try it (see
 [Help test the Nova](#help-test-the-nova) below).
@@ -15,7 +15,7 @@ from the SD card, so Android stays as it is if you'd like to try it (see
 | Retroid Pocket 6 (and TOP-DPAD) | Reference device: game mode and desktop mode both work |
 | Retroid Pocket Nova | Test build |
 
-Both use the `sm8550` image from the
+The downloads for both are in the [README](https://github.com/Steamling/steamling/blob/main/README.md#supported-devices) and on the
 [latest release](https://github.com/Steamling/steamling/releases/latest).
 
 ## Docking
@@ -88,6 +88,38 @@ terminal: switch to desktop mode and open the **Konsole** app (or use
   `STEAMLING_GYRO_CORRECTION="0, 1, 0; -1, 0, 0; 0, 0, 1"`. Working out the right rows is fiddly,
   so please [open an issue](https://github.com/Steamling/steamling/issues) with what you see
   instead: if every unit of your model does it, the fix belongs in Steamling.
+
+## The NPU
+
+The Snapdragon 8 Gen 2 has an NPU, a Hexagon processor built for machine-learning work, beside
+its CPU and GPU. Steamling sets it up (the `fastrpc` package and the RP6's DSP firmware), and
+the one thing that uses it today is Governor's experimental **FSR 4 Lite on the NPU** upscaler
+(see [Governor](../2-playing/governor.md#game-tweaks)). It needs Qualcomm's QNN runtime, which Steamling
+can't ship, so you fetch it once yourself. Qualcomm's license applies to what you download:
+keep it for your own use.
+
+On the handheld, in desktop mode's **Konsole** or over [SSH](../2-playing/governor.md#remote-access), as the
+`deck` user (not with `sudo`):
+
+```bash
+cd ~/Downloads
+curl -LO https://softwarecenter.qualcomm.com/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/2.52.0.261104/v2.52.0.261104.zip
+unzip -q v2.52.0.261104.zip -d qairt
+LIB=$(find qairt -type d -path '*lib/aarch64-oe-linux-gcc11.2' | head -1)
+SKEL=$(find qairt -path '*lib/hexagon-v73/unsigned/libQnnHtpV73Skel.so' | head -1)
+mkdir -p ~/.local/share/neuralscale/qnn/adsp
+cp "$LIB"/{libQnnHtp.so,libQnnHtpPrepare.so,libQnnSystem.so,libQnnHtpV73Stub.so} ~/.local/share/neuralscale/qnn/
+cp "$SKEL" ~/.local/share/neuralscale/qnn/adsp/
+rm -rf qairt v2.52.0.261104.zip
+```
+
+The download is close to 3 GB, and only these five files (about 115 MB) stay. That link is
+the version Steamling was tried with; Qualcomm's
+[AI Engine Direct SDK](https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct-sdk)
+page has the current one. Then close and reopen the Quick Access Menu, and the NPU choice shows
+up in a game's Upscaler. It only works with an ARM Proton (Proton-GE, Proton-CachyOS or Valve's
+Proton ARM64; not Proton Experimental), and it falls back to FSR 3 on the GPU when the NPU can't
+run, so the game keeps going either way.
 
 ## Getting an image
 
