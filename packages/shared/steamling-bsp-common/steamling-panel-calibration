@@ -118,7 +118,7 @@ def address(buffer):
 
 def connector_pipe(output):
     # The CRTC index driving the named connector, so a docked handheld measures its own panel and
-    # not the TV. None when it can't be told; the caller then takes the first pipe that ticks.
+    # not the TV. None when it can't be told.
     for path in glob.glob(f"/sys/class/drm/card*-{output}"):
         try:
             with open(os.path.join(path, "connector_id")) as f:
@@ -159,6 +159,11 @@ def find_crtc():
     found = connector_pipe(PANEL_CONNECTOR)
     if found:
         return found
+    # The panel is there but drives no pipe: game mode moved to a dock's display and turned the
+    # built-in screen off. The first pipe that ticks would then be the TV, which no frame length
+    # on the panel can bring to its rate.
+    if glob.glob(f"/sys/class/drm/card*-{PANEL_CONNECTOR}"):
+        raise SystemExit("steamling-panel-calibration: the built-in screen is off; undock to calibrate it")
     for card in sorted(glob.glob("/dev/dri/card*")):
         fd = os.open(card, os.O_RDWR)
         for pipe in range(8):
