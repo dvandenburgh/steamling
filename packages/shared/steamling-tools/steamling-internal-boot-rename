@@ -23,6 +23,10 @@ case "$root_src" in
   *) exit 0 ;;
 esac
 
+# The kernel already lists each partition's GPT name in sysfs, so a disk renamed long ago is told
+# apart without parted, which spends about a second scanning the disk on every boot.
+grep -qsx "PARTNAME=${OLD}" /sys/class/block/"$(basename "$DISK")"*/uevent || exit 0
+
 BOOT_NUM="$(parted -m -s "$DISK" print 2>/dev/null | awk -F: -v n="$OLD" 'NR>2 && $6==n {print $1; exit}')"
 [ -n "$BOOT_NUM" ] || exit 0
 # belt and braces: only rename inside our own layout
