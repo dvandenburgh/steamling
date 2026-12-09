@@ -105,6 +105,9 @@ options=(!lto)
 # NV12 buffer through samplerExternalOES and gets RGB instead of raw Y/U/V (main).
 # 0072 the Vulkan runtime replaces a shader library's incomplete render pass state with the
 # complete one again, so a linked pipeline keeps its colour attachments (main).
+# 0073 lets ir3 read dp2acc/dp4acc's first and accumulator sources from the const file on the
+# A740 (a7xx gen2) instead of copying them to registers first: FSR 4's upscale went from 17.1 to
+# 14.8 ms a frame on an A740 at 680 MHz, output bit-identical (armada).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -166,7 +169,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0069-ir3-keep-separate-dominance-stacks-in-merge_sets_interfere.patch'
         '0070-nir-algebraic-Fix-late-optimization-of-ibfe-with-two-constants.patch'
         '0071-freedreno-report-YUV-dmabuf-formats-as-external-only.patch'
-        '0072-vulkan-graphics_state-fix-replacing-incomplete-render-pass-state.patch')
+        '0072-vulkan-graphics_state-fix-replacing-incomplete-render-pass-state.patch'
+        '0073-ir3-allow-const-src1-src3-for-dp2acc-dp4acc-on-a7xx-gen2.patch')
 sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -228,7 +232,8 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             '8628f3668da953316d663016d9d2ca8276bc0d159a1187ab73fb6d3916a03f68'
             'da89d3a52e37d5a8623f32839fdcfb3b176ff2702d544f71c396c432b61534f5'
             '0d3e308fbe9b5450251d3e15b05dda0b67850ac64ff6ed1254448a58995cd9f8'
-            '28a6201c02747ba6d910cb37bc29a062ba6667f6e4735462c399bc8ecde4a751')
+            '28a6201c02747ba6d910cb37bc29a062ba6667f6e4735462c399bc8ecde4a751'
+            'af6d0e88022eff20cf48c4858bc03c26cb9e2394181ef7433d94180a81f7dd72')
 
 prepare() {
   cd "mesa-${_srcver}"
