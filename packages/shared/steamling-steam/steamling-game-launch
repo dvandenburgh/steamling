@@ -474,6 +474,14 @@ def ns_game_fixes(settings):
         os.environ.setdefault("WINLATOR_FSR4_RDR2_PATCH", "1")
     if ns_on(settings.get("upscalerLog")):
         os.environ.setdefault("NEURALSCALE_LOG", "2")
+        # The layer writes to the game's stderr, which nothing on the handheld keeps. Proton's
+        # log does: it lands as steam-<appid>.log beside the upscaler's other files, with wine
+        # trimmed to its errors and the DLLs it loads, so it shows whether nvngx.dll came in.
+        logs = ns_cache_dir() / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        os.environ.setdefault("PROTON_LOG", "1")
+        os.environ.setdefault("PROTON_LOG_DIR", str(logs))
+        os.environ.setdefault("WINEDEBUG", "+loaddll")
     level = os.environ.get("NEURALSCALE_LOG", "")
     if level.isdigit() and int(level) >= 2:
         os.environ.setdefault("WINLATOR_FSR4_LOG", "2")

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from unittest import mock
 
@@ -76,3 +77,12 @@ class UpscalerTest(TempDirCase):
             self.assertEqual(launch["ns_launch_options"](saved)[0]["upscaler"], "")
         with mock.patch.dict("os.environ", {}, clear=True):
             self.assertEqual(launch["ns_launch_options"](saved), (saved, False))
+
+    def test_detailed_log_goes_to_a_file(self):
+        launch = launcher()
+        with mock.patch.dict("os.environ", {"XDG_CACHE_HOME": str(self.tmp)}, clear=True):
+            launch["ns_game_fixes"]({"upscalerLog": True})
+            self.assertEqual(os.environ["PROTON_LOG"], "1")
+            self.assertEqual(os.environ["PROTON_LOG_DIR"], str(self.tmp / "steamling-neuralscale" / "logs"))
+            self.assertEqual(os.environ["WINLATOR_FSR4_LOG"], "2")
+            self.assertTrue((self.tmp / "steamling-neuralscale" / "logs").is_dir())
