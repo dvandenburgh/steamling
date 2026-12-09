@@ -12,3 +12,4 @@ bpf                           # bpftool, for the scx-scheds that shipped every s
 libbpf                        # as bpf
 protobuf                      # as bpf
 libseccomp                    # as bpf
+lua54                         # Lua 5.4: the 20261206 base snapshot dropped it, and what used it moved to Lua 5.5
