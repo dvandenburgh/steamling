@@ -103,6 +103,14 @@ def avatar():
             + inner(BRAND / "steamling-figure.svg", 26, 40, 460, 431) + "\n</svg>\n")
 
 
+def figure_file():
+    """steamling-figure.svg as it stands, with the drawing under its <defs> redrawn from the
+    parts in branding_headers.py, so the logo and the headers can never drift apart."""
+    text = (BRAND / "steamling-figure.svg").read_text(encoding="utf-8")
+    keep = text[:text.index("</defs>") + len("</defs>")]
+    return keep + "\n" + short_numbers(branding_headers.figure()) + "\n</svg>\n"
+
+
 def figure_defs():
     """The figure's <defs> (ink filters and gradients), which the docs headers draw with."""
     text = (BRAND / "steamling-figure.svg").read_text(encoding="utf-8")
@@ -129,7 +137,9 @@ def header(name):
 
 HEADERS = DOCS / "headers"
 
+# The figure comes first: everything after it nests or reuses it.
 OUTPUTS = {
+    BRAND / "steamling-figure.svg": figure_file,
     BRAND / "steamling-logo.svg": lambda: logo(False),
     DOCS / "steamling-logo.svg": lambda: logo(True),
     DOCS / "steamling-social.svg": social,
