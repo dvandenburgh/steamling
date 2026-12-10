@@ -11,9 +11,10 @@
 _soc="${STEAMLING_SOC:?set by build-packages.sh}"
 _SOC="${_soc^^}"
 pkgname="steamling-bootloader-${_soc}"
-_ablver=1.3
-# OpenABL restarted the numbering below the ROCKNIX ABL's 1.2
-epoch=1
+_ablver=1.2
+# epoch 1: OpenABL restarted the numbering below the ROCKNIX ABL's 1.2.
+# epoch 2: back from OpenABL 1.3, which can't boot Steamling (README.provenance says why).
+epoch=2
 pkgver=${_ablver}
 pkgrel=1
 pkgdesc="${_SOC} qcom-abl boot payload: OpenABL install kit"
@@ -29,7 +30,7 @@ source=("https://github.com/OpenHandheldCollective/OpenABL/releases/download/v${
         'restore_backup_abl.sh'
         '95-steamling-abl-kit.hook')
 # the release tarball's sha256 (README.provenance says where it was checked)
-sha256sums=('f8f67da02124cd8e57a248461e119484b870469600d13fd406fcd0326fb7dcee'
+sha256sums=('28cb97d1b387f28ddba28ed57fdc7d8b1c2ac2cdcd26af9c672620d41abddd4f'
             'SKIP'
             'SKIP'
             'SKIP'
