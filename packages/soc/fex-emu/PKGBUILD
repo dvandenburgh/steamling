@@ -3,8 +3,8 @@
 # GUEST thunks cross-compile with plain clang against a sysroot assembled from pinned
 # Arch x86_64 + lib32 packages, so the build stays inside the `make packages` chroot.
 pkgname=fex-emu
-_commit=76adaa0f69d5534cd4d6978983d3a165ae39242c
-pkgver=2612
+_commit=89de358992ff7d14a789010f320d067866d9697d
+pkgver=2612.1
 pkgrel=1
 pkgdesc="Fast usermode x86/x86-64 emulator for AArch64, built with host+guest thunks"
 arch=('aarch64')
