@@ -72,8 +72,10 @@ written, you'll need a PC to fix it.
    backup, so you can't skip that by accident.
 
 **Check that it took.** Power off, then hold **Volume −** while powering on. You should get the
-OpenABL menu. Its **Device info** entry shows the bootloader version, which should be **1.2** or
-newer. If the menu has entries called **Change boot mode** and **Set the Device** instead, that's the
+OpenABL menu. Its **Device info** entry shows the bootloader version, which should be **1.2**.
+Don't install OpenABL 1.3 or newer from anywhere else yet: 1.3 dropped the way Steamling starts,
+so it can't find Steamling at all. If Device info says 1.3 or higher, run `flash_abl.sh` from this
+card again to go back to 1.2. If the menu has entries called **Change boot mode** and **Set the Device** instead, that's the
 old ROCKNIX ABL: run `flash_abl.sh` from this card again. OpenABL versions before 1.1.1 could reset
 straight back into the menu just as they started Linux, so make sure yours is current.
 
