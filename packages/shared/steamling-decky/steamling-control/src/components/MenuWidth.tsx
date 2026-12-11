@@ -9,7 +9,9 @@ import { SelectEdit } from "./widgets";
 export function MenuWidthStyle() {
   const [width, setWidth] = useState<Width>(getMenuWidth);
   useEffect(() => onMenuWidth(setWidth), []);
-  useEffect(() => applyToSteamWindow(width), [width]);
+  useEffect(() => {
+    applyToSteamWindow(width);
+  }, [width]);
   const css = panelCss(width);
   return css ? <style>{css}</style> : null;
 }

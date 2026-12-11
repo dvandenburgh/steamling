@@ -8,12 +8,17 @@ import { findClassModule, findSP, quickAccessMenuClasses } from "@decky/ui";
 const WIDTHS = { standard: 0, wide: 100, wider: 200 } as const;
 export type MenuWidth = keyof typeof WIDTHS;
 
-const KEY = "steamling-control.menu-width";
+// Wide is where everyone starts: Governor's pages are laid out for it, and at Steam's own width
+// their rows wrap and crowd. The key moved to .v2 so a Standard saved by an older build goes back
+// to Wide once; whatever is picked after that sticks.
+const KEY = "steamling-control.menu-width.v2";
+const OLD_KEY = "steamling-control.menu-width";
 const DEFAULT: MenuWidth = "wide";
 const listeners = new Set<(width: MenuWidth) => void>();
 
 export function getMenuWidth(): MenuWidth {
   try {
+    window.localStorage.removeItem(OLD_KEY);
     const saved = window.localStorage.getItem(KEY);
     if (saved && saved in WIDTHS) return saved as MenuWidth;
   } catch (error) {
@@ -73,19 +78,20 @@ export function panelCss(width: MenuWidth): string {
 
 const STYLE_ID = "steamling-control-menu-width";
 
-/** Puts the placeholder rule into Steam's main window, or takes it out again. */
-export function applyToSteamWindow(width: MenuWidth | null) {
+/** Puts the placeholder rule into Steam's main window, or takes it out again. Returns false when
+ *  that window isn't there yet, so nothing was changed. */
+export function applyToSteamWindow(width: MenuWidth | null): boolean {
   let doc: Document | undefined;
   try {
     doc = findSP()?.document;
   } catch (error) {
   }
-  if (!doc) return;
+  if (!doc) return false;
   const css = width ? placeholderCss(width) : "";
   let style = doc.getElementById(STYLE_ID);
   if (!css) {
     style?.remove();
-    return;
+    return true;
   }
   if (!style) {
     style = doc.createElement("style");
@@ -93,4 +99,22 @@ export function applyToSteamWindow(width: MenuWidth | null) {
     doc.head.appendChild(style);
   }
   style.textContent = css;
+  return true;
+}
+
+/** At plugin load Steam's main window can still be coming up: try again for up to 15 s, so the
+ *  menu opens wide the first time and not only after Governor's page has been shown. Returns a
+ *  function that stops trying. */
+export function applyWhenReady(): () => void {
+  let tries = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const attempt = () => {
+    timer = undefined;
+    if (applyToSteamWindow(getMenuWidth()) || ++tries >= 30) return;
+    timer = setTimeout(attempt, 500);
+  };
+  attempt();
+  return () => {
+    if (timer) clearTimeout(timer);
+  };
 }

@@ -6,7 +6,7 @@ import { registerDownloadWrapper, wrapAllGames, wrapShortcuts } from "./lib/laun
 import { patchLibraryContextMenu } from "./lib/contextMenu";
 import { pluginIcon } from "./icons";
 import { registerTouchLifetime } from "./lib/touch";
-import { applyToSteamWindow, getMenuWidth } from "./lib/menuWidth";
+import { applyToSteamWindow, applyWhenReady } from "./lib/menuWidth";
 import { patchDeckyChrome } from "./lib/deckyChrome";
 
 export default definePlugin(() => {
@@ -15,7 +15,7 @@ export default definePlugin(() => {
   const unregisterDownloads = registerDownloadWrapper((appid) => isGame(appid));
   const unpatchDeckyChrome = patchDeckyChrome();
   // Wider from the first time the menu opens, not only once this plugin's page has been shown.
-  applyToSteamWindow(getMenuWidth());
+  const stopApplying = applyWhenReady();
   getConfig()
     .then((config) => wrapAllGames(installedSteamGames(config)))
     .then(() => wrapShortcuts(nonSteamShortcuts().map((shortcut) => shortcut.appid)))
@@ -30,6 +30,7 @@ export default definePlugin(() => {
       unregisterTouch();
       unregisterDownloads();
       unpatchDeckyChrome();
+      stopApplying();
       applyToSteamWindow(null);
     },
   };
