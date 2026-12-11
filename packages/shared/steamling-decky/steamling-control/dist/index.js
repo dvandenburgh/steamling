@@ -116,11 +116,16 @@ function t(text, vars) {
 // anchored to the right edge) brings more of the menu on screen without touching the slide-in
 // transform. The friends list's expanded view resizes itself and is left alone.
 const WIDTHS = { standard: 0, wide: 100, wider: 200 };
-const KEY = "steamling-control.menu-width";
+// Wide is where everyone starts: Governor's pages are laid out for it, and at Steam's own width
+// their rows wrap and crowd. The key moved to .v2 so a Standard saved by an older build goes back
+// to Wide once; whatever is picked after that sticks.
+const KEY = "steamling-control.menu-width.v2";
+const OLD_KEY = "steamling-control.menu-width";
 const DEFAULT = "wide";
 const listeners$1 = new Set();
 function getMenuWidth() {
     try {
+        window.localStorage.removeItem(OLD_KEY);
         const saved = window.localStorage.getItem(KEY);
         if (saved && saved in WIDTHS)
             return saved;
@@ -179,7 +184,8 @@ function panelCss(width) {
     return rules.join("\n");
 }
 const STYLE_ID = "steamling-control-menu-width";
-/** Puts the placeholder rule into Steam's main window, or takes it out again. */
+/** Puts the placeholder rule into Steam's main window, or takes it out again. Returns false when
+ *  that window isn't there yet, so nothing was changed. */
 function applyToSteamWindow(width) {
     let doc;
     try {
@@ -188,12 +194,12 @@ function applyToSteamWindow(width) {
     catch (error) {
     }
     if (!doc)
-        return;
+        return false;
     const css = width ? placeholderCss(width) : "";
     let style = doc.getElementById(STYLE_ID);
     if (!css) {
         style?.remove();
-        return;
+        return true;
     }
     if (!style) {
         style = doc.createElement("style");
@@ -201,6 +207,25 @@ function applyToSteamWindow(width) {
         doc.head.appendChild(style);
     }
     style.textContent = css;
+    return true;
+}
+/** At plugin load Steam's main window can still be coming up: try again for up to 15 s, so the
+ *  menu opens wide the first time and not only after Governor's page has been shown. Returns a
+ *  function that stops trying. */
+function applyWhenReady() {
+    let tries = 0;
+    let timer;
+    const attempt = () => {
+        timer = undefined;
+        if (applyToSteamWindow(getMenuWidth()) || ++tries >= 30)
+            return;
+        timer = setTimeout(attempt, 500);
+    };
+    attempt();
+    return () => {
+        if (timer)
+            clearTimeout(timer);
+    };
 }
 
 /** The heading of a hand-built modal, matching the size Steam's own ConfirmModal titles use. */
@@ -217,7 +242,9 @@ function SelectEdit({ label, value, options, onChange }) {
 function MenuWidthStyle() {
     const [width, setWidth] = SP_REACT.useState(getMenuWidth);
     SP_REACT.useEffect(() => onMenuWidth(setWidth), []);
-    SP_REACT.useEffect(() => applyToSteamWindow(width), [width]);
+    SP_REACT.useEffect(() => {
+        applyToSteamWindow(width);
+    }, [width]);
     const css = panelCss(width);
     return css ? SP_JSX.jsx("style", { children: css }) : null;
 }
@@ -2885,7 +2912,7 @@ var index = definePlugin(() => {
     const unregisterDownloads = registerDownloadWrapper((appid) => isGame(appid));
     const unpatchDeckyChrome = patchDeckyChrome();
     // Wider from the first time the menu opens, not only once this plugin's page has been shown.
-    applyToSteamWindow(getMenuWidth());
+    const stopApplying = applyWhenReady();
     getConfig()
         .then((config) => wrapAllGames(installedSteamGames(config)))
         .then(() => wrapShortcuts(nonSteamShortcuts().map((shortcut) => shortcut.appid)))
@@ -2900,6 +2927,7 @@ var index = definePlugin(() => {
             unregisterTouch();
             unregisterDownloads();
             unpatchDeckyChrome();
+            stopApplying();
             applyToSteamWindow(null);
         },
     };
