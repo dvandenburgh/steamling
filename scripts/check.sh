@@ -562,6 +562,16 @@ else
   note "Governor unit tests" "skipped (no python3)"
 fi
 
+# steamling-decky ships the committed dist/index.js, so a src/ change nobody rebuilt would never
+# reach a handheld: npm run build stamps dist/ with a hash of its inputs, checked here.
+if command -v python3 >/dev/null; then
+  if _out="$(python3 "${STEAMLING_ROOT}/scripts/governor-src-hash.py" --check 2>&1)"; then
+    note "Governor bundle matches src/" "ok"
+  else
+    note "Governor bundle matches src/" "FAILED"; printf '    %s\n' "${_out}"; fail=1
+  fi
+fi
+
 # The build scripts stay clean at ShellCheck's warning level, the same run GitHub's lint job
 # makes, so a warning shows up here before it shows up there.
 if command -v shellcheck >/dev/null; then

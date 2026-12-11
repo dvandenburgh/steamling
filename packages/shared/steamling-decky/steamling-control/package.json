@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "build": "shx rm -rf dist && rollup -c",
+    "build": "shx rm -rf dist && rollup -c && python3 ../../../../scripts/governor-src-hash.py --write",
     "watch": "rollup -c -w"
   },
   "dependencies": {
