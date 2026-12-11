@@ -86,3 +86,11 @@ class UpscalerTest(TempDirCase):
             self.assertEqual(os.environ["PROTON_LOG_DIR"], str(self.tmp / "steamling-neuralscale" / "logs"))
             self.assertEqual(os.environ["WINLATOR_FSR4_LOG"], "2")
             self.assertTrue((self.tmp / "steamling-neuralscale" / "logs").is_dir())
+
+    def test_detailed_log_from_a_launch_option_goes_to_a_file_too(self):
+        launch = launcher()
+        with mock.patch.dict("os.environ", {"XDG_CACHE_HOME": str(self.tmp), "NEURALSCALE_LOG": "2"}, clear=True):
+            launch["ns_game_fixes"]({})
+            self.assertEqual(os.environ["PROTON_LOG"], "1")
+            self.assertEqual(os.environ["PROTON_LOG_DIR"], str(self.tmp / "steamling-neuralscale" / "logs"))
+            self.assertEqual(os.environ["WINLATOR_FSR4_LOG"], "2")
