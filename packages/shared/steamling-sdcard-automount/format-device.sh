@@ -31,6 +31,8 @@ done
 die() { echo "format-device.sh: $*" >&2; exit 1; }
 
 [[ -n "$DEV" ]] || die "no --device given"
+# It lands inside mkfs's -E list, where a comma would add an option of the caller's choosing.
+[[ "$STEAMOS_UID" =~ ^[0-9]+$ ]] || die "--owner must be a numeric uid, got '${STEAMOS_UID}'"
 
 case "$DEV" in
     /dev/mmcblk[0-9]|/dev/mmcblk[0-9][0-9])                 DISK="$DEV"; PART="${DEV}p1" ;;
