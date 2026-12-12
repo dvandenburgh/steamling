@@ -264,4 +264,6 @@ Attach it when you report a problem with a game.
   On the Retroid Pocket 6, whose buttons are lettered the Nintendo way, the button marked A
   confirms and the on-screen prompts show Switch-style letters. With 12 GB of RAM or more, ES-DE
   is allowed more graphics memory for themes and game art, so it reloads them less as you scroll.
+  After five idle minutes its screensaver dims the screen rather than playing game videos, and it
+  doesn't check for its own updates, since ES-DE updates come with Steamling's.
   Anything you change in ES-DE's own menus is kept.
