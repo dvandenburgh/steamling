@@ -71,6 +71,9 @@ render_all() {  # $1 template dir, $2 out dir
   [ "${STEAMLING_PAD_LETTERS:-}" = nintendo ] && printf '%s\n' \
       '<string name="InputControllerType" value="switchpro" />' \
       '<bool name="InputSwapButtons" value="true" />' >> "${out}/es_settings.xml"
+  # ES-DE comes from Steamling's packages, so its own updater could only point people at an
+  # AppImage download that would sit beside the installed one, unused.
+  printf '<string name="ApplicationUpdaterFrequency" value="never" />\n' >> "${out}/es_settings.xml"
   # ES-DE keeps theme images and game art in VRAM up to this cap (512 MiB by default), and drops
   # and reloads them as you scroll past it. The GPU shares the handheld's RAM, so the cap grows
   # with it: 768 MiB from 12 GB, 1 GiB from 16 GB.
