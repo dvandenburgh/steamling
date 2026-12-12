@@ -1,2 +1,9 @@
 # read by steamling-seed-merge; roms-init derives the ROM location from this key
 never ROMDirectory
+# ES-DE writes every setting it has on its first exit, so a stock value below marks a device that
+# ran ES-DE before the seed carried the key, not someone's choice: it takes the seed's value.
+was ApplicationUpdaterFrequency always
+was ScreensaverType video
+was InputControllerType xbox
+was InputSwapButtons false
+was MaxVRAM 512
