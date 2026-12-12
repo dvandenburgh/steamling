@@ -74,6 +74,10 @@ render_all() {  # $1 template dir, $2 out dir
   # ES-DE comes from Steamling's packages, so its own updater could only point people at an
   # AppImage download that would sit beside the installed one, unused.
   printf '<string name="ApplicationUpdaterFrequency" value="never" />\n' >> "${out}/es_settings.xml"
+  # The screensaver dims instead of playing game videos (ES-DE's default): after five idle minutes
+  # on a handheld, a dimmed OLED saves battery and spares the panel, and nothing starts making
+  # sound in a bag.
+  printf '<string name="ScreensaverType" value="dim" />\n' >> "${out}/es_settings.xml"
   # ES-DE keeps theme images and game art in VRAM up to this cap (512 MiB by default), and drops
   # and reloads them as you scroll past it. The GPU shares the handheld's RAM, so the cap grows
   # with it: 768 MiB from 12 GB, 1 GiB from 16 GB.
