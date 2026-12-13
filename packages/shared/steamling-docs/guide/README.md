@@ -19,6 +19,7 @@ Putting Steamling on a handheld, and which handhelds it runs on.
 Governor, emulation, other game stores, Android apps and the desktop.
 
 - [Governor](2-playing/governor.md): Steamling's control panel in Steam: per-game tweaks, fan and CPU modes, full speed on a charger, adding non-Steam games, file sharing over the network or USB, syncing emulator saves with a PC, remote access (SSH), SD card formatting, controller calibration, stick lights, display calibration, and system updates
+- [Qualcomm's NPU runtime](2-playing/npu.md): fetching Qualcomm's NPU runtime over SSH, for Governor's FSR 4 Lite on the NPU upscaler
 - [Emulation](2-playing/emulation-setup.md): playing older consoles' games: which consoles work, where to put your games and BIOS files, and how to change emulator settings
 - [Heroic Games Launcher](2-playing/heroic.md): Epic, GOG and Amazon games with the Heroic Games Launcher
 - [Android apps (Waydroid)](2-playing/waydroid.md): running Android apps: setup, installing apps, and app shortcuts

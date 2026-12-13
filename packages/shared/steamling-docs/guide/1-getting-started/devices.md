@@ -95,31 +95,8 @@ The Snapdragon 8 Gen 2 has an NPU, a Hexagon processor built for machine-learnin
 its CPU and GPU. Steamling sets it up (the `fastrpc` package and the RP6's DSP firmware), and
 the one thing that uses it today is Governor's experimental **FSR 4 Lite on the NPU** upscaler
 (see [Governor's NeuralScale tab](../2-playing/governor.md#neuralscale)). It needs Qualcomm's QNN runtime,
-which Steamling can't ship, so you fetch it once yourself. Qualcomm's license applies to what you
-download: keep it for your own use.
-
-On the handheld, in desktop mode's **Konsole** or over [SSH](../2-playing/governor.md#remote-access), as the
-`deck` user (not with `sudo`):
-
-```bash
-cd ~/Downloads
-curl -LO https://softwarecenter.qualcomm.com/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/2.52.0.261104/v2.52.0.261104.zip
-unzip -q v2.52.0.261104.zip -d qairt
-LIB=$(find qairt -type d -path '*lib/aarch64-oe-linux-gcc11.2' | head -1)
-SKEL=$(find qairt -path '*lib/hexagon-v73/unsigned/libQnnHtpV73Skel.so' | head -1)
-mkdir -p ~/.local/share/neuralscale/qnn/adsp
-cp "$LIB"/{libQnnHtp.so,libQnnHtpPrepare.so,libQnnSystem.so,libQnnHtpV73Stub.so} ~/.local/share/neuralscale/qnn/
-cp "$SKEL" ~/.local/share/neuralscale/qnn/adsp/
-rm -rf qairt v2.52.0.261104.zip
-```
-
-The download is close to 3 GB, and only these five files (about 115 MB) stay. That link is
-the version Steamling was tried with; Qualcomm's
-[AI Engine Direct SDK](https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct-sdk)
-page has the current one. Then close and reopen the Quick Access Menu, and the NPU choice shows
-up in the Upscaler list on Governor's NeuralScale tab. It only works with an ARM Proton
-(Proton-GE, Proton-CachyOS or Valve's Proton ARM64; not Proton Experimental), and it falls back
-to FSR 3 on the GPU when the NPU can't run, so the game keeps going either way.
+which Steamling can't ship, so you fetch it once yourself:
+[Qualcomm's NPU runtime](../2-playing/npu.md) walks through it over SSH.
 
 ## Getting an image
 

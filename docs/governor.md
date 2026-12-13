@@ -163,7 +163,7 @@ card, set the Upscaler back to **Off** and restart the game.
 ![The Upscaler list: Off, FSR 4 Lite, FSR 4, FSR 3, Snapdragon GSR 2, and FSR 4 Lite on the NPU (experimental)](images/governor-neuralscale-upscalers.jpeg)
 
 An **FSR 4 Lite on the NPU** choice appears too once Qualcomm's QNN runtime is on the handheld;
-[Supported devices](devices.md#the-npu) shows how to fetch it, and the **NPU** section at the
+[Qualcomm's NPU runtime](npu.md) shows how to fetch it, and the **NPU** section at the
 bottom of the tab says whether it's ready. It is experimental: the NPU code was made for newer
 chips and hasn't been proven on the RP6 yet.
 

@@ -96,7 +96,7 @@ export function NeuralScale({ config, setConfig }: {
         <div className="steamling-note">
           {hw(config).npuUpscaler
             ? t("Ready: FSR 4 Lite on the NPU is in the Upscaler list. It needs an ARM Proton; other games get FSR 3.")
-            : t("Not set up. The Supported devices page of Steamling's guides shows how to add Qualcomm's NPU runtime.")}
+            : t("Not set up. Steamling's guide to Qualcomm's NPU runtime shows how to add it over SSH.")}
         </div>
       </PanelSection>
     </>

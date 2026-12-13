@@ -17,6 +17,8 @@ can read them without a connection.
   modes, full speed on a charger, adding non-Steam games, file sharing over the network or USB,
   syncing emulator saves with a PC, remote access (SSH), SD card formatting,
   controller calibration, stick lights, display calibration, and system updates
+- [npu.md](npu.md) - fetching Qualcomm's NPU runtime over SSH, for Governor's FSR 4 Lite on the
+  NPU upscaler
 - [emulation-setup.md](emulation-setup.md) - playing older consoles' games: which consoles work,
   where to put your games and BIOS files, and how to change emulator settings
 - [heroic.md](heroic.md) - Epic, GOG and Amazon games with the Heroic Games Launcher
