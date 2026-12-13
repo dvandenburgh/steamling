@@ -1,0 +1,98 @@
+#!/bin/bash
+# steamling-bls — the Boot Loader Spec files OpenABL boots Steamling from, beside /KERNEL.
+#
+# OpenABL 1.3 dropped Android boot images, so /KERNEL alone no longer starts anything there. It
+# boots a BLS entry instead: the plain kernel through its EFI stub, the command line from the
+# entry, and the devicetree of the Device model picked in its menu (from \dtbs). OpenABL 1.2
+# boots the same entry too, ahead of /KERNEL, so the entry is only written where the board file
+# turns it on (STEAMLING_BOOT_BLS=1); without it the boot stays on /KERNEL.
+#
+#   steamling-bls write <flash> <srcroot> [suffix]
+#       <flash>/steamling/Image, <flash>/dtbs/*.dtb and <flash>/loader/entries/steamling.conf,
+#       from <srcroot>'s /boot/Image, /boot/dtbs and /usr/lib/steamling/kernel-cmdline. With a
+#       suffix (steamling-rollback's ".new") they are staged beside the live ones for activate.
+#   steamling-bls activate <flash>     renames staged files over the live ones
+#   steamling-bls remove <flash>       takes them all away, which hands the boot back to /KERNEL
+#   steamling-bls status <flash>       on/off, and the kernel the entry names
+set -euo pipefail
+
+ENTRY=loader/entries/steamling.conf
+IMAGE=steamling/Image
+
+die() { echo "steamling-bls: $*" >&2; exit 1; }
+
+# Never write a boot file in place: copy to .part, flush, check, rename (as steamling-build-bootimg).
+put() {  # <src> <dest>
+  rm -f "$2.part"
+  cp "$1" "$2.part"
+  sync "$2.part"
+  cmp -s "$1" "$2.part" || { rm -f "$2.part"; die "copy to $2 did not verify; left the old one in place"; }
+  mv -f "$2.part" "$2"
+}
+
+cmd_write() {
+  local flash="$1" src="$2" sfx="${3:-}" cmdline release tmp d
+  [ -f "${src}/boot/Image" ] || die "no ${src}/boot/Image"
+  [ -d "${src}/boot/dtbs" ] || die "no ${src}/boot/dtbs"
+  cmdline="$(cat "${src}/usr/lib/steamling/kernel-cmdline")" || die "no kernel-cmdline in ${src}"
+  release="$(cat "${src}/usr/lib/steamling/kernelrelease" 2>/dev/null || echo unknown)"
+  mkdir -p "${flash}/steamling" "${flash}/loader/entries"
+
+  put "${src}/boot/Image" "${flash}/${IMAGE}${sfx}"
+
+  # The whole folder at once, so a device model never mixes two kernels' devicetrees.
+  tmp="${flash}/dtbs${sfx:-.next}.part"
+  rm -rf "${tmp}"; mkdir -p "${tmp}"
+  for d in "${src}/boot/dtbs/"*.dtb; do cp "${d}" "${tmp}/"; done
+  sync "${tmp}"/*
+  if [ -n "${sfx}" ]; then
+    rm -rf "${flash}/dtbs${sfx}"; mv "${tmp}" "${flash}/dtbs${sfx}"
+  else
+    rm -rf "${flash}/dtbs.old"; [ -d "${flash}/dtbs" ] && mv "${flash}/dtbs" "${flash}/dtbs.old"
+    mv "${tmp}" "${flash}/dtbs"; rm -rf "${flash}/dtbs.old"
+  fi
+
+  # Written last: until it exists nothing points at the new files.
+  printf 'title    Steamling\nversion  %s\nlinux    /%s\noptions  %s\n' \
+    "${release}" "${IMAGE}" "${cmdline}" > "${flash}/${ENTRY}${sfx}.part"
+  sync "${flash}/${ENTRY}${sfx}.part"
+  mv -f "${flash}/${ENTRY}${sfx}.part" "${flash}/${ENTRY}${sfx}"
+  sync
+}
+
+cmd_activate() {
+  local flash="$1" n=0
+  [ -f "${flash}/${IMAGE}.new" ] && { mv -f "${flash}/${IMAGE}.new" "${flash}/${IMAGE}"; n=$((n + 1)); }
+  if [ -d "${flash}/dtbs.new" ]; then
+    rm -rf "${flash}/dtbs"; mv "${flash}/dtbs.new" "${flash}/dtbs"; n=$((n + 1))
+  fi
+  [ -f "${flash}/${ENTRY}.new" ] && { mv -f "${flash}/${ENTRY}.new" "${flash}/${ENTRY}"; n=$((n + 1)); }
+  sync
+  echo "${n}"
+}
+
+cmd_remove() {
+  local flash="$1"
+  rm -f "${flash}/${ENTRY}" "${flash}/${ENTRY}".new "${flash}/${ENTRY}".part
+  rm -rf "${flash}/steamling" "${flash}/dtbs" "${flash}"/dtbs.*
+  rmdir "${flash}/loader/entries" "${flash}/loader" 2>/dev/null || true
+  sync
+}
+
+cmd_status() {
+  local flash="$1"
+  if [ -f "${flash}/${ENTRY}" ]; then
+    echo "bls=on"
+    sed -n 's/^version *\(.*\)/kernel=\1/p' "${flash}/${ENTRY}"
+  else
+    echo "bls=off"
+  fi
+}
+
+case "${1:-}" in
+  write)    [ $# -ge 3 ] || die "usage: write <flash> <srcroot> [suffix]"; cmd_write "$2" "$3" "${4:-}" ;;
+  activate) [ $# -eq 2 ] || die "usage: activate <flash>"; cmd_activate "$2" ;;
+  remove)   [ $# -eq 2 ] || die "usage: remove <flash>"; cmd_remove "$2" ;;
+  status)   [ $# -eq 2 ] || die "usage: status <flash>"; cmd_status "$2" ;;
+  *) sed -n '2,19p' "$0" >&2; exit 2 ;;
+esac

@@ -43,6 +43,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         '60-steamling-deck.conf'
         'steamling-cmdline-sync' '91-steamling-cmdline.hook' 'cores.sh'
         'steamling-boot-deploy' 'steamling-build-bootimg' 'steamling-mkkernel' '90-linux-steamling.hook'
+        'steamling-bls'
         'steamling-volumed' 'steamling-volumed.service' '10-steamling-journal.conf'
         '20-steamling-wifi-backend.conf' '10-steamling-s2idle.conf'
         'steamling-panel-calibration' 'steamling-panel-calibration.service'
@@ -52,7 +53,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         '61-steamling-power.rules' '61-steamling-usb-writeback.rules'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log' 'steamling-power-log.service' 'steamling-power-report')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -187,6 +188,7 @@ package() {
   install -Dm755 "${srcdir}/steamling-boot-deploy" "${pkgdir}/usr/lib/steamling/steamling-boot-deploy"
   install -Dm755 "${srcdir}/steamling-build-bootimg" "${pkgdir}/usr/bin/steamling-build-bootimg"
   install -Dm755 "${srcdir}/steamling-mkkernel" "${pkgdir}/usr/lib/steamling/steamling-mkkernel"
+  install -Dm755 "${srcdir}/steamling-bls" "${pkgdir}/usr/lib/steamling/steamling-bls"
   install -Dm644 "${srcdir}/90-linux-steamling.hook" \
     "${pkgdir}/usr/share/libalpm/hooks/90-linux-steamling.hook"
   # qcom-abl boot images bake the cmdline in.
