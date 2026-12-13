@@ -2,7 +2,7 @@
 # upstream Rust is needed because the locked base carries no rust/cargo.
 pkgname=steamos-manager
 pkgver=26.4.1.r52.g2c51fc8
-pkgrel=2
+pkgrel=3
 _commit=2c51fc82eabc95f9a61235ca98d4a5249c14239f
 _rustver=1.99.0
 pkgdesc="SteamOS Manager daemon (Steam's system-integration D-Bus service)"
@@ -52,22 +52,23 @@ prepare() {
 build() {
   _toolchain
   cd steamos-manager
-  # Default features link libspeechd, which the base does not carry.
-  cargo build --release --frozen --no-default-features --target-dir target
+  # Default features link libspeechd, which the base does not carry. --target keeps the chip
+  # tuning in RUSTFLAGS off the build scripts, which run on the build host.
+  cargo build --release --frozen --no-default-features --target-dir target --target aarch64-unknown-linux-gnu
 }
 
 check() {
   # The harness builds with --nocheck: run this by hand after rebasing the series.
   _toolchain
   cd steamos-manager
-  cargo test --frozen --no-default-features --target-dir target
+  cargo test --frozen --no-default-features --target-dir target --target aarch64-unknown-linux-gnu
 }
 
 package() {
   cd steamos-manager
   # Not `make install`: it rebuilds without --no-default-features.
-  install -Dm755 target/release/steamos-manager "${pkgdir}/usr/lib/steamos-manager"
-  install -Dm755 target/release/steamosctl "${pkgdir}/usr/bin/steamosctl"
+  install -Dm755 target/aarch64-unknown-linux-gnu/release/steamos-manager "${pkgdir}/usr/lib/steamos-manager"
+  install -Dm755 target/aarch64-unknown-linux-gnu/release/steamosctl "${pkgdir}/usr/bin/steamosctl"
   install -Dm644 -t "${pkgdir}/usr/share/dbus-1/interfaces" data/interfaces/*
   install -Dm644 data/system/com.steampowered.SteamOSManager1.service \
     "${pkgdir}/usr/share/dbus-1/system-services/com.steampowered.SteamOSManager1.service"
