@@ -170,6 +170,15 @@ else note "x86 Turnip catalog vs fex-rootfs" "MISMATCH (_versions vs _vkvers)"; 
 if out="$(python3 "${STEAMLING_ROOT}/scripts/check-base-deps.py" 2>&1)"; then note "depends vs the base" "${out}"
 else note "depends vs the base" "MISSING"; printf '%s\n' "${out}" | sed 's/^/    /'; fail=1; fi
 
+# --- PATCHES.md's upstream table names patches that still exist ----------------------------
+# A patch upstream took is dropped; its row has to go with it, or the table lists work that's done.
+_up=""
+while read -r _f; do
+  [ -f "${STEAMLING_ROOT}/${_f}" ] || _up+="${_f}"$'\n'
+done < <(sed -n '/^## Sending our patches upstream/,$p' "${STEAMLING_ROOT}/PATCHES.md" | grep -o '`[^`]*\.patch`' | tr -d '`')
+if [ -z "${_up}" ]; then note "upstream table in PATCHES.md" "ok ($(sed -n '/^## Sending our patches upstream/,$p' "${STEAMLING_ROOT}/PATCHES.md" | grep -c '| not sent'))"
+else note "upstream table in PATCHES.md" "STALE (no such patch; drop the row)"; printf '%s' "${_up}" | sed 's/^/    /'; fail=1; fi
+
 # --- depends a package is known to lack (config/packages/depends-pending.list) -----------
 # check-depends.py tolerates those only at the listed version. A PKGBUILD that moved on is being
 # rebuilt anyway, so that is when they go into its depends.

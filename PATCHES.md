@@ -40,3 +40,39 @@ the day they move and nobody re-checks. Read theirs live: armada =
 | format-device.sh (steamling-sdcard-automount) | Valve jupiter-hw-support /usr/lib/hwsupport/format-device.sh | packages/shared/steamling-sdcard-automount/format-device.sh: mmcblk only (sda is the internal UFS disk), owner 1000:1000 kept so a card stays writable on a SteamOS device; steamling-steamos-shim's steamos-format-device fronts it | never (hand-ported) |
 | firmware (sm8550) | ROCKNIX/extra-firmware `8834a0c8` SM8550/: the WCN7850 Wi-Fi files, the AYN cDSP build the RP6 device tree loads, the Odin 2 audio topology the RP6's card links to, and the VPU firmware; armada-os/armada `ce363b8e` (`system_files/usr/lib/firmware/`) for the RP6's own ADSP build (`qcom/sm8550/retroidpocket/rp6/`, extracted by armada from a Retroid Android image; armada 63010ccd/53786e4a); armada `52fb0c37` (`system_files/usr/share/hexagon-dsp/sm8550/ayn/`) for the cDSP runtime fastrpc loads. Per-file sha256 in devices/sm8550/packages/steamling-firmware-sm8550 | none (blobs as-is, under /usr/lib/firmware/updates/). Bump = new pin + `updpkgsums` | 2026-12-08 (cut to what the RP6 and Nova load) |
 | device integration (Retroid Pocket Nova) | armada-os/armada `64207e61` system_files + packages/steamos-manager/devices; shuuri-labs/pocknix-os main `0c166b3` devices/ | Board facts from armada's devices/*.conf and the panel driver's modes; the Nova's gamescope panel profile (keyed on Steamling's board name) and steamos-manager compatible from armada. From Pocknix: the RSInput config and map the RP6 and Nova share | never (hand-ported) |
+
+## Sending our patches upstream
+
+Patches written here that fix or improve something other projects ship too. Each one that lands
+upstream is one less to rebase. Status is ours to keep: `not sent`, `sent <link>`,
+`merged <version>`, or `staying <reason>`. When upstream takes one, drop the patch and its row
+(check.sh fails on a row whose patch file is gone).
+
+| Patch | Upstream | Status |
+|---|---|---|
+| `kernel/sm8550/patches/30-sm8550/1114-hwmon-pwm-fan-restore-tach-irqs-and-rpm-timer-when-suspend-fails.patch` | Linux (hwmon) | not sent |
+| `kernel/common/patches/1160-power-supply-qcom-battmgr-work-power-now-out-from-current-and-voltage.patch` | Linux (power supply) | not sent |
+| `kernel/common/patches/1229-power-supply-qcom-battmgr-report-an-unknown-adapter-type-as-unknown.patch` | Linux (power supply) | not sent |
+| `kernel/common/patches/1163-soc-qcom-apr-set-the-gpr-callback-before-probing-the-driver.patch` | Linux (qcom soc) | not sent |
+| `kernel/common/patches/1205-ASoC-qcom-q6apm-probe-asynchronously.patch` | Linux (ASoC) | not sent; send with 1210 |
+| `kernel/common/patches/1210-ASoC-qcom-q6prm-probe-asynchronously.patch` | Linux (ASoC) | not sent; send with 1205 |
+| `kernel/common/patches/1211-drm-msm-dp-leave-out-yuv420-only-modes-by-default.patch` | Linux (drm/msm) | not sent; a workaround, upstream will want the CDM handover in dpu_rm fixed instead |
+| `kernel/sm8550/patches/30-sm8550/1166-arm64-dts-qcom-sm8550-add-the-adsp-fastrpc-remote-heap.patch` | Linux (qcom dts) | not sent |
+| `kernel/common/patches/1115-tty-serial-qcom-geni-unmask-the-irq-when-suspend-fails.patch` | Linux (serial) | staying until 1006 (jaewun's) goes upstream; then fold in |
+| `packages/shared/mangohud/0002-GPU-devfreq.patch` | MangoHud | not sent; send with 0007 |
+| `packages/shared/mangohud/0007-msm-hottest-gpu-zone.patch` | MangoHud | not sent; send with 0002 |
+| `packages/shared/mangohud/0006-mangoapp-pace-redraw-to-frame-messages.patch` | MangoHud | not sent |
+| `packages/shared/mangohud/0012-mangoapp-skip-the-focus-query-while-hidden.patch` | MangoHud | not sent |
+| `packages/soc/gamescope/0023-drm-count-the-msm-DPU-output-LUTs-as-plane-colour-management.patch` | gamescope (Valve) | not sent |
+| `packages/soc/gamescope/0034-drm-apply-the-preferred-mode-to-internal-screens-only.patch` | gamescope (Valve) | not sent |
+| `packages/soc/gamescope/0041-DRMBackend-apply-GAMESCOPE_FAKE_OUTPUT_MM-to-the-built-in-panel-only.patch` | gamescope (Valve) | staying until 0004 (ROCKNIX's FAKE_OUTPUT_MM) goes upstream |
+| `packages/shared/steamos-manager/0009-power-Read-an-end-threshold-of-100-back-as-no-limit.patch` | steamos-manager (Valve) | staying until 0008 (virtudude's charge limit) goes upstream |
+| `packages/shared/steam_notif_daemon/0001-Find-Steam-through-PATH.patch` | steam_notif_daemon (Valve) | not sent |
+| `packages/shared/steam-im-modules/0001-Build-the-Qt-plugin-against-Qt-6.patch` | steam-im-modules (Valve) | not sent |
+| `packages/shared/umtp-responder/0006-usb_gadget-take-the-bulk-packet-size-from-the-link-speed.patch` | uMTP-Responder | not sent; send with 0007 and 0008 |
+| `packages/shared/umtp-responder/0007-buildconf-build-with-USB-3.0-SuperSpeed-support.patch` | uMTP-Responder | not sent; send with 0006 and 0008 |
+| `packages/shared/umtp-responder/0008-usb_gadget-let-SuperSpeed-bulk-endpoints-burst.patch` | uMTP-Responder | not sent; send with 0006 and 0007 |
+
+Not listed: patches for drivers that aren't in mainline (the RP6 and Nova panels, rsinput,
+htr3212), which go upstream with their drivers, and patches taken from other projects, which are
+their authors' to send.
