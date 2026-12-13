@@ -29,13 +29,17 @@
 #    gpio-keys exclusively and re-emits KEY_VOLUMEUP on that virtual keyboard, so that copy is
 #    the one we see.
 #  - wpctl runs with a TIMEOUT so a stuck PipeWire call can never block key handling (the freeze).
-import sys, os, time, select, struct, subprocess
+import sys, os, pwd, time, select, struct, subprocess
 try:
     from evdev import InputDevice, list_devices, ecodes
 except ImportError:
     sys.exit("steamling-volumed: python-evdev not installed")
 
-DECK_UID = "1001"
+# deck is 1001 on steamling images; look it up anyway, so a renumbered install still works.
+try:
+    DECK_UID = str(pwd.getpwnam("deck").pw_uid)
+except KeyError:
+    DECK_UID = "1001"
 SINK = "@DEFAULT_AUDIO_SINK@"
 STEP = "5%"
 REPEAT_DELAY = 0.35      # hold this long before auto-repeat kicks in (keyboard-like)
