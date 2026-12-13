@@ -28,8 +28,11 @@ STEAMLING_EMULATION="${STEAMLING_EMULATION:-0}"
 STEAMLING_NOEXTRACT="${STEAMLING_NOEXTRACT-usr/share/doc/* usr/share/gtk-doc/* usr/share/help/*}"
 # linux-firmware-qcom carries every Qualcomm platform's firmware, laptops and modems included. These
 # are platforms no Steamling board is, about 430 MB on a card (measured on an RP6). They join
-# NoExtract, so updates on the handheld leave them out too; set it empty to keep them all.
-STEAMLING_FIRMWARE_SKIP="${STEAMLING_FIRMWARE_SKIP-x1e80100 sc8280xp kaanapali sa8775p qcs6490 sdm845 qcm2290 maili glymur apq8096 qcm6490 hawi qrb4210 qdu100 nord apq8016 qcs615}"
+# NoExtract, so updates on the handheld leave them out too; set it empty to keep them all. The
+# second line is the chips Steamling dropped when it narrowed to the RP6 and Nova, newer platforms
+# since, and the old venus video firmware the SM8550's iris doesn't use: about 90 MB more.
+STEAMLING_FIRMWARE_SKIP="${STEAMLING_FIRMWARE_SKIP-x1e80100 sc8280xp kaanapali sa8775p qcs6490 sdm845 qcm2290 maili glymur apq8096 qcm6490 hawi qrb4210 qdu100 nord apq8016 qcs615
+  sm8150 sm8250 sm8450 sm8650 sm8750 eliza shikra molokai qcs8300 aic100 sdx35 sdx61 x1p42100 venus-1.8 venus-4.2 venus-5.2 venus-5.4 venus-6.0}"
 # The same for other vendors' firmware a Snapdragon handheld can never load: desktop GPUs (NVIDIA,
 # AMD, Intel) and Intel Wi-Fi, which only comes as PCIe cards: a few hundred MB of the linux-firmware
 # packages on an RP6. Firmware for USB adapters (Wi-Fi, Bluetooth, Ethernet, sound) all stays.
