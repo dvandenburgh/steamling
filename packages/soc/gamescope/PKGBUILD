@@ -67,8 +67,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # no error popups from Vulkan apps started outside gamescope, like in desktop mode (upstream)
         '0045-layer-only-warn-about-unhooked-swapchains-under-gamescope.patch'
         # Xwayland's buffer-less commits no longer hand back a buffer still on screen (upstream)
-        '0046-wlserver-don-t-release-the-current-buffer-on-buffer-less-commits.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0046-wlserver-don-t-release-the-current-buffer-on-buffer-less-commits.patch'
+        # no fence leaked each time the swapchain is remade, like on every dock and undock (upstream)
+        '0047-rendervulkan-create-the-swapchain-acquire-fence-once.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
