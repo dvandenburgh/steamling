@@ -264,6 +264,11 @@ battery level and how much power it's drawing or taking in, memory use and the f
 every 2 seconds and only while switched on and the menu is open, so it costs nothing otherwise.
 For numbers on top of the game itself, use the performance overlay above.
 
+**Battery Health** shows how much charge the battery holds now compared with when it was new, and
+how many charge cycles it has been through. Batteries slowly lose capacity with use, so a figure
+in the 80s or 90s after a year or two is normal. On a new handheld it can read high or jump around
+for the first few full charges while the battery learns its own capacity.
+
 ## Controller
 
 - **Calibration**: **Calibrate Controller**, then **Start**, walks each stick and trigger to its edge and back, then
