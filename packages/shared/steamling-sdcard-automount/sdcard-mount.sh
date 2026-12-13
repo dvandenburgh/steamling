@@ -1,6 +1,6 @@
 #!/bin/bash
-# sdcard-mount.sh - udev-driven SD automount. It must also tell the RUNNING client over
-# steam://addlibraryfolder or a live-inserted card never appears in the Storage UI. ext4 is
+# sdcard-mount.sh - udev-driven SD automount. It also tells the running client over
+# steam://addlibraryfolder, or a card inserted while Steam runs never appears in Storage. ext4 is
 # mounted through an idmap (1000 <-> 1001) so cards roam to real SteamOS devices; a chown
 # would stamp 1001 on disk instead.
 
