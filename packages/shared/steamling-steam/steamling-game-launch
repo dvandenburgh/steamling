@@ -320,7 +320,9 @@ def ns_cache_dir():
 
 
 def ns_copy(src, dst):
-    # The QNN runtime runs to ~100 MB, so a file already copied is left alone.
+    # The QNN runtime runs to ~100 MB, so a file already copied is left alone. Takes str or Path,
+    # so copytree can use it too.
+    src, dst = pathlib.Path(src), pathlib.Path(dst)
     try:
         a, b = src.stat(), dst.stat()
         if a.st_size == b.st_size and int(a.st_mtime) == int(b.st_mtime):
@@ -413,28 +415,36 @@ def ns_stage_npu(target):
     # Everything the NPU path needs inside the game's container, which has none of it: the QNN
     # runtime you supply (libraries in ~/.local/share/neuralscale/qnn, skels in its adsp/), the
     # host's libcdsprpc with the libraries it links, and this model's cDSP runtime.
-    if not NS_CDSPRPC.is_file() or not (NS_QNN_DIR / "libQnnHtp.so").is_file():
-        log("upscaler: an NPU backend needs fastrpc and a QNN runtime in ~/.local/share/neuralscale/qnn")
+    # The v73 skel is the part that runs on the compute DSP; the layer never tries the NPU
+    # without it (Governor checks the same files before it offers the NPU).
+    if not NS_CDSPRPC.is_file() or not (NS_QNN_DIR / "libQnnHtp.so").is_file() \
+            or not (NS_QNN_DIR / "adsp/libQnnHtpV73Skel.so").is_file():
+        log("upscaler: an NPU backend needs fastrpc, and a QNN runtime with its adsp/libQnnHtpV73Skel.so "
+            "in ~/.local/share/neuralscale/qnn")
         return
     for src in NS_QNN_DIR.glob("*.so"):
         ns_copy(src, target / src.name)
     (target / "adsp").mkdir(exist_ok=True)
     for src in (NS_QNN_DIR / "adsp").glob("*.so"):
         ns_copy(src, target / "adsp" / src.name)
+    # Refreshed in place rather than wiped every launch: a game already running loads from here,
+    # and the copies only change when fastrpc or what it links is updated.
     preload = target / "native/preload"
-    shutil.rmtree(preload, ignore_errors=True)
-    preload.mkdir(parents=True)
-    shutil.copyfile(NS_CDSPRPC, preload / NS_CDSPRPC.name)
-    (preload / "libcdsprpc.so").symlink_to(NS_CDSPRPC.name)
+    preload.mkdir(parents=True, exist_ok=True)
+    ns_copy(NS_CDSPRPC, preload / NS_CDSPRPC.name)
+    link = preload / "libcdsprpc.so"
+    if not link.is_symlink():
+        link.unlink(missing_ok=True)
+        link.symlink_to(NS_CDSPRPC.name)
     out = subprocess.run(["ldd", str(NS_CDSPRPC)], capture_output=True, text=True, timeout=5).stdout
     for m in re.finditer(r"^\s*(\S+) => (/\S+)", out, re.M):
         if not m.group(1).startswith(NS_GLIBC_LIBS):
-            shutil.copyfile(m.group(2), preload / m.group(1))
+            ns_copy(m.group(2), preload / m.group(1))
     os.environ["WINLATOR_FSR4_NATIVELIB_DIR"] = str(target / "native")
     paths = [str(target / "adsp")]
     dsp = ns_device_dsp_dir()
     if dsp and dsp.is_dir():
-        shutil.copytree(dsp, target / "dsp", dirs_exist_ok=True)
+        shutil.copytree(dsp, target / "dsp", dirs_exist_ok=True, copy_function=ns_copy)
         paths.append(str(target / "dsp"))
     os.environ.setdefault("ADSP_LIBRARY_PATH", ";".join(paths))
 
