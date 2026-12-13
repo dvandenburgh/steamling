@@ -9,10 +9,8 @@ pkgdesc="SteamOS Manager daemon (Steam's system-integration D-Bus service)"
 arch=('aarch64')
 url="https://gitlab.steamos.cloud/holo/steamos-manager"
 license=('MIT' 'BSD-2-Clause')
-# speech-dispatcher: the voice list for Steam's screen reader (orca), read through libspeechd.
-depends=('dbus' 'glib2' 'systemd-libs' 'gcc-libs' 'iw' 'speech-dispatcher')
-# clang: bindgen generates the libspeechd bindings.
-makedepends=('git' 'pkgconf' 'clang')
+depends=('dbus' 'glib2' 'systemd-libs' 'gcc-libs' 'iw')
+makedepends=('git' 'pkgconf')
 options=('!lto' '!debug')
 source=("steamos-manager::git+https://gitlab.steamos.cloud/holo/steamos-manager.git#commit=${_commit}"
         "https://static.rust-lang.org/dist/rust-${_rustver}-aarch64-unknown-linux-gnu.tar.xz"
@@ -54,20 +52,21 @@ prepare() {
 build() {
   _toolchain
   cd steamos-manager
-  # --target keeps the chip tuning in RUSTFLAGS off the build scripts, which run on the build host.
-  cargo build --release --frozen --target-dir target --target aarch64-unknown-linux-gnu
+  # Default features link libspeechd, which the base does not carry. --target keeps the chip
+  # tuning in RUSTFLAGS off the build scripts, which run on the build host.
+  cargo build --release --frozen --no-default-features --target-dir target --target aarch64-unknown-linux-gnu
 }
 
 check() {
   # The harness builds with --nocheck: run this by hand after rebasing the series.
   _toolchain
   cd steamos-manager
-  cargo test --frozen --target-dir target --target aarch64-unknown-linux-gnu
+  cargo test --frozen --no-default-features --target-dir target --target aarch64-unknown-linux-gnu
 }
 
 package() {
   cd steamos-manager
-  # Not `make install`: it rebuilds without our --target.
+  # Not `make install`: it rebuilds without --no-default-features.
   install -Dm755 target/aarch64-unknown-linux-gnu/release/steamos-manager "${pkgdir}/usr/lib/steamos-manager"
   install -Dm755 target/aarch64-unknown-linux-gnu/release/steamosctl "${pkgdir}/usr/bin/steamosctl"
   install -Dm644 -t "${pkgdir}/usr/share/dbus-1/interfaces" data/interfaces/*
