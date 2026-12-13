@@ -38,6 +38,15 @@ export XDG_SESSION_DESKTOP="${desktops%%;*}"
 export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-${session}}"
 [ -n "${desktops}" ] && export XDG_CURRENT_DESKTOP="${desktops//;/:}"
 
+# Game mode points the portal frontend at its own backends (steamling-steam). Hand the desktop its
+# own back before anything here can start the frontend: user services read the manager's copy.
+systemctl --user unset-environment XDG_DESKTOP_PORTAL_DIR 2>/dev/null || true
+if [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then
+  systemctl --user set-environment XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP}" 2>/dev/null || true
+else
+  systemctl --user unset-environment XDG_CURRENT_DESKTOP 2>/dev/null || true
+fi
+
 # Flavours drop pre-start hooks here: some DE config is only read when its session starts. Run,
 # not sourced, so a failing hook can never keep the desktop from starting.
 for _hook in /usr/lib/steamling/desktop.d/*.sh; do
