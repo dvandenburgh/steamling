@@ -2,6 +2,8 @@
 # Cemu binds its controller profile to one SDL GUID, and the pad differs per session: game mode
 # gets Steam Input's virtual pad, desktop mode InputPlumber's xb360. Probe the SDL that Cemu links
 # (GUIDs vary by SDL version) and rewrite only uuid/display_name, never the mappings.
+# The profile's second controller is the handheld's motion sensor over DSU (steamling-dsu), which
+# neither pad has; a profile from before it gets it added once.
 import ctypes
 import os
 import pathlib
@@ -43,6 +45,22 @@ def joysticks():
     return found
 
 
+def add_motion(tree):
+    """Append the template's DSU controller to a profile without one. True if it changed."""
+    root = tree.getroot()
+    if any(c.findtext("api") == "DSUController" for c in root.findall("controller")):
+        return False
+    try:
+        template = ET.fromstring(TEMPLATE.read_text())
+    except (OSError, ET.ParseError):
+        return False
+    for c in template.findall("controller"):
+        if c.findtext("api") == "DSUController":
+            root.append(c)
+            return True
+    return False
+
+
 def main():
     pads = joysticks()
     if not pads:
@@ -59,7 +77,10 @@ def main():
         if tree is not None:
             controllers = tree.getroot().findall("controller")
             if controllers:
+                changed = add_motion(tree)
                 if any((c.findtext("uuid") or "") in connected for c in controllers):
+                    if changed:
+                        tree.write(PROFILE, encoding="UTF-8", xml_declaration=True)
                     return 0
                 node = controllers[0]
                 for tag, value in (("uuid", uuid), ("display_name", name)):

@@ -46,3 +46,7 @@ was Controls/profiles\1\button_zr\default true
 was Controls/profiles\1\button_home\default true
 was Controls/profiles\1\circle_pad\default true
 was Controls/profiles\1\c_stick\default true
+# Motion from the handheld's own sensor over DSU (steamling-dsu on 127.0.0.1:26760, Azahar's
+# default address) in place of Azahar's mouse-driven emulation, unless someone picked another.
+was Controls/profiles\1\motion_device "engine:motion_emu,update_period:100,sensitivity:0.01,tilt_clamp:90.0"
+was Controls/profiles\1\motion_device\default true

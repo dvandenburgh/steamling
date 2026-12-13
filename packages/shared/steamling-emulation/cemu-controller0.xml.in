@@ -121,4 +121,25 @@
 			</entry>
 		</mappings>
 	</controller>
+	<controller>
+		<api>DSUController</api>
+		<uuid>0</uuid>
+		<display_name>Controller 1</display_name>
+		<motion>true</motion>
+		<axis>
+			<deadzone>0.25</deadzone>
+			<range>1</range>
+		</axis>
+		<rotation>
+			<deadzone>0.25</deadzone>
+			<range>1</range>
+		</rotation>
+		<trigger>
+			<deadzone>0.25</deadzone>
+			<range>1</range>
+		</trigger>
+		<ip>127.0.0.1</ip>
+		<port>26760</port>
+		<mappings/>
+	</controller>
 </emulated_controller>
