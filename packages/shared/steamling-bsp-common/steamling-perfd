@@ -65,6 +65,7 @@ class Hardware:
                 self.policies[name] = sorted(freqs)
         self.gpu = None
         self.gpu_freqs = []
+        self.cpu_req = {}              # policy -> kHz last written to scaling_max_freq
         self.gpu_req = (None, None)    # (min, max) Hz last written to the GPU's devfreq
         for name in sorted(os.listdir(DEVFREQ)) if os.path.isdir(DEVFREQ) else []:
             if name.endswith(".gpu"):
@@ -79,15 +80,18 @@ class Hardware:
         except OSError:
             self.soc = ""
 
+    # min_freq/max_freq and scaling_max_freq read back the effective limit, thermal caps
+    # included, not what was asked for. So skipping a write needs our own record of the last
+    # request: a read-back that happens to match the new value while thermal holds the clock
+    # down would leave the old, higher request in force once it lets go.
     def set_cpu_max(self, caps):
+        # Each write makes cpufreq re-evaluate the policy, so only write a cap that changed.
         for policy, khz in caps.items():
-            write(f"{CPUFREQ}/{policy}/scaling_max_freq", khz)
+            if self.cpu_req.get(policy) != khz:
+                write(f"{CPUFREQ}/{policy}/scaling_max_freq", khz)
+                self.cpu_req[policy] = khz
 
     def set_gpu_range(self, lo, hi):
-        # min_freq and max_freq read back the effective limit, thermal caps included, not what
-        # was asked for. So skipping a write needs our own record of the last request: a
-        # read-back that happens to match the new value while thermal holds the clock down would
-        # leave the old, higher request in force once it lets go.
         # Write in whichever order keeps min at or below max at every step, and skip a value that
         # was already asked for. Dropping min to the bottom OPP first, as this used to, let devfreq
         # clock the GPU down for a moment on every profile or power change, mid-game included.
