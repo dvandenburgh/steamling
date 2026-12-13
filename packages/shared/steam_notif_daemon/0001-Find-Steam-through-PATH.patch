@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "David J. Vandenburgh" <david@vandenburgh.co>
+Date: Sun, 13 Dec 2026 20:43:41 +0000
+Subject: [PATCH] Find Steam through PATH
+
+The daemon ran ~/.steam/root/ubuntu12_32/steam to hand each notification
+to the client, which only exists in the x86 client's layout. The steam
+launcher on PATH passes -ifrunning URLs to the running client whatever the
+install layout, and it is what Steam's own desktop shortcuts call.
+---
+ main.c | 12 +++---------
+ 1 file changed, 3 insertions(+), 9 deletions(-)
+
+diff --git a/main.c b/main.c
+index 97bad39..a8f101b 100644
+--- a/main.c
++++ b/main.c
+@@ -3,7 +3,6 @@
+ #include <errno.h>
+ #include <limits.h>
+ #include <poll.h>
+-#include <pwd.h>
+ #include <signal.h>
+ #include <stdbool.h>
+ #include <stddef.h>
+@@ -261,14 +260,9 @@ static int init_signalfd() {
+ }
+ 
+ static void init_steam_path(struct sfd_state *state) {
+-	const char *homedir;
+-	if ((homedir = getenv("HOME")) == NULL) {
+-		homedir = getpwuid(getuid())->pw_dir;
+-	}
+-
+-	snprintf(state->steam_path, sizeof(state->steam_path),
+-		"%s/.steam/root/ubuntu12_32/steam",
+-		homedir);
++	/* The steam launcher on PATH passes -ifrunning URLs to the running client
++	 * whatever its install layout; ubuntu12_32/steam only exists on x86. */
++	snprintf(state->steam_path, sizeof(state->steam_path), "steam");
+ }
+ 
+ static bool init_dbus(struct sfd_state *state) {

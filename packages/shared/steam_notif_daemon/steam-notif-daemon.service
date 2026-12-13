@@ -1,0 +1,12 @@
+[Unit]
+Description=Steam Notification Daemon
+# Valve's unit. Game mode only: steamling-gamemode.target wants it, and it stops with the
+# graphical session, so the desktop's own notification server gets the bus name back.
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/steam_notif_daemon
+Restart=no
+Slice=session.slice
+TimeoutStopSec=5

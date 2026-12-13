@@ -1,0 +1,39 @@
+# steam_notif_daemon - Valve's notification server for game mode: an app's desktop notification
+# (a finished Heroic download, a Decky plugin, notify-send) becomes a Steam toast instead of going
+# nowhere. It owns org.freedesktop.Notifications on the user bus while game mode runs
+# (steamling-gamemode.target wants it), and hands each notification to Steam through
+# `steam -ifrunning steam://open_xdg_notification/...`. 0001 (PATCHES.md) finds `steam` on PATH:
+# upstream runs the x86 client's ubuntu12_32/steam, which the ARM client doesn't have.
+pkgname=steam_notif_daemon
+pkgver=1.0.1
+pkgrel=1
+_commit=0ba7aef86eec3efda037258ccb8bdf1ae357a9b9   # v1.0.1
+pkgdesc="Shows desktop notifications as Steam notifications in game mode"
+arch=('aarch64')
+url="https://github.com/evlav/steam_notif_daemon"
+license=('MIT')
+depends=('systemd-libs' 'curl')
+makedepends=('git' 'meson' 'ninja' 'systemd')
+source=("steam_notif_daemon::git+https://github.com/evlav/steam_notif_daemon.git#commit=${_commit}"
+        '0001-Find-Steam-through-PATH.patch'
+        'steam-notif-daemon.service')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+prepare() {
+  cd steam_notif_daemon
+  local p
+  for p in "${srcdir}"/000[1-9]-*.patch; do
+    patch -p1 < "${p}"
+  done
+}
+
+build() {
+  arch-meson -Dsd-bus-provider=libsystemd steam_notif_daemon build
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "${pkgdir}"
+  install -Dm644 steam_notif_daemon/LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 steam-notif-daemon.service "${pkgdir}/usr/lib/systemd/user/steam-notif-daemon.service"
+}
