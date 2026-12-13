@@ -9,3 +9,5 @@ BindsTo=graphical-session.target
 Before=graphical-session.target
 Wants=graphical-session-pre.target
 After=graphical-session-pre.target
+# Desktop notifications become Steam notifications while game mode runs.
+Wants=steam-notif-daemon.service
