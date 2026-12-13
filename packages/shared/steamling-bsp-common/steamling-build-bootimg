@@ -49,5 +49,18 @@ cmp -s "$tmp/KERNEL" "$FLASH/KERNEL${OUT_SUFFIX}.part" \
 mv -f "$FLASH/KERNEL${OUT_SUFFIX}.part" "$FLASH/KERNEL${OUT_SUFFIX}"
 mv -f "$FLASH/KERNEL.md5${OUT_SUFFIX}.part" "$FLASH/KERNEL.md5${OUT_SUFFIX}"
 sync
+# The Boot Loader Spec entry OpenABL 1.3 and later boot, beside KERNEL, where the board file turns
+# it on (steamling-bls says why it isn't everywhere). Turned off, a deploy takes it away again.
+# device.conf's model probe is a pipeline, so it is read outside pipefail.
+bls="$(set +eu +o pipefail
+  [ -r /usr/lib/steamling/device.conf ] && . /usr/lib/steamling/device.conf
+  [ -r /etc/steamling/device.conf ] && . /etc/steamling/device.conf
+  echo "${STEAMLING_BOOT_BLS:-0}")"
+if [ "$bls" = 1 ]; then
+  /usr/lib/steamling/steamling-bls write "$FLASH" "${SRCROOT:-/}" "$OUT_SUFFIX"
+elif [ -z "$OUT_SUFFIX" ] && [ -e "$FLASH/loader/entries/steamling.conf" ]; then
+  /usr/lib/steamling/steamling-bls remove "$FLASH"
+fi
+
 note="KERNEL.bak kept"; [ -n "$OUT_SUFFIX" ] && note="staged, not activated"
-echo "steamling-build-bootimg: rebuilt $FLASH/KERNEL${OUT_SUFFIX} (kernel $(cat "${SRCROOT}/usr/lib/steamling/kernelrelease" 2>/dev/null || echo '?'); ${note})"
+echo "steamling-build-bootimg: rebuilt $FLASH/KERNEL${OUT_SUFFIX} (kernel $(cat "${SRCROOT}/usr/lib/steamling/kernelrelease" 2>/dev/null || echo '?'); ${note}; BLS entry $([ "$bls" = 1 ] && echo on || echo off))"

@@ -4,8 +4,10 @@ Operation = Install
 Operation = Upgrade
 Type = Path
 Target = usr/lib/steamling/kernel-cmdline
+# the board files carry STEAMLING_BOOT_BLS, the switch for the Boot Loader Spec entry
+Target = usr/lib/steamling/boards/family.conf
 
 [Action]
-Description = steamling: syncing the boot image cmdline...
+Description = steamling: syncing the boot files with the cmdline and boot entry switch...
 When = PostTransaction
 Exec = /usr/lib/steamling/steamling-cmdline-sync

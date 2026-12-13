@@ -7,5 +7,17 @@ want="$(cat /usr/lib/steamling/kernel-cmdline 2>/dev/null)" || exit 0
 [ -f /flash/KERNEL ] && [ "$(/usr/lib/steamling/steamling-boot-deploy --style)" = qcom-abl ] || exit 0
 # boot image header v0: cmdline is a NUL-padded 512-byte field at offset 64.
 have="$(dd if=/flash/KERNEL bs=1 skip=64 count=512 2>/dev/null | tr -d '\0')"
-[ "${have}" = "${want}" ] && exit 0
+# The BLS entry carries the command line too, and has to follow the board file's switch.
+bls="$(set +eu
+  [ -r /usr/lib/steamling/device.conf ] && . /usr/lib/steamling/device.conf
+  [ -r /etc/steamling/device.conf ] && . /etc/steamling/device.conf
+  echo "${STEAMLING_BOOT_BLS:-0}")"
+entry=/flash/loader/entries/steamling.conf
+bls_ok=1
+if [ "${bls}" = 1 ]; then
+  [ "$(sed -n 's/^options *//p' "${entry}" 2>/dev/null)" = "${want}" ] || bls_ok=0
+else
+  [ ! -e "${entry}" ] || bls_ok=0
+fi
+[ "${have}" = "${want}" ] && [ "${bls_ok}" = 1 ] && exit 0
 exec /usr/lib/steamling/steamling-boot-deploy
