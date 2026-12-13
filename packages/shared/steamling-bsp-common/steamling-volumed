@@ -43,16 +43,18 @@ REPEAT_INTERVAL = 0.12   # then step every this many seconds while held (~40%/s 
 RESCAN_SECS = 5          # re-enumerate devices that (dis)appeared
 WPCTL_TIMEOUT = 2        # never let a stuck wpctl block the key loop
 
-def setvol(delta):
+def wpctl(*args):
     # Root can open deck's PipeWire socket directly (no runuser/PAM overhead). Bounded by a timeout
     # so a hung call can't freeze key handling.
     env = dict(os.environ, XDG_RUNTIME_DIR="/run/user/" + DECK_UID)
     try:
-        subprocess.run(["wpctl", "set-volume", "-l", "1.0", SINK, delta],
-                       env=env, timeout=WPCTL_TIMEOUT,
+        subprocess.run(["wpctl", *args], env=env, timeout=WPCTL_TIMEOUT,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (subprocess.TimeoutExpired, OSError):
         pass
+
+def setvol(delta):
+    wpctl("set-volume", "-l", "1.0", SINK, delta)
 
 def in_game_mode():
     # Game mode == gamescope is the running compositor. In the Plasma session (kwin_wayland),
@@ -144,6 +146,10 @@ while True:
                     continue
                 if ev.value == 1:                       # press: one step now, then arm repeat
                     if in_game_mode():                  # (Plasma handles its own repeat)
+                        if ev.code == ecodes.KEY_VOLUMEUP:
+                            # Turning it up brings a muted speaker back, as on a Deck or in Plasma;
+                            # otherwise the OSD climbs while nothing plays.
+                            wpctl("set-mute", SINK, "0")
                         setvol(DIRS[ev.code])
                         held[ev.code] = [DIRS[ev.code], time.monotonic() + REPEAT_DELAY, path]
                 elif ev.value == 0:                     # release: stop repeating
