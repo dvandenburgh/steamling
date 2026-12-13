@@ -567,6 +567,20 @@ else
   note "Governor unit tests" "skipped (no python3)"
 fi
 
+# The handheld scripts that wipe or flash (factory reset, install to internal, the bootloader
+# update) run against a fake system in a user namespace: tests/device/harness.py.
+if command -v python3 >/dev/null; then
+  if _out="$(cd "${STEAMLING_ROOT}/tests/device" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s . 2>&1)"; then
+    _n="$(grep -o 'Ran [0-9]* tests' <<< "${_out}" | grep -o '[0-9]*')"
+    if grep -q 'skipped=' <<< "${_out}"; then note "device script tests" "skipped (no unprivileged user namespaces here)"
+    else note "device script tests" "ok (${_n})"; fi
+  else
+    note "device script tests" "FAILED"; printf '%s\n' "${_out}" | tail -30 | sed 's/^/    /'; fail=1
+  fi
+else
+  note "device script tests" "skipped (no python3)"
+fi
+
 # steamling-decky ships the committed dist/index.js, so a src/ change nobody rebuilt would never
 # reach a handheld: npm run build stamps dist/ with a hash of its inputs, checked here.
 if command -v python3 >/dev/null; then
