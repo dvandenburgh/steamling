@@ -121,6 +121,8 @@ GS_ENV+=(STEAM_MULTIPLE_XWAYLANDS=1
          STEAM_GAMESCOPE_NIS_SUPPORTED=1 STEAM_GAMESCOPE_FANCY_SCALING_SUPPORT=1
          QT_IM_MODULE=steam GTK_IM_MODULE=Steam
          SRT_URLOPEN_PREFER_STEAM=1 STEAM_DISABLE_AUDIO_DEVICE_SWITCHING=1 STEAM_ALLOW_DRIVE_UNMOUNT=1)
+# The desktop name SteamOS's game mode uses: the portal backends (below) and apps go by it.
+GS_ENV+=(XDG_CURRENT_DESKTOP=gamescope)
 
 # The performance overlay's settings file. Steam writes the overlay level picked in the quick
 # access menu here and mangoapp re-reads it on every change; without the variable neither knows
@@ -170,7 +172,8 @@ systemd-inhibit --what=handle-power-key --mode=block --who=steamling-powerbutton
   /usr/lib/steamling/steamling-powerbuttond >>"${HOME}/steamling-powerbuttond.log" 2>&1 &
 PBD=$!
 # systemd-inhibit does not pass a TERM on to its child, so stop the helper itself first.
-trap 'pkill -TERM -P "${PBD}" 2>/dev/null; kill "${PBD}" 2>/dev/null' EXIT
+trap 'pkill -TERM -P "${PBD}" 2>/dev/null; kill "${PBD}" 2>/dev/null
+      systemctl --user stop steamling-gamemode.target 2>/dev/null' EXIT
 
 # Log to a file, never the tty: tty1 is what shows between compositors on a session switch and
 # must stay blank. Do NOT exec gamescope either, since the session switch pkills it by name.
@@ -185,6 +188,16 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 mark "user services ready"
+# Desktop portals for apps in game mode, set up the way SteamOS does it: the portal frontend only
+# looks in gamescope-portals, where Valve's holo and gamescope backends and KDE's file picker are
+# (gamescope-portals.conf), and it runs only inside a graphical session, which
+# steamling-gamemode.target provides. A frontend left from desktop mode has the desktop's
+# backends, so it goes first; the next portal request starts it again with these.
+systemctl --user set-environment XDG_CURRENT_DESKTOP=gamescope \
+  XDG_DESKTOP_PORTAL_DIR=/usr/share/xdg-desktop-portal/gamescope-portals 2>/dev/null
+systemctl --user stop xdg-desktop-portal.service 2>/dev/null
+systemctl --user start steamling-gamemode.target 2>/dev/null \
+  || echo "steamling-steam: steamling-gamemode.target did not start, no portals in game mode" >&2
 # Steam handles a display appearing or going away (a dock) by looking XRRGetOutputInfo and
 # XRRGetCrtcInfo up in an already loaded libXrandr, which the ARM client never loads itself:
 # without this every output change fails, as in Desktop Mode (the steam launcher does the same).

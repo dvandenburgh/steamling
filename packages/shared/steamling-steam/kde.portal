@@ -1,0 +1,6 @@
+# KDE's portal backend, offered in game mode for file pickers only: the one interface neither
+# xdg-desktop-portal-holo nor xdg-desktop-portal-gamescope implements. Without the desktop layer
+# (xdg-desktop-portal-kde) a file picker request in game mode simply fails.
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.kde
+Interfaces=org.freedesktop.impl.portal.FileChooser;

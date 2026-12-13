@@ -17,7 +17,9 @@ license=('GPL-2.0-or-later')
 depends=('steamling-steam-full' 'steamling-bsp-common>=0.1.0-24'
          'gamescope' 'wget' 'unzip' 'curl' 'tar' 'gtk2' 'gdk-pixbuf2' 'openal' 'libcups' 'lsof'
          'noto-fonts' 'noto-fonts-cjk' 'noto-fonts-emoji' 'networkmanager' 'mangohud'
-         'steamling-steamos-shim' 'xorg-server-xvfb' 'ffmpeg' 'xorg-xprop' 'python' 'libxrandr' 'neuralscale')
+         'steamling-steamos-shim' 'xorg-server-xvfb' 'ffmpeg' 'xorg-xprop' 'python' 'libxrandr' 'neuralscale'
+         # Game mode's on-screen keyboard for Qt and GTK apps, and its desktop portals.
+         'steam-im-modules' 'xdg-desktop-portal' 'xdg-desktop-portal-holo' 'xdg-desktop-portal-gamescope')
 install=steamling-steam.install
 source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash' 'steamling-steam-sync' 'steam' 'steam.desktop'
         'steam-256.png' 'steam-512.png'
@@ -27,10 +29,11 @@ source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash' 'st
         'steamling-powerbuttond'
         'steamling-fex-binfmt' 'steamling-fex-binfmt.service' '90-steamling-fex-binfmt.hook'
         'steamling-oobe-marker' 'steamling-oobe-marker.service'
-        'steamling-steam-overlay.conf')
+        'steamling-steam-overlay.conf'
+        'steamling-gamemode.target' 'gamescope-portals.conf' 'kde.portal')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-steam-install" "${pkgdir}/usr/bin/steamling-steam-install"
@@ -71,4 +74,8 @@ package() {
     "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-oobe-marker.service"
   # The arm64 overlay layer for Vulkan games in Desktop Mode, set up in each user's home at login.
   install -Dm644 "${srcdir}/steamling-steam-overlay.conf"    "${pkgdir}/usr/share/user-tmpfiles.d/steamling-steam-overlay.conf"
+  # Game mode's graphical session and the portal backends it offers (see steamling-steam).
+  install -Dm644 "${srcdir}/steamling-gamemode.target"       "${pkgdir}/usr/lib/systemd/user/steamling-gamemode.target"
+  install -Dm644 "${srcdir}/gamescope-portals.conf"          "${pkgdir}/usr/share/xdg-desktop-portal/gamescope-portals/gamescope-portals.conf"
+  install -Dm644 "${srcdir}/kde.portal"                      "${pkgdir}/usr/share/xdg-desktop-portal/gamescope-portals/kde.portal"
 }

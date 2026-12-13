@@ -1,0 +1,11 @@
+[Unit]
+Description=steamling game mode
+Documentation=https://github.com/Steamling/steamling
+# The graphical session for game mode, as gamescope-session.target is on SteamOS. Portal services
+# (xdg-desktop-portal is Requisite= on it) and anything else PartOf graphical-session.target only
+# run while it is up. steamling-steam starts this before gamescope and stops it on the way out;
+# a switch to desktop mode stops graphical-session.target, and this with it.
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
