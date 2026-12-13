@@ -59,6 +59,14 @@ mesa.git:deckard            https://github.com/evlav/deckard-mesa.git           
 # sysctl, udev and systemd tuning.
 linux.git:cachyos           https://github.com/CachyOS/linux.git                            blobless  7.*
 cachyos-settings.git        https://github.com/CachyOS/CachyOS-Settings.git                 full
+# Their package recipes (gamescope, mesa, mangohud, scx, pipewire and the rest, with their patches
+# and build flags), the kernel's build scripts and per-variant configs (linux-cachyos-deckify is
+# the handheld one), the patches those builds add on top of the kernel tree, and the Wine that
+# Proton-CachyOS builds from.
+cachyos-pkgbuilds.git       https://github.com/CachyOS/CachyOS-PKGBUILDS.git                blobless
+linux-cachyos.git           https://github.com/CachyOS/linux-cachyos.git                    blobless
+cachyos-kernel-patches.git  https://github.com/CachyOS/kernel-patches.git                   blobless
+wine-cachyos.git            https://github.com/CachyOS/wine-cachyos.git                     blobless
 
 # The x86 side of the compatibility layer. Arch's x86_64 Mesa packaging, then the package databases
 # whose desc files carry each package's version and sha256 (what fex-rootfs and steamling-turnip-x86
