@@ -71,8 +71,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # no fence leaked each time the swapchain is remade, like on every dock and undock (upstream)
         '0047-rendervulkan-create-the-swapchain-acquire-fence-once.patch'
         # a focus change that lands mid-pass gets its own pass, not dropped (upstream)
-        '0048-steamcompmgr-don-t-lose-focus-changes-made-during-a-focus-pass.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0048-steamcompmgr-don-t-lose-focus-changes-made-during-a-focus-pass.patch'
+        # Steam keeps X focus while it shows a toast or the touch keyboard (upstream)
+        '0049-steamcompmgr-keep-X-focus-on-Steam-while-it-is-an-overlay.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope

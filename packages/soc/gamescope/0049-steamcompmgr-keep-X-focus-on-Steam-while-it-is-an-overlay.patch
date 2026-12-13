@@ -1,0 +1,60 @@
+From d9f58783ecb0acfc451a1dbd6fff5278fa953a61 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Tue, 8 Dec 2026 10:31:24 -0800
+Subject: [PATCH] steamcompmgr: keep X focus on Steam while it is an overlay
+
+Steam's window turns into an overlay to show a toast or the touch
+keyboard, so it can't hold X focus on its Xwayland server. Another app
+with a window there takes X focus until the overlay closes, even though
+the game is still in front. With Discord running, each touch keyboard
+key moved X focus off its window and back, about six times a second,
+and the whole session lagged while typing.
+
+Let Steam's window keep focus once it has it, as already happens when
+there's no other app on that server. Apps that Steam lists ahead of
+itself still take focus.
+---
+ src/steamcompmgr.cpp | 6 +++++-
+ src/xwayland_ctx.hpp | 2 +-
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index 48c8153..5dafb78 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -4883,7 +4883,7 @@ static void set_wm_state( xwayland_ctx_t *ctx, Window win, uint32_t state )
+ 				sizeof(wmState) / sizeof(wmState[0]));
+ }
+ 
+-void xwayland_ctx_t::DetermineAndApplyFocus( const std::vector< steamcompmgr_win_t* > &vecPossibleFocusWindows )
++void xwayland_ctx_t::DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* > vecPossibleFocusWindows )
+ {
+ 	xwayland_ctx_t *ctx = this;
+ 
+@@ -4911,6 +4911,10 @@ void xwayland_ctx_t::DetermineAndApplyFocus( const std::vector< steamcompmgr_win
+ 			{
+ 				ctx->focus.notificationWindow = w;
+ 			}
++
++			// Steam stays a focus candidate while it is an overlay for a toast or the touch keyboard.
++			if ( w == prevFocusWindow && window_is_steam( w ) && w->xwayland().a.map_state == IsViewable )
++				vecPossibleFocusWindows.push_back( w );
+ 		}
+ 
+ 		// The per-ctx pick only serves untagged (legacy) mangoapps.
+diff --git a/src/xwayland_ctx.hpp b/src/xwayland_ctx.hpp
+index 4da1e32..10292ab 100644
+--- a/src/xwayland_ctx.hpp
++++ b/src/xwayland_ctx.hpp
+@@ -109,7 +109,7 @@ struct xwayland_ctx_t final : public gamescope::IWaitable
+ 	std::optional<bool> obTouchPointerEmulation;
+ 
+ 	std::vector< steamcompmgr_win_t* > GetPossibleFocusWindows();
+-	void DetermineAndApplyFocus( const std::vector< steamcompmgr_win_t* > &vecPossibleFocusWindows );
++	void DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* > vecPossibleFocusWindows );
+ 
+ 	struct {
+ 		Atom steamAtom;
+-- 
+2.43.0
+
