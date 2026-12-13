@@ -238,8 +238,9 @@ setup_chroot() {
     'if [ -n "${STEAMLING_TUNE_SHARED:-}" ] && [ -n "${STEAMLING_TUNE_CFLAGS:-}" ]; then' \
     '  CFLAGS="${CFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"' \
     '  CXXFLAGS="${CXXFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"' \
-    '  RUSTFLAGS="${RUSTFLAGS} ${STEAMLING_TUNE_RUSTFLAGS:-}"' \
     'fi' \
+    '# Rust: every shared package, notune or not. Builds pass --target, so build scripts stay generic.' \
+    '[ -z "${STEAMLING_TUNE_RUSTFLAGS:-}" ] || RUSTFLAGS="${RUSTFLAGS} ${STEAMLING_TUNE_RUSTFLAGS}"' \
     > "${BROOT}/etc/makepkg.conf.d/steamling.conf"
 
   # Local [steamling] repo so a package can depend on another locally-built one. Points at

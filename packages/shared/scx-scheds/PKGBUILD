@@ -3,7 +3,7 @@
 # Shadows the base's copy by repo order: a newer base scx never reaches devices while published.
 pkgname=scx-scheds
 pkgver=1.1.5
-pkgrel=1
+pkgrel=2
 _commit=9e28779f65603bbab06b62392089adc96b9bcc65
 _rustver=1.99.0
 pkgdesc='scx_lavd, the sched_ext scheduler steamling runs'
@@ -63,10 +63,11 @@ prepare() {
 build() {
   _toolchain
   cd scx
-  cargo build --release --frozen -p scx_lavd
+  # --target keeps the chip tuning in RUSTFLAGS off the build scripts, which run on the build host.
+  cargo build --release --frozen -p scx_lavd --target aarch64-unknown-linux-gnu
 }
 
 package() {
   cd scx
-  install -Dm755 target/release/scx_lavd -t "${pkgdir}/usr/bin/"
+  install -Dm755 target/aarch64-unknown-linux-gnu/release/scx_lavd -t "${pkgdir}/usr/bin/"
 }
