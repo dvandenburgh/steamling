@@ -111,6 +111,14 @@ else
   mark "splash skipped (need ${WATERMARK}, ffplay, xprop)"
 fi
 
+# Steam's screen reader is orca, started by SteamOS Manager as orca.service, which reads the
+# display to watch from this file, as Valve's session writes it. Steam's X display is ours.
+rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if printf 'DISPLAY=%s\nGAMESCOPE_WAYLAND_DISPLAY=%s\nXDG_CURRENT_DESKTOP=gamescope\n' \
+     "${DISPLAY:-}" "${GAMESCOPE_WAYLAND_DISPLAY:-}" >"${rt}/gamescope-environment.new" 2>/dev/null; then
+  mv -f "${rt}/gamescope-environment.new" "${rt}/gamescope-environment"
+fi
+
 # gamescopereaper (our parent) is a subreaper and only exits once every process under it has, so
 # anything Steam leaves behind when it quits (Wine's winedevice.exe and wineserver from a Proton
 # game, say) is reparented to it and holds gamescope open: a Steam restart for a client update or
