@@ -16,8 +16,10 @@ source=('04-steamling-rollback-pending.hook' '05-steamling-snapshot.hook' '99-st
         'steamling-snapshot-pre' 'steamling-snapshot-post'
         'steamling-snapshots' 'steamling-rollback'
         'steamling-rollback-repair' 'steamling-rollback-repair.service'
-        'snapshots.conf' '50-steamling-snapshots.rules')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'snapshots.conf' '50-steamling-snapshots.rules'
+        'steamling-factory-snapshot' 'steamling-factory-snapshot.service')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+            'SKIP' 'SKIP')
 
 package() {
   install -Dm644 "${srcdir}/04-steamling-rollback-pending.hook" \
@@ -47,4 +49,11 @@ package() {
   install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
   ln -s ../steamling-rollback-repair.service \
     "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-rollback-repair.service"
+
+  # The factory snapshot Factory Reset rolls back to; inert once it exists.
+  install -Dm755 "${srcdir}/steamling-factory-snapshot" "${pkgdir}/usr/lib/steamling/steamling-factory-snapshot"
+  install -Dm644 "${srcdir}/steamling-factory-snapshot.service" \
+    "${pkgdir}/usr/lib/systemd/system/steamling-factory-snapshot.service"
+  ln -s ../steamling-factory-snapshot.service \
+    "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-factory-snapshot.service"
 }

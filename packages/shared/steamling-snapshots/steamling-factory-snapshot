@@ -1,0 +1,42 @@
+#!/bin/bash
+# steamling-factory-snapshot — keep one read-only snapshot of the OS as it was when this first ran:
+# on a new install that is the image as flashed, on an installed one the OS of the day this
+# arrived. Factory Reset in Steam's settings rolls back to it (steamos-reset-tool). It is never
+# pruned, so the space it holds grows as updates replace what it still references.
+# Every exit is 0: a missing factory snapshot only means Factory Reset can't reset the OS.
+set -uo pipefail
+
+. /usr/lib/steamling/snapshot-lib.sh
+steamling_snap_supported || exit 0
+
+dir="${SNAP_DIR}/factory"
+[ -d "${dir}/snapshot" ] && exit 0
+
+# A rollback waiting for its restart: the running root is about to be left behind, so wait for
+# the next boot and take the root that is actually in use.
+mounted="$(snap_mounted_subvol)"; default="$(snap_default_subvol)"
+if [ -n "${mounted}" ] && [ -n "${default}" ] && [ "${mounted}" != "${default}" ]; then
+  echo "steamling-factory-snapshot: a rollback is waiting for a restart; trying again next boot"
+  exit 0
+fi
+
+free_mib="$(snap_free_mib)"; free_mib="${free_mib:-0}"
+if [ "${free_mib}" -lt "${STEAMLING_SNAPSHOT_MIN_FREE_MIB}" ]; then
+  echo "steamling-factory-snapshot: only ${free_mib} MiB free; trying again next boot" >&2
+  exit 0
+fi
+
+mkdir -p "${dir}"
+if ! btrfs subvolume snapshot -r / "${dir}/snapshot" >/dev/null; then
+  echo "steamling-factory-snapshot: snapshot failed; trying again next boot" >&2
+  rmdir "${dir}" 2>/dev/null || true
+  exit 0
+fi
+jq -n --arg created "$(date -u +%FT%TZ)" \
+  --arg kernel_pkg "$(pacman -Q 2>/dev/null | grep '^linux-steamling-' | head -n1 || true)" \
+  '{schema:1, id:"factory", created:$created, reason:"factory",
+    kernel_pkg:$kernel_pkg, kernel_in_transaction:false,
+    targets_count:0, targets_head:[], transaction_ok:true, finished:$created, low_space:false}' \
+  > "${dir}/.info.tmp" && mv "${dir}/.info.tmp" "${dir}/info.json"
+echo "steamling-factory-snapshot: factory snapshot created (${free_mib} MiB free)"
+exit 0

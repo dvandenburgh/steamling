@@ -1,0 +1,13 @@
+# Takes the factory snapshot Factory Reset rolls back to, once (see steamling-factory-snapshot).
+[Unit]
+Description=steamling: keep a factory snapshot of the OS for Factory Reset
+ConditionPathExists=!/.snapshots/factory/snapshot
+RequiresMountsFor=/.snapshots
+After=local-fs.target steamling-rollback-repair.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/steamling/steamling-factory-snapshot
+
+[Install]
+WantedBy=multi-user.target
