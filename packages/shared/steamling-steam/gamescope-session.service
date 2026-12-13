@@ -1,0 +1,13 @@
+[Unit]
+Description=steamling game mode (for SteamOS Manager)
+Documentation=https://github.com/Steamling/steamling
+# SteamOS Manager decides game mode from whether a user unit by this name is active, and only then
+# offers Steam its screen reader. Valve's session runs gamescope itself under this name; here
+# steamling-steam does, so this only marks that steamling-gamemode.target is up.
+PartOf=steamling-gamemode.target
+After=steamling-gamemode.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true

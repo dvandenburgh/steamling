@@ -11,3 +11,5 @@ Wants=graphical-session-pre.target
 After=graphical-session-pre.target
 # Desktop notifications become Steam notifications while game mode runs.
 Wants=steam-notif-daemon.service
+# Tells SteamOS Manager game mode is up (see gamescope-session.service).
+Wants=gamescope-session.service

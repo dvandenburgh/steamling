@@ -31,10 +31,11 @@ source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash' 'st
         'steamling-fex-binfmt' 'steamling-fex-binfmt.service' '90-steamling-fex-binfmt.hook'
         'steamling-oobe-marker' 'steamling-oobe-marker.service'
         'steamling-steam-overlay.conf'
-        'steamling-gamemode.target' 'gamescope-portals.conf' 'kde.portal')
+        'steamling-gamemode.target' 'gamescope-portals.conf' 'kde.portal'
+        'gamescope-session.service')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-steam-install" "${pkgdir}/usr/bin/steamling-steam-install"
@@ -77,6 +78,7 @@ package() {
   install -Dm644 "${srcdir}/steamling-steam-overlay.conf"    "${pkgdir}/usr/share/user-tmpfiles.d/steamling-steam-overlay.conf"
   # Game mode's graphical session and the portal backends it offers (see steamling-steam).
   install -Dm644 "${srcdir}/steamling-gamemode.target"       "${pkgdir}/usr/lib/systemd/user/steamling-gamemode.target"
+  install -Dm644 "${srcdir}/gamescope-session.service"       "${pkgdir}/usr/lib/systemd/user/gamescope-session.service"
   install -Dm644 "${srcdir}/gamescope-portals.conf"          "${pkgdir}/usr/share/xdg-desktop-portal/gamescope-portals/gamescope-portals.conf"
   install -Dm644 "${srcdir}/kde.portal"                      "${pkgdir}/usr/share/xdg-desktop-portal/gamescope-portals/kde.portal"
 }
