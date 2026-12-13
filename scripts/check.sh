@@ -165,6 +165,11 @@ _vk() { (cd "${STEAMLING_ROOT}/packages/shared/$1" && bash -c ". ./PKGBUILD >/de
 if [ "$(_vk fex-rootfs _vkvers)" = "$(_vk steamling-turnip-x86 _versions)" ]; then note "x86 Turnip catalog vs fex-rootfs" "ok"
 else note "x86 Turnip catalog vs fex-rootfs" "MISMATCH (_versions vs _vkvers)"; fail=1; fi
 
+# --- every depends/makedepends resolves against the pinned base or our own packages ---------
+# Without this a dependency the base lacks only shows up partway through a real build.
+if out="$(python3 "${STEAMLING_ROOT}/scripts/check-base-deps.py" 2>&1)"; then note "depends vs the base" "${out}"
+else note "depends vs the base" "MISSING"; printf '%s\n' "${out}" | sed 's/^/    /'; fail=1; fi
+
 # --- depends a package is known to lack (config/packages/depends-pending.list) -----------
 # check-depends.py tolerates those only at the listed version. A PKGBUILD that moved on is being
 # rebuilt anyway, so that is when they go into its depends.
