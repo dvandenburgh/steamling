@@ -1,9 +1,9 @@
 #!/bin/bash
 # steamling-refresh-abl-kit — copy the ABL kit from the package tree onto /flash.
 #
-# DOES NOT FLASH. Refreshes inert files only; the bootloader is written solely by
-# steamling-update-abl. Needed because pacman owns nothing on /flash, so that copy would
-# otherwise stay at the image's version - and users provision a SECOND device from it.
+# This never flashes anything: it refreshes inert files, and only steamling-update-abl writes
+# the bootloader. It's needed because pacman owns nothing on /flash, so that copy would otherwise
+# stay at the image's version, and people set up a second handheld from it.
 set -euo pipefail
 
 FLASH="${FLASH:-/flash}"

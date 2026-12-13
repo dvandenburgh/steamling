@@ -49,9 +49,11 @@ lines against the ROCKNIX tree when advancing the sync pin.
 
 Version coupling: the ABL version ROCKNIX pins lives in their
 projects/ROCKNIX/packages/tools/openabl/package.mk (PKG_VERSION). Ours (_ablver
-in the PKGBUILD) should track it - the ABL defines the boot contract the
-profile assumes (FAT label, /KERNEL boot image, board-id dtb select), so a
-mismatched pair is the thing to avoid.
+in the PKGBUILD) follows it only where the boot contract allows: the ABL defines
+what the profile assumes (FAT label, /KERNEL boot image, board-id dtb select).
+ROCKNIX is on 1.3, which needs the Boot Loader Spec entry; we stay on 1.2 until
+STEAMLING_BOOT_BLS=1 has booted on hardware, and steamling-update-abl refuses a
+1.3 kit on a device without the entry.
 
 The kit's job is FIRST INSTALL from stock Android: the user copies
 openabl/ off the SD's boot FAT to Android internal storage, runs

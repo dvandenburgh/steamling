@@ -1,6 +1,7 @@
 # steamling-bootloader-<soc> — the OpenABL install kit for one chip family. One recipe for every
 # SoC, like linux-steamling: build-packages.sh names it from STEAMLING_SOC.
-# Boot contract (qcom-abl): XBL -> ABL -> /KERNEL (Android boot image) off any FAT partition.
+# Boot contract (qcom-abl): XBL -> ABL -> /KERNEL (Android boot image) off any FAT partition, or
+# a Boot Loader Spec entry beside it where the board turns that on (steamling-bls).
 # The factory ABL boots only Android, so OpenABL must be flashed to abl_a/abl_b ONCE before
 # any SD boots. One elf covers every board of a SoC: the release keys it by SoC, not board.
 # OpenABL (Open Handheld Collective) replaced the ROCKNIX ABL, whose repo and releases are gone;
