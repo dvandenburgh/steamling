@@ -114,11 +114,10 @@ do_mount()
 
 do_unmount()
 {
-    notify_steam removelibraryfolder "$(urlencode "${MOUNT_POINT}")"
-
     if [[ -z ${MOUNT_POINT} ]]; then
         echo "Warning: ${DEVICE} is not mounted"
     else
+        notify_steam removelibraryfolder "$(urlencode "${MOUNT_POINT}")"
         /bin/umount -l -- "${DEVICE}"
         echo "**** Unmounted ${DEVICE}"
     fi
