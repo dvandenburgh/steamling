@@ -1575,6 +1575,20 @@
 };
 
 &uart14 {
+	/*
+	 * Bluetooth controllers wake the handheld, as on a Steam Deck. The WCN7850 wakes the host by
+	 * sending on the UART, so RX (gpio79) is a second, wakeup interrupt; while suspended the pins
+	 * are plain GPIOs in the states below. qcom-geni arms it as a dedicated wake IRQ, and hci_qca
+	 * then lets the kernel keep page scan on for paired devices BlueZ marks as wake-allowed
+	 * (controllers and other HID devices). The same layout sc7280 boards use for their WCN6750.
+	 */
+	/delete-property/ interrupts;
+	interrupts-extended = <&intc GIC_SPI 461 IRQ_TYPE_LEVEL_HIGH 0>,
+			      <&tlmm 79 IRQ_TYPE_EDGE_FALLING>;
+	pinctrl-names = "default", "sleep";
+	pinctrl-1 = <&qup_uart14_sleep_cts>, <&qup_uart14_sleep_rts>,
+		    <&qup_uart14_sleep_tx>, <&qup_uart14_sleep_rx>;
+
 	status = "okay";
 
 	bluetooth {
@@ -1589,6 +1603,37 @@
 		vddrfa1p8-supply = <&vreg_pmu_rfa_1p8>;
 
 		max-speed = <3200000>;
+	};
+};
+
+&tlmm {
+	/* uart14 (Bluetooth) while suspended: see &uart14 */
+	qup_uart14_sleep_cts: qup-uart14-sleep-cts-state {
+		pins = "gpio76";
+		function = "gpio";
+		/* holds whatever the WCN7850 drives, or nothing when it's off */
+		bias-bus-hold;
+	};
+
+	qup_uart14_sleep_rts: qup-uart14-sleep-rts-state {
+		pins = "gpio77";
+		function = "gpio";
+		/* RTS low: the chip may wake the host at any time by sending */
+		bias-pull-down;
+	};
+
+	qup_uart14_sleep_tx: qup-uart14-sleep-tx-state {
+		pins = "gpio78";
+		function = "gpio";
+		/* idle high, so the chip reads no garbage */
+		bias-pull-up;
+	};
+
+	qup_uart14_sleep_rx: qup-uart14-sleep-rx-state {
+		pins = "gpio79";
+		function = "gpio";
+		/* idle high, so a floating chip TX can't wake the handheld */
+		bias-pull-up;
 	};
 };
 
