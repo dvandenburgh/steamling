@@ -42,7 +42,7 @@ def panel():
     return with_attrs[0] if with_attrs else None
 
 
-def frame_rate_ceiling(dev, rate):
+def frame_rate_ceiling(rate):
     # How far above nominal a calibrated rate may land.
     return 0.05 if rate == 60 else 0.2
 
@@ -185,7 +185,7 @@ def measure(fd, pipe, seconds=0.5):
 
 def calibrate(dev, rate, fd, pipe):
     # Nudges the frame length until the measured rate settles just at or above the nominal one.
-    tolerance = frame_rate_ceiling(dev, rate)
+    tolerance = frame_rate_ceiling(rate)
     big_error = 0.1 if rate == 60 else 0.4
 
     def write(value):
