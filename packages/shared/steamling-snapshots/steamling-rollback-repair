@@ -9,12 +9,16 @@ mountpoint -q "${FLASH}" || exit 0
 
 staged=()
 shopt -s nullglob
-for f in "${FLASH}/KERNEL.new" "${FLASH}/KERNEL.md5.new"; do
-  [ -f "${f}" ] && staged+=("${f}")
+for f in "${FLASH}/KERNEL.new" "${FLASH}/KERNEL.md5.new" "${FLASH}/steamling/Image.new" \
+         "${FLASH}/loader/entries/steamling.conf.new" "${FLASH}/dtbs.new"; do
+  [ -e "${f}" ] && staged+=("${f}")
 done
 [ "${#staged[@]}" -gt 0 ] || exit 0
 
 mount -o remount,rw "${FLASH}" 2>/dev/null || true
-for f in "${staged[@]}"; do mv -f "${f}" "${f%.new}"; done
+for f in "${FLASH}/KERNEL.new" "${FLASH}/KERNEL.md5.new"; do
+  [ -f "${f}" ] && mv -f "${f}" "${f%.new}"
+done
+[ -x /usr/lib/steamling/steamling-bls ] && /usr/lib/steamling/steamling-bls activate "${FLASH}" >/dev/null
 sync
 echo "steamling-rollback-repair: activated ${#staged[@]} staged boot file(s) left by an interrupted rollback"

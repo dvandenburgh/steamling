@@ -160,6 +160,8 @@ if [ -n "${staged}" ]; then
   for f in "${FLASH}/KERNEL.new" "${FLASH}/KERNEL.md5.new"; do
     [ -f "${f}" ] && mv -f "${f}" "${f%.new}"
   done
+  # the Boot Loader Spec kernel, devicetrees and entry, where the deploy staged them too
+  [ -x /usr/lib/steamling/steamling-bls ] && /usr/lib/steamling/steamling-bls activate "${FLASH}" >/dev/null
   sync
 fi
 
