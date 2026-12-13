@@ -157,6 +157,18 @@ OUT=/var/log/steamling-diag.txt
   printf '\n## audio: sound cards (the UCM profile is picked by these names)\n'
   cat /proc/asound/cards 2>/dev/null || echo "(no sound cards)"
   wpctl status 2>/dev/null | sed -n '/^Audio/,/^Video/p' | head -30
+  printf '\n## npu: the compute DSP, FastRPC, and the QNN runtime NeuralScale needs\n'
+  for rp in /sys/class/remoteproc/remoteproc*; do
+    [ -e "$rp/name" ] && echo "$(basename "$rp"): $(cat "$rp/name") $(cat "$rp/state" 2>/dev/null)"
+  done
+  ls -l /dev/fastrpc-cdsp /dev/dma_heap/system 2>/dev/null || echo "(no /dev/fastrpc-cdsp)"
+  echo "cdsprpcd: $(systemctl is-active cdsprpcd 2>/dev/null)  deck in fastrpc: $(id -nG deck 2>/dev/null | tr ' ' '\n' | grep -qx fastrpc && echo yes || echo no)"
+  ls /home/deck/.local/share/neuralscale/qnn /home/deck/.local/share/neuralscale/qnn/adsp 2>/dev/null \
+    || echo "(no QNN runtime in ~/.local/share/neuralscale/qnn)"
+  # The layer's last status per game: which backend it ran and, for the NPU, why it fell back.
+  for st in /home/deck/.cache/steamling-neuralscale/status/*.txt; do
+    [ -e "$st" ] && echo "$(basename "$st" .txt): $(head -c 400 "$st" | tr '\n' ' ')"
+  done
   printf '\n## battery and fan\n'
   for ps in /sys/class/power_supply/*; do
     [ -e "$ps/type" ] || continue
