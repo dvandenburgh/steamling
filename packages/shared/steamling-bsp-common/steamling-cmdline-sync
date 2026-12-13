@@ -5,8 +5,10 @@ set -euo pipefail
 
 want="$(cat /usr/lib/steamling/kernel-cmdline 2>/dev/null)" || exit 0
 [ -f /flash/KERNEL ] && [ "$(/usr/lib/steamling/steamling-boot-deploy --style)" = qcom-abl ] || exit 0
-# boot image header v0: cmdline is a NUL-padded 512-byte field at offset 64.
-have="$(dd if=/flash/KERNEL bs=1 skip=64 count=512 2>/dev/null | tr -d '\0')"
+# boot image header v0: mkbootimg puts the first 511 bytes of the command line in the 512-byte
+# field at offset 64 and the rest in the 1024-byte extra field at 608, both NUL-padded. Reading
+# only the first would see a longer command line as changed on every run.
+have="$( { dd if=/flash/KERNEL bs=1 skip=64 count=512; dd if=/flash/KERNEL bs=1 skip=608 count=1024; } 2>/dev/null | tr -d '\0')"
 # The BLS entry carries the command line too, and has to follow the board file's switch.
 bls="$(set +eu
   [ -r /usr/lib/steamling/device.conf ] && . /usr/lib/steamling/device.conf
