@@ -421,7 +421,8 @@ pkg_env() {  # $1 = package dir
     STEAMLING_BASE_REPO "${STEAMLING_BASE_REPO}" STEAMLING_BASE_PARTS "${STEAMLING_BASE_PARTS}" \
     STEAMLING_REPO_URL "${STEAMLING_REPO_URL}"
   case "$1" in */packages/shared/*)
-    [ -f "$1/notune" ] || printf ' %s=%q' STEAMLING_TUNE_SHARED 1 STEAMLING_TUNE_CFLAGS "${STEAMLING_TUNE_CFLAGS}"
+    [ -f "$1/notune" ] || printf ' %s=%q' STEAMLING_TUNE_SHARED 1 STEAMLING_TUNE_CFLAGS "${STEAMLING_TUNE_CFLAGS}" \
+      STEAMLING_TUNE_RUSTFLAGS "${STEAMLING_TUNE_RUSTFLAGS:-}"
     return ;;
   esac
   printf ' %s=%q' \

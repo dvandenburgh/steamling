@@ -238,6 +238,7 @@ setup_chroot() {
     'if [ -n "${STEAMLING_TUNE_SHARED:-}" ] && [ -n "${STEAMLING_TUNE_CFLAGS:-}" ]; then' \
     '  CFLAGS="${CFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"' \
     '  CXXFLAGS="${CXXFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"' \
+    '  RUSTFLAGS="${RUSTFLAGS} ${STEAMLING_TUNE_RUSTFLAGS:-}"' \
     'fi' \
     > "${BROOT}/etc/makepkg.conf.d/steamling.conf"
 

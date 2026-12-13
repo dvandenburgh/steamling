@@ -63,7 +63,8 @@ devices/<soc>/
                                   #   frequencies the tables are checked against
   tuning.conf                     # userspace compiler tuning for the chip's per-SoC
                                   #   builds: STEAMLING_TUNE_CFLAGS (ROCKNIX's TARGET_CPU/FLAGS
-                                  #   composed as -march/-mtune), STEAMLING_FEX_TUNE_CPU (per
+                                  #   composed as -march/-mtune), STEAMLING_TUNE_RUSTFLAGS
+                                  #   (the same for Rust), STEAMLING_FEX_TUNE_CPU (per
                                   #   their fex package.mk mapping)
   packages/
     steamling-bsp-<soc>/            # the family BSP: boards/ (family.conf, one conf per board,
