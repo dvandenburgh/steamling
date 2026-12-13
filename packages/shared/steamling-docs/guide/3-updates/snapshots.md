@@ -54,6 +54,28 @@ sudo steamling-snapshots prune    # delete old snapshots now (updates do this on
   and brings the button back.
 - Snapshot times are shown in your local time.
 
+## Factory Reset
+
+Steam's own **Factory Reset** (Settings, then **System**) works on Steamling too. It puts the
+handheld back the way it was on its first day:
+
+- **The system** goes back to the factory snapshot. That's a snapshot Steamling takes the first
+  time it starts and then keeps for good. On a handheld that already had Steamling before this
+  feature arrived, "first day" means the day that update was installed.
+- **Your home folder** is emptied: Steam accounts and sign-in, games on internal storage, saves,
+  settings and anything else you put there. The Steam client itself is kept, so Steam starts
+  again without having to download itself.
+- **The microSD card is not touched.** Games on it stay. If Steam doesn't list them on its own
+  once you're signed in again, add the card in Steam's storage settings.
+
+The handheld restarts, empties the home folder before anything else starts, and then shows
+Steam's first-run setup (language, time zone, Wi-Fi), just like a new handheld.
+
+Back up any saves that aren't in Steam Cloud before you do this. There is no undo.
+
+The factory snapshot is never deleted, so it holds on to the parts of the old system that later
+updates have replaced. On a handheld with very little free space, that is worth knowing.
+
 ## If the handheld won't start after a kernel update
 
 Every kernel update keeps the previous kernel as a file called `KERNEL.bak`. If the handheld
