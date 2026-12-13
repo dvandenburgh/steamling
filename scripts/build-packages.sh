@@ -329,7 +329,7 @@ build_one() {
     printf '%s\n' "${KERNEL_CMDLINE}" > "${BROOT}/build/${name}/staged/kernel-cmdline"
   fi
   if [ "${name}" = "${DEVICE_BSP_PKG}" ]; then
-    BOOTLOADER="${BOOTLOADER}" SD_FAT_LABEL="${SD_FAT_LABEL}" ROOT_LABEL="${ROOT_LABEL}" \
+    BOOTLOADER="${BOOTLOADER}" SD_FAT_LABEL="${SD_FAT_LABEL}" ROOT_LABEL="${ROOT_LABEL}" BOOT_BLS="${BOOT_BLS:-0}" \
       "${STEAMLING_ROOT}/scripts/render-bsp.sh" "${pkgdir}/boards" "${BROOT}/build/${name}/staged"
   fi
   # Persistent source cache: SRCDEST lives OUTSIDE the per-package build dir (which is wiped

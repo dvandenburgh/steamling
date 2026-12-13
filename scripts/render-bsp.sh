@@ -2,7 +2,7 @@
 # render-bsp.sh <boards dir> <out dir>: the family BSP files the build renders, not commits.
 #   device.conf  the dispatcher: picks boards/<board>.conf by devicetree model (boards/models)
 #   family.conf  boards/family.conf plus the install-to-internal keys the profile owns
-# Takes the profile's BOOTLOADER, SD_FAT_LABEL and ROOT_LABEL from the environment.
+# Takes the profile's BOOTLOADER, SD_FAT_LABEL, ROOT_LABEL and BOOT_BLS from the environment.
 set -euo pipefail
 boards="$1" out="$2"
 : "${BOOTLOADER:?}" "${SD_FAT_LABEL:?}" "${ROOT_LABEL:?}"
@@ -37,6 +37,6 @@ awk -v q="'" '
 
 # An internal install copies the SD's boot style and labels.
 { awk 1 "${boards}/family.conf"
-  printf 'STEAMLING_BOOT_STYLE=%s\nSTEAMLING_BOOT_FAT_LABEL=%s\nSTEAMLING_ROOT_LABEL=%s\n' \
-    "${BOOTLOADER}" "${SD_FAT_LABEL}" "${ROOT_LABEL}"
+  printf 'STEAMLING_BOOT_STYLE=%s\nSTEAMLING_BOOT_FAT_LABEL=%s\nSTEAMLING_ROOT_LABEL=%s\nSTEAMLING_BOOT_BLS=%s\n' \
+    "${BOOTLOADER}" "${SD_FAT_LABEL}" "${ROOT_LABEL}" "${BOOT_BLS:-0}"
 } > "${out}/family.conf"
