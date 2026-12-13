@@ -21,36 +21,37 @@ function scene(file, t, opaque,    env, k, ph, side, x, y, r, o, c) {
     # 776x725 is the watermark box's aspect (watermark.svg, throbber.svg).
     print "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"776\" height=\"725\" viewBox=\"67.6 48 376.8 352\">" > file
     print "  <defs>" > file
+    # the figure's inkSteam, its shading offset scaled down to suit puffs a third the size of his clouds
     print "<filter id=\"inkSteam\" x=\"-25%\" y=\"-25%\" width=\"150%\" height=\"150%\" color-interpolation-filters=\"sRGB\">" > file
-    print "    <feMorphology in=\"SourceAlpha\" operator=\"dilate\" radius=\"1.2\" result=\"grow\"/>" > file
-    print "    <feGaussianBlur in=\"grow\" stdDeviation=\"0.3\" result=\"growsoft\"/>" > file
+    print "    <feMorphology in=\"SourceAlpha\" operator=\"dilate\" radius=\"1.3\" result=\"grow\"/>" > file
+    print "    <feGaussianBlur in=\"grow\" stdDeviation=\"0.35\" result=\"growsoft\"/>" > file
     print "    <feFlood flood-color=\"#4A5361\"/>" > file
     print "    <feComposite in2=\"growsoft\" operator=\"in\" result=\"line\"/>" > file
-    print "    <feOffset in=\"SourceAlpha\" dx=\"-3.0\" dy=\"-4.0\" result=\"up\"/>" > file
+    print "    <feOffset in=\"SourceAlpha\" dx=\"-2\" dy=\"-2.6\" result=\"up\"/>" > file
     print "    <feComposite in=\"SourceAlpha\" in2=\"up\" operator=\"out\" result=\"low\"/>" > file
-    print "    <feGaussianBlur in=\"low\" stdDeviation=\"1.80\"/>" > file
+    print "    <feGaussianBlur in=\"low\" stdDeviation=\"0.5\"/>" > file
     print "    <feComposite in2=\"SourceAlpha\" operator=\"in\" result=\"lowin\"/>" > file
-    print "    <feFlood flood-color=\"#93A0B2\" flood-opacity=\"0.6\"/>" > file
+    print "    <feFlood flood-color=\"#A9B5C6\" flood-opacity=\"0.75\"/>" > file
     print "    <feComposite in2=\"lowin\" operator=\"in\" result=\"shadow\"/>" > file
-    print "    <feOffset in=\"SourceAlpha\" dx=\"2.0\" dy=\"2.0\" result=\"dn\"/>" > file
+    print "    <feOffset in=\"SourceAlpha\" dx=\"2\" dy=\"2\" result=\"dn\"/>" > file
     print "    <feComposite in=\"SourceAlpha\" in2=\"dn\" operator=\"out\" result=\"high\"/>" > file
-    print "    <feGaussianBlur in=\"high\" stdDeviation=\"0.80\"/>" > file
+    print "    <feGaussianBlur in=\"high\" stdDeviation=\"0.7\"/>" > file
     print "    <feComposite in2=\"SourceAlpha\" operator=\"in\" result=\"highin\"/>" > file
     print "    <feFlood flood-color=\"#FFFFFF\" flood-opacity=\"0.0\"/>" > file
     print "    <feComposite in2=\"highin\" operator=\"in\" result=\"light\"/>" > file
     print "    <feMerge><feMergeNode in=\"line\"/><feMergeNode in=\"SourceGraphic\"/><feMergeNode in=\"shadow\"/><feMergeNode in=\"light\"/></feMerge>" > file
     print "  </filter>" > file
     print "<linearGradient id=\"puffG\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">" > file
-    print "    <stop offset=\"0\" stop-color=\"#FFFFFF\"/><stop offset=\"1\" stop-color=\"#D5D9DF\"/>" > file
+    print "    <stop offset=\"0\" stop-color=\"#FAFBFC\"/><stop offset=\"1\" stop-color=\"#EEF1F5\"/>" > file
     print "  </linearGradient>" > file
     print "<radialGradient id=\"glow\" cx=\"0.5\" cy=\"0.5\" r=\"0.5\">" > file
-    print "    <stop offset=\"0\" stop-color=\"#A6E4FF\" stop-opacity=\"0.75\"/>" > file
-    print "    <stop offset=\"0.45\" stop-color=\"#8FD8FF\" stop-opacity=\"0.25\"/>" > file
+    print "    <stop offset=\"0\" stop-color=\"#A6E4FF\" stop-opacity=\"0.3\"/>" > file
+    print "    <stop offset=\"0.45\" stop-color=\"#8FD8FF\" stop-opacity=\"0.1\"/>" > file
     print "    <stop offset=\"1\" stop-color=\"#8FD8FF\" stop-opacity=\"0\"/>" > file
     print "  </radialGradient>" > file
     # the head's skin: the figure's headSkin gradient, laid across his head (132,72 216x192) the same way
     print "<radialGradient id=\"lidSkin\" gradientUnits=\"userSpaceOnUse\" cx=\"0.38\" cy=\"0.32\" r=\"0.75\" gradientTransform=\"translate(132,72) scale(216,192)\">" > file
-    print "    <stop offset=\"0\" stop-color=\"#EE4249\"/><stop offset=\"0.6\" stop-color=\"#D7262E\"/><stop offset=\"1\" stop-color=\"#B91C24\"/>" > file
+    print "    <stop offset=\"0\" stop-color=\"#E2313A\"/><stop offset=\"1\" stop-color=\"#DA2B34\"/>" > file
     print "  </radialGradient>" > file
     print "  </defs>" > file
     if (opaque)
