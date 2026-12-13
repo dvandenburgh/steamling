@@ -35,8 +35,16 @@ STEAMLING_FIRMWARE_SKIP="${STEAMLING_FIRMWARE_SKIP-x1e80100 sc8280xp kaanapali s
   sm8150 sm8250 sm8450 sm8650 sm8750 eliza shikra molokai qcs8300 aic100 sdx35 sdx61 x1p42100 venus-1.8 venus-4.2 venus-5.2 venus-5.4 venus-6.0}"
 # The same for other vendors' firmware a Snapdragon handheld can never load: desktop GPUs (NVIDIA,
 # AMD, Intel) and Intel Wi-Fi, which only comes as PCIe cards: a few hundred MB of the linux-firmware
-# packages on an RP6. Firmware for USB adapters (Wi-Fi, Bluetooth, Ethernet, sound) all stays.
-STEAMLING_FIRMWARE_SKIP_OTHER="${STEAMLING_FIRMWARE_SKIP_OTHER-nvidia amdgpu radeon i915 xe iwlwifi-*}"
+# packages on an RP6. Intel Wi-Fi now lives in intel/iwlwifi (about 310 MB), with only links left
+# at the old iwlwifi-* names, and intel/ also holds the cameras, NPU, NICs and audio DSPs of Intel
+# laptops and servers. Qualcomm's PCIe and router Wi-Fi goes too: every ath11k chip, the ath10k
+# ones with no USB or SDIO variant, and the ath12k ones that aren't the WCN7850 the RP6 and Nova
+# have, about 115 MB. Firmware for USB adapters (Wi-Fi, Bluetooth, Ethernet, sound) all stays,
+# Intel's USB Bluetooth (intel/ibt-*) included.
+STEAMLING_FIRMWARE_SKIP_OTHER="${STEAMLING_FIRMWARE_SKIP_OTHER-nvidia amdgpu radeon i915 xe iwlwifi-*
+  intel/iwlwifi intel/ipu intel/vsc intel/ice intel/ish intel/vpu intel/qat intel/avs intel/catpt
+  ath11k ath10k/QCA4019 ath10k/QCA9887 ath10k/QCA9888 ath10k/QCA988X ath10k/QCA9984 ath10k/QCA99X0
+  ath10k/WCN3990 ath12k/QCN9274 ath12k/QCC2072 ath12k/IPQ5424}"
 # The image used to carry a copy of every installed package in /var/cache/pacman/pkg, several GB
 # on the card that nothing on the device reads. =1 brings it back (an offline reinstall source).
 STEAMLING_IMAGE_PKG_CACHE="${STEAMLING_IMAGE_PKG_CACHE:-0}"
