@@ -1,1 +1,16 @@
-# Empty on purpose: each section added here exports an interface Steam will start using.
+# Each section added here exports an interface Steam will start using.
+
+# Factory Reset in Steam's settings (steamling-steamos-shim's steamos-reset-tool): the OS goes back
+# to its factory snapshot, /home is emptied on the restart except for the Steam client, and the
+# microSD card is left alone.
+[factory_reset.all]
+script = "/usr/bin/steamos-reset-tool"
+script_args = ["factory-reset", "--reset-all"]
+
+[factory_reset.os]
+script = "/usr/bin/steamos-reset-tool"
+script_args = ["factory-reset", "--reset-os"]
+
+[factory_reset.user]
+script = "/usr/bin/steamos-reset-tool"
+script_args = ["factory-reset", "--reset-user-data"]
