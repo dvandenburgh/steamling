@@ -22,6 +22,13 @@ Open an [issue on GitHub](https://github.com/Steamling/steamling/issues).
   the **Game Fixes** on Governor's NeuralScale tab; if it crashes, or still looks wrong, set the
   Upscaler back to **Off** there and restart the game. Games with anti-cheat may object to it too. The full FSR 4 can leave trails behind moving things; FSR 4 Lite doesn't as
   much.
+- **Game Recording and streaming from the handheld use the CPU.** Steam's hardware video encoders
+  are written for AMD, Intel and NVIDIA graphics. The Snapdragon has its own video encoder, but
+  Steam has no way to use it here, so recording a clip or streaming a game *from* the handheld
+  encodes on the CPU. That costs battery and a few frames per second. In **Settings → Game
+  Recording**, pick **Record Manually** instead of **Record in Background** so it only runs when
+  you ask, and a lower quality if a game stutters while recording. Streaming games *to* the
+  handheld from a PC with Remote Play is not affected: decoding uses the Snapdragon's hardware.
 
 ## Hardware
 
