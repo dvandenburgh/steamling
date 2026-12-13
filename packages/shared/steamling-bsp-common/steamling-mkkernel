@@ -17,12 +17,11 @@ for d in "$dtbs"/*.dtb; do [ -f "$d" ] && cat "$d" >> "$tmp/kernel.gz" && n=$((n
 # handheld this image would replace the working one. Stop before anything is written.
 [ "$n" -gt 0 ] || { echo "steamling-mkkernel: no .dtb files in $dtbs; not building a KERNEL nothing could boot" >&2; exit 1; }
 if [ -z "$ramdisk" ]; then
-  # a VALID empty cpio, not an empty file: nothing needs an initramfs (UFS and btrfs are built
+  # a valid empty cpio, not an empty file: nothing needs an initramfs (UFS and btrfs are built
   # in), but the kernel still unpacks it, and an empty file makes it print "Initramfs unpacking
-  # failed"
+  # failed". cpio is a dependency on the handheld and part of host-setup on the build host.
   ramdisk="$tmp/ramdisk"
-  if command -v cpio >/dev/null 2>&1; then printf '' | cpio -o -H newc --quiet > "$ramdisk" 2>/dev/null
-  else printf 'dummy' > "$ramdisk"; fi
+  printf '' | cpio -o -H newc --quiet > "$ramdisk"
 fi
 
 # -B: no __pycache__ next to the packaged mkbootimg, which pacman would trip over
