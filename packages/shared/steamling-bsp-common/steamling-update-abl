@@ -73,6 +73,15 @@ STATUS
   exit 0
 fi
 
+# OpenABL 1.3 and later start only Boot Loader Spec entries, not /KERNEL: flashing one onto a
+# device without Steamling's entry leaves it unable to find Linux. That happened once already.
+ver_ge_1_3() { case "$1" in 0.*|1.[0-2]|1.[0-2].*|unknown|"") return 1 ;; *) return 0 ;; esac; }
+if ver_ge_1_3 "${SHIPPED_VER}" && [ "$STATUS_ONLY" != 1 ] && [ ! -f /flash/loader/entries/steamling.conf ]; then
+  die "OpenABL ${SHIPPED_VER} only boots Boot Loader Spec entries and this device has none on /flash.
+  Turn the entry on first (STEAMLING_BOOT_BLS=1 in /etc/steamling/device.conf, then run
+  /usr/lib/steamling/steamling-boot-deploy) and check that it boots, or the handheld won't start Linux."
+fi
+
 say "SoC ${SOC}, slots ${ABL_A} + ${ABL_B}"
 say "current abl_a ${SUM_A:0:7}, abl_b ${SUM_B:0:7}, shipped ${SUM_ELF:0:7} (OpenABL ${SHIPPED_VER})"
 if [ "${STATE}" = uptodate ]; then say "already up to date — nothing to do."; exit 0; fi
