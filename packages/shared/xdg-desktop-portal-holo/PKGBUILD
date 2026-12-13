@@ -1,0 +1,28 @@
+# xdg-desktop-portal-holo - Valve's portal backend for SteamOS's game mode: AppChooser, Email,
+# Lockdown and Settings for apps running under gamescope. It installs its .portal file only into
+# /usr/share/xdg-desktop-portal/gamescope-portals, which steamling-steam points the portal frontend
+# at while game mode runs, so the desktop session never sees it.
+pkgname=xdg-desktop-portal-holo
+pkgver=0.1.18.5ad92bf
+pkgrel=1
+_commit=5ad92bfab460cd8ea536831789c43590b3a7a71c
+pkgdesc="xdg-desktop-portal backend for SteamOS-style game mode (AppChooser, Email, Lockdown, Settings)"
+arch=('aarch64')
+url="https://github.com/evlav/xdg-desktop-portal-holo"
+license=('LGPL-2.1-or-later')
+depends=('glib2' 'fontconfig' 'xdg-desktop-portal')
+makedepends=('git' 'meson' 'ninja' 'pkgconf' 'glib2-devel' 'systemd' 'python-packaging')
+provides=('xdg-desktop-portal-impl')
+# Valve's game mode defaults: what Lockdown turns off and what Settings reports to apps.
+backup=('etc/xdg/SteamOS/portal/lockdown.conf' 'etc/xdg/SteamOS/portal/settings.conf')
+source=("xdg-desktop-portal-holo::git+https://github.com/evlav/xdg-desktop-portal-holo.git#commit=${_commit}")
+sha256sums=('SKIP')
+
+build() {
+  arch-meson xdg-desktop-portal-holo build
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "${pkgdir}"
+}
