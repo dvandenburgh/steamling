@@ -48,7 +48,7 @@ done
 
 
 def bare(dep):
-    """'foo>=1.2' / 'libfoo.so=1-64' / 'foo: why' -> 'foo' / 'libfoo.so' / 'foo'"""
+    """A dependency's bare name: version constraints, soname versions and reasons go."""
     return re.split(r"[<>=:]", dep.strip(), maxsplit=1)[0].strip()
 
 
