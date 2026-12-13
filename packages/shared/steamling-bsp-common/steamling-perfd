@@ -65,6 +65,7 @@ class Hardware:
                 self.policies[name] = sorted(freqs)
         self.gpu = None
         self.gpu_freqs = []
+        self.gpu_req = (None, None)    # (min, max) Hz last written to the GPU's devfreq
         for name in sorted(os.listdir(DEVFREQ)) if os.path.isdir(DEVFREQ) else []:
             if name.endswith(".gpu"):
                 try:
@@ -83,19 +84,26 @@ class Hardware:
             write(f"{CPUFREQ}/{policy}/scaling_max_freq", khz)
 
     def set_gpu_range(self, lo, hi):
+        # min_freq and max_freq read back the effective limit, thermal caps included, not what
+        # was asked for. So skipping a write needs our own record of the last request: a
+        # read-back that happens to match the new value while thermal holds the clock down would
+        # leave the old, higher request in force once it lets go.
         # Write in whichever order keeps min at or below max at every step, and skip a value that
-        # is already set. Dropping min to the bottom OPP first, as this used to, let devfreq clock
-        # the GPU down for a moment on every profile or power change, mid-game included.
-        try:
-            cur_min, cur_max = int(read(f"{self.gpu}/min_freq")), int(read(f"{self.gpu}/max_freq"))
-        except (OSError, ValueError):
-            cur_min, cur_max = None, None
-        steps = [("max_freq", hi, cur_max), ("min_freq", lo, cur_min)]
-        if cur_min is not None and hi < cur_min:
+        # was already asked for. Dropping min to the bottom OPP first, as this used to, let devfreq
+        # clock the GPU down for a moment on every profile or power change, mid-game included.
+        req_min, req_max = self.gpu_req
+        if req_min is None:
+            try:
+                req_min = int(read(f"{self.gpu}/min_freq"))
+            except (OSError, ValueError):
+                req_min = self.gpu_freqs[0]
+        steps = [("max_freq", hi, req_max), ("min_freq", lo, self.gpu_req[0])]
+        if hi < req_min:
             steps.reverse()   # lowering past the current min: min has to come down first
-        for name, value, cur in steps:
-            if value != cur:
+        for name, value, last in steps:
+            if value != last:
                 write(f"{self.gpu}/{name}", value)
+        self.gpu_req = (lo, hi)
 
     def governor(self):
         try:
