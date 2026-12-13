@@ -1,0 +1,54 @@
+From 9de20ffeb2c71f99169ccec4e3d831582af94aa6 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Thu, 10 Dec 2026 12:52:45 -0800
+Subject: [PATCH] wlserver: don't release the current buffer on buffer-less
+ commits
+
+Xwayland commits without a buffer for every pointer warp hint. Each
+one extracted the release point again, and destroying that copy
+signaled it, so clients reused buffers that were still being scanned
+out. Turning the camera in Minecraft released 469 of 899 buffers
+early, by a median of 21ms, which showed up as corrupted blocks.
+
+Share the point rather than skip it, as a commit that also carries
+presentation feedback would otherwise drop the buffer's existing one.
+
+Closes: https://github.com/ValveSoftware/gamescope/issues/2617
+---
+ src/WaylandServer/LinuxDrmSyncobj.h | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/src/WaylandServer/LinuxDrmSyncobj.h b/src/WaylandServer/LinuxDrmSyncobj.h
+index f7280a9..b288720 100644
+--- a/src/WaylandServer/LinuxDrmSyncobj.h
++++ b/src/WaylandServer/LinuxDrmSyncobj.h
+@@ -61,12 +61,15 @@ namespace gamescope::WaylandServer
+ 			return std::make_shared<CAcquireTimelinePoint>( m_pAcquireTimeline, m_ulAcquirePoint );
+ 		}
+ 
+-		std::shared_ptr<CReleaseTimelinePoint> ExtractReleaseTimelinePoint() const
++		std::shared_ptr<CReleaseTimelinePoint> ExtractReleaseTimelinePoint()
+ 		{
++			// Commits with no new buffer share the last point because destroying a copy would signal it.
+ 			if ( !m_pReleaseTimeline )
+-				return nullptr;
++				return m_pLastReleasePoint.lock();
+ 
+-			return std::make_shared<CReleaseTimelinePoint>( m_pReleaseTimeline, m_ulReleasePoint );
++			auto pReleasePoint = std::make_shared<CReleaseTimelinePoint>( std::move( m_pReleaseTimeline ), m_ulReleasePoint );
++			m_pLastReleasePoint = pReleasePoint;
++			return pReleasePoint;
+ 		}
+ 
+ 		void Detach()
+@@ -116,6 +119,7 @@ namespace gamescope::WaylandServer
+ 
+ 		std::shared_ptr<CTimeline> m_pReleaseTimeline;
+ 		uint64_t m_ulReleasePoint = 0;
++		std::weak_ptr<CReleaseTimelinePoint> m_pLastReleasePoint;
+ 	};
+ 
+ 	const struct wp_linux_drm_syncobj_surface_v1_interface CLinuxDrmSyncobjSurface::Implementation = 
+-- 
+2.43.0
+
