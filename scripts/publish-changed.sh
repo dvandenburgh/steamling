@@ -21,20 +21,26 @@ S="${STEAMLING_ROOT}/scripts"
 unset STEAMLING_PUBLISH_FROM
 shopt -s nullglob
 
-# "name version" for every package in a live db; returns 1 when the tree has never been published
+# "name version" for every package in a live db. Returns 1 when the tree has never been published
+# (the db is a 404), 2 when the db couldn't be read for any other reason (the network, GitHub).
 live_versions() {  # $1 = release/folder (sm8550, shared), $2 = repo name
-  local db rc=0
-  db="$(mktemp)"
+  local db err code rc=0
+  db="$(mktemp)"; err="$(mktemp)"
   # the query skips GitHub's download cache, which can serve the db from before the last publish
-  if curl -fsSL --retry 3 -o "${db}" "${STEAMLING_REPO_PUBLIC}/$1/$2.db?fresh=$(date +%s%N)" 2>/dev/null; then
+  code="$(curl -sSL --retry 3 -o "${db}" -w '%{http_code}' \
+    "${STEAMLING_REPO_PUBLIC}/$1/$2.db?fresh=$(date +%s%N)" 2>"${err}")" || code="${code:-000}"
+  if [ "${code}" = 200 ]; then
     bsdtar -tf "${db}" | sed -n 's|/desc$||p' | while IFS= read -r e; do
       # <name>-<pkgver>-<pkgrel>; names can hold dashes, versions can't
       printf '%s %s-%s\n' "${e%-*-*}" "$(printf '%s' "${e%-*}" | sed 's/.*-//')" "${e##*-}"
     done
-  else
+  elif [ "${code}" = 404 ]; then
     rc=1
+  else
+    warn "reading ${STEAMLING_REPO_PUBLIC}/$1/$2.db failed (HTTP ${code}): $(tr '\n' ' ' < "${err}")" >&2
+    rc=2
   fi
-  rm -f "${db}"
+  rm -f "${db}" "${err}"
   return "${rc}"
 }
 
@@ -77,8 +83,13 @@ publish_tree() {
     dir="${LOCALREPO_DIR}" seg="${SOC}" repo=steamling
   fi
   if [ ! -d "${dir}" ]; then warn "no ${dir}: nothing built for [${repo}]"; return 0; fi
-  lines="$(live_versions "${seg}" "${repo}")" \
-    || die "${seg} has never been published: do its first publish by hand (docs/building/publishing.md, \"The first publish\")"
+  local rc=0
+  lines="$(live_versions "${seg}" "${repo}")" || rc=$?
+  case "${rc}" in
+    0) ;;
+    1) die "${seg} has never been published: do its first publish by hand (docs/building/publishing.md, \"The first publish\")" ;;
+    *) die "couldn't read the live [${repo}] database for ${seg} (see above); nothing was published. Check the connection and run 'make publish-changed' again" ;;
+  esac
   mapfile -t names < <(changed_in "${dir}" "${lines}")
   if [ "${#names[@]}" -eq 0 ]; then
     ok "[${repo}] ${seg}: nothing newer than the repo"
