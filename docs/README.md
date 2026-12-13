@@ -28,6 +28,8 @@ can read them without a connection.
 - [install-to-internal.md](install-to-internal.md) - moving Steamling from the SD card onto the
   handheld's own storage, the OpenABL menu that picks what starts, uninstalling, and putting the
   handheld back the way it came
+- [recovering-the-bootloader.md](recovering-the-bootloader.md) - putting OpenABL 1.2 back on a handheld
+  that updated to 1.3 and stopped starting Steamling, with one folder on a microSD card
 - [snapshots.md](snapshots.md) - undoing an update with one button, and what to do when an
   update stops the handheld from starting
 - [benchmarking.md](benchmarking.md) - for testers: measuring start-up time, battery drain while

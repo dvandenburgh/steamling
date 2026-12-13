@@ -44,6 +44,7 @@ Open an [issue on GitHub](https://github.com/Steamling/steamling/issues).
 - **Stay on OpenABL 1.2 for now.** OpenABL 1.3 stopped starting the `KERNEL` file Steamling
   boots from, so a handheld updated to it can't find Steamling. Steamling can now also write the
   kind of boot entry 1.3 looks for, but it's off until it has been tried on a Retroid Pocket 6.
+  A handheld already on 1.3 goes back to 1.2 with [Recovering the bootloader](recovering-the-bootloader.md).
   To try it on a card first (nothing on the handheld's own storage changes):
   1. Boot Steamling from the microSD card, then run
      `echo STEAMLING_BOOT_BLS=1 | sudo tee -a /etc/steamling/device.conf` and

@@ -37,6 +37,7 @@ Keeping the system current, and undoing an update that went wrong.
 What doesn't work yet, and how to measure a change.
 
 - [Known issues](4-when-something-is-wrong/known-issues.md): what does not work, or not well, yet
+- [Recovering the bootloader](4-when-something-is-wrong/recovering-the-bootloader.md): putting OpenABL 1.2 back on a handheld that updated to 1.3 and stopped starting Steamling, with one folder on a microSD card
 - [Measuring changes](4-when-something-is-wrong/benchmarking.md): for testers: measuring start-up time, battery drain while asleep, speeds and temperatures, the controller, frame times and video playback before and after a change
 
 ## Building Steamling

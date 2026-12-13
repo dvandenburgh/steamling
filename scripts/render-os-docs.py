@@ -27,7 +27,7 @@ SECTIONS = [
     ("3-updates", "Updates and rollback", "Keeping the system current, and undoing an update that went wrong.",
      ["updating.md", "snapshots.md"]),
     ("4-when-something-is-wrong", "When something is wrong", "What doesn't work yet, and how to measure a change.",
-     ["known-issues.md", "benchmarking.md"]),
+     ["known-issues.md", "recovering-the-bootloader.md", "benchmarking.md"]),
     ("5-building", "Building Steamling", "Making your own images and packages from source, on a PC.",
      ["building/README.md", "building/linux-host.md", "building/wsl.md", "building/advanced.md",
       "building/own-base.md", "building/publishing.md", "building/updating-from-your-pc.md",
