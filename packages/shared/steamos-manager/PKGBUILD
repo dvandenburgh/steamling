@@ -77,6 +77,8 @@ package() {
   install -Dm644 data/user/com.steampowered.SteamOSManager1.service \
     "${pkgdir}/usr/share/dbus-1/services/com.steampowered.SteamOSManager1.service"
   install -Dm644 data/user/steamos-manager.service "${pkgdir}/usr/lib/systemd/user/steamos-manager.service"
+  # Steam's screen reader: SteamOS Manager starts and stops orca through this unit.
+  install -Dm644 data/user/orca.service "${pkgdir}/usr/lib/systemd/user/orca.service"
   install -Dm644 "${srcdir}/10-steamling.conf" "${pkgdir}/usr/lib/systemd/system/steamos-manager.service.d/10-steamling.conf"
   install -Dm644 "${srcdir}/10-steamling.conf" "${pkgdir}/usr/lib/systemd/user/steamos-manager.service.d/10-steamling.conf"
 
