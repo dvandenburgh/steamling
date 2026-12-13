@@ -1,0 +1,61 @@
+From 226532b4f5b66ea6d82c8762489000c8e3d923f5 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Fri, 11 Dec 2026 14:20:29 -0800
+Subject: [PATCH] steamcompmgr: don't lose focus changes made during a focus
+ pass
+
+The focus passes mark themselves clean with the serial read at their
+end, so a MakeFocusDirty() from another thread while one runs is
+dropped. A tap on a layer overlay or a VR keyboard focus change dirties
+focus from the Wayland or VR thread, and when one lands mid-pass the
+keyboard stays where it was until some unrelated event rerolls focus.
+
+Read the serial before picking, so a change that lands during the pass
+gets a pass of its own.
+---
+ src/steamcompmgr.cpp | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index f79d202..3ae928b 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -4900,6 +4900,8 @@ static void set_wm_state( xwayland_ctx_t *ctx, Window win, uint32_t state )
+ void xwayland_ctx_t::DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* > vecPossibleFocusWindows )
+ {
+ 	xwayland_ctx_t *ctx = this;
++	// Input threads can dirty focus while this pass runs.
++	uint64_t ulFocusSerial = GetFocusSerial();
+ 
+ 	steamcompmgr_win_t *inputFocus = NULL;
+ 
+@@ -5232,7 +5234,7 @@ void xwayland_ctx_t::DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* >
+ 
+ 	XFree(children);
+ 
+-	ctx->focus.ulCurrentFocusSerial = GetFocusSerial();
++	ctx->focus.ulCurrentFocusSerial = ulFocusSerial;
+ }
+ 
+ wlr_surface *win_surface(steamcompmgr_win_t *window)
+@@ -5404,6 +5406,8 @@ determine_and_apply_focus( global_focus_t *pFocus )
+ 	gamescope_xwayland_server_t *root_server = wlserver_get_xwayland_server(0);
+ 	xwayland_ctx_t *root_ctx = root_server->ctx.get();
+ 	global_focus_t previousLocalFocus = *pFocus;
++	// Input threads can dirty focus while this pass runs.
++	uint64_t ulFocusSerial = GetFocusSerial();
+ 	// Reset the pick, the rest of the focus belongs to the connector.
+ 	static_cast<focus_t &>( *pFocus ) = focus_t{};
+ 	pFocus->keyboardFocusWindow = nullptr;
+@@ -5942,7 +5946,7 @@ determine_and_apply_focus( global_focus_t *pFocus )
+ 		wlserver_unlock();
+ 	}
+ 
+-	pFocus->ulCurrentFocusSerial = GetFocusSerial();
++	pFocus->ulCurrentFocusSerial = ulFocusSerial;
+ }
+ 
+ static void
+-- 
+2.43.0
+
