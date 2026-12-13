@@ -1,34 +1,29 @@
 #!/usr/bin/env python3
-# steamling-volumed — make the volume rocker actually change volume.
+# steamling-volumed: makes the volume rocker change the volume in game mode.
 #
-# The rocker emits plain KEY_VOLUMEUP / KEY_VOLUMEDOWN. Steam's gamepadui shows the volume OSD on
-# these but doesn't change the volume (its volume action is tied to the Steam Deck controller's
-# buttons, not generic KEY_VOLUME*; the Settings>Audio slider works because it talks to PipeWire
-# directly). So we watch the keys WITHOUT grabbing them (Steam still gets the OSD) and call wpctl on
-# deck's PipeWire.
+# The rocker sends plain KEY_VOLUMEUP / KEY_VOLUMEDOWN. Steam's gamepadui shows its volume OSD
+# for these but leaves the volume alone: its volume action is tied to the Deck controller's own
+# buttons. Its Settings > Audio slider does work, because that talks to PipeWire directly. So
+# this daemon watches the keys without grabbing them (Steam still draws the OSD) and sets deck's
+# PipeWire volume with wpctl.
 #
-# GAME MODE ONLY. In the Plasma session, Plasma's own handler (plasma-pa) already changes volume AND
-# repeats on hold, so this daemon would double-count there. We therefore act ONLY when gamescope is
-# the running compositor (game mode); in Plasma we stay out of the way entirely. gamescope's Steam
-# has no native rocker handling, so in game mode we're the sole volume actor (no double-count).
+# Game mode only. In the Plasma session plasma-pa already changes the volume and repeats on hold,
+# so acting there too would count every press twice. The daemon only acts while gamescope is the
+# running compositor, where nothing else handles the rocker.
 #
-# HOLD TO REPEAT (game mode). Steam only does one step per press; users expect volume to ramp while
-# the button is held (as it does in Plasma). We implement our OWN repeat rather than trust kernel
-# autorepeat: on press, step once immediately, then after REPEAT_DELAY keep stepping every
-# REPEAT_INTERVAL until release. Kernel autorepeat events (value==2) are IGNORED so they can't
-# race our timer; we track held state purely from the press (1) / release (0) edges, driven by a
-# short select() timeout while any key is held.
+# Holding a key ramps the volume, as it does in Plasma. The repeat is our own rather than the
+# kernel's: a press steps once, then after REPEAT_DELAY steps every REPEAT_INTERVAL until the
+# release. Kernel autorepeat events (value 2) are ignored, so they can't race the timer.
 #
-# Robustness:
-#  - Match the source device by CAPABILITY (it reports the volume keys), NOT by name: the evdev
-#    name need not match the interrupt name (gpio-keys).
-#  - NEVER sys.exit: if no device is present yet, keep waiting/rescanning (the service must not die).
-#  - Capability-match also opens InputPlumber's virtual keyboard, which comes and goes (e.g. our
-#    suspend hook stops InputPlumber). A hung-up fd makes select() spin a CPU at 100%, so we DROP a
-#    fd the moment it errors and rescan to pick up replacements. On sm8550 InputPlumber grabs
-#    gpio-keys exclusively and re-emits KEY_VOLUMEUP on that virtual keyboard, so that copy is
-#    the one we see.
-#  - wpctl runs with a TIMEOUT so a stuck PipeWire call can never block key handling (the freeze).
+# Staying alive and cheap:
+#  - Devices are matched by what they report (the volume keys), not by name: the evdev name need
+#    not match gpio-keys. On sm8550 InputPlumber grabs gpio-keys and re-emits the keys on its
+#    virtual keyboard, so that copy is the one we see.
+#  - With no device present yet it keeps rescanning rather than exiting.
+#  - InputPlumber's virtual keyboard comes and goes (the suspend hook stops InputPlumber). A
+#    hung-up fd makes select() spin a core at 100%, so a fd is dropped the moment it errors and
+#    the next rescan picks up its replacement.
+#  - wpctl runs under a timeout, so a stuck PipeWire call can't hold up key handling.
 import sys, os, pwd, time, select, struct, subprocess
 try:
     from evdev import InputDevice, list_devices, ecodes
@@ -61,10 +56,10 @@ def setvol(delta):
     wpctl("set-volume", "-l", "1.0", SINK, delta)
 
 def in_game_mode():
-    # Game mode == gamescope is the running compositor. In the Plasma session (kwin_wayland),
-    # plasma-pa owns the rocker, so we do nothing. Scan /proc/*/comm (no subprocess). PREFIX match:
-    # gamescope's compositor process comm is 'gamescope-wl' (NOT 'gamescope' — an exact match broke
-    # volume entirely), plus 'gamescopereaper'; both start with 'gamescope'.
+    # Game mode means gamescope is the running compositor; in Plasma (kwin_wayland) plasma-pa owns
+    # the rocker. Read /proc/*/comm rather than run a subprocess, and match the prefix: the
+    # compositor's comm is 'gamescope-wl' (an exact 'gamescope' match broke volume entirely), and
+    # 'gamescopereaper' starts the same way.
     try:
         for pid in os.listdir("/proc"):
             if not pid.isdigit():
@@ -99,7 +94,7 @@ def may_have_volume_keys(path):
     return any(bits >> code & 1 for code in (ecodes.KEY_VOLUMEUP, ecodes.KEY_VOLUMEDOWN))
 
 def scan(known_paths):
-    # Open any NEW device that reports the volume keys (keyed by path so we don't reopen held ones).
+    # Open any new device that reports the volume keys (keyed by path, so held ones aren't reopened).
     found = {}
     for path in list_devices():
         if path in known_paths or not may_have_volume_keys(path):
@@ -125,7 +120,7 @@ while True:
         devs.update(scan(set(devs)))
         last_scan = now
     if not devs:
-        time.sleep(1)            # nothing to watch yet — wait, never exit
+        time.sleep(1)            # nothing to watch yet: wait, never exit
         continue
 
     by_fd = {dev.fd: (path, dev) for path, dev in devs.items()}
@@ -134,7 +129,7 @@ while True:
     try:
         ready, _, _ = select.select(list(by_fd), [], [], timeout)
     except OSError:
-        # a watched fd went invalid out from under select(); drop all and rescan clean
+        # a watched fd went invalid under select(): drop them all and rescan clean
         for dev in devs.values():
             try: dev.close()
             except OSError: pass
@@ -158,10 +153,10 @@ while True:
                         held[ev.code] = [DIRS[ev.code], time.monotonic() + REPEAT_DELAY, path]
                 elif ev.value == 0:                     # release: stop repeating
                     held.pop(ev.code, None)
-                # value == 2 (kernel autorepeat) intentionally ignored — we time our own repeat.
+                # value 2 (kernel autorepeat) is ignored: we time our own repeat.
         except OSError:
-            # device went away (e.g. InputPlumber tore down its virtual keyboard). Drop the dead fd
-            # NOW so select() stops returning it instantly — that was the 100% busy-loop.
+            # The device went away (InputPlumber tore down its virtual keyboard, say). Drop the dead
+            # fd now so select() stops returning it at once: that was the 100% busy loop.
             try: dev.close()
             except OSError: pass
             devs.pop(path, None)
