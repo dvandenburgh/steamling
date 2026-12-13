@@ -41,6 +41,17 @@ Open an [issue on GitHub](https://github.com/Steamling/steamling/issues).
   than the handheld's. The Nova's motion sensor isn't working yet. To turn it off, use the
   **Gyro** switch in Governor's Controller tab. If it reads its axes turned on your unit, see
   `/etc/steamling/gyro.conf` in [Supported devices](../1-getting-started/devices.md#gyro).
+- **Stay on OpenABL 1.2 for now.** OpenABL 1.3 stopped starting the `KERNEL` file Steamling
+  boots from, so a handheld updated to it can't find Steamling. Steamling can now also write the
+  kind of boot entry 1.3 looks for, but it's off until it has been tried on a Retroid Pocket 6.
+  To try it on a card first (nothing on the handheld's own storage changes):
+  1. Boot Steamling from the microSD card, then run
+     `echo STEAMLING_BOOT_BLS=1 | sudo tee -a /etc/steamling/device.conf` and
+     `sudo /usr/lib/steamling/steamling-boot-deploy`.
+  2. Restart. OpenABL 1.2 now starts the new entry. If Steamling comes up,
+     `ls /sys/firmware/efi` lists files, which shows it booted the new way.
+  3. If it doesn't come up, put the card in a computer and delete its `loader` folder: the card
+     boots the old way again.
 
 ## The Nova (test build)
 
