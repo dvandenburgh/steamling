@@ -35,7 +35,7 @@ diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
  #define SWRM_ENUMERATOR_SLAVE_DEV_ID_1(m)		(0x530 + 0x8 * (m))
  #define SWRM_ENUMERATOR_SLAVE_DEV_ID_2(m)		(0x534 + 0x8 * (m))
  #define SWRM_MCP_FRAME_CTRL_BANK_ADDR(m)		(0x101C + 0x40 * (m))
-@@ -134,6 +135,8 @@
+@@ -132,6 +133,8 @@
  
  #define MAX_FREQ_NUM						1
  #define TIMEOUT_MS						100
@@ -43,8 +43,8 @@ diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
 +#define SWRM_ENUMERATOR_MAX_RESTARTS				5
  #define QCOM_SWRM_MAX_RD_LEN					0x1
  #define DEFAULT_CLK_FREQ					9600000
- #define SWRM_MAX_DAIS						0xF
-@@ -224,6 +227,7 @@
+ #define SWR_INVALID_PARAM					0xFF
+@@ -219,6 +222,7 @@ struct qcom_swrm_ctrl {
  	int (*reg_read)(struct qcom_swrm_ctrl *ctrl, int reg, u32 *val);
  	int (*reg_write)(struct qcom_swrm_ctrl *ctrl, int reg, int val);
  	u32 slave_status;
@@ -52,7 +52,7 @@ diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
  	u32 wr_fifo_depth;
  	bool clock_stop_not_supported;
  	bool sleep_suspended;
-@@ -728,6 +732,35 @@
+@@ -723,6 +727,35 @@ static irqreturn_t qcom_swrm_wake_irq_handler(int irq, void *dev_id)
  	return IRQ_HANDLED;
  }
  
@@ -88,7 +88,7 @@ diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
  static irqreturn_t qcom_swrm_irq_handler(int irq, void *dev_id)
  {
  	struct qcom_swrm_ctrl *ctrl = dev_id;
-@@ -853,6 +886,18 @@
+@@ -848,6 +881,18 @@ static irqreturn_t qcom_swrm_irq_handler(int irq, void *dev_id)
  				/* Wait 3.5ms to clear */
  				usleep_range(3500, 3505);
  				break;
@@ -107,15 +107,15 @@ diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
  			default:
  				dev_err_ratelimited(ctrl->dev,
  						"%s: SWR unknown interrupt value: %d\n",
-@@ -1793,6 +1838,7 @@
+@@ -1768,6 +1813,7 @@ static int __maybe_unused swrm_runtime_resume(struct device *dev)
  			disable_irq_nosync(ctrl->wake_irq);
  	}
  
 +	ctrl->enum_restarts = 0;
  	clk_prepare_enable(ctrl->hclk);
+ 	enable_irq(ctrl->irq);
  
- 	if (ctrl->clock_stop_not_supported) {
-@@ -1828,7 +1874,8 @@
+@@ -1804,7 +1850,8 @@ static int __maybe_unused swrm_runtime_resume(struct device *dev)
  		ctrl->reg_write(ctrl, ctrl->reg_layout[SWRM_REG_INTERRUPT_CLEAR],
  			SWRM_INTERRUPT_STATUS_MASTER_CLASH_DET);
  
