@@ -7,6 +7,12 @@ gamecontrollerEnabled=true
 [Wayland]
 InputMethod=/usr/share/applications/org.kde.plasma.keyboard.desktop
 
+# Steam is an X11 app, so Steam Input driving the keyboard and mouse goes through Xwayland's input
+# emulation, and KWin asks "Remote control requested" every time it starts. Let X11 apps do it
+# without asking, as CachyOS's handheld edition and the "Legacy X11 App Support" setting do.
+[Xwayland]
+XwaylandEisNoPrompt=true
+
 # Lowest-latency frame scheduling: on a handheld, input lag matters more than the GPU time it costs.
 [Compositing]
 LatencyPolicy=ExtremelyLow
