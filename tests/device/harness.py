@@ -53,6 +53,10 @@ class Sandbox:
         (p if folder else p.parent).mkdir(parents=True, exist_ok=True)
         return p
 
+    def at(self, rel):
+        """The absolute path of rel in the sandbox, as text (a trailing / is kept)."""
+        return str(self.dir / rel) + ("/" if rel.endswith("/") else "")
+
     def write(self, rel, text="", mode=None):
         p = self.path(rel)
         p.write_text(text)
@@ -90,14 +94,27 @@ class Sandbox:
         self.bind(rel, "/etc")
         return etc
 
+    def copy(self, script, rel, rewrite=None):
+        """Copy a repo file into the sandbox, with absolute paths in it pointed into the sandbox.
+
+        For paths no mount can stand in for, because nothing exists there on the machine running
+        the test (/usr/lib/steamling, /flash): {"/usr/lib/steamling/": sb.at("usr/lib/steamling/")}.
+        Plain text replacement, so include enough of the line to be unambiguous.
+        """
+        text = (REPO / script).read_text()
+        for old, new in (rewrite or {}).items():
+            text = text.replace(old, new)
+        dest = self.write(rel, text)
+        dest.chmod(0o755)
+        return dest
+
     def calls(self, name=None):
         lines = self.log.read_text().splitlines()
         return [l for l in lines if name is None or l.split(" ", 1)[0] == name]
 
-    def run(self, script, *args, env=None, stdin=None):
-        """Run the repo's script (path from the repo root) in the sandbox."""
-        copy = self.path("script/" + pathlib.Path(script).name)
-        shutil.copy(REPO / script, copy)
+    def run(self, script, *args, env=None, stdin=None, rewrite=None):
+        """Run the repo's script (path from the repo root) in the sandbox; rewrite as copy()."""
+        copy = self.copy(script, "script/" + pathlib.Path(script).name, rewrite)
         bash_env = self.write("bash_env", (
             "BLOCKDEVS=(" + " ".join(shlex.quote(b) for b in sorted(self.blockdevs)) + ")\n"
             "function [ {\n"
