@@ -20,7 +20,7 @@ Link: https://github.com/CachyOS/linux/commit/9be086eef4429b037565c41ccb28a3d2fc
 diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
 --- a/drivers/block/zram/zram_drv.c
 +++ b/drivers/block/zram/zram_drv.c
-@@ -1722,11 +1722,6 @@ static int comp_params_store(struct zram *zram, u32 prio, s32 level,
+@@ -1724,11 +1724,6 @@ static int comp_params_store(struct zram *zram, u32 prio, s32 level,
  			       dict_path, sz);
  			return sz;
  		}

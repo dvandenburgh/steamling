@@ -13,9 +13,10 @@ i.MX6 uses.
  drivers/pci/controller/dwc/pcie-qcom.c | 4 ++++
  1 file changed, 4 insertions(+)
 
+diff --git a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
 --- a/drivers/pci/controller/dwc/pcie-qcom.c
 +++ b/drivers/pci/controller/dwc/pcie-qcom.c
-@@ -2109,6 +2109,10 @@
+@@ -2306,6 +2306,10 @@ static int qcom_pcie_probe(struct platform_device *pdev)
  
  	pp->ops = &qcom_pcie_dw_ops;
  

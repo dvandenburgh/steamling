@@ -61,10 +61,9 @@ Signed-off-by: Joonhoe Kim <26rote@gmail.com>
  3 files changed, 18 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
-index ceb49f2..ec4226e 100644
 --- a/drivers/usb/dwc3/core.c
 +++ b/drivers/usb/dwc3/core.c
-@@ -2501,6 +2501,7 @@ static int dwc3_suspend_common(struct dwc3 *dwc, pm_message_t msg)
+@@ -2572,6 +2572,7 @@ static int dwc3_suspend_common(struct dwc3 *dwc, pm_message_t msg)
  		if (!PMSG_IS_AUTO(msg) &&
  		    (!device_may_wakeup(dwc->dev) || dwc->needs_full_reinit)) {
  			dwc3_core_exit(dwc);
@@ -72,7 +71,7 @@ index ceb49f2..ec4226e 100644
  			break;
  		}
  
-@@ -2537,6 +2538,8 @@ static int dwc3_suspend_common(struct dwc3 *dwc, pm_message_t msg)
+@@ -2608,6 +2609,8 @@ static int dwc3_suspend_common(struct dwc3 *dwc, pm_message_t msg)
  
  		dwc3_otg_exit(dwc);
  		dwc3_core_exit(dwc);
@@ -82,10 +81,9 @@ index ceb49f2..ec4226e 100644
  	default:
  		/* do nothing */
 diff --git a/drivers/usb/dwc3/core.h b/drivers/usb/dwc3/core.h
-index e0dee9d..3fd5477 100644
 --- a/drivers/usb/dwc3/core.h
 +++ b/drivers/usb/dwc3/core.h
-@@ -1171,6 +1171,8 @@ struct dwc3_glue_ops {
+@@ -1185,6 +1185,8 @@ struct dwc3_glue_ops {
   * @suspended: set to track suspend event due to U3/L2.
   * @susphy_state: state of DWC3_GUSB2PHYCFG_SUSPHY + DWC3_GUSB3PIPECTL_SUSPHY
   *		  before PM suspend.
@@ -94,7 +92,7 @@ index e0dee9d..3fd5477 100644
   * @imod_interval: set the interrupt moderation interval in 250ns
   *			increments or 0 to disable.
   * @max_cfg_eps: current max number of IN eps used across all USB configs.
-@@ -1415,6 +1417,7 @@ struct dwc3 {
+@@ -1440,6 +1442,7 @@ struct dwc3 {
  	unsigned		wakeup_configured:1;
  	unsigned		suspended:1;
  	unsigned		susphy_state:1;
@@ -103,12 +101,11 @@ index e0dee9d..3fd5477 100644
  	u16			imod_interval;
  
 diff --git a/drivers/usb/dwc3/host.c b/drivers/usb/dwc3/host.c
-index 96b588b..ddc15f0 100644
 --- a/drivers/usb/dwc3/host.c
 +++ b/drivers/usb/dwc3/host.c
-@@ -13,9 +13,7 @@
- #include <linux/usb.h>
+@@ -14,9 +14,7 @@
  #include <linux/usb/hcd.h>
+ #include <linux/bitfield.h>
  
 -#include "../host/xhci-port.h"
 -#include "../host/xhci-ext-caps.h"
@@ -117,7 +114,7 @@ index 96b588b..ddc15f0 100644
  #include "../host/xhci-plat.h"
  #include "core.h"
  
-@@ -77,7 +75,18 @@ static void dwc3_xhci_plat_start(struct usb_hcd *hcd)
+@@ -78,7 +76,18 @@ static void dwc3_xhci_plat_start(struct usb_hcd *hcd)
  	dwc3_enable_susphy(dwc, true);
  }
  

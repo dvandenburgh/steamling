@@ -19,7 +19,7 @@ would disable it for good.
 diff --git a/drivers/tty/serial/qcom_geni_serial.c b/drivers/tty/serial/qcom_geni_serial.c
 --- a/drivers/tty/serial/qcom_geni_serial.c
 +++ b/drivers/tty/serial/qcom_geni_serial.c
-@@ -2120,7 +2120,7 @@
+@@ -2120,7 +2120,7 @@ static int qcom_geni_serial_suspend(struct device *dev)
  
  	ret = uart_suspend_port(private_data->drv, uport);
  	if (ret)
@@ -28,7 +28,7 @@ diff --git a/drivers/tty/serial/qcom_geni_serial.c b/drivers/tty/serial/qcom_gen
  
  	/*
  	 * When no_console_suspend is set the console must remain active
-@@ -2129,7 +2129,23 @@
+@@ -2129,7 +2129,23 @@ static int qcom_geni_serial_suspend(struct device *dev)
  	if (!console_suspend_enabled && uart_console(uport))
  		return 0;
  
@@ -53,7 +53,7 @@ diff --git a/drivers/tty/serial/qcom_geni_serial.c b/drivers/tty/serial/qcom_gen
  }
  
  static int qcom_geni_serial_resume(struct device *dev)
-@@ -2141,8 +2157,16 @@
+@@ -2141,8 +2157,16 @@ static int qcom_geni_serial_resume(struct device *dev)
  
  	if (console_suspend_enabled || !uart_console(uport)) {
  		ret = pm_runtime_force_resume(dev);
@@ -70,4 +70,4 @@ diff --git a/drivers/tty/serial/qcom_geni_serial.c b/drivers/tty/serial/qcom_gen
 +		}
  	}
  
- 	ret = uart_resume_port(private_data->drv, uport);
+ 	if (console_suspend_enabled && uart_console(uport)) {

@@ -28,9 +28,10 @@ Johnson's fix for this hardware in thorch
 (packages/linux-thorch/patches/0220-PCI-qcom-use-suspend-opp-for-non-s2ram.patch);
 this is an independent implementation for Linux 7.2.
 ---
+diff --git a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
 --- a/drivers/pci/controller/dwc/pcie-qcom.c
 +++ b/drivers/pci/controller/dwc/pcie-qcom.c
-@@ -2160,6 +2160,35 @@
+@@ -2385,6 +2385,35 @@ static int qcom_pcie_probe(struct platform_device *pdev)
  	return ret;
  }
  
@@ -66,7 +67,7 @@ this is an independent implementation for Linux 7.2.
  static int qcom_pcie_suspend_noirq(struct device *dev)
  {
  	struct qcom_pcie *pcie;
-@@ -2182,8 +2217,11 @@
+@@ -2407,8 +2436,11 @@ static int qcom_pcie_suspend_noirq(struct device *dev)
  		if (ret)
  			dev_err(dev, "Failed to disable CPU-PCIe interconnect path: %d\n", ret);
  
@@ -80,7 +81,7 @@ this is an independent implementation for Linux 7.2.
  	} else {
  		/*
  		 * Set minimum bandwidth required to keep data path
-@@ -2211,8 +2249,12 @@
+@@ -2436,8 +2468,12 @@ static int qcom_pcie_suspend_noirq(struct device *dev)
  				dev_err(dev, "Failed to disable CPU-PCIe interconnect path: %d\n",
  					ret);
  

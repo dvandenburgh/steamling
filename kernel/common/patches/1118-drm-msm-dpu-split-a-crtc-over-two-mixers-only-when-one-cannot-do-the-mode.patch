@@ -25,10 +25,9 @@ Signed-off-by: Teguh Sobirin <teguh@sobir.in>
  1 file changed, 17 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
-index 42d0a529b4d5..bb7ce8c0eaed 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
-@@ -1374,7 +1374,20 @@ static int dpu_crtc_reassign_planes(struct drm_crtc *crtc, struct drm_crtc_state
+@@ -1518,7 +1518,20 @@ static int dpu_crtc_reassign_planes(struct drm_crtc *crtc, struct drm_crtc_state
  }
  
  #define MAX_CHANNELS_PER_CRTC PIPES_PER_PLANE
@@ -50,7 +49,7 @@ index 42d0a529b4d5..bb7ce8c0eaed 100644
  
  static struct msm_display_topology dpu_crtc_get_topology(
  		struct drm_crtc *crtc,
-@@ -1409,8 +1422,8 @@ static struct msm_display_topology dpu_crtc_get_topology(
+@@ -1553,8 +1566,8 @@ static struct msm_display_topology dpu_crtc_get_topology(
  	 * enabled. This is because in cases where CWB is enabled, num_intf will
  	 * count both the WB and real-time phys encoders.
  	 *
@@ -61,7 +60,7 @@ index 42d0a529b4d5..bb7ce8c0eaed 100644
  	 */
  
  	if (topology.num_intf == 2 && !topology.cwb_enabled)
-@@ -1419,7 +1432,7 @@ static struct msm_display_topology dpu_crtc_get_topology(
+@@ -1563,7 +1576,7 @@ static struct msm_display_topology dpu_crtc_get_topology(
  		topology.num_lm = 2;
  	else if (dpu_kms->catalog->caps->has_3d_merge &&
  		 topology.num_dsc == 0)

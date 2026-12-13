@@ -17,10 +17,9 @@ ports of any stream still open, so leave those buses as they were.
  1 file changed, 23 insertions(+)
 
 diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
-index b288218f6..190fafc16 100644
 --- a/drivers/soundwire/qcom.c
 +++ b/drivers/soundwire/qcom.c
-@@ -222,6 +222,7 @@ struct qcom_swrm_ctrl {
+@@ -221,6 +221,7 @@ struct qcom_swrm_ctrl {
  	u32 slave_status;
  	u32 wr_fifo_depth;
  	bool clock_stop_not_supported;
@@ -28,7 +27,7 @@ index b288218f6..190fafc16 100644
  };
  
  struct qcom_swrm_data {
-@@ -1807,7 +1808,29 @@ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
+@@ -1827,7 +1828,29 @@ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
  	return 0;
  }
  

@@ -19,10 +19,11 @@ deterministic on every enable. Proper fix upstream would be plumbing the
 committed mode into prepare() instead of guessing.
 
 ---
+diff --git a/drivers/gpu/drm/panel/panel-visionox-vtdr6130-cog.c b/drivers/gpu/drm/panel/panel-visionox-vtdr6130-cog.c
 --- a/drivers/gpu/drm/panel/panel-visionox-vtdr6130-cog.c
 +++ b/drivers/gpu/drm/panel/panel-visionox-vtdr6130-cog.c
-@@ -270,7 +270,12 @@
-
+@@ -247,7 +247,12 @@ static const struct drm_display_mode vtdr6130_rp6_modes[] = {
+ 
  static struct panel_desc vtdr6130_rp6_desc = {
  	.modes = vtdr6130_rp6_modes,
 -	.num_modes = ARRAY_SIZE(vtdr6130_rp6_modes),

@@ -11,9 +11,10 @@ cxsd, aosd and ddr 0 and drained 48-173 mA, against 13-30 mA on 7.2.11.
 Disable the node. PortareOS does it in the AYN board dtsi; Steamling
 does it in the SoC dtsi, so every board on it gets it.
 ---
+diff --git a/arch/arm64/boot/dts/qcom/sm8550.dtsi b/arch/arm64/boot/dts/qcom/sm8550.dtsi
 --- a/arch/arm64/boot/dts/qcom/sm8550.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sm8550.dtsi
-@@ -2721,6 +2721,14 @@ crypto: crypto@1dfa000 {
+@@ -2742,6 +2742,14 @@ crypto: crypto@1dfa000 {
  			interconnects = <&aggre2_noc MASTER_CRYPTO QCOM_ICC_TAG_ALWAYS
  					 &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>;
  			interconnect-names = "memory";

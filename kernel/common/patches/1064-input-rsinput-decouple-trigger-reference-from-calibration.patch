@@ -15,7 +15,6 @@ unclipped so a subsequent calibration can measure a larger travel.
  1 file changed, 7 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/input/joystick/rsinput.c b/drivers/input/joystick/rsinput.c
-index d34ba4d..17db13d 100644
 --- a/drivers/input/joystick/rsinput.c
 +++ b/drivers/input/joystick/rsinput.c
 @@ -24,11 +24,14 @@
@@ -35,7 +34,7 @@ index d34ba4d..17db13d 100644
  static int trigger_right_deadzone=0x0;
  static int trigger_right_antideadzone=0x0;
  
-@@ -408,11 +411,11 @@ static void handle_cmd_status(struct rsinput_driver *drv, const uint8_t *data, s
+@@ -407,11 +410,11 @@ static void handle_cmd_status(struct rsinput_driver *drv, const uint8_t *data, s
      }
  
      int16_t raw_trig_l = (data[FRAME_POS_DATA_3] | (data[FRAME_POS_DATA_4] << 8));

@@ -11,7 +11,7 @@ Port the integration points to Linux 7.2.3 after the compat-input patch.
 diff --git a/arch/arm64/include/asm/exception.h b/arch/arm64/include/asm/exception.h
 --- a/arch/arm64/include/asm/exception.h
 +++ b/arch/arm64/include/asm/exception.h
-@@ -82,6 +82,7 @@
+@@ -82,6 +82,7 @@ void do_sp_pc_abort(unsigned long addr, unsigned long esr, struct pt_regs *regs)
  void bad_el0_sync(struct pt_regs *regs, int reason, unsigned long esr);
  void do_el0_cp15(unsigned long esr, struct pt_regs *regs);
  int do_compat_alignment_fixup(unsigned long addr, struct pt_regs *regs);
@@ -22,7 +22,7 @@ diff --git a/arch/arm64/include/asm/exception.h b/arch/arm64/include/asm/excepti
 diff --git a/arch/arm64/include/asm/processor.h b/arch/arm64/include/asm/processor.h
 --- a/arch/arm64/include/asm/processor.h
 +++ b/arch/arm64/include/asm/processor.h
-@@ -445,5 +445,8 @@
+@@ -445,5 +445,8 @@ int set_tsc_mode(unsigned int val);
  #define GET_TSC_CTL(adr)        get_tsc_mode((adr))
  #define SET_TSC_CTL(val)        set_tsc_mode((val))
  
@@ -34,7 +34,7 @@ diff --git a/arch/arm64/include/asm/processor.h b/arch/arm64/include/asm/process
 diff --git a/arch/arm64/include/asm/thread_info.h b/arch/arm64/include/asm/thread_info.h
 --- a/arch/arm64/include/asm/thread_info.h
 +++ b/arch/arm64/include/asm/thread_info.h
-@@ -89,6 +89,10 @@
+@@ -89,6 +89,10 @@ void arch_setup_new_exec(void);
  #define TIF_TSC_SIGSEGV		30	/* SIGSEGV on counter-timer access */
  #define TIF_LAZY_MMU_PENDING	31	/* Ops pending for lazy mmu mode exit */
  
@@ -48,7 +48,7 @@ diff --git a/arch/arm64/include/asm/thread_info.h b/arch/arm64/include/asm/threa
 diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
 --- a/arch/arm64/kernel/Makefile
 +++ b/arch/arm64/kernel/Makefile
-@@ -34,7 +34,7 @@
+@@ -37,7 +37,7 @@ obj-y			:= debug-monitors.o entry.o irq.o fpsimd.o		\
  			   cpufeature.o alternative.o cacheinfo.o		\
  			   smp.o smp_spin_table.o topology.o smccc-call.o	\
  			   syscall.o proton-pack.o idle.o patching.o pi/	\
@@ -60,7 +60,7 @@ diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
 diff --git a/arch/arm64/kernel/process.c b/arch/arm64/kernel/process.c
 --- a/arch/arm64/kernel/process.c
 +++ b/arch/arm64/kernel/process.c
-@@ -1003,3 +1003,15 @@
+@@ -1020,3 +1020,15 @@ int set_tsc_mode(unsigned int val)
  
  	return do_set_tsc_mode(val);
  }
@@ -2140,7 +2140,7 @@ new file mode 100644
 diff --git a/arch/arm64/mm/fault.c b/arch/arm64/mm/fault.c
 --- a/arch/arm64/mm/fault.c
 +++ b/arch/arm64/mm/fault.c
-@@ -854,6 +854,15 @@
+@@ -859,6 +859,15 @@ static int do_alignment_fault(unsigned long far, unsigned long esr,
  	if (IS_ENABLED(CONFIG_COMPAT_ALIGNMENT_FIXUPS) &&
  	    compat_user_mode(regs))
  		return do_compat_alignment_fixup(far, regs);
@@ -2159,7 +2159,7 @@ diff --git a/arch/arm64/mm/fault.c b/arch/arm64/mm/fault.c
 diff --git a/include/uapi/linux/prctl.h b/include/uapi/linux/prctl.h
 --- a/include/uapi/linux/prctl.h
 +++ b/include/uapi/linux/prctl.h
-@@ -421,4 +421,9 @@
+@@ -421,4 +421,9 @@ struct prctl_mm_map {
  # define PR_SET_COMPAT_INPUT_DISABLE  0
  # define PR_SET_COMPAT_INPUT_ENABLE   1
  
@@ -2183,7 +2183,7 @@ diff --git a/kernel/sys.c b/kernel/sys.c
  /*
   * this is where the system-wide overflow UID and GID are defined, for
   * architectures that now have 32-bit UID/GID but didn't in the past
-@@ -2922,6 +2924,9 @@
+@@ -2925,6 +2927,9 @@ SYSCALL_DEFINE5(prctl, int, option, unsigned long, arg2, unsigned long, arg3,
  		else
  			return -EINVAL;
  		break;

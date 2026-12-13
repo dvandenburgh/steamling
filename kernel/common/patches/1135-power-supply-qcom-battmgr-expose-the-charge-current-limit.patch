@@ -6,9 +6,10 @@ The battery manager firmware takes a battery charge current limit
 batteries. Writing 0 stops battery charging while the charger keeps
 powering the system from USB, which gives bypass charging.
 ---
+diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
 --- a/drivers/power/supply/qcom_battmgr.c
 +++ b/drivers/power/supply/qcom_battmgr.c
-@@ -260,6 +260,8 @@
+@@ -260,6 +260,8 @@ struct qcom_battmgr_info {
  	unsigned int charge_count;
  	unsigned int charge_ctrl_start;
  	unsigned int charge_ctrl_end;
@@ -17,7 +18,7 @@ powering the system from USB, which gives bypass charging.
  	char model_number[BATTMGR_STRING_LEN];
  	char serial_number[BATTMGR_STRING_LEN];
  	char oem_info[BATTMGR_STRING_LEN];
-@@ -451,6 +453,8 @@
+@@ -451,6 +453,8 @@ static const u8 sm8350_bat_prop_map[] = {
  	[POWER_SUPPLY_PROP_POWER_NOW] = BATT_POWER_NOW,
  	[POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD] = BATT_CHG_CTRL_START_THR,
  	[POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD] = BATT_CHG_CTRL_END_THR,
@@ -26,7 +27,7 @@ powering the system from USB, which gives bypass charging.
  };
  
  static int qcom_battmgr_bat_sm8350_update(struct qcom_battmgr *battmgr,
-@@ -635,6 +639,12 @@
+@@ -635,6 +639,12 @@ static int qcom_battmgr_bat_get_property(struct power_supply *psy,
  	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
  		val->intval = battmgr->info.charge_ctrl_end;
  		break;
@@ -39,7 +40,7 @@ powering the system from USB, which gives bypass charging.
  	case POWER_SUPPLY_PROP_MANUFACTURE_YEAR:
  		val->intval = battmgr->info.year;
  		break;
-@@ -758,12 +768,31 @@
+@@ -758,12 +768,31 @@ static int qcom_battmgr_charge_control_thresholds_init(struct qcom_battmgr *batt
  	return 0;
  }
  
@@ -71,7 +72,7 @@ powering the system from USB, which gives bypass charging.
  		return 1;
  	default:
  		return 0;
-@@ -786,6 +815,8 @@
+@@ -786,6 +815,8 @@ static int qcom_battmgr_bat_set_property(struct power_supply *psy,
  		return qcom_battmgr_set_charge_start_threshold(battmgr, pval->intval);
  	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
  		return qcom_battmgr_set_charge_end_threshold(battmgr, pval->intval);
@@ -80,7 +81,7 @@ powering the system from USB, which gives bypass charging.
  	default:
  		return -EINVAL;
  	}
-@@ -922,6 +953,8 @@
+@@ -923,6 +954,8 @@ static const enum power_supply_property sm8550_bat_props[] = {
  	POWER_SUPPLY_PROP_POWER_NOW,
  	POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD,
  	POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD,
@@ -89,7 +90,7 @@ powering the system from USB, which gives bypass charging.
  };
  
  static const struct power_supply_desc sm8550_bat_psy_desc = {
-@@ -1481,6 +1514,12 @@
+@@ -1508,6 +1541,12 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
  		case BATT_CHG_CTRL_END_THR:
  			battmgr->info.charge_ctrl_end = le32_to_cpu(resp->intval.value);
  			break;
@@ -102,7 +103,7 @@ powering the system from USB, which gives bypass charging.
  		default:
  			dev_warn(battmgr->dev, "unknown property %#x\n", property);
  			break;
-@@ -1562,6 +1601,18 @@
+@@ -1589,6 +1628,18 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
  			break;
  		}
  		break;

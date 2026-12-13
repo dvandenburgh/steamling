@@ -23,10 +23,9 @@ Signed-off-by: Xilin Wu <sophon@radxa.com>
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/media/platform/qcom/iris/iris_buffer.c b/drivers/media/platform/qcom/iris/iris_buffer.c
-index 5b3524c4c..6a6daffe8 100644
 --- a/drivers/media/platform/qcom/iris/iris_buffer.c
 +++ b/drivers/media/platform/qcom/iris/iris_buffer.c
-@@ -962,7 +962,8 @@ int iris_vb2_buffer_done(struct iris_inst *inst, struct iris_buffer *buf)
+@@ -899,7 +899,8 @@ int iris_vb2_buffer_done(struct iris_inst *inst, struct iris_buffer *buf)
  	if (buf->flags & V4L2_BUF_FLAG_ERROR) {
  		state = VB2_BUF_STATE_ERROR;
  		vb2_set_plane_payload(vb2, 0, 0);

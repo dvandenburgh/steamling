@@ -16,9 +16,10 @@ their own bits in the same register.
 Mask everything before the GMU boots. The write after a6xx_hfi_start()
 still unmasks the CM3 fault.
 ---
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
 --- a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
 +++ b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
-@@ -1336,6 +1336,9 @@
+@@ -1351,6 +1351,9 @@ int a6xx_gmu_resume(struct a6xx_gpu *a6xx_gpu)
  	/* Set the bus quota to a reasonable value for boot */
  	a6xx_gmu_set_initial_bw(gpu, gmu);
  

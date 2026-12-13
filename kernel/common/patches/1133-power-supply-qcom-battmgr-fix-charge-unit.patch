@@ -11,7 +11,9 @@ Set the unit explicitly so CHARGE_FULL* can be reported to userspace.
 diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
 --- a/drivers/power/supply/qcom_battmgr.c
 +++ b/drivers/power/supply/qcom_battmgr.c
-@@ -1692,4 +1692,12 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+@@ -1717,6 +1717,14 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+ 			return dev_err_probe(dev, PTR_ERR(battmgr->wls_psy),
+ 					     "failed to register wireless charing power supply\n");
  	} else {
 +		/*
 +		 * The SM8350-class firmware has no BATTMGR_BAT_INFO request, so

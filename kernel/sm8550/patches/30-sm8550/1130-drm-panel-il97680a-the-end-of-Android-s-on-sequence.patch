@@ -6,9 +6,10 @@ ends, after display on and its 20 ms, with page 0x22 register E1 set to
 1 and a return to page 0x00. Retroid's own driver for the panel sends
 the same three writes. Ours stopped at display on.
 ---
+diff --git a/drivers/gpu/drm/panel/panel-ilitek-il97680a.c b/drivers/gpu/drm/panel/panel-ilitek-il97680a.c
 --- a/drivers/gpu/drm/panel/panel-ilitek-il97680a.c
 +++ b/drivers/gpu/drm/panel/panel-ilitek-il97680a.c
-@@ -142,6 +142,15 @@ static int il97680a_rpnova_init_sequence(struct panel_info *pinfo)
+@@ -122,6 +122,15 @@ static int il97680a_rpnova_init_sequence(struct panel_info *pinfo)
  
  	mipi_dsi_msleep(&dsi_ctx, 20);
  

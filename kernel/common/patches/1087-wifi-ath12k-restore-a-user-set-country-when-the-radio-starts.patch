@@ -13,9 +13,10 @@ so the chip kept world rules (no 6 GHz) until the next boot.
 Send it again after the radios start from the off state. If the firmware
 still had it, the command repeats what it already holds.
 ---
+diff --git a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath12k/mac.c
 --- a/drivers/net/wireless/ath/ath12k/mac.c
 +++ b/drivers/net/wireless/ath/ath12k/mac.c
-@@ -9951,10 +9951,34 @@
+@@ -9999,10 +9999,34 @@ static void ath12k_drain_tx(struct ath12k_hw *ah)
  		ath12k_mac_drain_tx(ar);
  }
  
@@ -50,7 +51,7 @@ still had it, the command repeats what it already holds.
  	int ret, i;
  
  	if (ath12k_ftm_mode)
-@@ -9966,6 +9990,7 @@
+@@ -10014,6 +10038,7 @@ int ath12k_mac_op_start(struct ieee80211_hw *hw)
  
  	guard(mutex)(&ah->hw_mutex);
  
@@ -58,7 +59,7 @@ still had it, the command repeats what it already holds.
  	switch (ah->state) {
  	case ATH12K_HW_STATE_OFF:
  		ah->state = ATH12K_HW_STATE_ON;
-@@ -9994,6 +10019,10 @@
+@@ -10042,6 +10067,10 @@ int ath12k_mac_op_start(struct ieee80211_hw *hw)
  		}
  	}
  

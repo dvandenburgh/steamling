@@ -14,22 +14,10 @@ Add a peripheral quirk for devices that do not complete the clock stop
 handshake, skip them in prepare and de-prepare, and set it for this
 port when the Qualcomm controller enumerates it.
 ---
-diff --git a/include/linux/soundwire/sdw.h b/include/linux/soundwire/sdw.h
---- a/include/linux/soundwire/sdw.h
-+++ b/include/linux/soundwire/sdw.h
-@@ -400,6 +400,8 @@
- };
- 
- #define SDW_SLAVE_QUIRKS_INVALID_INITIAL_PARITY	BIT(0)
-+/* Skip SCP clock stop prepare and de-prepare accesses */
-+#define SDW_SLAVE_QUIRKS_NO_CLK_STOP_PREP	BIT(1)
- 
- /**
-  * struct sdw_master_prop - Master properties
 diff --git a/drivers/soundwire/bus.c b/drivers/soundwire/bus.c
 --- a/drivers/soundwire/bus.c
 +++ b/drivers/soundwire/bus.c
-@@ -1086,7 +1086,8 @@
+@@ -1089,7 +1089,8 @@ int sdw_bus_prep_clk_stop(struct sdw_bus *bus)
  		}
  
  		/* Only prepare a Slave device if needed */
@@ -39,7 +27,7 @@ diff --git a/drivers/soundwire/bus.c b/drivers/soundwire/bus.c
  			simple_clk_stop = false;
  
  			ret = sdw_slave_clk_stop_prepare(slave,
-@@ -1209,7 +1210,8 @@
+@@ -1212,7 +1213,8 @@ int sdw_bus_exit_clk_stop(struct sdw_bus *bus)
  			dev_warn(&slave->dev, "clock stop pre-deprepare cb failed:%d\n", ret);
  
  		/* Only de-prepare a Slave device if needed */
@@ -52,7 +40,7 @@ diff --git a/drivers/soundwire/bus.c b/drivers/soundwire/bus.c
 diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
 --- a/drivers/soundwire/qcom.c
 +++ b/drivers/soundwire/qcom.c
-@@ -687,6 +687,16 @@
+@@ -684,6 +684,16 @@ static int qcom_swrm_enumerate(struct sdw_bus *bus)
  		}
  	}
  
@@ -69,3 +57,15 @@ diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
  	complete(&ctrl->enumeration);
  	return 0;
  }
+diff --git a/include/linux/soundwire/sdw.h b/include/linux/soundwire/sdw.h
+--- a/include/linux/soundwire/sdw.h
++++ b/include/linux/soundwire/sdw.h
+@@ -406,6 +406,8 @@ struct sdw_slave_prop {
+ };
+ 
+ #define SDW_SLAVE_QUIRKS_INVALID_INITIAL_PARITY	BIT(0)
++/* Skip SCP clock stop prepare and de-prepare accesses */
++#define SDW_SLAVE_QUIRKS_NO_CLK_STOP_PREP	BIT(1)
+ 
+ /**
+  * struct sdw_master_prop - Master properties

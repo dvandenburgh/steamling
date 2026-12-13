@@ -9,9 +9,10 @@ the clock for low latency clients through the operating rate they set.
 The top OPP vote plus another session's vote does not fit in a u32, so
 iris_vpu_power_on() restores the vote as an unsigned long.
 ---
+diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.c b/drivers/media/platform/qcom/iris/iris_ctrls.c
 --- a/drivers/media/platform/qcom/iris/iris_ctrls.c
 +++ b/drivers/media/platform/qcom/iris/iris_ctrls.c
-@@ -515,7 +515,7 @@ int iris_set_u32(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id)
+@@ -519,7 +519,7 @@ int iris_set_u32(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id)
  					     &hfi_value, sizeof(u32));
  }
  
@@ -20,6 +21,7 @@ iris_vpu_power_on() restores the vote as an unsigned long.
  {
  	return inst->domain == DECODER &&
  		inst->fw_caps[DISPLAY_DELAY_ENABLE].value &&
+diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.h b/drivers/media/platform/qcom/iris/iris_ctrls.h
 --- a/drivers/media/platform/qcom/iris/iris_ctrls.h
 +++ b/drivers/media/platform/qcom/iris/iris_ctrls.h
 @@ -15,6 +15,7 @@ int iris_ctrls_init(struct iris_inst *inst);
@@ -30,6 +32,7 @@ iris_vpu_power_on() restores the vote as an unsigned long.
  int iris_set_decode_order(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id);
  int iris_set_pipe(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id);
  int iris_set_u32(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id);
+diff --git a/drivers/media/platform/qcom/iris/iris_power.c b/drivers/media/platform/qcom/iris/iris_power.c
 --- a/drivers/media/platform/qcom/iris/iris_power.c
 +++ b/drivers/media/platform/qcom/iris/iris_power.c
 @@ -8,6 +8,7 @@
@@ -52,9 +55,10 @@ iris_vpu_power_on() restores the vote as an unsigned long.
  
  	return iris_set_clocks(inst);
  }
+diff --git a/drivers/media/platform/qcom/iris/iris_vpu_common.c b/drivers/media/platform/qcom/iris/iris_vpu_common.c
 --- a/drivers/media/platform/qcom/iris/iris_vpu_common.c
 +++ b/drivers/media/platform/qcom/iris/iris_vpu_common.c
-@@ -473,7 +473,7 @@ u64 iris_vpu3x_vpu4x_calculate_frequency(struct iris_inst *inst, size_t data_siz
+@@ -478,7 +478,7 @@ u64 iris_vpu3x_vpu4x_calculate_frequency(struct iris_inst *inst, size_t data_siz
  
  int iris_vpu_power_on(struct iris_core *core)
  {
@@ -63,7 +67,7 @@ iris_vpu_power_on() restores the vote as an unsigned long.
  	int ret;
  
  	ret = iris_set_icc_bw(core, INT_MAX);
-@@ -488,8 +488,7 @@ int iris_vpu_power_on(struct iris_core *core)
+@@ -493,8 +493,7 @@ int iris_vpu_power_on(struct iris_core *core)
  	if (ret)
  		goto err_power_off_ctrl;
  

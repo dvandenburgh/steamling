@@ -11,9 +11,10 @@ path.
 Rescale on bitstream QBUF only, and drop the session from the totals when
 its bitstream queue stops.
 ---
+diff --git a/drivers/media/platform/qcom/iris/iris_vb2.c b/drivers/media/platform/qcom/iris/iris_vb2.c
 --- a/drivers/media/platform/qcom/iris/iris_vb2.c
 +++ b/drivers/media/platform/qcom/iris/iris_vb2.c
-@@ -244,6 +244,9 @@ void iris_vb2_stop_streaming(struct vb2_queue *q)
+@@ -248,6 +248,9 @@ void iris_vb2_stop_streaming(struct vb2_queue *q)
  	if (ret)
  		goto exit;
  
@@ -23,9 +24,10 @@ its bitstream queue stops.
  exit:
  	iris_helper_buffers_done(inst, q->type, VB2_BUF_STATE_ERROR);
  	if (ret)
+diff --git a/drivers/media/platform/qcom/iris/iris_vdec.c b/drivers/media/platform/qcom/iris/iris_vdec.c
 --- a/drivers/media/platform/qcom/iris/iris_vdec.c
 +++ b/drivers/media/platform/qcom/iris/iris_vdec.c
-@@ -459,9 +459,9 @@ int iris_vdec_qbuf(struct iris_inst *inst, struct vb2_v4l2_buffer *vbuf)
+@@ -449,9 +449,9 @@ int iris_vdec_qbuf(struct iris_inst *inst, struct vb2_v4l2_buffer *vbuf)
  						   MAXIMUM_FPS);
  			inst->frame_counter = 0;
  		}

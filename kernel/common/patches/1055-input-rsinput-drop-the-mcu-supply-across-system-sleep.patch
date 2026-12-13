@@ -9,9 +9,10 @@ enable does not leave remove with an unbalanced disable.
 
 steamling: rebased onto 1004 (no rumble work in this tree's suspend path).
 ---
+diff --git a/drivers/input/joystick/rsinput.c b/drivers/input/joystick/rsinput.c
 --- a/drivers/input/joystick/rsinput.c
 +++ b/drivers/input/joystick/rsinput.c
-@@ -143,6 +143,7 @@
+@@ -143,6 +143,7 @@ struct rsinput_driver {
      struct input_dev *input;
      struct platform_device *platform_dev;
      struct regulator *vdd;
@@ -19,7 +20,7 @@ steamling: rebased onto 1004 (no rumble work in this tree's suspend path).
      struct gpio_desc *boot_gpio;
      struct gpio_desc *enable_gpio;
      struct gpio_desc *reset_gpio;
-@@ -739,12 +740,14 @@
+@@ -740,12 +741,14 @@ static void rsinput_remove(struct serdev_device *serdev) {
      if (drv->reset_gpio)
          gpiod_set_value_cansleep(drv->reset_gpio, 0);
  
@@ -35,7 +36,7 @@ steamling: rebased onto 1004 (no rumble work in this tree's suspend path).
  
      /*
       * The MCU streams gamepad reports continuously over the UART. If it keeps
-@@ -762,12 +765,32 @@
+@@ -763,12 +766,32 @@ static int rsinput_suspend(struct device *dev)
      if (drv->reset_gpio)
          gpiod_set_value_cansleep(drv->reset_gpio, 0);
  

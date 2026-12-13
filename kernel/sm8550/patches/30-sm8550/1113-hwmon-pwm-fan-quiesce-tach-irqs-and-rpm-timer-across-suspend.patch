@@ -22,10 +22,9 @@ boards without tach inputs, and irqs are only touched when actually
 requested (tach->irq > 0), mirroring probe().
 ---
 diff --git a/drivers/hwmon/pwm-fan.c b/drivers/hwmon/pwm-fan.c
-index 37f3781..2ea7395 100644
 --- a/drivers/hwmon/pwm-fan.c
 +++ b/drivers/hwmon/pwm-fan.c
-@@ -710,6 +710,14 @@ static void pwm_fan_shutdown(struct platform_device *pdev)
+@@ -717,6 +717,14 @@ static void pwm_fan_shutdown(struct platform_device *pdev)
  static int pwm_fan_suspend(struct device *dev)
  {
  	struct pwm_fan_ctx *ctx = dev_get_drvdata(dev);
@@ -40,7 +39,7 @@ index 37f3781..2ea7395 100644
  
  	return pwm_fan_power_off(ctx, true);
  }
-@@ -717,6 +725,19 @@ static int pwm_fan_suspend(struct device *dev)
+@@ -724,6 +732,19 @@ static int pwm_fan_suspend(struct device *dev)
  static int pwm_fan_resume(struct device *dev)
  {
  	struct pwm_fan_ctx *ctx = dev_get_drvdata(dev);

@@ -23,9 +23,10 @@ tree's boards.
  sound/soc/qcom/sc8280xp.c | 63 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 63 insertions(+)
 
+diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
 --- a/sound/soc/qcom/sc8280xp.c
 +++ b/sound/soc/qcom/sc8280xp.c
-@@ -76,6 +76,7 @@
+@@ -76,6 +76,7 @@ struct qcom_snd_soc_common {
  
  struct sc8280xp_snd_data {
  	bool stream_prepared[AFE_PORT_MAX];
@@ -33,7 +34,7 @@ tree's boards.
  	struct snd_soc_card *card;
  	struct snd_soc_jack jack;
  	struct snd_soc_jack dp_jack[8];
-@@ -393,6 +394,65 @@
+@@ -390,6 +391,65 @@ static void sc8280xp_add_be_ops(struct snd_soc_card *card)
  	}
  }
  
@@ -99,7 +100,7 @@ tree's boards.
  static int sc8280xp_platform_probe(struct platform_device *pdev)
  {
  	struct snd_soc_card *card;
-@@ -428,6 +488,9 @@
+@@ -425,6 +485,9 @@ static int sc8280xp_platform_probe(struct platform_device *pdev)
  	if (ret)
  		return ret;
  

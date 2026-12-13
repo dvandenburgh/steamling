@@ -13,10 +13,9 @@ unreliable on the MCU.
  1 file changed, 3 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/input/joystick/rsinput.c b/drivers/input/joystick/rsinput.c
-index d73c951..d34ba4d 100644
 --- a/drivers/input/joystick/rsinput.c
 +++ b/drivers/input/joystick/rsinput.c
-@@ -241,8 +241,9 @@ static int rsinput_init_commands(struct rsinput_driver *drv) {
+@@ -240,8 +240,9 @@ static int rsinput_init_commands(struct rsinput_driver *drv) {
      static const uint8_t mcu_params[] = {
          DATA_COMMOD_SET_PAR,
          0x01,

@@ -15,7 +15,7 @@ iris_hfi_gen2_set_tier() already sets the AV1 tier.
 diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen2.c b/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
 --- a/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
 +++ b/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
-@@ -179,7 +179,6 @@ static const struct platform_inst_fw_cap inst_fw_cap_sm8550_dec[] = {
+@@ -1003,7 +1003,6 @@ static const struct platform_inst_fw_cap inst_fw_cap_sm8550_dec[] = {
  		.value = 0,
  		.hfi_id = HFI_PROP_TIER,
  		.flags = CAP_FLAG_INPUT_PORT,

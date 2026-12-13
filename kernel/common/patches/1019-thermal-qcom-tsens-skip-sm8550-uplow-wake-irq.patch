@@ -19,13 +19,13 @@ covers every SM8550 board, not just the one it was first observed on.
  drivers/thermal/qcom/tsens.c | 13 +++++++++++--
  1 file changed, 11 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/thermal/qcom/tsens.c b/drivers/thermal/qcom/tsens.c
 --- a/drivers/thermal/qcom/tsens.c
 +++ b/drivers/thermal/qcom/tsens.c
-@@ -1227,6 +1227,15 @@
- 	.get_temp = tsens_get_temp,
+@@ -1228,6 +1228,15 @@ static const struct thermal_zone_device_ops tsens_of_ops = {
  	.set_trips = tsens_set_trips,
  };
-+
+ 
 +/*
 + * SM8550 s2idle wakes immediately from the TSENS uplow IRQ: skip only its
 + * wake, keep critical (SoC compatible, so every SM8550 board).
@@ -34,10 +34,11 @@ covers every SM8550 board, not just the one it was first observed on.
 +{
 +	return !of_machine_is_compatible("qcom,sm8550");
 +}
- 
++
  static int tsens_register_irq(struct tsens_priv *priv, char *irqname,
  			      irq_handler_t thread_fn, int *irq_num)
-@@ -1297,7 +1307,8 @@
+ {
+@@ -1294,7 +1303,8 @@ int tsens_suspend_common(struct tsens_priv *priv)
  	if (priv->feat->combo_int)
  		enable_irq_wake(priv->combined_irq);
  	else {
@@ -47,7 +48,7 @@ covers every SM8550 board, not just the one it was first observed on.
  		if (priv->feat->crit_int)
  			enable_irq_wake(priv->crit_irq);
  	}
-@@ -1316,7 +1327,8 @@
+@@ -1313,7 +1323,8 @@ int tsens_resume_common(struct tsens_priv *priv)
  	if (priv->feat->combo_int)
  		disable_irq_wake(priv->combined_irq);
  	else {

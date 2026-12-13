@@ -22,10 +22,9 @@ dropped for s2idle as well.
  4 files changed, 4 insertions(+)
 
 diff --git a/sound/soc/codecs/lpass-rx-macro.c b/sound/soc/codecs/lpass-rx-macro.c
-index 388cebf46..35e06602b 100644
 --- a/sound/soc/codecs/lpass-rx-macro.c
 +++ b/sound/soc/codecs/lpass-rx-macro.c
-@@ -3990,6 +3990,7 @@ static int rx_macro_runtime_resume(struct device *dev)
+@@ -3997,6 +3997,7 @@ static int rx_macro_runtime_resume(struct device *dev)
  }
  
  static const struct dev_pm_ops rx_macro_pm_ops = {
@@ -34,10 +33,9 @@ index 388cebf46..35e06602b 100644
  };
  
 diff --git a/sound/soc/codecs/lpass-tx-macro.c b/sound/soc/codecs/lpass-tx-macro.c
-index 62dff84bb..4c50840a6 100644
 --- a/sound/soc/codecs/lpass-tx-macro.c
 +++ b/sound/soc/codecs/lpass-tx-macro.c
-@@ -2434,6 +2434,7 @@ static int tx_macro_runtime_resume(struct device *dev)
+@@ -2435,6 +2435,7 @@ static int tx_macro_runtime_resume(struct device *dev)
  }
  
  static const struct dev_pm_ops tx_macro_pm_ops = {
@@ -46,10 +44,9 @@ index 62dff84bb..4c50840a6 100644
  };
  
 diff --git a/sound/soc/codecs/lpass-va-macro.c b/sound/soc/codecs/lpass-va-macro.c
-index 946051698..8f52a2997 100644
 --- a/sound/soc/codecs/lpass-va-macro.c
 +++ b/sound/soc/codecs/lpass-va-macro.c
-@@ -1761,6 +1761,7 @@ static int va_macro_runtime_resume(struct device *dev)
+@@ -1765,6 +1765,7 @@ static int va_macro_runtime_resume(struct device *dev)
  
  
  static const struct dev_pm_ops va_macro_pm_ops = {
@@ -58,10 +55,9 @@ index 946051698..8f52a2997 100644
  };
  
 diff --git a/sound/soc/codecs/lpass-wsa-macro.c b/sound/soc/codecs/lpass-wsa-macro.c
-index b1913a55e..34d07eda0 100644
 --- a/sound/soc/codecs/lpass-wsa-macro.c
 +++ b/sound/soc/codecs/lpass-wsa-macro.c
-@@ -2876,6 +2876,7 @@ static int wsa_macro_runtime_resume(struct device *dev)
+@@ -2889,6 +2889,7 @@ static int wsa_macro_runtime_resume(struct device *dev)
  }
  
  static const struct dev_pm_ops wsa_macro_pm_ops = {

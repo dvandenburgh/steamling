@@ -5,9 +5,10 @@ Stage 2 pipelines bitstream parsing and pixel decode across frames, so
 each frame is returned later. Use stage 1 for sessions that ask for
 decode order output.
 ---
+diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.c b/drivers/media/platform/qcom/iris/iris_ctrls.c
 --- a/drivers/media/platform/qcom/iris/iris_ctrls.c
 +++ b/drivers/media/platform/qcom/iris/iris_ctrls.c
-@@ -548,7 +548,8 @@ int iris_set_stage(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id
+@@ -552,7 +552,8 @@ int iris_set_stage(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id
  	u32 work_mode = STAGE_2;
  
  	if (inst->domain == DECODER) {

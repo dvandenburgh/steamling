@@ -10,6 +10,7 @@ OPP, where decoding falls behind the frame rate.
 
 Use the downstream cost for H.264 and HEVC decode.
 ---
+diff --git a/drivers/media/platform/qcom/iris/iris_platform_qcs8300.h b/drivers/media/platform/qcom/iris/iris_platform_qcs8300.h
 --- a/drivers/media/platform/qcom/iris/iris_platform_qcs8300.h
 +++ b/drivers/media/platform/qcom/iris/iris_platform_qcs8300.h
 @@ -12,6 +12,7 @@ static struct platform_inst_caps platform_inst_cap_qcs8300 = {
@@ -20,6 +21,7 @@ Use the downstream cost for H.264 and HEVC decode.
  	.mb_cycles_vpp = 200,
  	.mb_cycles_fw = 326389,
  	.mb_cycles_fw_vpp = 44156,
+diff --git a/drivers/media/platform/qcom/iris/iris_platform_sm8550.h b/drivers/media/platform/qcom/iris/iris_platform_sm8550.h
 --- a/drivers/media/platform/qcom/iris/iris_platform_sm8550.h
 +++ b/drivers/media/platform/qcom/iris/iris_platform_sm8550.h
 @@ -20,6 +20,7 @@ static struct platform_inst_caps platform_inst_cap_sm8550 = {
@@ -30,9 +32,10 @@ Use the downstream cost for H.264 and HEVC decode.
  	.mb_cycles_vpp = 200,
  	.mb_cycles_fw = 489583,
  	.mb_cycles_fw_vpp = 66234,
+diff --git a/drivers/media/platform/qcom/iris/iris_vpu_common.c b/drivers/media/platform/qcom/iris/iris_vpu_common.c
 --- a/drivers/media/platform/qcom/iris/iris_vpu_common.c
 +++ b/drivers/media/platform/qcom/iris/iris_vpu_common.c
-@@ -428,6 +428,7 @@ u64 iris_vpu3x_vpu4x_calculate_frequency(struct iris_inst *inst, size_t data_siz
+@@ -433,6 +433,7 @@ u64 iris_vpu3x_vpu4x_calculate_frequency(struct iris_inst *inst, size_t data_siz
  	u64 fw_cycles, fw_vpp_cycles;
  	u64 vsp_cycles, vpp_cycles;
  	u32 fps = inst->frame_rate;
@@ -40,7 +43,7 @@ Use the downstream cost for H.264 and HEVC decode.
  
  	width = max(inp_f->fmt.pix_mp.width, inst->crop.width);
  	height = max(inp_f->fmt.pix_mp.height, inst->crop.height);
-@@ -451,13 +452,22 @@ u64 iris_vpu3x_vpu4x_calculate_frequency(struct iris_inst *inst, size_t data_siz
+@@ -456,13 +457,22 @@ u64 iris_vpu3x_vpu4x_calculate_frequency(struct iris_inst *inst, size_t data_siz
  		vpp_cycles += div_u64(vpp_cycles * 5, 100);
  
  	vsp_cycles = fps * data_size * 8;

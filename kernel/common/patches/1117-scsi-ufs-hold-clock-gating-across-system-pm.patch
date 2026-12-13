@@ -28,10 +28,9 @@ Signed-off-by: gh123man <gh123man@users.noreply.github.com>
  rebased for 7.3 in 8907906ae9). Every SoC here boots from UFS.]
 ---
 diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
-index e049ebb8d..8c34603e5 100644
 --- a/drivers/ufs/core/ufshcd.c
 +++ b/drivers/ufs/core/ufshcd.c
-@@ -11481,6 +11481,10 @@ void ufshcd_resume_complete(struct device *dev)
+@@ -11474,6 +11474,10 @@ void ufshcd_resume_complete(struct device *dev)
  {
  	struct ufs_hba *hba = dev_get_drvdata(dev);
  
@@ -42,7 +41,7 @@ index e049ebb8d..8c34603e5 100644
  	if (hba->complete_put) {
  		ufshcd_rpm_put(hba);
  		hba->complete_put = false;
-@@ -11511,6 +11515,7 @@ static bool ufshcd_rpm_ok_for_spm(struct ufs_hba *hba)
+@@ -11504,6 +11508,7 @@ static bool ufshcd_rpm_ok_for_spm(struct ufs_hba *hba)
  int __ufshcd_suspend_prepare(struct device *dev, bool rpm_ok_for_spm)
  {
  	struct ufs_hba *hba = dev_get_drvdata(dev);
@@ -50,7 +49,7 @@ index e049ebb8d..8c34603e5 100644
  	int ret;
  
  	/*
-@@ -11522,17 +11527,28 @@ int __ufshcd_suspend_prepare(struct device *dev, bool rpm_ok_for_spm)
+@@ -11515,17 +11520,28 @@ int __ufshcd_suspend_prepare(struct device *dev, bool rpm_ok_for_spm)
  	if (hba->ufs_device_wlun) {
  		/* Prevent runtime suspend */
  		ufshcd_rpm_get_noresume(hba);
@@ -81,7 +80,6 @@ index e049ebb8d..8c34603e5 100644
  		hba->complete_put = true;
  	}
 diff --git a/include/ufs/ufshcd.h b/include/ufs/ufshcd.h
-index dfd302f2d..417d4e6e8 100644
 --- a/include/ufs/ufshcd.h
 +++ b/include/ufs/ufshcd.h
 @@ -1065,6 +1065,8 @@ enum ufshcd_mcq_opr {
@@ -93,7 +91,7 @@ index dfd302f2d..417d4e6e8 100644
   * @scsi_host_added: indicates that scsi_add_host() has been called
   * @mcq_sup: is mcq supported by UFSHC
   * @lsdb_sup: LSDBS capability
-@@ -1250,6 +1252,7 @@ struct ufs_hba {
+@@ -1258,6 +1260,7 @@ struct ufs_hba {
  	unsigned int nr_hw_queues;
  	unsigned int nr_queues[HCTX_MAX_TYPES];
  	bool complete_put;

@@ -13,10 +13,9 @@ Signed-off-by: Rui Miguel Silva <rui.silva@linaro.org>
  1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
-index 6984c235134d..274e0d68b2a8 100644
 --- a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
 +++ b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
-@@ -36,7 +36,7 @@
+@@ -39,7 +39,7 @@
  /* QPHY_PCS_READY_STATUS bit */
  #define PCS_READY				BIT(0)
  
@@ -25,7 +24,7 @@ index 6984c235134d..274e0d68b2a8 100644
  
  #define NUM_OVERLAY				2
  
-@@ -2005,7 +2005,7 @@ static int qmp_ufs_phy_calibrate(struct phy *phy)
+@@ -2153,7 +2153,7 @@ static int qmp_ufs_phy_calibrate(struct phy *phy)
  	ret = readl_poll_timeout(status, val, (val & PCS_READY), 200,
  				 PHY_INIT_COMPLETE_TIMEOUT);
  	if (ret) {

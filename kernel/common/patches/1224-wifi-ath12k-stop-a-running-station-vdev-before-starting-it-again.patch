@@ -61,10 +61,9 @@ Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
  2 files changed, 33 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/ath12k/core.h
-index ac55a65..e681334 100644
 --- a/drivers/net/wireless/ath/ath12k/core.h
 +++ b/drivers/net/wireless/ath/ath12k/core.h
-@@ -325,6 +325,8 @@ struct ath12k_link_vif {
+@@ -315,6 +315,8 @@ struct ath12k_link_vif {
  
  	bool is_created;
  	bool is_started;
@@ -74,10 +73,9 @@ index ac55a65..e681334 100644
  	u8 bssid[ETH_ALEN];
  	struct cfg80211_bitrate_mask bitrate_mask;
 diff --git a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath12k/mac.c
-index 6a3f6e2..9416db8 100644
 --- a/drivers/net/wireless/ath/ath12k/mac.c
 +++ b/drivers/net/wireless/ath/ath12k/mac.c
-@@ -1600,9 +1600,12 @@ int ath12k_mac_vdev_stop(struct ath12k_link_vif *arvif)
+@@ -1652,9 +1652,12 @@ int ath12k_mac_vdev_stop(struct ath12k_link_vif *arvif)
  		goto err;
  	}
  
@@ -92,7 +90,7 @@ index 6a3f6e2..9416db8 100644
  	ath12k_dbg(ar->ab, ATH12K_DBG_MAC, "vdev %pM stopped, vdev_id %d\n",
  		   ahvif->vif->addr, arvif->vdev_id);
  
-@@ -10816,6 +10819,7 @@ err_vdev_del:
+@@ -10820,6 +10823,7 @@ int ath12k_mac_vdev_create(struct ath12k *ar, struct ath12k_link_vif *arvif)
  
  err:
  	arvif->is_created = false;
@@ -100,7 +98,7 @@ index 6a3f6e2..9416db8 100644
  	arvif->ar = NULL;
  	return ret;
  }
-@@ -11124,6 +11128,7 @@ err_vdev_del:
+@@ -11130,6 +11134,7 @@ static int ath12k_mac_vdev_delete(struct ath12k *ar, struct ath12k_link_vif *arv
  
  	/* TODO: recal traffic pause state based on the available vdevs */
  	arvif->is_created = false;
@@ -108,7 +106,7 @@ index 6a3f6e2..9416db8 100644
  	arvif->ar = NULL;
  
  	return ret;
-@@ -11651,7 +11656,30 @@ ath12k_mac_vdev_start_restart(struct ath12k_link_vif *arvif,
+@@ -11644,7 +11649,30 @@ ath12k_mac_vdev_start_restart(struct ath12k_link_vif *arvif,
  static int ath12k_mac_vdev_start(struct ath12k_link_vif *arvif,
  				 struct ieee80211_chanctx_conf *ctx)
  {

@@ -8,9 +8,10 @@ stayed disabled and the timer stopped: the fan's RPM reading froze until
 the next reboot. Undo the quiesce on that path.
 
 ---
+diff --git a/drivers/hwmon/pwm-fan.c b/drivers/hwmon/pwm-fan.c
 --- a/drivers/hwmon/pwm-fan.c
 +++ b/drivers/hwmon/pwm-fan.c
-@@ -721,7 +721,7 @@
+@@ -717,7 +717,7 @@ static void pwm_fan_shutdown(struct platform_device *pdev)
  static int pwm_fan_suspend(struct device *dev)
  {
  	struct pwm_fan_ctx *ctx = dev_get_drvdata(dev);
@@ -19,7 +20,7 @@ the next reboot. Undo the quiesce on that path.
  
  	timer_delete_sync(&ctx->rpm_timer);
  
-@@ -730,7 +730,21 @@
+@@ -726,7 +726,21 @@ static int pwm_fan_suspend(struct device *dev)
  			disable_irq(ctx->tachs[i].irq);
  	}
  

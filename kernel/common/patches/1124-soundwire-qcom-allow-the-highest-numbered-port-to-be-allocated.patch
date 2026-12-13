@@ -24,10 +24,9 @@ Signed-off-by: Teguh Sobirin <teguh@sobir.in>
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
-index 55678a30cd4a..f90817496b29 100644
 --- a/drivers/soundwire/qcom.c
 +++ b/drivers/soundwire/qcom.c
-@@ -1272,7 +1272,8 @@ static int qcom_swrm_stream_alloc_ports(struct qcom_swrm_ctrl *ctrl,
+@@ -1273,7 +1273,8 @@ static int qcom_swrm_stream_alloc_ports(struct qcom_swrm_ctrl *ctrl,
  			continue;
  
  		port_mask = &ctrl->port_mask;

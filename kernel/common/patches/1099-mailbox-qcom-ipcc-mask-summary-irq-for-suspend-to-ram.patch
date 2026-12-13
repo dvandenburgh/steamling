@@ -24,6 +24,7 @@ cable attach woke the sleeping device until the disable was made
 unlazy, matching the hard mask the interrupt core applies through
 IRQCHIP_MASK_ON_SUSPEND on the previous approach.
 
+diff --git a/drivers/mailbox/qcom-ipcc.c b/drivers/mailbox/qcom-ipcc.c
 --- a/drivers/mailbox/qcom-ipcc.c
 +++ b/drivers/mailbox/qcom-ipcc.c
 @@ -9,8 +9,10 @@
@@ -103,7 +104,7 @@ IRQCHIP_MASK_ON_SUSPEND on the previous approach.
  	ret = devm_request_irq(&pdev->dev, ipcc->irq, qcom_ipcc_irq_fn,
  			       IRQF_TRIGGER_HIGH | IRQF_NO_SUSPEND |
  			       IRQF_NO_THREAD, name, ipcc);
-@@ -365,6 +405,7 @@ static const struct of_device_id qcom_ipcc_of_match[] = {
+@@ -361,6 +401,7 @@ static const struct of_device_id qcom_ipcc_of_match[] = {
  MODULE_DEVICE_TABLE(of, qcom_ipcc_of_match);
  
  static const struct dev_pm_ops qcom_ipcc_dev_pm_ops = {

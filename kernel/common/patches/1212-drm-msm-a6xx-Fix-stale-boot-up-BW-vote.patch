@@ -22,10 +22,9 @@ Signed-off-by: Rob Clark <robin.clark@oss.qualcomm.com>
  3 files changed, 15 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
-index 7e80670736a6..991db3c9cd96 100644
 --- a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
 +++ b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
-@@ -76,6 +76,13 @@ static irqreturn_t a6xx_hfi_irq(int irq, void *data)
+@@ -82,6 +82,13 @@ static irqreturn_t a6xx_hfi_irq(int irq, void *data)
  	return IRQ_HANDLED;
  }
  
@@ -39,7 +38,7 @@ index 7e80670736a6..991db3c9cd96 100644
  bool a6xx_gmu_sptprac_is_on(struct a6xx_gmu *gmu)
  {
  	u32 val;
-@@ -169,7 +176,6 @@ void a6xx_gmu_set_freq(struct msm_gpu *gpu, struct dev_pm_opp *opp,
+@@ -162,7 +169,6 @@ void a6xx_gmu_set_freq(struct msm_gpu *gpu, struct dev_pm_opp *opp,
  		       bool suspended)
  {
  	struct adreno_gpu *adreno_gpu = to_adreno_gpu(gpu);
@@ -47,7 +46,7 @@ index 7e80670736a6..991db3c9cd96 100644
  	struct a6xx_gpu *a6xx_gpu = to_a6xx_gpu(adreno_gpu);
  	struct a6xx_gmu *gmu = &a6xx_gpu->gmu;
  	u32 perf_index;
-@@ -187,7 +193,7 @@ void a6xx_gmu_set_freq(struct msm_gpu *gpu, struct dev_pm_opp *opp,
+@@ -180,7 +186,7 @@ void a6xx_gmu_set_freq(struct msm_gpu *gpu, struct dev_pm_opp *opp,
  			break;
  
  	/* If enabled, find the corresponding DDR bandwidth index */
@@ -67,7 +66,7 @@ index 7e80670736a6..991db3c9cd96 100644
  	return 0;
  
  disable_irq:
-@@ -1913,7 +1923,7 @@ static int a6xx_gmu_rpmh_votes_init(struct a6xx_gmu *gmu)
+@@ -1889,7 +1899,7 @@ static int a6xx_gmu_rpmh_votes_init(struct a6xx_gmu *gmu)
  		gmu->gmu_freqs, gmu->nr_gmu_freqs, "cx.lvl", "mx.lvl");
  
  	/* Build the interconnect votes */
@@ -77,10 +76,9 @@ index 7e80670736a6..991db3c9cd96 100644
  
  	return ret;
 diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gmu.h b/drivers/gpu/drm/msm/adreno/a6xx_gmu.h
-index d3f6cd8b9741..b9e966e602e2 100644
 --- a/drivers/gpu/drm/msm/adreno/a6xx_gmu.h
 +++ b/drivers/gpu/drm/msm/adreno/a6xx_gmu.h
-@@ -239,6 +239,7 @@ bool a6xx_gmu_gx_is_on(struct adreno_gpu *adreno_gpu);
+@@ -238,6 +238,7 @@ bool a6xx_gmu_gx_is_on(struct adreno_gpu *adreno_gpu);
  bool a7xx_gmu_gx_is_on(struct adreno_gpu *adreno_gpu);
  bool a8xx_gmu_gx_is_on(struct adreno_gpu *adreno_gpu);
  bool a6xx_gmu_sptprac_is_on(struct a6xx_gmu *gmu);
@@ -89,10 +87,9 @@ index d3f6cd8b9741..b9e966e602e2 100644
  int a6xx_sptprac_enable(struct a6xx_gmu *gmu);
  
 diff --git a/drivers/gpu/drm/msm/adreno/a6xx_hfi.c b/drivers/gpu/drm/msm/adreno/a6xx_hfi.c
-index 6b34e704a70d..ac684d72d2b4 100644
 --- a/drivers/gpu/drm/msm/adreno/a6xx_hfi.c
 +++ b/drivers/gpu/drm/msm/adreno/a6xx_hfi.c
-@@ -810,7 +810,7 @@ static int a6xx_hfi_send_bw_table(struct a6xx_gmu *gmu)
+@@ -814,7 +814,7 @@ static int a6xx_hfi_send_bw_table(struct a6xx_gmu *gmu)
  	if (!msg)
  		return -ENOMEM;
  

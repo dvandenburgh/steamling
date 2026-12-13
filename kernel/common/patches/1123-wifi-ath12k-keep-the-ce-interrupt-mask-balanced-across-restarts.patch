@@ -18,10 +18,9 @@ Signed-off-by: Teguh Sobirin <teguh@sobir.in>
  1 file changed, 6 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/net/wireless/ath/ath12k/pci.c b/drivers/net/wireless/ath/ath12k/pci.c
-index 6fc387a121a7..3cace276cb8d 100644
 --- a/drivers/net/wireless/ath/ath12k/pci.c
 +++ b/drivers/net/wireless/ath/ath12k/pci.c
-@@ -375,7 +375,9 @@ static void ath12k_pci_ce_irqs_disable(struct ath12k_base *ab)
+@@ -381,7 +381,9 @@ static void ath12k_pci_ce_irqs_disable(struct ath12k_base *ab)
  {
  	int i;
  
@@ -32,7 +31,7 @@ index 6fc387a121a7..3cace276cb8d 100644
  
  	for (i = 0; i < ab->hw_params->ce_count; i++) {
  		if (ath12k_ce_get_attr_flags(ab, i) & CE_ATTR_DIS_INTR)
-@@ -951,7 +953,9 @@ static void ath12k_pci_cancel_workqueue(struct ath12k_base *ab)
+@@ -965,7 +967,9 @@ static void ath12k_pci_cancel_workqueue(struct ath12k_base *ab)
  		if (ath12k_ce_get_attr_flags(ab, i) & CE_ATTR_DIS_INTR)
  			continue;
  

@@ -31,7 +31,6 @@ taken; the disable/enable pair is self-balanced regardless.
 Signed-off-by: jaewun <jaewun@users.noreply.github.com>
 ---
 diff --git a/drivers/tty/serial/qcom_geni_serial.c b/drivers/tty/serial/qcom_geni_serial.c
-index a851b8f0e..11d6163ae 100644
 --- a/drivers/tty/serial/qcom_geni_serial.c
 +++ b/drivers/tty/serial/qcom_geni_serial.c
 @@ -2092,6 +2092,23 @@ static int qcom_geni_serial_suspend(struct device *dev)
@@ -58,7 +57,7 @@ index a851b8f0e..11d6163ae 100644
  	/*
  	 * This is done so we can hit the lowest possible state in suspend
  	 * even with no_console_suspend
-@@ -2129,6 +2146,9 @@ static int qcom_geni_serial_resume(struct device *dev)
+@@ -2135,6 +2152,9 @@ static int qcom_geni_serial_resume(struct device *dev)
  	}
  
  	ret = uart_resume_port(private_data->drv, uport);

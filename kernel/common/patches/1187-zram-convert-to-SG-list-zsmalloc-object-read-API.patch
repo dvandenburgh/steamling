@@ -138,7 +138,7 @@ diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
  	zcomp_stream_put(zstrm);
  	slot_unlock(zram, index);
  
-@@ -2086,15 +2092,19 @@ static int read_same_filled_page(struct zram *zram, struct page *page,
+@@ -2088,15 +2094,19 @@ static int read_same_filled_page(struct zram *zram, struct page *page,
  static int read_incompressible_page(struct zram *zram, struct page *page,
  				    unsigned long index)
  {
@@ -160,7 +160,7 @@ diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
  
  	return 0;
  }
-@@ -2103,9 +2113,10 @@ static int read_compressed_page(struct zram *zram, struct page *page,
+@@ -2105,9 +2115,10 @@ static int read_compressed_page(struct zram *zram, struct page *page,
  				unsigned long index)
  {
  	struct zcomp_strm *zstrm;
@@ -172,7 +172,7 @@ diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
  	int ret, prio;
  
  	handle = get_slot_handle(zram, index);
-@@ -2113,12 +2124,11 @@ static int read_compressed_page(struct zram *zram, struct page *page,
+@@ -2115,12 +2126,11 @@ static int read_compressed_page(struct zram *zram, struct page *page,
  	prio = get_slot_comp_priority(zram, index);
  
  	zstrm = zcomp_stream_get(zram->comps[prio]);
@@ -188,7 +188,7 @@ diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
  	zcomp_stream_put(zstrm);
  
  	return ret;
-@@ -2128,25 +2138,23 @@ static int read_compressed_page(struct zram *zram, struct page *page,
+@@ -2130,25 +2140,23 @@ static int read_compressed_page(struct zram *zram, struct page *page,
  static int read_from_zspool_raw(struct zram *zram, struct page *page,
  				unsigned long index)
  {

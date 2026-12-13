@@ -17,7 +17,7 @@ state.
 diff --git a/arch/arm64/boot/dts/qcom/sm8550.dtsi b/arch/arm64/boot/dts/qcom/sm8550.dtsi
 --- a/arch/arm64/boot/dts/qcom/sm8550.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sm8550.dtsi
-@@ -2569,6 +2569,12 @@ gpu_opp_table: opp-table {
+@@ -2955,6 +2955,12 @@ opp-220000000 {
  					opp-peak-kBps = <2136718>;
  					qcom,opp-acd-level = <0xc02f5ffd>;
  				};
@@ -29,4 +29,4 @@ diff --git a/arch/arm64/boot/dts/qcom/sm8550.dtsi b/arch/arm64/boot/dts/qcom/sm8
 +				};
  			};
  		};
-
+ 

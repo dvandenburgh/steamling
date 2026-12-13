@@ -16,8 +16,7 @@ which both USB supply descriptions list as available.
 diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
 --- a/drivers/power/supply/qcom_battmgr.c
 +++ b/drivers/power/supply/qcom_battmgr.c
-@@ -1541,7 +1541,10 @@
- 			battmgr->usb.current_limit = le32_to_cpu(resp->intval.value);
+@@ -1606,6 +1606,9 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
  			break;
  		case USB_ADAP_TYPE:
  			battmgr->usb.usb_type = le32_to_cpu(resp->intval.value);

@@ -1,6 +1,7 @@
 diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-haptics.c
---- a/drivers/input/misc/qcom-hv-haptics.c	2025-04-21 18:43:59.380092857 +0300
-+++ b/drivers/input/misc/qcom-hv-haptics.c	2025-04-21 19:17:15.328117222 +0300
+diff --git a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-haptics.c
+--- a/drivers/input/misc/qcom-hv-haptics.c
++++ b/drivers/input/misc/qcom-hv-haptics.c
 @@ -4,6 +4,8 @@
   * Copyright (c) 2021-2023, Qualcomm Innovation Center, Inc. All rights reserved.
   */
@@ -10,7 +11,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  #include <linux/atomic.h>
  #include <linux/debugfs.h>
  #include <linux/device.h>
-@@ -629,6 +631,9 @@
+@@ -629,6 +631,9 @@ struct haptics_chip {
  	struct notifier_block		hboost_nb;
  	struct mutex			vmax_lock;
  	struct work_struct		set_gain_work;
@@ -20,7 +21,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  	int				fifo_empty_irq;
  	u32				hpwr_voltage_mv;
  	u32				effects_count;
-@@ -1254,12 +1259,12 @@
+@@ -1254,12 +1259,12 @@ static int haptics_toggle_module_enable(struct haptics_chip *chip)
  	 * delay before updating HAPTICS_EN for hBoost to have enough time
  	 * to handle its power transition.
  	 */
@@ -35,7 +36,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  	return haptics_module_enable(chip, true);
  }
  
-@@ -1698,7 +1703,7 @@
+@@ -1698,7 +1703,7 @@ static int haptics_wait_brake_complete(struct haptics_chip *chip)
  
  	/* poll HPWR_DISABLED to guarantee the brake pattern has been played completely */
  	do {
@@ -44,7 +45,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  		rc = haptics_read(chip, chip->cfg_addr_base, HAP_CFG_HPWR_INTF_REG, &val, 1);
  		if (rc < 0) {
  			dev_err(chip->dev, "read HPWR_INTF failed, rc=%d\n", rc);
-@@ -1730,6 +1735,8 @@
+@@ -1730,6 +1735,8 @@ static int haptics_enable_play(struct haptics_chip *chip, bool en)
  	u8 val;
  
  	if (en) {
@@ -53,7 +54,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  		rc = haptics_clear_fault(chip);
  		if (rc < 0)
  			return rc;
-@@ -1756,9 +1763,12 @@
+@@ -1756,9 +1763,12 @@ static int haptics_enable_play(struct haptics_chip *chip, bool en)
  		return rc;
  	}
  
@@ -67,7 +68,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  	if (chip->wa_flags & SW_CTRL_HBST) {
  		if (en) {
  			rc = haptics_boost_vreg_enable(chip, true);
-@@ -1771,6 +1781,7 @@
+@@ -1771,6 +1781,7 @@ static int haptics_enable_play(struct haptics_chip *chip, bool en)
  			hrtimer_start(&chip->hbst_off_timer,
  					ktime_set(BOOST_VREG_OFF_DELAY_SECONDS, 0),
  					HRTIMER_MODE_REL);
@@ -75,10 +76,11 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  		}
  	}
  
-@@ -2679,14 +2690,70 @@
+@@ -2678,6 +2689,29 @@ static void haptics_stop_constant_effect_play(struct work_struct *work)
+ 		dev_err(chip->dev, "disable hpwr_vreg failed\n");
  }
  
- static int haptics_upload_effect(struct input_dev *dev,
++static int haptics_upload_effect(struct input_dev *dev,
 +		struct ff_effect *effect, struct ff_effect *old);
 +
 +static int haptics_upload_ff_periodic_sine(struct input_dev *dev,
@@ -101,10 +103,10 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
 +	return haptics_upload_effect(dev, &new_effect, old);
 +}
 +
-+static int haptics_upload_effect(struct input_dev *dev,
+ static int haptics_upload_effect(struct input_dev *dev,
  		struct ff_effect *effect, struct ff_effect *old)
  {
- 	struct haptics_chip *chip = input_get_drvdata(dev);
+@@ -2685,8 +2719,41 @@ static int haptics_upload_effect(struct input_dev *dev,
  	u32 length_ms, tmp;
  	s16 level;
  	u8 amplitude;
@@ -146,7 +148,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  	switch (effect->type) {
  	case FF_CONSTANT:
  		length_ms = effect->replay.length;
-@@ -2706,9 +2773,16 @@
+@@ -2706,9 +2773,16 @@ static int haptics_upload_effect(struct input_dev *dev,
  
  		break;
  	case FF_PERIODIC:
@@ -166,7 +168,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  		}
  
  		if (effect->u.periodic.custom_len ==
-@@ -2763,6 +2837,8 @@
+@@ -2763,6 +2837,8 @@ static int haptics_upload_effect(struct input_dev *dev,
  		return rc;
  	}
  
@@ -175,7 +177,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  	return 0;
  }
  
-@@ -2771,8 +2847,13 @@
+@@ -2771,8 +2847,13 @@ static int haptics_playback(struct input_dev *dev, int effect_id, int val)
  	struct haptics_chip *chip = input_get_drvdata(dev);
  
  	dev_dbg(chip->dev, "playback val = %d\n", val);
@@ -190,7 +192,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  
  	return 0;
  }
-@@ -2808,6 +2889,9 @@
+@@ -2808,6 +2889,9 @@ static int haptics_erase(struct input_dev *dev, int effect_id)
  			return rc;
  		}
  	}
@@ -200,7 +202,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  	mutex_unlock(&play->lock);
  
  	rc = haptics_enable_hpwr_vreg(chip, false);
-@@ -4766,6 +4850,13 @@
+@@ -4766,6 +4850,13 @@ static int haptics_parse_dt(struct haptics_chip *chip)
  	if (config->is_erm) {
  		config->drv_wf = WF_NO_MODULATION;
  		config->brake.brake_wf = WF_NO_MODULATION;
@@ -214,7 +216,7 @@ diff -Naur a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-h
  	} else {
  		rc = haptics_parse_lra_dt(chip);
  		if (rc < 0) {
-@@ -5931,18 +6022,25 @@
+@@ -5930,18 +6021,25 @@ static int haptics_probe(struct platform_device *pdev)
  	input_set_drvdata(input_dev, chip);
  	chip->input_dev = input_dev;
  

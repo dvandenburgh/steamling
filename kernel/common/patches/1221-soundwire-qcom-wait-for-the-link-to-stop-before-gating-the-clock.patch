@@ -27,7 +27,7 @@ the same boot dropped them on none, with no clashes or parity errors.
 diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
 --- a/drivers/soundwire/qcom.c
 +++ b/drivers/soundwire/qcom.c
-@@ -872,6 +872,33 @@
+@@ -867,6 +867,33 @@ static irqreturn_t qcom_swrm_irq_handler(int irq, void *dev_id)
  	return ret;
  }
  
@@ -61,7 +61,7 @@ diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
  static bool swrm_wait_for_frame_gen_enabled(struct qcom_swrm_ctrl *ctrl)
  {
  	int retry = SWRM_LINK_STATUS_RETRY_CNT;
-@@ -1848,6 +1875,9 @@
+@@ -1824,6 +1851,9 @@ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
  			dev_err(dev, "bus clock stop failed %d", ret);
  			return ret;
  		}
@@ -70,4 +70,4 @@ diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
 +			swrm_wait_for_clock_stop(ctrl);
  	}
  
- 	clk_disable_unprepare(ctrl->hclk);
+ 	disable_irq(ctrl->irq);

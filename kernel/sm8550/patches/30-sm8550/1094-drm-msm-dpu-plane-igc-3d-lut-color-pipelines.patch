@@ -37,10 +37,9 @@ all four SM8550 VIG pipes use; the qseed3 3.3/3.4 rotation sub-blocks
 (SM8650, SM8750) do not exist in this tree.
 ---
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
-index c419469dc..0b9449b62 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
-@@ -1080,9 +1080,27 @@ static void dpu_crtc_atomic_flush(struct drm_crtc *crtc,
+@@ -1074,9 +1074,27 @@ static void dpu_crtc_atomic_flush(struct drm_crtc *crtc,
  		dpu_plane_flush(plane);
  	}
  
@@ -69,7 +68,6 @@ index c419469dc..0b9449b62 100644
   * dpu_crtc_destroy_state - state destroy hook
   * @crtc: drm CRTC
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.h
-index b5c916b20..572fab4d0 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.h
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.h
 @@ -160,6 +160,7 @@ struct dpu_crtc {
@@ -80,7 +78,7 @@ index b5c916b20..572fab4d0 100644
  
  	struct drm_pending_vblank_event *event;
  	u32 vsync_count;
-@@ -283,4 +284,6 @@ void dpu_crtc_frame_event_cb(struct drm_crtc *crtc, u32 event);
+@@ -285,4 +286,6 @@ void dpu_crtc_frame_event_cb(struct drm_crtc *crtc, u32 event);
  
  unsigned int dpu_crtc_get_num_lm(const struct drm_crtc_state *state);
  
@@ -88,7 +86,6 @@ index b5c916b20..572fab4d0 100644
 +
  #endif /* _DPU_CRTC_H_ */
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
-index d65a3eae9..5960fc6d6 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
 @@ -282,13 +282,14 @@ static const u32 wb2_formats_rgb_yuv[] = {
@@ -126,10 +123,9 @@ index d65a3eae9..5960fc6d6 100644
  static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_3 =
  				_VIG_SBLK(SSPP_SCALER_VER(3, 3));
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
-index cfd04c05f..8d1a18b0b 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
-@@ -313,6 +313,8 @@ struct dpu_sspp_sub_blks {
+@@ -316,6 +316,8 @@ struct dpu_sspp_sub_blks {
  	struct dpu_pp_blk csc_blk;
  	struct dpu_sspp_v13_rec_blk sspp_rec0_blk;
  	struct dpu_sspp_v13_rec_blk sspp_rec1_blk;
@@ -139,7 +135,6 @@ index cfd04c05f..8d1a18b0b 100644
  	const u32 *format_list;
  	u32 num_formats;
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_reg_dma.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_reg_dma.c
-index 6c104d0ef..982722e91 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_reg_dma.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_reg_dma.c
 @@ -16,7 +16,7 @@
@@ -366,7 +361,6 @@ index 6c104d0ef..982722e91 100644
 +	}
  }
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_reg_dma.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_reg_dma.h
-index d52d3e968..0e0725810 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_reg_dma.h
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_reg_dma.h
 @@ -24,6 +24,8 @@ struct drm_gem_object;
@@ -401,7 +395,6 @@ index d52d3e968..0e0725810 100644
 +
  #endif /* _DPU_HW_REG_DMA_H */
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.c
-index b5e50fc19..854e39c41 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.c
 @@ -10,8 +10,10 @@
@@ -575,7 +568,6 @@ index b5e50fc19..854e39c41 100644
 +	ctx->reg_dma = NULL;
 +}
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.h
-index 69d68cc91..91b132762 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.h
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.h
 @@ -9,6 +9,9 @@
@@ -616,7 +608,6 @@ index 69d68cc91..91b132762 100644
  
  struct dpu_hw_sspp *dpu_hw_sspp_init(struct drm_device *dev,
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
-index bab5090fc..dcee66588 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
 @@ -130,6 +130,15 @@ static int dpu_debugfs_lutdma_show(struct seq_file *s, void *v)
@@ -635,7 +626,7 @@ index bab5090fc..dcee66588 100644
  	pm_runtime_put_sync(&dpu_kms->pdev->dev);
  	return 0;
  }
-@@ -935,6 +944,9 @@ static void _dpu_kms_reg_dma_destroy(struct dpu_kms *dpu_kms)
+@@ -944,6 +953,9 @@ static void _dpu_kms_reg_dma_destroy(struct dpu_kms *dpu_kms)
  	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.dspp_blks); i++)
  		if (dpu_kms->rm.dspp_blks[i])
  			dpu_hw_dspp_clear_reg_dma(to_dpu_hw_dspp(dpu_kms->rm.dspp_blks[i]));
@@ -645,7 +636,7 @@ index bab5090fc..dcee66588 100644
  
  	dpu_reg_dma_destroy(dpu_kms->reg_dma);
  	dpu_kms->reg_dma = NULL;
-@@ -1230,6 +1242,16 @@ static int _dpu_kms_reg_dma_init(struct dpu_kms *dpu_kms)
+@@ -1240,6 +1252,16 @@ static int _dpu_kms_reg_dma_init(struct dpu_kms *dpu_kms)
  		}
  	}
  
@@ -662,7 +653,7 @@ index bab5090fc..dcee66588 100644
  	DPU_DEBUG("LUTDMA v%x at %pR\n", cfg->version, res);
  	return 0;
  }
-@@ -1245,6 +1267,9 @@ static void _dpu_kms_reg_dma_resume(struct dpu_kms *dpu_kms)
+@@ -1255,6 +1277,9 @@ static void _dpu_kms_reg_dma_resume(struct dpu_kms *dpu_kms)
  	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.dspp_blks); i++)
  		if (dpu_kms->rm.dspp_blks[i])
  			dpu_hw_dspp_reg_dma_resume(to_dpu_hw_dspp(dpu_kms->rm.dspp_blks[i]));
@@ -673,7 +664,6 @@ index bab5090fc..dcee66588 100644
  
  static int dpu_kms_hw_init(struct msm_kms *kms)
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c
-index 573eed0a6..3ac8e8675 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c
 @@ -13,6 +13,7 @@
@@ -684,7 +674,7 @@ index 573eed0a6..3ac8e8675 100644
  #include <drm/drm_damage_helper.h>
  #include <drm/drm_framebuffer.h>
  #include <drm/drm_gem_atomic_helper.h>
-@@ -1195,6 +1196,32 @@ static int dpu_plane_try_multirect_shared(struct dpu_plane_state *pstate,
+@@ -1222,6 +1223,32 @@ static int dpu_plane_try_multirect_shared(struct dpu_plane_state *pstate,
  	return false;
  }
  
@@ -717,7 +707,7 @@ index 573eed0a6..3ac8e8675 100644
  static int dpu_plane_atomic_check(struct drm_plane *plane,
  				  struct drm_atomic_commit *state)
  {
-@@ -1259,10 +1286,11 @@ static int dpu_plane_assign_resource_in_stage(struct dpu_sw_pipe *pipe,
+@@ -1286,10 +1313,11 @@ static int dpu_plane_assign_resource_in_stage(struct dpu_sw_pipe *pipe,
  	if (drm_rect_width(&r_pipe_cfg->src_rect) == 0)
  		return 0;
  
@@ -733,7 +723,7 @@ index 573eed0a6..3ac8e8675 100644
  		return 0;
  
  	r_pipe->sspp = dpu_rm_reserve_sspp(&dpu_kms->rm, global_state, crtc, reqs);
-@@ -1284,6 +1312,7 @@ static int dpu_plane_virtual_assign_resources(struct drm_crtc *crtc,
+@@ -1311,6 +1339,7 @@ static int dpu_plane_virtual_assign_resources(struct drm_crtc *crtc,
  	struct drm_plane *plane = plane_state->plane;
  	struct dpu_kms *dpu_kms = _dpu_plane_get_kms(plane);
  	struct dpu_rm_sspp_requirements reqs;
@@ -741,7 +731,7 @@ index 573eed0a6..3ac8e8675 100644
  	struct dpu_plane_state *pstate, *prev_adjacent_pstate[STAGES_PER_PLANE];
  	struct dpu_sw_pipe *pipe;
  	struct dpu_sw_pipe_cfg *pipe_cfg;
-@@ -1311,16 +1340,18 @@ static int dpu_plane_virtual_assign_resources(struct drm_crtc *crtc,
+@@ -1338,16 +1367,18 @@ static int dpu_plane_virtual_assign_resources(struct drm_crtc *crtc,
  		(plane_state->src_h >> 16 != plane_state->crtc_h);
  
  	reqs.rot90 = drm_rotation_90_or_270(plane_state->rotation);
@@ -762,7 +752,7 @@ index 573eed0a6..3ac8e8675 100644
  
  		pipe = &pstate->pipe[i * PIPES_PER_STAGE];
  		pipe_cfg = &pstate->pipe_cfg[i * PIPES_PER_STAGE];
-@@ -1570,6 +1601,7 @@ static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
+@@ -1597,6 +1628,7 @@ static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
  	bool is_rt_pipe;
  	const struct msm_format *fmt =
  		msm_framebuffer_format(fb);
@@ -770,7 +760,7 @@ index 573eed0a6..3ac8e8675 100644
  	int i;
  
  	pstate->pending = true;
-@@ -1597,6 +1629,22 @@ static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
+@@ -1624,6 +1656,22 @@ static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
  	if (pstate->needs_qos_remap)
  		pstate->needs_qos_remap = false;
  
@@ -793,7 +783,7 @@ index 573eed0a6..3ac8e8675 100644
  	pstate->plane_fetch_bw = 0;
  	pstate->plane_clk = 0;
  	for (i = 0; i < PIPES_PER_PLANE; i++) {
-@@ -1939,6 +1987,43 @@ struct drm_plane *dpu_plane_init(struct drm_device *dev,
+@@ -1966,6 +2014,43 @@ struct drm_plane *dpu_plane_init(struct drm_device *dev,
  	return plane;
  }
  
@@ -837,7 +827,7 @@ index 573eed0a6..3ac8e8675 100644
  /**
   * dpu_plane_init_virtual - create new virtualized DPU plane
   * @dev:   Pointer to DRM device
-@@ -1983,6 +2068,14 @@ struct drm_plane *dpu_plane_init_virtual(struct drm_device *dev,
+@@ -2010,6 +2095,14 @@ struct drm_plane *dpu_plane_init_virtual(struct drm_device *dev,
  
  	drm_plane_helper_add(plane, &dpu_plane_virtual_helper_funcs);
  
@@ -853,7 +843,6 @@ index 573eed0a6..3ac8e8675 100644
  
  	return plane;
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
-index b9960da05..1115638a5 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
 @@ -820,6 +820,9 @@ static struct dpu_hw_sspp *dpu_rm_try_sspp(struct dpu_rm *rm,
@@ -867,7 +856,6 @@ index b9960da05..1115638a5 100644
  
  		return rm->hw_sspp[i];
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.h
-index ccd64404f..b9de22416 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.h
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.h
 @@ -45,6 +45,7 @@ struct dpu_rm_sspp_requirements {

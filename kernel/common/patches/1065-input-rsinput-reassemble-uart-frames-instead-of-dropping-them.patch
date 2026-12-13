@@ -17,17 +17,18 @@ validate and deliver complete frames, and retain any incomplete tail.
 A frame length larger than the receive buffer is treated as noise and
 skipped a byte at a time so corrupt data cannot wedge the parser.
 ---
+diff --git a/drivers/input/joystick/rsinput.c b/drivers/input/joystick/rsinput.c
 --- a/drivers/input/joystick/rsinput.c
 +++ b/drivers/input/joystick/rsinput.c
-@@ -140,6 +140,7 @@
+@@ -155,6 +155,7 @@ struct rsinput_driver {
      bool invert_rx;
      bool invert_ry;
      uint8_t rx_buf[1024];
 +    size_t rx_len;
      uint8_t sequence_number;
-     struct work_struct rumble_work;
-     int rumble_effect_id;
-@@ -370,39 +371,74 @@
+     struct completion version_ack;
+     /*
+@@ -486,39 +487,74 @@ static void rsinput_process_data(struct rsinput_driver *drv, const uint8_t *data
      }
  }
  
@@ -75,15 +76,15 @@ skipped a byte at a time so corrupt data cannot wedge the parser.
 +            avail--;
 +            continue;
 +        }
++
++        payload_length = frame[FRAME_POS_LEN_L] |
++                         (frame[FRAME_POS_LEN_H] << 8);
++        frame_length = MCU_PKT_SIZE_MIN + payload_length;
  
 -    if (count < MCU_PKT_SIZE_MIN) {
 -        dev_warn_ratelimited(&serdev->dev, "Frame too short for checksum validation\n");
 -        goto error;
 -    }
-+        payload_length = frame[FRAME_POS_LEN_L] |
-+                         (frame[FRAME_POS_LEN_H] << 8);
-+        frame_length = MCU_PKT_SIZE_MIN + payload_length;
-+
 +        if (frame_length > sizeof(drv->rx_buf)) {
 +            consumed++;
 +            avail--;

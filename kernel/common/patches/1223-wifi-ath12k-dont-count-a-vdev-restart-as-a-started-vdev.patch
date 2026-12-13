@@ -41,7 +41,7 @@ block; the change itself is the same.
 diff --git a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath12k/mac.c
 --- a/drivers/net/wireless/ath/ath12k/mac.c
 +++ b/drivers/net/wireless/ath/ath12k/mac.c
-@@ -11888,7 +11888,8 @@ ath12k_mac_vdev_start_restart(struct ath12k_link_vif *arvif,
+@@ -11612,7 +11612,8 @@ ath12k_mac_vdev_start_restart(struct ath12k_link_vif *arvif,
  						   &arvif->reg_tpc_info);
  	}
  

@@ -17,11 +17,10 @@ heap node too.
 Heap size, alignment and VMIDs from justjoseorg's Odin 2 gyro work in
 SteamOS-ARM-Port (qcs8550-ayn-odin2-gyro.dtsi), by way of armada.
 ---
-diff --git arch/arm64/boot/dts/qcom/qcs8550.dtsi arch/arm64/boot/dts/qcom/qcs8550.dtsi
-index f0acdd0..43ecada 100644
+diff --git a/arch/arm64/boot/dts/qcom/qcs8550.dtsi b/arch/arm64/boot/dts/qcom/qcs8550.dtsi
 --- a/arch/arm64/boot/dts/qcom/qcs8550.dtsi
 +++ b/arch/arm64/boot/dts/qcom/qcs8550.dtsi
-@@ -13,6 +13,15 @@
+@@ -13,6 +13,15 @@ reserved_memory: reserved-memory {
  		#size-cells = <2>;
  		ranges;
  
@@ -37,11 +36,10 @@ index f0acdd0..43ecada 100644
  
  		/* These are 3 types of reserved memory regions here:
  		 * 1. Firmware related regions which aren't shared with kernel.
-diff --git arch/arm64/boot/dts/qcom/sm8550.dtsi arch/arm64/boot/dts/qcom/sm8550.dtsi
-index 04dfc8e..0a4b930 100644
+diff --git a/arch/arm64/boot/dts/qcom/sm8550.dtsi b/arch/arm64/boot/dts/qcom/sm8550.dtsi
 --- a/arch/arm64/boot/dts/qcom/sm8550.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sm8550.dtsi
-@@ -838,6 +838,15 @@
+@@ -838,6 +838,15 @@ reserved_memory: reserved-memory {
  		#size-cells = <2>;
  		ranges;
  
@@ -57,7 +55,7 @@ index 04dfc8e..0a4b930 100644
  		hyp_mem: hyp-region@80000000 {
  			reg = <0 0x80000000 0 0xa00000>;
  			no-map;
-@@ -3219,6 +3228,9 @@
+@@ -3210,6 +3219,9 @@ fastrpc {
  					qcom,glink-channels = "fastrpcglink-apps-dsp";
  					label = "adsp";
  					qcom,non-secure-domain;

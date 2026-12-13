@@ -49,7 +49,7 @@ Signed-off-by: Edouard Durand <edouard.durand@gmail.com>
 diff --git a/drivers/net/wireless/ath/ath12k/wmi.c b/drivers/net/wireless/ath/ath12k/wmi.c
 --- a/drivers/net/wireless/ath/ath12k/wmi.c
 +++ b/drivers/net/wireless/ath/ath12k/wmi.c
-@@ -2626,6 +2626,7 @@
+@@ -2704,6 +2704,7 @@ int ath12k_wmi_send_scan_start_cmd(struct ath12k *ar,
  		arg->scan_priority = WMI_SCAN_PRIORITY_MEDIUM;
  	else
  		arg->scan_priority = WMI_SCAN_PRIORITY_LOW;

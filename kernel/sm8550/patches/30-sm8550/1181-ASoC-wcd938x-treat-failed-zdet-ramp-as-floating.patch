@@ -10,7 +10,7 @@ Link: https://github.com/armada-os/armada/blob/298ad1a8c008fb0b8429a56574d47c2b2
 diff --git a/sound/soc/codecs/wcd938x.c b/sound/soc/codecs/wcd938x.c
 --- a/sound/soc/codecs/wcd938x.c
 +++ b/sound/soc/codecs/wcd938x.c
-@@ -2097,6 +2097,7 @@
+@@ -2093,6 +2093,7 @@ static void wcd938x_mbhc_get_result_params(struct snd_soc_component *component,
  	if (!c1 || !x1) {
  		dev_err(component->dev, "Impedance detect ramp error, c1=%d, x1=0x%x\n",
  			c1, x1);

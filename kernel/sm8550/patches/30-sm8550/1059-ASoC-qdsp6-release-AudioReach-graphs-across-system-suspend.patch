@@ -22,7 +22,6 @@ steamling: rebased onto ROCKNIX 0612 (unscoped prepare-time port start); the
 MI2S-only scoping of that start (armada 0613) comes in with this patch.
 ---
 diff --git a/sound/soc/qcom/qdsp6/q6apm-dai.c b/sound/soc/qcom/qdsp6/q6apm-dai.c
-index 033197bdd..0e8318038 100644
 --- a/sound/soc/qcom/qdsp6/q6apm-dai.c
 +++ b/sound/soc/qcom/qdsp6/q6apm-dai.c
 @@ -90,7 +90,7 @@ struct q6apm_dai_data {
@@ -112,7 +111,7 @@ index 033197bdd..0e8318038 100644
  	if (q6apm_is_graph_in_push_pull_mode(prtd->graph)) {
  		int retries = 10;
  		uint32_t index, fc1, fc2;
-@@ -1001,6 +1017,72 @@ static const struct snd_compress_ops q6apm_dai_compress_ops = {
+@@ -1008,6 +1024,72 @@ static const struct snd_compress_ops q6apm_dai_compress_ops = {
  	.copy		= q6apm_compr_copy,
  };
  
@@ -185,7 +184,7 @@ index 033197bdd..0e8318038 100644
  static const struct snd_soc_component_driver q6apm_fe_dai_component = {
  	.name		= DRV_NAME,
  	.open		= q6apm_dai_open,
-@@ -1052,6 +1134,7 @@ static struct platform_driver q6apm_dai_platform_driver = {
+@@ -1059,6 +1141,7 @@ static struct platform_driver q6apm_dai_platform_driver = {
  	.driver = {
  		.name = "q6apm-dai",
  		.of_match_table = of_match_ptr(q6apm_dai_device_id),
@@ -194,7 +193,6 @@ index 033197bdd..0e8318038 100644
  	.probe = q6apm_dai_probe,
  };
 diff --git a/sound/soc/qcom/qdsp6/q6apm-lpass-dais.c b/sound/soc/qcom/qdsp6/q6apm-lpass-dais.c
-index 56a6b8ded..6a705fd94 100644
 --- a/sound/soc/qcom/qdsp6/q6apm-lpass-dais.c
 +++ b/sound/soc/qcom/qdsp6/q6apm-lpass-dais.c
 @@ -30,6 +30,8 @@ struct q6apm_dai_priv_data {

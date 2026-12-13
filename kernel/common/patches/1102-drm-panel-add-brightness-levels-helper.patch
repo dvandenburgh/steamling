@@ -16,8 +16,9 @@ binding schema for these properties on panel nodes (panel-common.yaml or
 similar).
 
 ---
---- a/drivers/gpu/drm/drm_panel.c	2026-08-29 12:49:41.583103993 -0400
-+++ b/drivers/gpu/drm/drm_panel.c	2026-08-29 22:05:57.699759622 -0400
+diff --git a/drivers/gpu/drm/drm_panel.c b/drivers/gpu/drm/drm_panel.c
+--- a/drivers/gpu/drm/drm_panel.c
++++ b/drivers/gpu/drm/drm_panel.c
 @@ -23,6 +23,7 @@
  
  #include <linux/backlight.h>
@@ -26,7 +27,7 @@ similar).
  #include <linux/export.h>
  #include <linux/module.h>
  #include <linux/of.h>
-@@ -715,6 +716,111 @@
+@@ -687,6 +688,111 @@ int devm_drm_panel_add_follower(struct device *follower_dev,
  }
  EXPORT_SYMBOL(devm_drm_panel_add_follower);
  
@@ -138,9 +139,10 @@ similar).
  #if IS_REACHABLE(CONFIG_BACKLIGHT_CLASS_DEVICE)
  /**
   * drm_panel_of_backlight - use backlight device node for backlight
---- a/include/drm/drm_panel.h	2026-08-29 12:49:41.583935752 -0400
-+++ b/include/drm/drm_panel.h	2026-08-29 15:40:00.100935350 -0400
-@@ -379,6 +379,18 @@
+diff --git a/include/drm/drm_panel.h b/include/drm/drm_panel.h
+--- a/include/drm/drm_panel.h
++++ b/include/drm/drm_panel.h
+@@ -371,6 +371,18 @@ static inline int devm_drm_panel_add_follower(struct device *follower_dev,
  }
  #endif
  
