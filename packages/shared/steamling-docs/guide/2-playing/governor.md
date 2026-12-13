@@ -15,7 +15,7 @@ The plugin is split into six tabs. Switch between them with **L1/R1** or by tapp
 | Tab (icon) | What it does |
 |---|---|
 | This Game (a cartridge) | One game's settings, or the Default for every game: suggested settings, game tweaks, per-game performance, the shader cache, sharing a game's config |
-| NeuralScale (a brain) | The upscaler for one game: which one, its sharpness, fixes for a game that looks wrong upscaled, Steam launch options to copy or add, and whether the NPU is set up |
+| NeuralScale (a small frame scaled up, with a sparkle) | The upscaler for one game: which one, its sharpness, fixes for a game that looks wrong upscaled, Steam launch options to copy or add, and whether the NPU is set up |
 | Performance (a gauge) | The performance overlay, the CPU scheduler and fan curve, a live system monitor |
 | Controller (a gamepad) | Stick and trigger calibration, stick dead zone and full tilt, face button letters, back paddles, rumble, stick lights |
 | Files (a folder) | Add non-Steam games, share your files over the network or a USB cable, SSH, sync emulator saves with a PC, format a microSD card for Steam |
