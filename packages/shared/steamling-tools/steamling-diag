@@ -51,6 +51,11 @@ OUT=/var/log/steamling-diag.txt
   if nmcli -g GENERAL.STATE device show wlan0 2>/dev/null | grep -q '^100'; then
     # Re-running 'connection up' on an active link tears it down (a wifi blip every boot).
     echo "(wlan0 already connected — skipping forced activation)"
+  elif grep -q '=[1-9]' /var/lib/NetworkManager/timestamps 2>/dev/null; then
+    # NetworkManager records when each connection last came up. Once one has, Wi-Fi works on this
+    # install and being offline now is just being out of range: forcing an attempt would hold
+    # the radio for up to 25 s on every boot and fight NetworkManager's own retries.
+    echo "(a connection has come up on this install before — skipping forced activation)"
   elif [ -n "$prof" ]; then
     name=$(basename "${prof%.nmconnection}")
     echo "+ nmcli --wait 25 connection up \"$name\""
