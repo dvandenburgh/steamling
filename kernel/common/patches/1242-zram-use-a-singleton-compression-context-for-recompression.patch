@@ -1,5 +1,5 @@
 From: Sergey Senozhatsky <senozhatsky@chromium.org>
-Date: Fri, 9 Oct 2026 16:11:33 +0900
+Date: Sun, 25 Oct 2026 11:18:31 +0900
 Subject: [PATCH] zram: use a singleton compression context for recompression
 
 Secondary compressors are only used by recompress_store(), which is
@@ -10,8 +10,8 @@ in order to support concurrent reads.
 
 Now that Read and Write contexts are split, we can allocate just a
 single compression stream (recomp_cstream) for secondary algorithms
-instead of per-CPU streams, which saves N - 1 compression contexts
-and 2 * PAGE_SIZE buffers.
+instead of per-CPU streams, avoiding unused per-CPU compression
+contexts and 2 * PAGE_SIZE buffers.
 
 For example, on an 8-CPU x86_64 system (4K PAGE_SIZE), this saves:
 - zstd (level 3, default):        ~700 KB (~100 KB/CPU)
@@ -21,9 +21,22 @@ For example, on an 8-CPU x86_64 system (4K PAGE_SIZE), this saves:
 - deflate (winbits=15):           ~1.86 MB (~272 KB/CPU)
 - lz4hc:                          ~1.84 MB (~269 KB/CPU)
 
+Link: https://patch.msgid.link/20261025021839.1542805-16-senozhatsky@chromium.org
 Signed-off-by: Sergey Senozhatsky <senozhatsky@chromium.org>
+Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+Cc: Brian Geffon <bgeffon@google.com>
+Cc: Barry Song <baohua@kernel.org>
+Cc: Minchan Kim <minchan@kernel.org>
+Cc: Richard Chang <richardycc@google.com>
+Cc: Bo Zhang <zhangbo56@xiaomi.com>
+Cc: Hillf Danton <hdanton@sina.com>
 
-Link: https://github.com/CachyOS/linux/commit/4f639dd99e44214bf24075481b5d27b157fbac9f
+ drivers/block/zram/zcomp.c    |   75 +++++++++++++++++++++++---------
+ drivers/block/zram/zcomp.h    |    9 ++-
+ drivers/block/zram/zram_drv.c |    5 +-
+ 3 files changed, 65 insertions(+), 24 deletions(-)
+
+Link: https://github.com/CachyOS/linux/commit/945fb56938c190a319f13993d64d028433c32388
 ---
 
 diff --git a/drivers/block/zram/zcomp.c b/drivers/block/zram/zcomp.c
@@ -41,7 +54,7 @@ diff --git a/drivers/block/zram/zcomp.c b/drivers/block/zram/zcomp.c
  	for (;;) {
  		struct zcomp_cstrm *zstrm = raw_cpu_ptr(comp->cstream);
  
-@@ -243,22 +248,25 @@ int zcomp_decompress(struct zcomp *comp, struct zcomp_dstrm *zstrm,
+@@ -326,22 +331,25 @@ int zcomp_decompress(struct zcomp *comp, struct zcomp_dstrm *zstrm,
  int zcomp_cpu_up_prepare(unsigned int cpu, struct hlist_node *node)
  {
  	struct zcomp *comp = hlist_entry(node, struct zcomp, node);
@@ -74,7 +87,7 @@ diff --git a/drivers/block/zram/zcomp.c b/drivers/block/zram/zcomp.c
  		return ret;
  	}
  
-@@ -271,10 +279,12 @@ int zcomp_cpu_dead(unsigned int cpu, struct hlist_node *node)
+@@ -354,10 +362,12 @@ int zcomp_cpu_dead(unsigned int cpu, struct hlist_node *node)
  	struct zcomp_cstrm *cstrm;
  	struct zcomp_dstrm *dstrm;
  
@@ -90,8 +103,8 @@ diff --git a/drivers/block/zram/zcomp.c b/drivers/block/zram/zcomp.c
 +	}
  
  	dstrm = per_cpu_ptr(comp->dstream, cpu);
- 	mutex_lock(&dstrm->lock);
-@@ -284,7 +294,8 @@ int zcomp_cpu_dead(unsigned int cpu, struct hlist_node *node)
+ 	down_write(&dstrm->lock);
+@@ -367,7 +377,8 @@ int zcomp_cpu_dead(unsigned int cpu, struct hlist_node *node)
  	return 0;
  }
  
@@ -101,7 +114,7 @@ diff --git a/drivers/block/zram/zcomp.c b/drivers/block/zram/zcomp.c
  {
  	int ret, cpu;
  
-@@ -293,10 +304,28 @@ static int zcomp_init(struct zcomp *comp, struct zcomp_params *params)
+@@ -376,10 +387,28 @@ static int zcomp_init(struct zcomp *comp, struct zcomp_params *params)
  	if (ret)
  		goto cleanup;
  
@@ -134,19 +147,15 @@ diff --git a/drivers/block/zram/zcomp.c b/drivers/block/zram/zcomp.c
  	}
  
  	comp->dstream = alloc_percpu(struct zcomp_dstrm);
-@@ -305,10 +334,8 @@ static int zcomp_init(struct zcomp *comp, struct zcomp_params *params)
- 		goto cleanup;
- 	}
+@@ -393,7 +422,6 @@ static int zcomp_init(struct zcomp *comp, struct zcomp_params *params)
+ 	for_each_possible_cpu(cpu) {
+ 		struct zcomp_dstrm *zstrm = per_cpu_ptr(comp->dstream, cpu);
  
--	for_each_possible_cpu(cpu) {
 -		mutex_init(&per_cpu_ptr(comp->cstream, cpu)->lock);
-+	for_each_possible_cpu(cpu)
- 		mutex_init(&per_cpu_ptr(comp->dstream, cpu)->lock);
--	}
- 
- 	ret = cpuhp_state_add_instance(CPUHP_ZCOMP_PREPARE, &comp->node);
- 	if (ret < 0)
-@@ -317,6 +344,10 @@ static int zcomp_init(struct zcomp *comp, struct zcomp_params *params)
+ 		init_rwsem(&zstrm->lock);
+ 		mutex_init(&zstrm->excl_lock);
+ 	}
+@@ -405,6 +433,10 @@ static int zcomp_init(struct zcomp *comp, struct zcomp_params *params)
  	return 0;
  
  cleanup:
@@ -157,7 +166,7 @@ diff --git a/drivers/block/zram/zcomp.c b/drivers/block/zram/zcomp.c
  	comp->ops->release_params(comp->params);
  	free_percpu(comp->dstream);
  	free_percpu(comp->cstream);
-@@ -326,13 +357,18 @@ static int zcomp_init(struct zcomp *comp, struct zcomp_params *params)
+@@ -414,13 +446,18 @@ static int zcomp_init(struct zcomp *comp, struct zcomp_params *params)
  void zcomp_destroy(struct zcomp *comp)
  {
  	cpuhp_state_remove_instance(CPUHP_ZCOMP_PREPARE, &comp->node);
@@ -177,7 +186,7 @@ diff --git a/drivers/block/zram/zcomp.c b/drivers/block/zram/zcomp.c
  {
  	struct zcomp *comp;
  	int error;
-@@ -355,7 +391,7 @@ struct zcomp *zcomp_create(const char *alg, struct zcomp_params *params)
+@@ -443,7 +480,7 @@ struct zcomp *zcomp_create(const char *alg, struct zcomp_params *params)
  		return ERR_PTR(-EINVAL);
  	}
  
@@ -189,7 +198,7 @@ diff --git a/drivers/block/zram/zcomp.c b/drivers/block/zram/zcomp.c
 diff --git a/drivers/block/zram/zcomp.h b/drivers/block/zram/zcomp.h
 --- a/drivers/block/zram/zcomp.h
 +++ b/drivers/block/zram/zcomp.h
-@@ -33,7 +33,8 @@ struct zcomp_params {
+@@ -40,7 +40,8 @@ struct zcomp_params {
  /*
   * Run-time driver context - scratch buffers, etc. It is modified during
   * request execution (compression/decompression), cannot be shared, so
@@ -199,18 +208,19 @@ diff --git a/drivers/block/zram/zcomp.h b/drivers/block/zram/zcomp.h
   */
  struct zcomp_ctx {
  	void *context;
-@@ -81,8 +82,9 @@ struct zcomp_ops {
+@@ -95,9 +96,10 @@ struct zcomp_ops {
  
  /* dynamic per-device compression frontend */
  struct zcomp {
 -	struct zcomp_cstrm __percpu *cstream;
  	struct zcomp_dstrm __percpu *dstream;
+ 	wait_queue_head_t dstrm_waitq;
 +	struct zcomp_cstrm __percpu *cstream;
 +	struct zcomp_cstrm *recomp_cstream;
  	const struct zcomp_ops *ops;
  	struct zcomp_params *params;
  	struct hlist_node node;
-@@ -93,7 +95,8 @@ int zcomp_cpu_dead(unsigned int cpu, struct hlist_node *node);
+@@ -108,7 +110,8 @@ int zcomp_cpu_dead(unsigned int cpu, struct hlist_node *node);
  ssize_t zcomp_available_show(const char *comp, char *buf, ssize_t at);
  const char *zcomp_lookup_backend_name(const char *comp);
  
@@ -223,7 +233,7 @@ diff --git a/drivers/block/zram/zcomp.h b/drivers/block/zram/zcomp.h
 diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
 --- a/drivers/block/zram/zram_drv.c
 +++ b/drivers/block/zram/zram_drv.c
-@@ -2522,7 +2522,7 @@ static int recompress_slot(struct zram *zram, unsigned long index,
+@@ -2526,7 +2526,7 @@ static int recompress_slot(struct zram *zram, unsigned long index,
  	}
  
  	/*
@@ -232,7 +242,7 @@ diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
  	 * avoid direct reclaim.  Allocation error is not fatal since
  	 * we still have the old object in the mem_pool.
  	 *
-@@ -2924,7 +2924,8 @@ static ssize_t disksize_store(struct device *dev, struct device_attribute *attr,
+@@ -2928,7 +2928,8 @@ static ssize_t disksize_store(struct device *dev, struct device_attribute *attr,
  			continue;
  
  		comp = zcomp_create(zram->comp_algs[prio],
