@@ -180,7 +180,9 @@ EOF
   # and the root expansion, the network Steam signs in over, and the controller. The rest only
   # warn (seatd included: the session's seat comes from logind, through its PAM login).
   # upower + udisks2 are D-Bus-activatable, but Steam queries them once at startup and never
-  # retries. fstrim: root is mounted without discard. No USB gadget on purpose.
+  # retries. fstrim: btrfs already discards freed space as it goes (discard=async, on by default
+  # since 6.2), but it skips small extents, and the /flash FAT doesn't discard at all; the weekly
+  # trim catches both. No USB gadget on purpose.
   local u
   for u in steamling-session.service steamling-expand-root.service \
            NetworkManager.service iwd.service inputplumber.service; do
