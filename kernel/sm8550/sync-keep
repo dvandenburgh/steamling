@@ -38,8 +38,9 @@ patches/30-sm8550/0121-pmdomain-qcom-rpmhpd-presync-floor-gmu-rails.patch
 patches/30-sm8550/0504-Enable-64-bit-processes-to-use-compat-input-syscalls.patch
 patches/30-sm8550/0508-ROCKNIX-rp6-panel-frame-length-calibration.patch
 -patches/30-sm8550/v6_20260210_quic_utiwari_crypto_qce_add_runtime_pm_and_interconnect_bandwidth_scaling_support.patch
-# btusb.c is now btusb_main.c and friends; 0005's USB id hunk follows it there (PATCHES.md).
-patches/10-mainline/0005-Bluetooth-btrtl-Add-the-support-for-RTL8733BU.patch
+# RTL8733BU support for USB Bluetooth: neither board has one, and the config builds no btusb or
+# btrtl, so the patch only touched files nothing compiled.
+-patches/10-mainline/0005-Bluetooth-btrtl-Add-the-support-for-RTL8733BU.patch
 # Drivers only the other SM8550 boards use (AYN Odin 2 / Mini / Portal and Thor, the AYANEO
 # Pockets): their panels, touchscreens, backlights and the Thor LED controller.
 -patches/30-sm8550/0030-input-rmi4-add-reset-gpio.patch
