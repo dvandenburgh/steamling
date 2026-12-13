@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "David J. Vandenburgh" <david@vandenburgh.co>
+Date: Sun, 13 Dec 2026 18:23:54 +0000
+Subject: [PATCH] Build the Qt plugin against Qt 6
+
+Qt 5 is gone from the system and every Qt app runs Qt 6, which cannot load
+a Qt 5 input context plugin. Qt 6.10 also moved GuiPrivate into a package of
+its own, and current ECM wants a metainfo.yaml for the framework compiler
+settings, so use the plain KDE ones. CMake 4 refuses minimums below 3.5.
+---
+ CMakeLists.txt     | 17 +++++++++++------
+ src/CMakeLists.txt |  2 +-
+ 2 files changed, 12 insertions(+), 7 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fb2b530..7bafd69 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,23 +1,28 @@
+-cmake_minimum_required(VERSION 3.0)
++cmake_minimum_required(VERSION 3.16)
+ 
+ project(steam-qt-keyboard-plugin)
+ 
+-set(QT_MIN_VERSION "5.11.0")
+-set(KF5_MIN_VERSION "5.58.0")
++set(QT_MIN_VERSION "6.4.0")
++set(KF_MIN_VERSION "5.105.0")
++set(QT_MAJOR_VERSION 6)
+ 
+-find_package(ECM ${KF5_MIN_VERSION} REQUIRED NO_MODULE)
++find_package(ECM ${KF_MIN_VERSION} REQUIRED NO_MODULE)
+ set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${ECM_KDE_MODULE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules)
+ set(QML_IMPORT_PATH "${QML_DIRS}" CACHE STRING "Qt Creator 4.1 extra qml import paths")
+ 
+ include(KDEInstallDirs)
+ include(KDECMakeSettings)
+-include(KDEFrameworkCompilerSettings NO_POLICY_SCOPE)
++include(KDECompilerSettings NO_POLICY_SCOPE)
+ include(FeatureSummary)
+ 
+-find_package(Qt5 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS
++find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS
+     Core
+     Gui
+ )
++# Qt 6.10 moved the private module targets into packages of their own.
++if (Qt6_VERSION VERSION_GREATER_EQUAL 6.10)
++    find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS GuiPrivate)
++endif()
+ 
+ find_package(PkgConfig REQUIRED)
+ pkg_check_modules(GTK3 gtk+-3.0 IMPORTED_TARGET)
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index ed6feac..03270b7 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -4,7 +4,7 @@ set(keyboard_plugin_SRCS main.cpp steaminputcontext.cpp)
+ add_library(steam-qt-keyboard-plugin MODULE ${keyboard_plugin_SRCS})
+ 
+ target_link_libraries(steam-qt-keyboard-plugin
+-    Qt5::GuiPrivate # for qpa
++    Qt6::GuiPrivate # for qpa
+ )
+ 
+ install(TARGETS steam-qt-keyboard-plugin LIBRARY DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/platforminputcontexts)

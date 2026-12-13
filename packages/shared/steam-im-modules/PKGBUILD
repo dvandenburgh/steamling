@@ -1,0 +1,43 @@
+# steam-im-modules - Valve's input method plugins that open Steam's on-screen keyboard when a Qt
+# or GTK app outside Steam wants text in game mode (Heroic, ES-DE's dialogs, an emulator's
+# settings). steamling-steam already sets QT_IM_MODULE=steam and GTK_IM_MODULE=Steam; this is
+# what those names load. Each plugin runs `steam -ifrunning steam://open/keyboard`.
+# Valve builds the Qt plugin against Qt 5, which isn't on the system and which no app here uses:
+# 0001 (PATCHES.md) builds it against Qt 6. The GTK 3 module needs no change; GTK 4 isn't in
+# the base, so its module isn't built.
+pkgname=steam-im-modules
+pkgver=20240131
+pkgrel=1
+_tag=jupiter-20240131
+_commit=eab7d4c13bbe1372b7b28731b8209c12037e91af   # jupiter-20240131
+pkgdesc="Steam on-screen keyboard input method for Qt 6 and GTK 3 apps"
+arch=('aarch64')
+url="https://github.com/valve-project/steam-qt-keyboard-plugin"
+license=('LGPL-2.1-or-later')
+depends=('qt6-base' 'gtk3' 'glib2')
+makedepends=('git' 'cmake' 'extra-cmake-modules')
+source=("steam-qt-keyboard-plugin::git+https://github.com/valve-project/steam-qt-keyboard-plugin.git#commit=${_commit}"
+        '0001-Build-the-Qt-plugin-against-Qt-6.patch')
+sha256sums=('SKIP' 'SKIP')
+
+prepare() {
+  cd steam-qt-keyboard-plugin
+  local p
+  for p in "${srcdir}"/000[1-9]-*.patch; do
+    patch -p1 < "${p}"
+  done
+}
+
+build() {
+  cmake -B build -S steam-qt-keyboard-plugin \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=None
+  cmake --build build
+}
+
+package() {
+  DESTDIR="${pkgdir}" cmake --install build
+  # gtk3's own pacman hook adds the module to immodules.cache when it lands here.
+  test -f "${pkgdir}/usr/lib/gtk-3.0/3.0.0/immodules/im-steam.so"
+  test -f "${pkgdir}/usr/lib/qt6/plugins/platforminputcontexts/steam-qt-keyboard-plugin.so"
+}
