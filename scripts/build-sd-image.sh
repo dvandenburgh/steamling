@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # build-sd-image.sh - flashable SD image, laid out the way the device's ABL expects:
-#   p1 fat32 "${SD_BOOT_PARTNAME}": /KERNEL and the OpenABL kit (openabl/)
+#   p1 fat32 "${SD_BOOT_PARTNAME}": /KERNEL, the OpenABL kit (openabl/) and, with BOOT_BLS=1,
+#      the Boot Loader Spec entry OpenABL 1.3 boots (steamling/Image, dtbs/, loader/entries/)
 #   p2 btrfs "${ROOT_LABEL}": subvols @ @home @snapshots @pacman-cache @var-log
 # The kernel mounts root by PARTUUID (no initramfs) and boots the btrfs DEFAULT subvol: the
 # cmdline and fstab must never name one, that is what lets steamling-rollback switch roots.
@@ -240,6 +241,13 @@ main() {
   mount "${LOOP}p1" "${MNT}"
   cp "${KERNEL_IMG}" "${MNT}/KERNEL"
   ( cd "${MNT}" && md5sum KERNEL > KERNEL.md5 )
+  # The Boot Loader Spec entry OpenABL 1.3 needs, from the rootfs's own kernel and cmdline, the
+  # way the device writes it after an update (the profile's BOOT_BLS turns it on).
+  if [ "${BOOT_BLS:-0}" = 1 ]; then
+    log "writing the Boot Loader Spec entry (steamling/Image, dtbs/, loader/entries/)"
+    "${ROOTFS_DIR}/usr/lib/steamling/steamling-bls" write "${MNT}" "${ROOTFS_DIR}" \
+      || die "steamling-bls could not write the boot entry onto the card"
+  fi
   copy_abl_kit "${MNT}"
   sync; umount "${MNT}"
 
