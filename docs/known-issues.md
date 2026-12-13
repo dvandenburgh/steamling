@@ -37,10 +37,12 @@ Open an [issue on GitHub](https://github.com/Steamling/steamling/issues).
 - **Docking is new.** Moving game mode to a TV over a USB-C dock, and sound following it, are built
   for the Retroid Pocket 6 but haven't been tried on many docks and TVs yet. If yours doesn't show
   a picture, or the sound stays on the handheld, please say which dock or adapter you used.
-- **Gyro works through Steam's controller settings only.** On the RP6, the gyro works for gyro
-  aiming set up in Steam's controller settings, in any game. Emulators that read motion themselves (motion controls
-  in Wii U and 3DS games) don't get it yet, because they see Steam's virtual controller rather
-  than the handheld's. The Nova's motion sensor isn't working yet. To turn it off, use the
+- **Gyro in emulators is new.** On the RP6, the gyro works for gyro aiming set up in Steam's
+  controller settings, in any game. Emulators get it too now, for motion controls in Wii U and 3DS
+  games: Cemu and Azahar are set up for it, and any emulator that reads motion over the
+  cemuhook/DSU protocol can use `127.0.0.1`, port `26760`. This is new and hasn't been tried in
+  many games yet: if tilting goes the wrong way, say so on GitHub. The Nova's motion sensor isn't
+  working yet. To turn it off, use the
   **Gyro** switch in Governor's Controller tab. If it reads its axes turned on your unit, see
   `/etc/steamling/gyro.conf` in [Supported devices](devices.md#gyro).
 - **Stay on OpenABL 1.2 for now.** OpenABL 1.3 stopped starting the `KERNEL` file Steamling
