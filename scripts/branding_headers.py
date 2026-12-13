@@ -352,6 +352,17 @@ def handheld(x, y, w=200, screen="steam", angle=0):
                    f'fill="#F6B83A" stroke="#F6B83A" stroke-width="{w * .02}" stroke-linejoin="round"/>'
                    f'<path d="M{cx0},{cy0 - t * .45} v{t * .62}" stroke="#2A1A05" stroke-width="{w * .018}" stroke-linecap="round"/>'
                    f'<circle cx="{cx0}" cy="{cy0 + t * .5}" r="{w * .011}" fill="#2A1A05"/>')
+    elif screen == "menu":
+        # a bootloader menu: a title, then a list with the current entry picked out in red
+        scr.append(f'<rect x="{ix + iw * .1}" y="{iy + ih * .1}" width="{iw * .42}" height="{ih * .1}" rx="{w * .004}" '
+                   'fill="#FFFFFF" fill-opacity="0.6"/>')
+        for i in range(4):
+            ry = iy + ih * (.3 + i * .16)
+            if i == 1:
+                scr.append(f'<rect x="{ix + iw * .06}" y="{ry - ih * .03}" width="{iw * .88}" height="{ih * .14}" '
+                           f'rx="{w * .006}" fill="#D7262E" fill-opacity="0.85"/>')
+            scr.append(f'<rect x="{ix + iw * .1}" y="{ry}" width="{iw * (.6 - .1 * (i % 2))}" height="{ih * .08}" '
+                       f'rx="{w * .004}" fill="#FFFFFF" fill-opacity="{0.9 if i == 1 else 0.4}"/>')
     elif screen == "steam":
         tw = (iw - w * .03) / 4
         for i in range(4):
@@ -675,6 +686,20 @@ def terminal(x, y, w, h):
     return out
 
 
+def lifebuoy(x, y, r=46, angle=0):
+    """A life ring: red and white quarters, a rope round it."""
+    quarters = "".join(
+        f'<path d="M{r * __import__("math").cos(a):.1f},{r * __import__("math").sin(a):.1f} '
+        f'A{r},{r} 0 0 1 {r * __import__("math").cos(a + 1.5708):.1f},{r * __import__("math").sin(a + 1.5708):.1f}" '
+        f'stroke="{c}" stroke-width="{r * .42:.1f}" fill="none"/>'
+        for a, c in ((0, "#D7262E"), (1.5708, "#FBFBF7"), (3.1416, "#D7262E"), (4.7124, "#FBFBF7")))
+    rope = "".join(f'<path d="M{r * 1.02 * __import__("math").cos(a):.1f},{r * 1.02 * __import__("math").sin(a):.1f} '
+                   f'A{r * 1.02},{r * 1.02} 0 0 1 {r * 1.02 * __import__("math").cos(a + .6):.1f},{r * 1.02 * __import__("math").sin(a + .6):.1f}" '
+                   'stroke="#E0A23A" stroke-width="3" fill="none"/>' for a in (.5, 2.1, 3.7, 5.3))
+    return (f'<g transform="translate({x},{y}) rotate({angle})">'
+            + ink("Silver", quarters) + rope + '</g>')
+
+
 # --- banners --------------------------------------------------------------------------------------
 
 def at(x, y, s, inner):
@@ -968,10 +993,24 @@ def npu():
     return field(380, 860) + scene + at(360, 160, 0.72, dragon)
 
 
+def recovery():
+    """Recovering the bootloader: throwing a life ring to a handheld stuck in its bootloader
+    menu, a microSD card ready beside it."""
+    dragon = sitting_three_quarter(
+        arm("M180,288 C168,296 162,304 160,312") + arm("M300,290 C334,282 356,262 368,240")
+        + paw(158, 316) + lifebuoy(404, 214, r=40, angle=-12) + paw(372, 238, claws="left"),
+        look=(14, 2), mood="calm")
+    toss = ('<path d="M560,150 q30,-30 70,-26" stroke="#FBFBF7" stroke-opacity="0.4" stroke-width="5" fill="none" stroke-linecap="round"/>'
+            '<path d="M566,178 q26,-16 56,-14" stroke="#FBFBF7" stroke-opacity="0.25" stroke-width="5" fill="none" stroke-linecap="round"/>')
+    scene = (toss + ground(860, 270, 150, 0.45) + handheld(860, 186, w=300, screen="menu", angle=3)
+             + ground(1090, 266, 50, 0.5) + sd_card(1090, 220, s=0.85, angle=10)
+             + check(1100, 110, r=22) + star(680, 60, 8) + star(1150, 200, 6) + star(980, 40, 9))
+    return field(380, 860) + scene + at(360, 160, 0.72, dragon)
+
 SCENES = {
     "docs": docs,
     "install": install, "devices": devices, "updating": updating, "governor": governor,
     "emulation": emulation, "apps": apps, "troubleshooting": troubleshooting,
     "benchmarking": benchmarking, "building": building, "about": about,
-    "packages": packages, "base": base, "npu": npu,
+    "packages": packages, "base": base, "npu": npu, "recovery": recovery,
 }
