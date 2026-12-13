@@ -61,6 +61,11 @@ bluez-utils
 sbc                  # without a codec lib, BT headphones pair but give no audio sink
 libfreeaptx
 
+# --- accessibility ---
+orca                 # Steam's screen reader, started by SteamOS Manager
+speech-dispatcher    # orca's speech, and the voice list in Steam's screen reader settings
+espeak-ng            # the voices speech-dispatcher speaks with
+
 # --- power / battery ---
 upower               # Steam reads battery only via UPower, once at startup: keep it enabled
 
