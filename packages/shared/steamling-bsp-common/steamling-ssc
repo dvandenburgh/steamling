@@ -45,13 +45,14 @@ mkdir -p "${state}"
 cp -a "${root}/." "${state}/"
 
 # The ADSP has one FastRPC node; the devicetree decides whether it is the secure one. It shows
-# up once the ADSP has booted, a few seconds into boot.
+# up once the ADSP has booted, a few seconds into boot. Checked five times a second, since the
+# sensor process only waits a short while for the file server after the ADSP comes up.
 i=0
-while [ "${i}" -lt 60 ]; do
+while [ "${i}" -lt 300 ]; do
   for node in /dev/fastrpc-adsp /dev/fastrpc-adsp-secure; do
     [ -e "${node}" ] && exec hexagonrpcd -f "${node}" -d adsp -s -R "${state}"
   done
-  sleep 1
+  sleep 0.2
   i=$((i + 1))
 done
 echo "steamling-ssc: the ADSP's FastRPC node never appeared" >&2
