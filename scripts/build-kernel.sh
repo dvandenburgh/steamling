@@ -204,7 +204,6 @@ configure() {
     --enable BTRFS_FS \
     --enable FW_LOADER_COMPRESS \
     --enable FW_LOADER_COMPRESS_ZSTD \
-    --enable ANDROID \
     --enable ANDROID_BINDER_IPC \
     --enable ANDROID_BINDERFS \
     --set-str ANDROID_BINDER_DEVICES "binder,hwbinder,vndbinder" \
