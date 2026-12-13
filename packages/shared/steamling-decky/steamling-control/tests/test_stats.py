@@ -40,7 +40,28 @@ class StatsTest(TempDirCase):
         self.write("ps/battery/temp", "312")
         self.write("ps/usb/type", "USB")
         out = stats.battery(self.tmp / "ps")
-        self.assertEqual(out, {"percent": 84, "status": "Discharging", "watts": 6.0, "tempC": 31})
+        self.assertEqual(out, {"percent": 84, "status": "Discharging", "watts": 6.0, "tempC": 31,
+                               "healthPct": None, "cycles": None})
+
+    def test_battery_health_from_full_against_design(self):
+        self.write("ps/battery/type", "Battery")
+        self.write("ps/battery/charge_full", "4560000")
+        self.write("ps/battery/charge_full_design", "5000000")
+        self.write("ps/battery/state_of_health", "50")
+        self.write("ps/battery/cycle_count", "123")
+        out = stats.battery(self.tmp / "ps")
+        self.assertEqual((out["healthPct"], out["cycles"]), (91, 123))
+
+    def test_battery_health_falls_back_and_caps(self):
+        self.write("ps/battery/type", "Battery")
+        self.write("ps/battery/charge_full_design", "0")
+        self.write("ps/battery/state_of_health", "97")
+        self.write("ps/battery/cycle_count", "-1")
+        out = stats.battery(self.tmp / "ps")
+        self.assertEqual((out["healthPct"], out["cycles"]), (97, None))
+        self.write("ps/battery/charge_full", "5200000")
+        self.write("ps/battery/charge_full_design", "5000000")
+        self.assertEqual(stats.battery(self.tmp / "ps")["healthPct"], 100)
 
     def test_memory(self):
         text = "MemTotal:       11811160 kB\nMemFree:  100 kB\nMemAvailable:    7616424 kB\n"

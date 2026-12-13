@@ -51,6 +51,16 @@ function batteryText(stats: SystemStats): string {
   return `${pct} · ${flow}`;
 }
 
+// What the battery holds now against when new, and its charge cycles; either can be missing.
+function healthText(stats: SystemStats): string | null {
+  const b = stats.battery;
+  if (!b || (b.healthPct === null && b.cycles === null)) return null;
+  const parts: string[] = [];
+  if (b.healthPct !== null) parts.push(t("holds {n}% of its original charge", { n: b.healthPct }));
+  if (b.cycles !== null) parts.push(t("{n} charge cycles", { n: b.cycles }));
+  return parts.join(" · ");
+}
+
 export function SystemMonitor() {
   const [show, setShow] = useState(remembered);
   const [stats, setStats] = useState<SystemStats | null>(null);
@@ -96,6 +106,7 @@ export function SystemMonitor() {
           />
           <Field label={t("Temperature")} description={tempText(stats)} />
           <Field label={t("Battery")} description={batteryText(stats)} />
+          {healthText(stats) !== null ? <Field label={t("Battery Health")} description={healthText(stats)} /> : null}
           <Field
             label={t("Memory")}
             description={

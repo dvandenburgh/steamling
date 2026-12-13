@@ -118,8 +118,25 @@ def battery(base=POWER_SUPPLY):
             "status": _read(ps / "status"),
             "watts": round(watts, 1) if watts is not None else None,
             "tempC": round(temp / 10) if temp is not None else None,
+            **battery_health(ps),
         }
     return None
+
+
+def battery_health(ps):
+    # How much the battery holds now against when it was new, and how many full charges it has
+    # been through. The fuel gauge learns the first over a few full charge cycles, so it can read
+    # high on a new handheld; a gauge that reports nothing gives None.
+    health = None
+    full, design = _int(ps / "charge_full"), _int(ps / "charge_full_design")
+    if full and design and full > 0 and design > 0:
+        health = min(100, round(100 * full / design))
+    else:
+        soh = _int(ps / "state_of_health")
+        if soh is not None and 0 < soh <= 100:
+            health = soh
+    cycles = _int(ps / "cycle_count")
+    return {"healthPct": health, "cycles": cycles if cycles is not None and cycles >= 0 else None}
 
 
 def memory(meminfo_text):

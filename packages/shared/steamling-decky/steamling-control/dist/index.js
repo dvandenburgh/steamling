@@ -2169,6 +2169,18 @@ function batteryText(stats) {
     const flow = b.status === "Charging" ? t("charging at {w} W", { w: b.watts }) : t("drawing {w} W", { w: b.watts });
     return `${pct} · ${flow}`;
 }
+// What the battery holds now against when new, and its charge cycles; either can be missing.
+function healthText(stats) {
+    const b = stats.battery;
+    if (!b || (b.healthPct === null && b.cycles === null))
+        return null;
+    const parts = [];
+    if (b.healthPct !== null)
+        parts.push(t("holds {n}% of its original charge", { n: b.healthPct }));
+    if (b.cycles !== null)
+        parts.push(t("{n} charge cycles", { n: b.cycles }));
+    return parts.join(" · ");
+}
 function SystemMonitor() {
     const [show, setShow] = SP_REACT.useState(remembered);
     const [stats, setStats] = SP_REACT.useState(null);
@@ -2194,7 +2206,7 @@ function SystemMonitor() {
     return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SYSTEM MONITOR"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Show Live Readings"), description: t("Updates every 2 seconds while this menu is open"), checked: show, onChange: (on) => {
                         setShow(on);
                         remember(on);
-                    } }) }), show && stats ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.Field, { label: t("CPU"), description: cpuText(stats) }), SP_JSX.jsx(DFL.Field, { label: t("GPU"), description: stats.gpu ? t("{mhz} of {max} MHz", { mhz: stats.gpu.mhz, max: stats.gpu.maxMhz }) : dash }), SP_JSX.jsx(DFL.Field, { label: t("Temperature"), description: tempText(stats) }), SP_JSX.jsx(DFL.Field, { label: t("Battery"), description: batteryText(stats) }), SP_JSX.jsx(DFL.Field, { label: t("Memory"), description: stats.memory
+                    } }) }), show && stats ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.Field, { label: t("CPU"), description: cpuText(stats) }), SP_JSX.jsx(DFL.Field, { label: t("GPU"), description: stats.gpu ? t("{mhz} of {max} MHz", { mhz: stats.gpu.mhz, max: stats.gpu.maxMhz }) : dash }), SP_JSX.jsx(DFL.Field, { label: t("Temperature"), description: tempText(stats) }), SP_JSX.jsx(DFL.Field, { label: t("Battery"), description: batteryText(stats) }), healthText(stats) !== null ? SP_JSX.jsx(DFL.Field, { label: t("Battery Health"), description: healthText(stats) }) : null, SP_JSX.jsx(DFL.Field, { label: t("Memory"), description: stats.memory
                             ? t("{used} of {total} GB", {
                                 used: (stats.memory.usedMb / 1024).toFixed(1),
                                 total: (stats.memory.totalMb / 1024).toFixed(1),
