@@ -633,6 +633,48 @@ def checklist(x, y, w=230, rows=(True, True, False, True)):
     return "".join(out)
 
 
+
+def chip(x, y, s=1.0, angle=0):
+    """A processor, pins on every side, a red hexagon on its lid: the Hexagon NPU."""
+    pins = "".join(f'<rect x="{-36 + i * 15}" y="-50" width="7" height="12" rx="2" fill="#B9BDC4"/>'
+                   f'<rect x="{-36 + i * 15}" y="38" width="7" height="12" rx="2" fill="#B9BDC4"/>'
+                   f'<rect x="-50" y="{-36 + i * 15}" width="12" height="7" rx="2" fill="#B9BDC4"/>'
+                   f'<rect x="38" y="{-36 + i * 15}" width="12" height="7" rx="2" fill="#B9BDC4"/>' for i in range(5))
+    hexagon = " ".join(f"{19 * __import__('math').cos(a * 3.14159265 / 3):.1f},{19 * __import__('math').sin(a * 3.14159265 / 3):.1f}"
+                       for a in range(6))
+    return (f'<g transform="translate({x},{y}) rotate({angle}) scale({s})">'
+            + pins
+            + ink("Silver", '<rect x="-40" y="-40" width="80" height="80" rx="10" fill="#2B2D34" stroke="#6B6F78" stroke-width="3"/>')
+            + '<rect x="-30" y="-30" width="60" height="60" rx="6" fill="#3B3E46"/>'
+            f'<polygon points="{hexagon}" fill="#D7262E" stroke="#FF8A84" stroke-width="2.5"/>'
+            '<circle cx="0" cy="0" r="6" fill="#FFE7A0"/>'
+            '<circle cx="-24" cy="-24" r="3" fill="#9DA2AA"/>'
+            '</g>')
+
+
+def terminal(x, y, w, h):
+    """A terminal window: a dark pane, a prompt, a command, and output scrolling past."""
+    out = (ink("Silver", f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="#14161B" stroke="#55585F" stroke-width="2"/>')
+           + f'<rect x="{x}" y="{y}" width="{w}" height="22" rx="10" fill="#3B3E46"/>'
+           f'<rect x="{x}" y="{y + 12}" width="{w}" height="10" fill="#3B3E46"/>'
+           f'<circle cx="{x + w - 16}" cy="{y + 11}" r="5" fill="#D7262E"/>'
+           f'<circle cx="{x + w - 32}" cy="{y + 11}" r="5" fill="#5B6070"/>')
+    rows = int((h - 40) / 20)
+    for i in range(rows):
+        yy = y + 36 + i * 20
+        if i == 0:
+            out += (f'<path d="M{x + 14},{yy} l8,5 l-8,5" stroke="#6CCB6C" stroke-width="3" fill="none" '
+                    'stroke-linecap="round" stroke-linejoin="round"/>'
+                    f'<rect x="{x + 30}" y="{yy + 1}" width="{(w - 60) * .7:.0f}" height="8" rx="4" fill="#FBFBF7" fill-opacity="0.85"/>')
+        elif i == rows - 1:
+            out += (f'<path d="M{x + 14},{yy} l8,5 l-8,5" stroke="#6CCB6C" stroke-width="3" fill="none" '
+                    'stroke-linecap="round" stroke-linejoin="round"/>'
+                    f'<rect x="{x + 30}" y="{yy}" width="10" height="12" fill="#FBFBF7"/>')
+        else:
+            out += f'<rect x="{x + 30}" y="{yy + 1}" width="{(w - 60) * (0.8 - 0.18 * (i % 3)):.0f}" height="8" rx="4" fill="#5B6070"/>'
+    return out
+
+
 # --- banners --------------------------------------------------------------------------------------
 
 def at(x, y, s, inner):
@@ -910,10 +952,26 @@ def base():
     return field(400, 880) + scene + blocks + at(400, 104, 0.52, dragon)
 
 
+
+def npu():
+    """The NPU runtime: holding up a Hexagon chip, while a terminal on the PC sends the runtime
+    over SSH to the handheld."""
+    dragon = sitting_three_quarter(
+        arm("M180,288 C168,296 162,304 160,312") + arm("M300,290 C330,284 352,266 364,246")
+        + paw(158, 316) + chip(396, 210, s=0.85, angle=-8) + paw(368, 244, claws="left"),
+        look=(12, 4), mood="happy")
+    arc = "".join(f'<circle cx="{x}" cy="{y}" r="4" fill="#5FB0E6" fill-opacity="{o}"/>'
+                  for x, y, o in ((904, 96, .9), (936, 88, .75), (968, 90, .6), (998, 100, .45), (1024, 116, .3)))
+    scene = (terminal(620, 44, 270, 170) + arc
+             + ground(1040, 268, 120, 0.45) + handheld(1040, 196, w=230, screen="progress", angle=-3)
+             + star(1150, 60, 9) + star(600, 250, 6) + star(860, 250, 7))
+    return field(380, 860) + scene + at(360, 160, 0.72, dragon)
+
+
 SCENES = {
     "docs": docs,
     "install": install, "devices": devices, "updating": updating, "governor": governor,
     "emulation": emulation, "apps": apps, "troubleshooting": troubleshooting,
     "benchmarking": benchmarking, "building": building, "about": about,
-    "packages": packages, "base": base,
+    "packages": packages, "base": base, "npu": npu,
 }
