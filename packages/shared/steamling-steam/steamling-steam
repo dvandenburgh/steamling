@@ -121,7 +121,7 @@ GS_ENV+=(STEAM_MULTIPLE_XWAYLANDS=1
          STEAM_GAMESCOPE_NIS_SUPPORTED=1 STEAM_GAMESCOPE_FANCY_SCALING_SUPPORT=1
          QT_IM_MODULE=steam GTK_IM_MODULE=Steam
          SRT_URLOPEN_PREFER_STEAM=1 STEAM_DISABLE_AUDIO_DEVICE_SWITCHING=1 STEAM_ALLOW_DRIVE_UNMOUNT=1)
-# The desktop name SteamOS's game mode uses: the portal backends (below) and apps go by it.
+# The desktop name Valve's own game mode uses: the portal backends (below) and apps go by it.
 GS_ENV+=(XDG_CURRENT_DESKTOP=gamescope)
 
 # The performance overlay's settings file. Steam writes the overlay level picked in the quick
@@ -188,7 +188,7 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 mark "user services ready"
-# Desktop portals for apps in game mode, set up the way SteamOS does it: the portal frontend only
+# Desktop portals for apps in game mode, set up as Valve does: the portal frontend only
 # looks in gamescope-portals, where Valve's holo and gamescope backends and KDE's file picker are
 # (gamescope-portals.conf), and it runs only inside a graphical session, which
 # steamling-gamemode.target provides. A frontend left from desktop mode has the desktop's

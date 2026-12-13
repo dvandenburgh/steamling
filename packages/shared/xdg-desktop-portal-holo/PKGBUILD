@@ -1,4 +1,4 @@
-# xdg-desktop-portal-holo - Valve's portal backend for SteamOS's game mode: AppChooser, Email,
+# xdg-desktop-portal-holo - Valve's portal backend for its game mode: AppChooser, Email,
 # Lockdown and Settings for apps running under gamescope. It installs its .portal file only into
 # /usr/share/xdg-desktop-portal/gamescope-portals, which steamling-steam points the portal frontend
 # at while game mode runs, so the desktop session never sees it.

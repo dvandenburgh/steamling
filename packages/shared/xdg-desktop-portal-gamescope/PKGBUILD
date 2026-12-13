@@ -1,4 +1,4 @@
-# xdg-desktop-portal-gamescope - Valve's portal backend for SteamOS's game mode: Screenshot and
+# xdg-desktop-portal-gamescope - Valve's portal backend for its game mode: Screenshot and
 # ScreenCast through gamescope (gamescopectl and its PipeWire stream), plus the Access dialog the
 # frontend needs before it offers Screenshot. Like xdg-desktop-portal-holo, its .portal file only
 # goes into /usr/share/xdg-desktop-portal/gamescope-portals, which only game mode uses.
