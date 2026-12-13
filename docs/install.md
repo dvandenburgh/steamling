@@ -155,9 +155,6 @@ came back: …**. The menu's **Log** entry has the details. Here's what each one
   Steam's power menu works too. A paired Bluetooth controller wakes it as well: press its home
   button while the handheld sleeps and it wakes and reconnects. This is new and hasn't been tried
   on every unit yet; if a controller doesn't wake yours, use the power button.
-- **Screen reader.** Steam can read its menus aloud: **Settings → Accessibility → Screen Reader**.
-  The voice, speed and pitch are on the same page. It only works in game mode, and only in
-  Steam's own menus, not inside games. It's new here, so tell us if it stays silent.
 
 ## Updating
 
