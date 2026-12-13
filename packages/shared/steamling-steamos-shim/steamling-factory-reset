@@ -1,0 +1,66 @@
+#!/bin/bash
+# steamling-factory-reset — the home half of Factory Reset, run at boot before anyone logs in when
+# steamos-reset-tool left its flag in /home. Everything in /home goes, except the Steam client
+# itself, which is set aside and put back: the client has no other copy on the device, and without
+# it game mode couldn't start (downloading it needs Wi-Fi, which Steam's setup is what configures).
+# Steam's first-run setup comes back too (/etc/steamos-oobe-image).
+set -uo pipefail
+
+FLAG=/home/.steamling-factory-reset
+HOLD=/home/.steamling-factory-reset-client
+[ -e "${FLAG}" ] || exit 0
+
+user=deck
+home="$(getent passwd "${user}" | cut -d: -f6)"; home="${home:-/home/${user}}"
+steam="${home}/.local/share/Steam"
+echo "steamling-factory-reset: resetting /home (requested $(cat "${FLAG}" 2>/dev/null))"
+
+# Nothing of the user's may be running: a lingering user manager would hold files open.
+systemctl stop "user@$(id -u "${user}").service" 2>/dev/null || true
+
+# Set the client aside. What stays behind is the user's own: accounts and sign-in (config,
+# registry.vdf, ssfn*), games and their saves and prefixes (steamapps, userdata), caches and logs.
+# A run cut short (power lost) finds the client already set aside and must not touch it again.
+if [ ! -d "${HOLD}/Steam" ]; then
+  mkdir -p "${HOLD}/.new/Steam" "${HOLD}/.new/dotsteam"
+  if [ -d "${steam}" ]; then
+    for e in "${steam}"/* "${steam}"/.[!.]*; do
+      [ -e "${e}" ] || [ -L "${e}" ] || continue
+      case "${e##*/}" in
+        userdata|config|steamapps|logs|dumps|appcache|depotcache|shadercache|compatibilitytools.d|\
+        registry.vdf|local.vdf|ssfn*|*.crash|*.pid|*.token) continue ;;
+      esac
+      mv "${e}" "${HOLD}/.new/Steam/"
+    done
+  fi
+  # ~/.steam holds the client's links (root, sdk64, bin32...); its registry, pid and pipe go.
+  if [ -d "${home}/.steam" ]; then
+    for e in "${home}/.steam"/* "${home}/.steam"/.[!.]*; do
+      [ -e "${e}" ] || [ -L "${e}" ] || continue
+      case "${e##*/}" in registry.vdf|steam.pid|steam.token|steam.pipe) continue ;; esac
+      mv "${e}" "${HOLD}/.new/dotsteam/"
+    done
+  fi
+  mv "${HOLD}/.new/Steam" "${HOLD}/Steam"
+  mv "${HOLD}/.new/dotsteam" "${HOLD}/dotsteam"
+  rmdir "${HOLD}/.new"
+fi
+
+# Everything else in /home, every user's.
+find /home -mindepth 1 -maxdepth 1 ! -path "${HOLD}" ! -path "${FLAG}" -exec rm -rf {} +
+
+# A home as the image makes it: /etc/skel, the XDG folders, and the client back in place.
+mkdir -p "${home}"
+cp -a /etc/skel/. "${home}/" 2>/dev/null || true
+for d in Desktop Documents Downloads Music Pictures Videos; do mkdir -p "${home}/${d}"; done
+mkdir -p "${home}/.local/share"
+mv "${HOLD}/Steam" "${steam}"
+mv "${HOLD}/dotsteam" "${home}/.steam"
+chown -R "${user}:${user}" "${home}"
+chmod 700 "${home}"
+rm -rf "${HOLD}" "${FLAG}"
+
+# Steam's first-run setup (language, time zone, Wi-Fi) runs again until it's done.
+: > /etc/steamos-oobe-image
+sync
+echo "steamling-factory-reset: /home reset; Steam's first-run setup will run"

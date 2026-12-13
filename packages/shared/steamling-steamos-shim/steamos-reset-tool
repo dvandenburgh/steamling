@@ -1,0 +1,42 @@
+#!/bin/bash
+# steamling steamos-reset-tool — what steamos-manager runs (platform.toml) when Factory Reset is
+# chosen in Steam's settings. Steam restarts the device once this succeeds.
+#   --reset-os         roll the OS back to the factory snapshot (steamling-factory-snapshot),
+#                      which the restart boots into, as any rollback does
+#   --reset-user-data  mark /home to be emptied on the restart (steamling-factory-reset); the
+#                      Steam client itself is kept, so Steam can start again without a download
+#   --reset-all        both
+# The microSD card is never touched. Nothing is wiped here: the home reset runs at boot, before
+# anyone has logged in, and the OS reset only takes effect on the restart.
+set -euo pipefail
+
+FLAG=/home/.steamling-factory-reset
+die() { echo "steamos-reset-tool: $*" >&2; exit 1; }
+
+[ "${1:-}" = factory-reset ] || die "usage: steamos-reset-tool factory-reset --reset-all|--reset-os|--reset-user-data"
+case "${2:-}" in
+  --reset-all)       os=1 user=1 ;;
+  --reset-os)        os=1 user="" ;;
+  --reset-user-data) os=""  user=1 ;;
+  *) die "usage: steamos-reset-tool factory-reset --reset-all|--reset-os|--reset-user-data" ;;
+esac
+[ "$(id -u)" = 0 ] || die "needs root"
+
+# The home flag first: it changes nothing until the restart, so a rollback that fails after it
+# can take it back.
+if [ -n "${user}" ]; then
+  date -u +%FT%TZ > "${FLAG}"
+  sync -f /home
+  echo "steamos-reset-tool: /home will be emptied on the next start"
+fi
+if [ -n "${os}" ]; then
+  if ! [ -d /.snapshots/factory/snapshot ]; then
+    rm -f "${FLAG}"
+    die "no factory snapshot (it is taken on the first boot of a btrfs install), the OS can't be reset"
+  fi
+  if ! steamling-rollback --to factory --yes; then
+    rm -f "${FLAG}"
+    die "the rollback to the factory snapshot failed, nothing was changed"
+  fi
+fi
+exit 0

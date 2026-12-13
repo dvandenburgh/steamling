@@ -1,0 +1,16 @@
+# The home half of Factory Reset (see steamling-factory-reset), before any session or login.
+[Unit]
+Description=steamling: finish a Factory Reset of /home
+ConditionPathExists=/home/.steamling-factory-reset
+RequiresMountsFor=/home
+After=local-fs.target home.mount
+Before=systemd-user-sessions.service steamling-session.service steamling-oobe-marker.service
+Before=steamling-decky-sync.service steamling-decky-loader.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/steamling/steamling-factory-reset
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=multi-user.target

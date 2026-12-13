@@ -3,16 +3,18 @@
 pkgname=steamling-steamos-shim
 pkgver=0.2.0
 pkgrel=2
-pkgdesc="SteamOS update/branch/timezone/format/system report helpers for the Steam Deck UI on a non-SteamOS base (until real OTA)"
+pkgdesc="SteamOS update/branch/timezone/format/system report/factory reset helpers for the Steam Deck UI on a non-SteamOS base (until real OTA)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # The format shims pkexec /usr/lib/hwsupport/format-device.sh, shipped by steamling-sdcard-automount.
-depends=('steamling-sdcard-automount' 'polkit')
+# steamling-snapshots: Factory Reset's OS half is a rollback to its factory snapshot.
+depends=('steamling-sdcard-automount' 'polkit' 'steamling-snapshots')
 source=('steamos-update' 'steamos-select-branch' 'steamos-set-timezone'
         'steamos-format-device' 'steamos-format-sdcard' 'jupiter-biosupdate'
-        'steamos-systemreport')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'steamos-systemreport'
+        'steamos-reset-tool' 'steamling-factory-reset' 'steamling-factory-reset.service')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # Steam calls these helpers by their FULL /usr/bin/steamos-polkit-helpers/ path, not via PATH,
@@ -32,6 +34,15 @@ package() {
   install -Dm755 "${srcdir}/jupiter-biosupdate"    "${pkgdir}/usr/bin/jupiter-biosupdate"
   # Steam's system report for bug reports (Settings > System) runs this by name.
   install -Dm755 "${srcdir}/steamos-systemreport"  "${pkgdir}/usr/bin/steamos-systemreport"
+  # Factory Reset in Steam's settings: steamos-manager runs steamos-reset-tool (platform.toml),
+  # and the boot unit empties /home on the restart when the tool asked for it.
+  install -Dm755 "${srcdir}/steamos-reset-tool"            "${pkgdir}/usr/bin/steamos-reset-tool"
+  install -Dm755 "${srcdir}/steamling-factory-reset"       "${pkgdir}/usr/lib/steamling/steamling-factory-reset"
+  install -Dm644 "${srcdir}/steamling-factory-reset.service" \
+    "${pkgdir}/usr/lib/systemd/system/steamling-factory-reset.service"
+  install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../steamling-factory-reset.service \
+    "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-factory-reset.service"
   # Do NOT add a jupiter-dock-updater stub: its presence makes Steam believe a dock is attached
   # and prompt for a dock update.
 }
