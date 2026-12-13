@@ -21,13 +21,14 @@ makedepends=(
 )
 # upstream considers LTO broken until explicit notice
 options=(!lto)
-# Turnip and freedreno fixes the 26.3 branch does not have yet. 0001 is still an open merge request
-# and 0002 is on main only; 0004 is a shader compiler crash fix armada carries
-# until upstream has one; 0005 and 0010 are on main only (PATCHES.md says where each comes
-# from). Each stays
-# until a release has it (gaps in the numbers are patches a release took). 0013 is the other half of steamling-steam's
-# GAMESCOPE_LIMITER_FILE and is kept across Mesa releases. 0014/0015 let freedreno GL time GMEM
-# against sysmem on A7xx and up and keep the faster one; FD_AUTOTUNE_ALGO=samples turns it off.
+# Turnip and freedreno fixes the 26.3 branch does not have yet (PATCHES.md says where each comes
+# from). Each stays until a release has it; gaps in the numbers are patches a release took.
+# 0001 is still an open merge request and 0002 is on main only. 0004 is a shader compiler crash
+# fix armada carries until upstream has one. 0005 and 0010 are on main only.
+# 0013 is the other half of steamling-steam's GAMESCOPE_LIMITER_FILE and is kept across Mesa
+# releases.
+# 0014/0015 let freedreno GL time GMEM against sysmem on A7xx and up and keep the faster one;
+# FD_AUTOTUNE_ALGO=samples turns it off.
 # 0016/0017 fix shader integer division that came out wrong for some large divisors (main only).
 # 0018/0019 keep Turnip images a game may view in a second format tiled and compressed on the
 # A740 and older, where upstream stores them linear; TU_Z_MUTABLE=0 goes back to upstream's layout.
@@ -80,30 +81,30 @@ options=(!lto)
 # reports as Unreal Engine 5 (or an Unreal it can't place), since many need it (main). 0056 lets
 # vkd3d-proton use all five descriptor sets, which its 3.0 needs for root constant buffers
 # alongside static samplers (main).
-# 0057 the Vulkan runtime keeps its own copy of a render pass's sample locations, which apps may
-# free right after vkCmdBeginRenderPass (main). 0058 Turnip puts the visibility stream packets the
+# 0057: the Vulkan runtime keeps its own copy of a render pass's sample locations, which apps may
+# free right after vkCmdBeginRenderPass (main). 0058: Turnip puts the visibility stream packets the
 # GPU patches into IB2s, so the CP can't prefetch them before the patch lands and a simultaneous-use
-# secondary no longer faults on its first run (main). 0059 Turnip stops loading zeros into c0 for
+# secondary no longer faults on its first run (main). 0059: Turnip stops loading zeros into c0 for
 # pipelines with no fragment shader, which broke Assassin's Creed Rogue on the A660 (main).
-# 0060 ir3 keeps the (ss)/(sy) sync on a jump it later removes, so code after a barrier no longer
+# 0060: ir3 keeps the (ss)/(sy) sync on a jump it later removes, so code after a barrier no longer
 # reads texture and memory results before they arrive (garbage on the A740) (main). 0061 ir3's
 # predicate register allocator no longer reuses a reload that doesn't dominate the join (main).
-# 0063/0064 Turnip and freedreno resolve multisampled 4444 and 1555 images through CP_BLIT
+# 0063/0064: Turnip and freedreno resolve multisampled 4444 and 1555 images through CP_BLIT
 # instead of the GMEM blit event, which doesn't average their samples, as the blob driver does (main).
-# 0065 ir3 puts a (sy)nop before shpe on the A740 (a7xx gen2) when an early preamble's
+# 0065: ir3 puts a (sy)nop before shpe on the A740 (a7xx gen2) when an early preamble's
 # ldc.k writes reach c256, else the next draw's vertex shader can get corrupted constants (main).
-# 0066 NIR rounds a 16-bit fused multiply-add it folds at compile time once, not twice (main).
-# 0067 Turnip skips the cache walk when an app flushes or invalidates coherent memory, which needs
+# 0066: NIR rounds a 16-bit fused multiply-add it folds at compile time once, not twice (main).
+# 0067: Turnip skips the cache walk when an app flushes or invalidates coherent memory, which needs
 # none; DOOM (2016) went from about 16 to 60 fps on the Odin 3 (armada).
-# 0068 ir3 only folds a conversion when every use converts to the same size, so a 16-bit value
+# 0068: ir3 only folds a conversion when every use converts to the same size, so a 16-bit value
 # with both an 8-bit and a 32-bit use keeps its upper bits (main).
-# 0069 ir3's register allocator tests each merge set's definitions only against the other set's,
+# 0069: ir3's register allocator tests each merge set's definitions only against the other set's,
 # which cut a 43.8 s pipeline compile by about 42 s on an Adreno X1-85 (main).
-# 0070 NIR's late ibfe-with-two-constants optimisation no longer drops bits when offset plus
+# 0070: NIR's late ibfe-with-two-constants optimisation no longer drops bits when offset plus
 # count reaches 32 (main).
-# 0071 freedreno (GL) reports YUV dma-buf formats as external-only, so an EGL client samples an
+# 0071: freedreno (GL) reports YUV dma-buf formats as external-only, so an EGL client samples an
 # NV12 buffer through samplerExternalOES and gets RGB instead of raw Y/U/V (main).
-# 0072 the Vulkan runtime replaces a shader library's incomplete render pass state with the
+# 0072: the Vulkan runtime replaces a shader library's incomplete render pass state with the
 # complete one again, so a linked pipeline keeps its colour attachments (main).
 # 0073 lets ir3 read dp2acc/dp4acc's first and accumulator sources from the const file on the
 # A740 (a7xx gen2) instead of copying them to registers first: FSR 4's upscale went from 17.1 to
@@ -113,9 +114,9 @@ options=(!lto)
 # their speed; TU_DEBUG=strictspec restores upstream's checks if an out-of-bounds index faults (armada).
 # 0075 reports Turnip's software fp64 to DIRT 5 alone (a driconf option), which vkd3d-proton needs
 # before it builds the game's pipelines; without it the game quits at startup (armada).
-# 0076 Turnip closes its VM_BIND fence fd only after the last buffers are freed, so tearing a
+# 0076: Turnip closes its VM_BIND fence fd only after the last buffers are freed, so tearing a
 # device down no longer closes it twice and leaks the new one (main, mesa-stable; backported).
-# 0077 Turnip clears attachments with the generic clear on every A7xx, as the blob driver does on
+# 0077: Turnip clears attachments with the generic clear on every A7xx, as the blob driver does on
 # the A740, instead of the A750 only; upstream found no regressions on the A740 (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
