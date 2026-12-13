@@ -1,0 +1,76 @@
+# xdg-desktop-portal-gamescope - Valve's portal backend for SteamOS's game mode: Screenshot and
+# ScreenCast through gamescope (gamescopectl and its PipeWire stream), plus the Access dialog the
+# frontend needs before it offers Screenshot. Like xdg-desktop-portal-holo, its .portal file only
+# goes into /usr/share/xdg-desktop-portal/gamescope-portals, which only game mode uses.
+# Built with cargo directly rather than through its meson wrapper, which can't pass --target:
+# --target keeps the chip tuning in RUSTFLAGS off the build scripts, which run on the build host.
+# The pinned upstream Rust is needed because the locked base carries no rust/cargo.
+pkgname=xdg-desktop-portal-gamescope
+pkgver=0.1.38.c99b9f7
+pkgrel=1
+_commit=c99b9f7a6357e4753391c13933ef8bbfc3a9b7bb
+_rustver=1.99.0
+pkgdesc="xdg-desktop-portal backend for gamescope (Screenshot, ScreenCast)"
+arch=('aarch64')
+url="https://github.com/evlav/xdg-desktop-portal-gamescope"
+license=('BSD-3-Clause')
+depends=('gcc-libs' 'glibc' 'gamescope' 'xdg-desktop-portal')
+makedepends=('git')
+provides=('xdg-desktop-portal-impl')
+options=('!lto' '!debug')
+source=("xdg-desktop-portal-gamescope::git+https://github.com/evlav/xdg-desktop-portal-gamescope.git#commit=${_commit}"
+        "https://static.rust-lang.org/dist/rust-${_rustver}-aarch64-unknown-linux-gnu.tar.xz")
+sha256sums=('SKIP'
+            '5a30ce742be0835d9b23fc862db5cbbbc71464e1c9b1fca22917e10e4ba32a92')
+
+_busname=org.freedesktop.impl.portal.desktop.gamescope
+_bin=/usr/lib/xdg-desktop-portal-gamescope
+
+_toolchain() {
+  export PATH="${srcdir}/rust/bin:${PATH}"
+  # Crate downloads cached beside the other sources so rebuilds stay offline.
+  export CARGO_HOME="${SRCDEST:-${srcdir}}/cargo-home"
+  # main.rs includes config.rs from here at compile time.
+  export CARGO_TARGET_DIR="${srcdir}/target"
+}
+
+prepare() {
+  "${srcdir}/rust-${_rustver}-aarch64-unknown-linux-gnu/install.sh" \
+    --prefix="${srcdir}/rust" --disable-ldconfig \
+    --components=rustc,cargo,rust-std-aarch64-unknown-linux-gnu >/dev/null
+  _toolchain
+  mkdir -p "${CARGO_TARGET_DIR}"
+  sed "s|@busname@|${_busname}|" xdg-desktop-portal-gamescope/src/config.rs.in \
+    > "${CARGO_TARGET_DIR}/config.rs"
+  cd xdg-desktop-portal-gamescope
+  cargo fetch --locked
+}
+
+build() {
+  _toolchain
+  cd xdg-desktop-portal-gamescope
+  cargo build --release --frozen --target aarch64-unknown-linux-gnu
+}
+
+package() {
+  _toolchain
+  cd xdg-desktop-portal-gamescope
+  install -Dm755 "${CARGO_TARGET_DIR}/aarch64-unknown-linux-gnu/release/xdg-desktop-portal-gamescope" \
+    "${pkgdir}${_bin}"
+  local in out dest
+  for in in gamescope.portal:usr/share/xdg-desktop-portal/gamescope-portals \
+            "${_busname}.service:usr/share/dbus-1/services" \
+            xdg-desktop-portal-gamescope.service:usr/lib/systemd/user \
+            xdg-desktop-portal-gamescope.desktop:usr/share/applications; do
+    out="${in%%:*}" dest="${in#*:}"
+    install -dm755 "${pkgdir}/${dest}"
+    sed -e "s|@busname@|${_busname}|g" -e "s|@portalbin@|${_bin}|g" \
+        -e "s|@servicefile@|xdg-desktop-portal-gamescope.service|g" \
+        "data/${out}.in" > "${pkgdir}/${dest}/${out}"
+    if grep -q '@[a-z_]*@' "${pkgdir}/${dest}/${out}"; then
+      echo "${out}: a placeholder is left unfilled" >&2
+      return 1
+    fi
+  done
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
