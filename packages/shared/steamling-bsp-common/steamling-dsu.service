@@ -1,0 +1,31 @@
+# The motion sensor for emulators over the cemuhook protocol (see steamling-dsu).
+[Unit]
+Description=steamling: motion sensor for emulators (cemuhook/DSU server)
+After=inputplumber.service
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/steamling/steamling-dsu
+Restart=on-failure
+RestartSec=5
+# Root only for the hidraw node; everything else is shut off. It listens on 127.0.0.1 only.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=no
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+DevicePolicy=closed
+DeviceAllow=char-hidraw r
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
