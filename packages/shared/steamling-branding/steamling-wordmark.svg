@@ -1,25 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The "steamling" wordmark: Bricolage Grotesque Bold (SIL Open Font License 1.1) converted to
-     outlines, so no font is needed to render it. White "steam", red "ling", lifted off the field.
+     outlines, so no font is needed to render it. White "steam", red "ling",
+     in the figure's flat colours, on a crisp drop shadow like a printed sticker.
      Placed by scripts/render-branding.py; its origin is the baseline's left end. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="270" height="56" viewBox="0 -46 270 56">
 <defs>
   <linearGradient id="lingG" x1="0" y1="-40" x2="0" y2="10" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#EC3A42"/><stop offset="1" stop-color="#BE1E26"/>
+    <stop offset="0" stop-color="#E2313A"/><stop offset="1" stop-color="#DA2B34"/>
   </linearGradient>
   <linearGradient id="steamWordG" x1="0" y1="-40" x2="0" y2="10" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DADDE2"/>
+    <stop offset="0" stop-color="#FAFBFC"/><stop offset="1" stop-color="#EEF1F5"/>
   </linearGradient>
   <filter id="wordLift" x="-5%" y="-30%" width="110%" height="170%" color-interpolation-filters="sRGB">
     <feMorphology in="SourceAlpha" operator="dilate" radius="0.9" result="g"/>
-    <feOffset in="g" dx="0" dy="2.2" result="o"/>
-    <feFlood flood-color="#000" flood-opacity="0.55"/>
+    <feOffset in="g" dx="0" dy="2.6" result="o"/>
+    <feFlood flood-color="#000" flood-opacity="0.7"/>
     <feComposite in2="o" operator="in" result="hard"/>
-    <feGaussianBlur in="SourceAlpha" stdDeviation="2.5"/>
-    <feOffset dx="0" dy="3.5" result="sb"/>
-    <feFlood flood-color="#000" flood-opacity="0.35"/>
-    <feComposite in2="sb" operator="in" result="soft"/>
-    <feMerge><feMergeNode in="soft"/><feMergeNode in="hard"/><feMergeNode in="SourceGraphic"/></feMerge>
+    <feMerge><feMergeNode in="hard"/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>
 </defs>
 <g filter="url(#wordLift)">

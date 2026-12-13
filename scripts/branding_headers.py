@@ -49,32 +49,50 @@ def horn_shine(x, y, lean, length=46):
             f'stroke-width="2.4" stroke-linecap="round"/>')
 
 
+def skull(cx=240, cy=168, rx=108, ry=96, lean=0):
+    """His head's outline: not a ball but a soft bun, a touch narrower over the brow and full in
+    the cheeks, its widest point a little below the eyes. lean pushes the cheeks one way for a
+    turned head."""
+    top, bot = cy - ry, cy + ry
+    wy = cy + ry * 0.12
+    l, r = cx - rx - lean * 0.3, cx + rx - lean * 0.3 + lean
+    return (f'<path d="M{cx},{top} C{cx + rx * 0.56},{top} {r},{cy - ry * 0.52} {r},{wy} '
+            f'C{r},{bot - ry * 0.18} {cx + rx * 0.58},{bot} {cx},{bot} '
+            f'C{cx - rx * 0.58},{bot} {l},{bot - ry * 0.18} {l},{wy} '
+            f'C{l},{cy - ry * 0.52} {cx - rx * 0.56},{top} {cx},{top} Z" fill="url(#headSkin)"/>')
+
+
 # His head shares headSkin, one gradient laid across the whole head (132,72 216x192 in
 # steamling-figure.svg); the boot splash's blinking lids use the same one (steamling.awk).
 
 
-def eye(cx, cy, rx=24, ry=30, lx=0, ly=5):
-    """A big glossy eye: amber iris filling most of it, a deep pupil and two bright highlights.
-    lx/ly move the iris (where he looks); rx shrinks for a turned head."""
+def eye(cx, cy, rx=24, ry=30, lx=0, ly=5, side=0):
+    """One eye, drawn the way a cel artist would: a white with a crisp lid shadow across its top,
+    a flat amber iris with a darker rim, a large pupil, one highlight up-left where the light is
+    and a small bounce down-right, under a heavy upper lid that runs just past the outer corner.
+    lx/ly move the iris (where he looks); side is -1 for his right eye (our left), 1 for his
+    left, 0 for a turned-away eye; rx shrinks for a turned head."""
     n = uid()
     k = rx / 24
     ix, iy = cx + lx * k, cy + ly
+    # the lid line runs a little past the outer corner, which reads as a lid, not a lash
+    tail = (f'<path d="M{cx + side * (rx + 1.2)},{cy - 5} q{side * 3},{2} {side * 4},{6}" fill="none" '
+            'stroke="#2A0508" stroke-width="3.4" stroke-linecap="round"/>') if side else ""
     return "".join([
         f'<clipPath id="eyeC{n}"><ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}"/></clipPath>',
-        f'<ellipse cx="{cx}" cy="{cy}" rx="{rx + 3}" ry="{ry + 3}" fill="#2A0508"/>',
-        f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#FFFFFF"/>',
+        f'<ellipse cx="{cx}" cy="{cy}" rx="{rx + 2.6}" ry="{ry + 2.6}" fill="#2A0508"/>',
+        f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#FFFDF8"/>',
         f'<g clip-path="url(#eyeC{n})">',
-        f'<ellipse cx="{ix}" cy="{iy}" rx="{19 * k}" ry="24" fill="url(#eyeG)"/>',
-        f'<ellipse cx="{ix}" cy="{iy + 13}" rx="{12 * k}" ry="6" fill="#FFE9A8" fill-opacity="0.6" filter="url(#soft)"/>',
-        f'<ellipse cx="{ix}" cy="{iy}" rx="{18 * k}" ry="23" fill="none" stroke="#7A3E06" stroke-width="2"/>',
-        f'<ellipse cx="{ix}" cy="{iy + 2}" rx="{10.5 * k}" ry="14" fill="url(#pupilG)"/>',
-        f'<ellipse cx="{cx}" cy="{cy - ry}" rx="{rx}" ry="10" fill="#2A0508" fill-opacity="0.22" filter="url(#soft)"/>',
-        f'<ellipse cx="{ix + 7 * k}" cy="{iy - 9}" rx="{7 * k}" ry="8.5" fill="#FFFFFF"/>',
-        f'<circle cx="{ix - 8 * k}" cy="{iy + 10}" r="{3.6 * k}" fill="#FFFFFF" fill-opacity="0.9"/>',
-        f'<circle cx="{ix + 10 * k}" cy="{iy + 8}" r="1.8" fill="#FFFFFF" fill-opacity="0.75"/>',
+        f'<ellipse cx="{ix}" cy="{iy}" rx="{18 * k}" ry="23" fill="url(#eyeG)" stroke="#9A520E" stroke-width="2.6"/>',
+        f'<ellipse cx="{ix}" cy="{iy + 1.5}" rx="{10 * k}" ry="13.5" fill="#1E0A05"/>',
+        # the upper lid's shadow on the eye: one crisp shape, not a blur
+        f'<ellipse cx="{cx}" cy="{cy - ry * 1.02}" rx="{rx * 1.25}" ry="{ry * 0.55}" fill="#8C9DB8" fill-opacity="0.42"/>',
+        f'<ellipse cx="{ix - 6 * k}" cy="{iy - 8}" rx="{5.6 * k}" ry="6.6" fill="#FFFFFF"/>',
+        f'<circle cx="{ix + 6.5 * k}" cy="{iy + 9}" r="{2.2 * k}" fill="#FFFFFF" fill-opacity="0.85"/>',
         '</g>',
-        f'<path d="M{cx - rx - 1.5},{cy - 3} A{rx + 1.5},{ry + 1.5} 0 0 1 {cx + rx + 1.5},{cy - 3}" fill="none" '
-        'stroke="#2A0508" stroke-width="4" stroke-linecap="round"/>'])
+        f'<path d="M{cx - rx - 1.5},{cy - 4} A{rx + 1.5},{ry + 1.5} 0 0 1 {cx + rx + 1.5},{cy - 4}" fill="none" '
+        'stroke="#2A0508" stroke-width="4.6" stroke-linecap="round"/>',
+        tail])
 
 
 def happy_eye(cx, cy, rx=20):
@@ -117,22 +135,23 @@ def smile(x, y, w=14, open_=1.0, fang=True):
 
 
 def blush(cx, cy, rx=17, ry=10):
-    return (f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="url(#blushG)"/>'
-            f'<ellipse cx="{cx - rx * .3}" cy="{cy - ry * .3}" rx="{rx * .2}" ry="{ry * .2}" fill="#FFFFFF" fill-opacity="0.5"/>')
+    """A soft flat patch of colour on the cheek, as a painter would dab it on."""
+    return f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="url(#blushG)" filter="url(#soft)"/>'
 
 
 def snout(cx, cy, rx, ry):
     """The snout, drawn into the head's own ink group so it swells out of the head in one
-    outline; light along its bridge and a little shade under it give it its shape."""
+    outline, with a short crease where it meets the cheek; the ink filter shades it."""
     return (f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="url(#headSkin)"/>',
-            f'<ellipse cx="{cx}" cy="{cy + ry * .45}" rx="{rx * .8}" ry="{ry * .4}" fill="#7E1220" fill-opacity="0.22" filter="url(#soft)"/>'
-            f'<ellipse cx="{cx - rx * .1}" cy="{cy - ry * .5}" rx="{rx * .45}" ry="{ry * .2}" fill="#FFFFFF" fill-opacity="0.16"/>')
+            f'<path d="M{cx - rx * 0.78},{cy - ry * 0.62} q{-rx * 0.12},{ry * 0.4} {rx * 0.02},{ry * 0.78}" fill="none" '
+            'stroke="#8E1622" stroke-width="2" stroke-linecap="round" stroke-opacity="0.7"/>')
 
 
-def head_front(look=(0, 5), mood="calm", tilt=0):
-    """His head, face-on, centred on 240,168. look moves both irises."""
+def head_front(look=(0, 5), mood="calm", tilt=0, converge=0):
+    """His head, face-on, centred on 240,168. look moves both irises; converge turns them in
+    towards something close in front of him, like the handheld in his paws."""
     lx, ly = look
-    face = [eye(197, 182, lx=lx, ly=ly), eye(283, 182, lx=lx, ly=ly)] if mood != "happy" else \
+    face = [eye(197, 182, lx=lx + converge, ly=ly, side=-1), eye(283, 182, lx=lx - converge, ly=ly, side=1)] if mood != "happy" else \
         [happy_eye(197, 188), happy_eye(283, 188)]
     mouth = smile(240, 254, w=15, open_=1.6 if mood in ("happy", "excited") else 1.0)
     if mood == "puzzled":
@@ -141,10 +160,8 @@ def head_front(look=(0, 5), mood="calm", tilt=0):
     return (f'<g transform="rotate({tilt} 240 200)">'
             + ink("Ivory", horn(186, 96, -12) + horn(294, 96, 12))
             + horn_shine(186, 96, -12) + horn_shine(294, 96, 12)
-            + ink("Red", '<ellipse cx="240" cy="168" rx="108" ry="96" fill="url(#headSkin)"/>' + sn)
+            + ink("Red", skull() + sn)
             + light
-            + '<ellipse cx="204" cy="110" rx="44" ry="18" transform="rotate(-14 204 110)" fill="url(#sheenG)"/>'
-            '<ellipse cx="222" cy="100" rx="6" ry="3.4" transform="rotate(-14 222 100)" fill="#FFFFFF" fill-opacity="0.6"/>'
             + "".join(face)
             + blush(162, 224) + blush(318, 224)
             + '<ellipse cx="231" cy="236" rx="2.8" ry="2.1" fill="#3A0A0E"/><ellipse cx="249" cy="236" rx="2.8" ry="2.1" fill="#3A0A0E"/>'
@@ -155,15 +172,13 @@ def head_three_quarter(look=(6, 5), mood="calm"):
     """Head turned to his left (our right): the face slides right, the far eye narrows and the
     snout shows its side. Centred on 240,168 like head_front."""
     lx, ly = look
-    eyes = (eye(216, 180, rx=23, ry=30, lx=lx, ly=ly) + eye(296, 178, rx=17, ry=28, lx=lx, ly=ly)) if mood != "happy" \
+    eyes = (eye(216, 180, rx=23, ry=30, lx=lx, ly=ly, side=-1) + eye(296, 178, rx=17, ry=28, lx=lx, ly=ly)) if mood != "happy" \
         else (happy_eye(216, 186) + happy_eye(296, 184, rx=14))
     sn, light = snout(286, 236, 44, 27)
     return (ink("Ivory", horn(302, 92, 14, length=42) + horn(198, 94, -8))
             + horn_shine(198, 94, -8)
-            + ink("Red", '<ellipse cx="240" cy="168" rx="106" ry="96" fill="url(#headSkin)"/>' + sn)
+            + ink("Red", skull(rx=106, lean=6) + sn)
             + light
-            + '<ellipse cx="196" cy="110" rx="42" ry="17" transform="rotate(-14 196 110)" fill="url(#sheenG)"/>'
-            '<ellipse cx="214" cy="100" rx="6" ry="3.4" transform="rotate(-14 214 100)" fill="#FFFFFF" fill-opacity="0.6"/>'
             + eyes
             + blush(180, 224) + blush(330, 220, rx=12, ry=9)
             + '<ellipse cx="278" cy="230" rx="2.6" ry="2" fill="#3A0A0E"/><ellipse cx="298" cy="229" rx="2.3" ry="1.9" fill="#3A0A0E"/>'
@@ -174,15 +189,13 @@ def head_profile(look=(10, 5), mood="calm"):
     """Side view facing our right: one eye near the front, the snout out ahead, horns swept back.
     Centred on 240,168."""
     lx, ly = look
-    e = eye(288, 176, rx=17, ry=29, lx=lx, ly=ly) if mood != "happy" else happy_eye(288, 182, rx=14)
+    e = eye(288, 176, rx=17, ry=29, lx=lx, ly=ly, side=1) if mood != "happy" else happy_eye(288, 182, rx=14)
     sn, light = snout(322, 228, 52, 29)
     return (ink("Ivory", horn(214, 90, -18, length=40))
             + ink("Ivory", horn(260, 84, -14, length=48))
             + horn_shine(260, 84, -14, length=48)
-            + ink("Red", '<ellipse cx="236" cy="168" rx="104" ry="96" fill="url(#headSkin)"/>' + sn)
+            + ink("Red", skull(236, rx=104, lean=6) + sn)
             + light
-            + '<ellipse cx="206" cy="108" rx="42" ry="17" transform="rotate(-18 206 108)" fill="url(#sheenG)"/>'
-            '<ellipse cx="224" cy="98" rx="6" ry="3.4" transform="rotate(-18 224 98)" fill="#FFFFFF" fill-opacity="0.6"/>'
             + e
             + blush(294, 220, rx=15, ry=10)
             + '<ellipse cx="362" cy="220" rx="2.8" ry="2.1" fill="#3A0A0E"/>'
@@ -286,7 +299,7 @@ def figure():
             + body()
             + '<ellipse cx="240" cy="270" rx="74" ry="16" fill="#4A0710" fill-opacity="0.55" filter="url(#softer)"/>'
             + f'<g filter="url(#contact)">{feet()}</g>'
-            + head_front(look=(0, 7))
+            + head_front(look=(0, 13), converge=3)
             + cloud(110, 266, s=0.62, flip=True) + cloud(370, 266, s=0.62)
             + arm("M180,288 C168,296 162,304 160,312") + arm("M300,288 C312,296 318,304 320,312")
             + handheld_back
