@@ -1,7 +1,7 @@
 [Unit]
 Description=steamling LAVD scheduler (scx_lavd, big.LITTLE / latency-aware, autopilot mode)
 Documentation=https://github.com/sched-ext/scx
-# Do NOT order after multi-user.target: it pulls in the Steam session bring-up, which can
+# Not ordered after multi-user.target: that pulls in the Steam session bring-up, which can
 # settle late and leave this start job queued forever. The guards below hold from kernel init.
 After=basic.target
 # /sys/kernel/sched_ext needs CONFIG_SCHED_CLASS_EXT=y; /sys/kernel/btf/vmlinux needs
