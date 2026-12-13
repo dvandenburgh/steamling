@@ -15,3 +15,5 @@ TCP_CONG_BBR
 DEFAULT_BBR
 # The system DMA heap the cDSP's NPU runtimes allocate from (fastrpc), from config-delta.
 DMABUF_HEAPS_SYSTEM
+# RCU priority boosting, from config-delta (it needs RCU_EXPERT, which a resync can drop).
+RCU_BOOST

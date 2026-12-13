@@ -80,3 +80,13 @@
 # synced config has no DMA heaps at all (armada builds it in too).
 --enable DMABUF_HEAPS
 --enable DMABUF_HEAPS_SYSTEM
+
+# RCU priority boosting. With the RT throttle off (60-steamling-gaming.conf) the RR display, GPU
+# and audio threads can keep a CPU busy for as long as they like, and a normal task preempted
+# inside an RCU read section then holds up every grace period, so memory freed through RCU piles
+# up until it runs again. Boosting lifts that reader to RT priority after 500 ms. It sits behind
+# RCU_EXPERT; the other options that exposes keep their defaults, except the tasks-trace barrier
+# change, held at its non-expert behaviour. CachyOS builds every kernel with it.
+--enable RCU_EXPERT
+--enable RCU_BOOST
+--disable TASKS_TRACE_RCU_NO_MB
