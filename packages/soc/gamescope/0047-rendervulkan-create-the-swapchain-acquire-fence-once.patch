@@ -13,10 +13,10 @@ serve every swapchain.
  1 file changed, 7 insertions(+), 4 deletions(-)
 
 diff --git a/src/rendervulkan.cpp b/src/rendervulkan.cpp
-index d411417..2af4287 100644
+index ab1d0bb..91db3ab 100644
 --- a/src/rendervulkan.cpp
 +++ b/src/rendervulkan.cpp
-@@ -3392,11 +3392,14 @@ bool vulkan_make_swapchain( VulkanOutput_t *pOutput )
+@@ -3418,11 +3418,14 @@ bool vulkan_make_swapchain( VulkanOutput_t *pOutput )
  			return false;
  	}
  
@@ -35,6 +35,3 @@ index d411417..2af4287 100644
  
  	vulkan_update_swapchain_hdr_metadata(pOutput);
  
--- 
-2.43.0
-

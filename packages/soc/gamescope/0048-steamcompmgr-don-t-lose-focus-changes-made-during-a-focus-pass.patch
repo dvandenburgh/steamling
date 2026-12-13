@@ -17,11 +17,11 @@ gets a pass of its own.
  1 file changed, 6 insertions(+), 2 deletions(-)
 
 diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
-index f79d202..3ae928b 100644
+index dc69bc7..cd7eba0 100644
 --- a/src/steamcompmgr.cpp
 +++ b/src/steamcompmgr.cpp
-@@ -4900,6 +4900,8 @@ static void set_wm_state( xwayland_ctx_t *ctx, Window win, uint32_t state )
- void xwayland_ctx_t::DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* > vecPossibleFocusWindows )
+@@ -4921,6 +4921,8 @@ static void set_wm_state( xwayland_ctx_t *ctx, Window win, uint32_t state )
+ void xwayland_ctx_t::DetermineAndApplyFocus( const std::vector< steamcompmgr_win_t* > &vecPossibleFocusWindows )
  {
  	xwayland_ctx_t *ctx = this;
 +	// Input threads can dirty focus while this pass runs.
@@ -29,7 +29,7 @@ index f79d202..3ae928b 100644
  
  	steamcompmgr_win_t *inputFocus = NULL;
  
-@@ -5232,7 +5234,7 @@ void xwayland_ctx_t::DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* >
+@@ -5246,7 +5248,7 @@ void xwayland_ctx_t::DetermineAndApplyFocus( const std::vector< steamcompmgr_win
  
  	XFree(children);
  
@@ -38,7 +38,7 @@ index f79d202..3ae928b 100644
  }
  
  wlr_surface *win_surface(steamcompmgr_win_t *window)
-@@ -5404,6 +5406,8 @@ determine_and_apply_focus( global_focus_t *pFocus )
+@@ -5396,6 +5398,8 @@ determine_and_apply_focus( global_focus_t *pFocus )
  	gamescope_xwayland_server_t *root_server = wlserver_get_xwayland_server(0);
  	xwayland_ctx_t *root_ctx = root_server->ctx.get();
  	global_focus_t previousLocalFocus = *pFocus;
@@ -47,7 +47,7 @@ index f79d202..3ae928b 100644
  	// Reset the pick, the rest of the focus belongs to the connector.
  	static_cast<focus_t &>( *pFocus ) = focus_t{};
  	pFocus->keyboardFocusWindow = nullptr;
-@@ -5942,7 +5946,7 @@ determine_and_apply_focus( global_focus_t *pFocus )
+@@ -5862,7 +5866,7 @@ determine_and_apply_focus( global_focus_t *pFocus )
  		wlserver_unlock();
  	}
  
@@ -56,6 +56,3 @@ index f79d202..3ae928b 100644
  }
  
  static void
--- 
-2.43.0
-

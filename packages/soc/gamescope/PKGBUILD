@@ -5,9 +5,9 @@
 # on every bump, hence commit date then sha — a bare sha is non-monotonic.
 pkgname=gamescope
 epoch=1
-pkgver=3.17.0.rocknix.20261116.9fda8d1
-pkgrel=6
-_commit=9fda8d1d43154b250d883697e72dcf698178000c
+pkgver=3.17.1.rocknix.20261203.1058731
+pkgrel=1
+_commit=1058731efb46f634d3cec0b354aa2d40ad85b5df   # 3.17.1
 install=gamescope.install
 pkgdesc="SteamOS session compositing WM — patched (for msm handhelds)"
 arch=('aarch64')
@@ -53,15 +53,8 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # Steam's refresh slider gets the rate it asked for, not its highest multiple (armada 0032)
         '0032-steamcompmgr-use-the-exact-rate-for-refresh-only-requests.patch'
         '0034-drm-apply-the-preferred-mode-to-internal-screens-only.patch'
-        '0038-steamcompmgr-take-the-cursor-repaint-flag-before-deciding-to-paint.patch'
-        '0039-wlserver-drop-the-warning-for-a-second-swapchain-on-a-surface.patch'
-        '0040-wlserver-hold-the-wlserver-lock-while-closing-the-KMS-device.patch'
         # a docked TV reports its own size to Steam, not the panel's (ours)
         '0041-DRMBackend-apply-GAMESCOPE_FAKE_OUTPUT_MM-to-the-built-in-panel-only.patch'
-        # Steam no longer offers a TV mode gamescope refuses to use (upstream)
-        '0042-DRMBackend-keep-blocklisted-modes-out-of-the-connector-mode-list.patch'
-        # a frame whose fence already signaled is painted on time, not a refresh late (upstream)
-        '0043-steamcompmgr-import-commits-before-handling-done-commits.patch'
         # MangoHud's old stream only goes to MangoHud, so it can't fill the shared queue and freeze the overlay (upstream)
         '0044-steamcompmgr-only-send-the-legacy-mangoapp-stream-to-a-mangoapp.patch'
         # no error popups from Vulkan apps started outside gamescope, like in desktop mode (upstream)
@@ -74,7 +67,7 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         '0048-steamcompmgr-don-t-lose-focus-changes-made-during-a-focus-pass.patch'
         # Steam keeps X focus while it shows a toast or the touch keyboard (upstream)
         '0049-steamcompmgr-keep-X-focus-on-Steam-while-it-is-an-overlay.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope

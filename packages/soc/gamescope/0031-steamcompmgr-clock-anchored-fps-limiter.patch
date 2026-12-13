@@ -7,11 +7,14 @@ instead. Setting the limiter_use_elapsed_time ConVar (default on) to 0 restores
 the divisor gate.
 
 ---
+ src/steamcompmgr.cpp | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
+
 diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
-index ae7b4ad8..e7f1c35d 100644
+index 56c8fbb..51439fd 100644
 --- a/src/steamcompmgr.cpp
 +++ b/src/steamcompmgr.cpp
-@@ -6943,6 +6943,8 @@ static std::optional<uint64_t> s_oLowestFPSLimitScheduleVRR;
+@@ -7235,6 +7235,8 @@ static std::optional<uint64_t> s_oLowestFPSLimitScheduleVRR;
  // Display vblank index of the previous vblank pass. The limiter opens when a pass crosses a divisor boundary.
  static uint64_t s_ulPrevVBlankIdx = 0;
  
@@ -20,7 +23,7 @@ index ae7b4ad8..e7f1c35d 100644
  static bool steamcompmgr_should_vblank_window( bool bShouldLimitFPS, uint64_t vblank_idx, steamcompmgr_win_t *w = nullptr, uint64_t now = 0 )
  {
  	bool bSendCallback = true;
-@@ -6973,10 +6975,21 @@ static bool steamcompmgr_should_vblank_window( bool bShouldLimitFPS, uint64_t vb
+@@ -7265,10 +7267,21 @@ static bool steamcompmgr_should_vblank_window( bool bShouldLimitFPS, uint64_t vb
  	{
  		if ( g_nSteamCompMgrTargetFPS && bShouldLimitFPS && nRefreshHz > nTargetFPS )
  		{

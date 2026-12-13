@@ -23,9 +23,15 @@ Merged with 0011's native-gamut check in update_color_mgmt(): the LUT
 rebuild is skipped only when the SDR white scale and the native-gamut
 state are both unchanged.
 ---
+ src/HDRGamma22.h               | 50 ++++++++++++++++++++++++++++++++++
+ src/steamcompmgr.cpp           | 32 ++++++++++++++++++----
+ tests/test_drm_composition.cpp | 42 ++++++++++++++++++++++++++++
+ 3 files changed, 119 insertions(+), 5 deletions(-)
+ create mode 100644 src/HDRGamma22.h
+
 diff --git a/src/HDRGamma22.h b/src/HDRGamma22.h
 new file mode 100644
-index 00000000..65f4150b
+index 0000000..65f4150
 --- /dev/null
 +++ b/src/HDRGamma22.h
 @@ -0,0 +1,50 @@
@@ -80,7 +86,7 @@ index 00000000..65f4150b
 +    }
 +}
 diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
-index 61672b59..5654d601 100644
+index 094ee03..ad13239 100644
 --- a/src/steamcompmgr.cpp
 +++ b/src/steamcompmgr.cpp
 @@ -30,6 +30,7 @@
@@ -91,7 +97,7 @@ index 61672b59..5654d601 100644
  #include "gamescope_shared.h"
  #include "xwayland_ctx.hpp"
  #include <X11/X.h>
-@@ -161,6 +162,7 @@ static lut3d_t g_tmpLut3d;
+@@ -167,6 +168,7 @@ static lut3d_t g_tmpLut3d;
  extern int g_nDynamicRefreshHz;
  
  bool g_bForceHDRSupportDebug = false;
@@ -99,7 +105,7 @@ index 61672b59..5654d601 100644
  extern float g_flInternalDisplayBrightnessNits;
  extern float g_flHDRItmSdrNits;
  extern float g_flHDRItmTargetNits;
-@@ -336,7 +338,10 @@ gamescope::ConVar<bool> cv_color_mgmt_skip_identity_luts{ "color_mgmt_skip_ident
+@@ -344,7 +346,10 @@ gamescope::ConVar<bool> cv_color_mgmt_skip_identity_luts{ "color_mgmt_skip_ident
  gamescope::ConVar<bool> cv_color_mgmt_native_gamut_without_plane_cm{ "color_mgmt_native_gamut_without_plane_cm", true, "Keep SDR content in the native gamut when planes cannot be colour managed, so composited and scanned-out frames match." };
  
  static void
@@ -111,7 +117,7 @@ index 61672b59..5654d601 100644
  {
  	const displaycolorimetry_t& displayColorimetry = newColorMgmt.displayColorimetry;
  	const displaycolorimetry_t& outputEncodingColorimetry = newColorMgmt.outputEncodingColorimetry;
-@@ -375,6 +380,11 @@ create_color_mgmt_luts(const gamescope_color_mgmt_t& newColorMgmt, gamescope_col
+@@ -383,6 +388,11 @@ create_color_mgmt_luts(const gamescope_color_mgmt_t& newColorMgmt, gamescope_col
  				if ( newColorMgmt.outputEncodingEOTF == EOTF_Gamma22 )
  				{
  					// G22 -> G22. Does not matter what the g22 mult is
@@ -123,7 +129,7 @@ index 61672b59..5654d601 100644
  					tonemapping.g22_luminance = 1.f;
  					// xwm_log.infof("G22 -> G22");
  				}
-@@ -612,9 +622,16 @@ static CBacklightWatcher g_BacklightWatcher;
+@@ -621,9 +631,16 @@ static CBacklightWatcher g_BacklightWatcher;
  static void
  update_color_mgmt()
  {
@@ -140,7 +146,7 @@ index 61672b59..5654d601 100644
  	GetBackend()->GetCurrentConnector()->GetNativeColorimetry(
  		g_bOutputHDREnabled,
  		&g_ColorMgmt.pending.displayColorimetry, &g_ColorMgmt.pending.displayEOTF,
-@@ -636,7 +653,11 @@ update_color_mgmt()
+@@ -645,7 +662,11 @@ update_color_mgmt()
  	// get past the dirty check on its own.
  	static bool s_bLastNativeGamut = cv_color_mgmt_native_gamut_without_plane_cm;
  	const bool bNativeGamut = cv_color_mgmt_native_gamut_without_plane_cm;
@@ -153,7 +159,7 @@ index 61672b59..5654d601 100644
  		return;
  	s_bLastNativeGamut = bNativeGamut;
  #endif
-@@ -647,7 +668,7 @@ update_color_mgmt()
+@@ -656,7 +677,7 @@ update_color_mgmt()
  
  	if (g_ColorMgmt.pending.enabled)
  	{
@@ -162,7 +168,7 @@ index 61672b59..5654d601 100644
  	}
  	else
  	{
-@@ -681,13 +702,14 @@ update_color_mgmt()
+@@ -690,13 +711,14 @@ update_color_mgmt()
  
  	g_ColorMgmt.serial = ++s_NextColorMgmtSerial;
  	g_ColorMgmt.current = g_ColorMgmt.pending;
@@ -180,7 +186,7 @@ index 61672b59..5654d601 100644
  
  bool set_color_sdr_gamut_wideness( float flVal )
 diff --git a/tests/test_drm_composition.cpp b/tests/test_drm_composition.cpp
-index fc79946b..b31bb39c 100644
+index fc79946..b31bb39 100644
 --- a/tests/test_drm_composition.cpp
 +++ b/tests/test_drm_composition.cpp
 @@ -1,6 +1,8 @@

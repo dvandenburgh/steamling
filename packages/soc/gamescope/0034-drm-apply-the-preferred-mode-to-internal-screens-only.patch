@@ -10,11 +10,14 @@ picked in Steam's display settings was lost on every replug. An
 external display now goes straight to its saved mode, then to its own
 preferred one.
 ---
+ src/Backends/DRMBackend.cpp | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
 diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
-index b47b329..021c2e3 100644
+index d6a78e5..e75ea7b 100644
 --- a/src/Backends/DRMBackend.cpp
 +++ b/src/Backends/DRMBackend.cpp
-@@ -1444,7 +1444,10 @@ static bool setup_best_connector(struct drm_t *drm, bool force, bool initial)
+@@ -1449,7 +1449,10 @@ static bool setup_best_connector(struct drm_t *drm, bool force, bool initial)
  	s_ExternalBroadcastRGBMode = GAMESCOPE_BROADCAST_RGB_MODE_AUTOMATIC;
  
  	const drmModeModeInfo *mode = nullptr;

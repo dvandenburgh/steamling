@@ -11,6 +11,15 @@ direct scanout stays protected by the DRM framebuffer import check.
 steamling: armada 0007, context rebased onto Valve 6867f50 and steamling's series
 through 0016.
 ---
+ src/ClientFormatPolicy.h            | 19 +++++++++++++++
+ src/main.cpp                        |  6 +++++
+ src/rendervulkan.cpp                | 36 +++++++++++++++++++++++++----
+ tests/meson.build                   |  2 +-
+ tests/test_client_format_policy.cpp | 18 +++++++++++++++
+ 5 files changed, 75 insertions(+), 6 deletions(-)
+ create mode 100644 src/ClientFormatPolicy.h
+ create mode 100644 tests/test_client_format_policy.cpp
+
 diff --git a/src/ClientFormatPolicy.h b/src/ClientFormatPolicy.h
 new file mode 100644
 index 0000000..914b00d
@@ -37,7 +46,7 @@ index 0000000..914b00d
 +    }
 +}
 diff --git a/src/main.cpp b/src/main.cpp
-index 6a0fdb1..28e58ff 100644
+index 0db40f2..6c17bed 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
 @@ -54,6 +54,7 @@ const char *g_pOriginalDisplay = nullptr;
@@ -65,7 +74,7 @@ index 6a0fdb1..28e58ff 100644
  	"  --keep-alive                   Keep Gamescope alive even when the primary process has died.\n"
  	"\n"
  	"Keyboard shortcuts:\n"
-@@ -846,6 +850,8 @@ int main(int argc, char **argv)
+@@ -852,6 +856,8 @@ int main(int argc, char **argv)
  					g_bLaunchMangoapp = true;
  				} else if (strcmp(opt_name, "allow-deferred-backend") == 0) {
  					g_bAllowDeferredBackend = true;
@@ -75,7 +84,7 @@ index 6a0fdb1..28e58ff 100644
  					cv_shutdown_on_primary_child_death = false;
  				} else if (strcmp(opt_name, "virtual-connector-strategy") == 0) {
 diff --git a/src/rendervulkan.cpp b/src/rendervulkan.cpp
-index b601320..0f3fc44 100644
+index d411417..ab1d0bb 100644
 --- a/src/rendervulkan.cpp
 +++ b/src/rendervulkan.cpp
 @@ -33,6 +33,7 @@
@@ -86,7 +95,7 @@ index b601320..0f3fc44 100644
  #include "main.hpp"
  #include "steamcompmgr.hpp"
  #include "log.hpp"
-@@ -59,6 +60,7 @@
+@@ -61,6 +62,7 @@
  
  extern bool g_bWasPartialComposite;
  extern bool g_bAllowDeferredBackend;
@@ -94,7 +103,7 @@ index b601320..0f3fc44 100644
  
  static constexpr mat3x4 g_rgb2yuv_srgb_to_bt601_limited = {{
    { 0.257f, 0.504f, 0.098f, 0.0625f },
-@@ -2976,11 +2978,16 @@ bool vulkan_init_format(VkFormat format, uint32_t drmFormat)
+@@ -3000,11 +3002,16 @@ bool vulkan_init_format(VkFormat format, uint32_t drmFormat)
  				continue;
  			}
  
@@ -115,7 +124,7 @@ index b601320..0f3fc44 100644
  			}
  
  			wlr_drm_format_set_add( &sampledDRMFormats, drmFormat, modifier );
-@@ -2992,8 +2999,17 @@ bool vulkan_init_format(VkFormat format, uint32_t drmFormat)
+@@ -3016,8 +3023,17 @@ bool vulkan_init_format(VkFormat format, uint32_t drmFormat)
  	}
  	else
  	{
@@ -134,7 +143,7 @@ index b601320..0f3fc44 100644
  
  		wlr_drm_format_set_add( &sampledDRMFormats, drmFormat, DRM_FORMAT_MOD_INVALID );
  		return false;
-@@ -3002,6 +3018,16 @@ bool vulkan_init_format(VkFormat format, uint32_t drmFormat)
+@@ -3026,6 +3042,16 @@ bool vulkan_init_format(VkFormat format, uint32_t drmFormat)
  
  bool vulkan_init_formats()
  {

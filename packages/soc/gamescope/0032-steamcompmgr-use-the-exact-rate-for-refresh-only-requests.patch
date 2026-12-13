@@ -8,11 +8,14 @@ becomes 120. Use the requested rate when the connector supports it. Frame
 limit requests keep doubling.
 
 ---
+ src/steamcompmgr.cpp | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
 diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
-index 373d697..1f9f0d3 100644
+index 51439fd..fa1f173 100644
 --- a/src/steamcompmgr.cpp
 +++ b/src/steamcompmgr.cpp
-@@ -1290,6 +1290,14 @@ static void _update_app_target_refresh_cycle()
+@@ -1319,6 +1319,14 @@ static void _update_app_target_refresh_cycle()
  	{
  		auto rates = GetBackend()->GetCurrentConnector()->GetValidDynamicRefreshRates();
  

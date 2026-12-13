@@ -17,10 +17,10 @@ still be a mangoapp that reads the stream.
  1 file changed, 2 insertions(+), 4 deletions(-)
 
 diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
-index f3a3ea3..efb66f2 100644
+index fa1f173..dc69bc7 100644
 --- a/src/steamcompmgr.cpp
 +++ b/src/steamcompmgr.cpp
-@@ -8495,13 +8495,11 @@ gamescope::ConVar<bool> cv_mangoapp_per_connector{ "mangoapp_per_connector", tru
+@@ -8632,13 +8632,11 @@ gamescope::ConVar<bool> cv_mangoapp_per_connector{ "mangoapp_per_connector", tru
  // An untagged mangoapp reads the legacy stream, whoever spawned it.
  static bool has_legacy_mangoapp_reader()
  {
@@ -36,6 +36,3 @@ index f3a3ea3..efb66f2 100644
  			return true;
  	}
  	return false;
--- 
-2.43.0
-

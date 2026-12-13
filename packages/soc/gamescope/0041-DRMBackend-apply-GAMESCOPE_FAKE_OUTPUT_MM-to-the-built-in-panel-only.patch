@@ -11,9 +11,10 @@ now report their own size.
  1 file changed, 5 insertions(+), 2 deletions(-)
 
 diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
+index e75ea7b..d0534c9 100644
 --- a/src/Backends/DRMBackend.cpp
 +++ b/src/Backends/DRMBackend.cpp
-@@ -1477,8 +1477,11 @@
+@@ -1482,8 +1482,11 @@ static bool setup_best_connector(struct drm_t *drm, bool force, bool initial)
  	// Don't allow rollback of mode_id after connector change
  	drm->current.mode_id = drm->pending.mode_id;
  

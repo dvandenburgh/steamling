@@ -11,11 +11,19 @@ preferred and unchanged; the synthetic EDID is never committed to KMS.
 steamling: armada 0002, context rebased onto Valve 6867f50 and steamling's series
 through 0011.
 ---
+ src/Backends/DRMBackend.cpp |  60 +++++++++---
+ src/edid.cpp                | 107 ++++++++++++++++++++++
+ src/edid.h                  |  18 ++++
+ tests/meson.build           |   6 +-
+ tests/test_edid.cpp         | 178 ++++++++++++++++++++++++++++++++++++
+ 5 files changed, 354 insertions(+), 15 deletions(-)
+ create mode 100644 tests/test_edid.cpp
+
 diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
-index a7f1c8b..0586b3d 100644
+index 7e7f78d..551396c 100644
 --- a/src/Backends/DRMBackend.cpp
 +++ b/src/Backends/DRMBackend.cpp
-@@ -405,6 +405,7 @@ namespace gamescope
+@@ -406,6 +406,7 @@ namespace gamescope
  		const displaycolorimetry_t& GetDisplayColorimetry() const { return m_Mutable.DisplayColorimetry; }
  
  		std::span<const uint8_t> GetRawEDID() const override { return std::span<const uint8_t>{ m_Mutable.EdidData.begin(), m_Mutable.EdidData.end() }; }
@@ -23,7 +31,7 @@ index a7f1c8b..0586b3d 100644
  		bool HandleEdidChange()
  		{
  			bool bChanged = m_Mutable.bEdidChanged;
-@@ -526,7 +527,8 @@ namespace gamescope
+@@ -527,7 +528,8 @@ namespace gamescope
  			const char *pszMake = ""; // Not owned, no free. This is a pointer to pnp db or szMakePNP.
  			DRMModeGenerator fnDynamicModeGenerator;
  			std::vector<uint32_t> ValidDynamicRefreshRates{};
@@ -33,7 +41,7 @@ index a7f1c8b..0586b3d 100644
  			std::vector<BackendMode> BackendModes;
  			
  			displaycolorimetry_t DisplayColorimetry = displaycolorimetry_709;
-@@ -2552,20 +2554,54 @@ namespace gamescope
+@@ -2595,20 +2597,54 @@ namespace gamescope
  
  	void CDRMConnector::ParseEDID()
  	{

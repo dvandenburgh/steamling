@@ -9,11 +9,19 @@ color pipeline to map even a single PQ layer into its native encoding.
 steamling: armada 0004, context rebased onto Valve 6867f50 and steamling's series
 through 0013.
 ---
+ src/Backends/DRMBackend.cpp    | 11 +++++++++--
+ src/Backends/DRMComposition.h  | 27 +++++++++++++++++++++++++++
+ tests/meson.build              |  2 +-
+ tests/test_drm_composition.cpp | 19 +++++++++++++++++++
+ 4 files changed, 56 insertions(+), 3 deletions(-)
+ create mode 100644 src/Backends/DRMComposition.h
+ create mode 100644 tests/test_drm_composition.cpp
+
 diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
-index ac66ab5..4ff87ea 100644
+index 07a4507..e1c02e3 100644
 --- a/src/Backends/DRMBackend.cpp
 +++ b/src/Backends/DRMBackend.cpp
-@@ -30,6 +30,7 @@
+@@ -32,6 +32,7 @@
  
  #include "backend.h"
  #include "color_helpers.h"
@@ -21,7 +29,7 @@ index ac66ab5..4ff87ea 100644
  #include "Utils/Defer.h"
  #include "Utils/Parsers.h"
  #include "Utils/String.h"
-@@ -4013,9 +4014,15 @@ namespace gamescope
+@@ -4033,9 +4034,15 @@ namespace gamescope
  			if ( g_bOutputHDREnabled )
  			{
  				bNeedsFullComposite |= g_bHDRItmEnable;

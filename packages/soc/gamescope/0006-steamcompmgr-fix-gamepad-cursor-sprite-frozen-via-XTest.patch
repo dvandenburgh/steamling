@@ -4,11 +4,14 @@ Date: Fri, 2 Oct 2026 17:20:02 +0200
 Subject: [PATCH 3/4] steamcompmgr: fix gamepad cursor sprite frozen via XTest
 
 ---
+ src/steamcompmgr.cpp | 29 ++++++++++++++++++++---------
+ 1 file changed, 20 insertions(+), 9 deletions(-)
+
 diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
-index 18be197..819d58b 100644
+index f3a3ea3..46d7b38 100644
 --- a/src/steamcompmgr.cpp
 +++ b/src/steamcompmgr.cpp
-@@ -2015,20 +2015,31 @@ MouseCursor::MouseCursor(xwayland_ctx_t *ctx)
+@@ -2021,20 +2021,31 @@ MouseCursor::MouseCursor(xwayland_ctx_t *ctx)
  
  void MouseCursor::UpdatePosition()
  {

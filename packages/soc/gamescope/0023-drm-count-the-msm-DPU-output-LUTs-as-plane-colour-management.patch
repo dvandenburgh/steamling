@@ -16,11 +16,15 @@ The LUT rebuild skip compared only the convar. The effective choice now
 also follows the backend: the output LUTs are a property of the CRTC, so
 an output without them must rebuild in the native gamut.
 ---
+ src/Backends/DRMBackend.cpp | 4 +++-
+ src/steamcompmgr.cpp        | 9 +++++----
+ 2 files changed, 8 insertions(+), 5 deletions(-)
+
 diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
-index f62b5570..76ff3b93 100644
+index 6412647..d6a78e5 100644
 --- a/src/Backends/DRMBackend.cpp
 +++ b/src/Backends/DRMBackend.cpp
-@@ -4755,7 +4755,9 @@ namespace gamescope
+@@ -4806,7 +4806,9 @@ namespace gamescope
  
  		virtual bool SupportsPlaneColorManagement() const override
  		{
@@ -32,10 +36,10 @@ index f62b5570..76ff3b93 100644
  
  		// A pair built for the previous color state is still applied for the one
 diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
-index db0c0ffa..0b4bf82b 100644
+index 5d73951..e2f0e6a 100644
 --- a/src/steamcompmgr.cpp
 +++ b/src/steamcompmgr.cpp
-@@ -667,10 +667,11 @@ update_color_mgmt()
+@@ -676,10 +676,11 @@ update_color_mgmt()
  	struct timespec t0, t1;
  #else
  	// check if any part of our color mgmt stack is dirty

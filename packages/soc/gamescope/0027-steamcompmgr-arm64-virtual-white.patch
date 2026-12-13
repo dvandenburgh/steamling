@@ -13,11 +13,14 @@ within 0.002 of the true value across the slider's range; outside that
 range the point is left invalid as before.
 
 ---
+ src/steamcompmgr.cpp | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
 diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
-index e54194b..4131467 100644
+index e2f0e6a..56c8fbb 100644
 --- a/src/steamcompmgr.cpp
 +++ b/src/steamcompmgr.cpp
-@@ -6940,6 +6940,14 @@ handle_property_notify(xwayland_ctx_t *ctx, XPropertyEvent *ev)
+@@ -7918,6 +7918,14 @@ handle_property_notify(xwayland_ctx_t *ctx, XPropertyEvent *ev)
  		{
  			g_ColorMgmt.pending.outputVirtualWhite.x = santitize_float( bit_cast<float>( user_vec[0] ) );
  			g_ColorMgmt.pending.outputVirtualWhite.y = santitize_float( bit_cast<float>( user_vec[1] ) );

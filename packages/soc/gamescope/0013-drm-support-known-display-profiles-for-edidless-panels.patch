@@ -9,11 +9,21 @@ profiles can identify EDID-less panels.
 steamling: armada 0003, context rebased onto Valve 6867f50 and steamling's series
 through 0012.
 ---
+ src/Backends/DRMBackend.cpp   | 20 ++++++++--
+ src/Script/Script.cpp         | 14 ++++---
+ src/Script/Script.h           | 20 +++++++++-
+ src/edid.cpp                  |  3 ++
+ tests/meson.build             |  2 +-
+ tests/test_display_lookup.cpp | 70 +++++++++++++++++++++++++++++++++++
+ tests/test_edid.cpp           | 58 +++++++++++++++++++++++++++++
+ 7 files changed, 177 insertions(+), 10 deletions(-)
+ create mode 100644 tests/test_display_lookup.cpp
+
 diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
-index 0586b3d..ac66ab5 100644
+index 551396c..07a4507 100644
 --- a/src/Backends/DRMBackend.cpp
 +++ b/src/Backends/DRMBackend.cpp
-@@ -2654,7 +2654,19 @@ namespace gamescope
+@@ -2697,7 +2697,19 @@ namespace gamescope
  		{
  			CScriptScopedLock script;
  
@@ -34,7 +44,7 @@ index 0586b3d..ac66ab5 100644
  			if ( oKnownDisplay )
  			{
  				sol::table tTable = oKnownDisplay->second;
-@@ -2753,9 +2765,11 @@ namespace gamescope
+@@ -2796,9 +2808,11 @@ namespace gamescope
  					bHasKnownHDRInfo = true;
  				}
  			}

@@ -49,6 +49,3 @@ index f7280a9..b288720 100644
  	};
  
  	const struct wp_linux_drm_syncobj_surface_v1_interface CLinuxDrmSyncobjSurface::Implementation = 
--- 
-2.43.0
-

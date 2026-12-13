@@ -10,8 +10,15 @@ preserves application-owned VkSurfaceFormat2KHR output headers.
 steamling: armada 0005, context rebased onto Valve 6867f50 and steamling's series
 through 0014.
 ---
+ layer/VkLayer_FROG_gamescope_wsi.cpp   |  37 ++++++-
+ layer/surface_format_utils.hpp         | 132 +++++++++++++++++++++++++
+ tests/test_wsi_hdr_surface_formats.cpp | 128 ++++++++++++++++++++++++
+ 3 files changed, 292 insertions(+), 5 deletions(-)
+ create mode 100644 layer/surface_format_utils.hpp
+ create mode 100644 tests/test_wsi_hdr_surface_formats.cpp
+
 diff --git a/layer/VkLayer_FROG_gamescope_wsi.cpp b/layer/VkLayer_FROG_gamescope_wsi.cpp
-index 5c208b7..80df9cf 100644
+index 73b54c7..14aaef6 100644
 --- a/layer/VkLayer_FROG_gamescope_wsi.cpp
 +++ b/layer/VkLayer_FROG_gamescope_wsi.cpp
 @@ -3,6 +3,7 @@
@@ -22,7 +29,7 @@ index 5c208b7..80df9cf 100644
  #include "vulkan_operators.hpp"
  #include "present_timing.hpp"
  #include "gamescope-swapchain-client-protocol.h"
-@@ -1114,9 +1115,9 @@ namespace GamescopeWSILayer {
+@@ -1135,9 +1136,9 @@ namespace GamescopeWSILayer {
      }
  
      static constexpr std::array<VkSurfaceFormat2KHR, 3> s_ExtraHDRSurfaceFormat2s = {{
@@ -35,7 +42,7 @@ index 5c208b7..80df9cf 100644
      }};
  
      static constexpr auto s_ExtraHDRSurfaceFormats = []() {
-@@ -1145,9 +1146,22 @@ namespace GamescopeWSILayer {
+@@ -1166,9 +1167,22 @@ namespace GamescopeWSILayer {
            !(canBypass || gamescopeSurface->canBypassXWayland(true)))
          return pDispatch.GetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, selectedSurface, pSurfaceFormatCount, pSurfaceFormats);
  
@@ -59,7 +66,7 @@ index 5c208b7..80df9cf 100644
          pSurfaceFormatCount,
          pSurfaceFormats,
          physicalDevice,
-@@ -1174,9 +1188,22 @@ namespace GamescopeWSILayer {
+@@ -1195,9 +1209,22 @@ namespace GamescopeWSILayer {
            !(canBypass || gamescopeSurface->canBypassXWayland(true)))
          return pDispatch.GetPhysicalDeviceSurfaceFormats2KHR(physicalDevice, &surfaceInfo, pSurfaceFormatCount, pSurfaceFormats);
  
