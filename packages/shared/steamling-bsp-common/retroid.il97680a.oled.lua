@@ -1,12 +1,11 @@
--- Matched on Steamling's board names (steamling-steam passes STEAMLING_DEVICE as GAMESCOPE_INTERNAL_DEVICE_ID). The boards'
--- STEAMLING_PANEL_HDR_NITS matches max_content_light_level.
--- Ilitek IL97680A OLED used by the Retroid Pocket Nova. It exposes no EDID, so
--- gamescope synthesizes one and identifies the display through
--- GAMESCOPE_INTERNAL_DEVICE_ID; this profile supplies the panel's colorimetry
--- (nominal DCI-P3, not measured) and HDR capability. Steam owns HDR behavior
--- at runtime.
-gamescope.config.known_displays.steamling_retroid_il97680a_oled = {
-    pretty_name = "Ilitek IL97680A internal OLED",
+-- Retroid Pocket Nova: Ilitek IL97680A OLED.
+-- The panel exposes no EDID: gamescope synthesizes one (patch 0012) and matches this profile
+-- on GAMESCOPE_INTERNAL_DEVICE_ID, which steamling-steam sets to the board's STEAMLING_DEVICE
+-- (0013). It supplies the colorimetry (nominal DCI-P3, not measured) and the HDR range;
+-- Steam's display settings turn HDR on and off. The board's STEAMLING_PANEL_HDR_NITS must
+-- match max_content_light_level.
+gamescope.config.known_displays.steamling_rpnova_il97680a = {
+    pretty_name = "Retroid Pocket Nova OLED (Ilitek IL97680A)",
     colorimetry = {
         r = { x = 0.6800, y = 0.3200 },
         g = { x = 0.2650, y = 0.6900 },
@@ -28,3 +27,4 @@ gamescope.config.known_displays.steamling_retroid_il97680a_oled = {
         return -1
     end,
 }
+debug("Registered Retroid Pocket Nova OLED (Ilitek IL97680A) as a known display")
