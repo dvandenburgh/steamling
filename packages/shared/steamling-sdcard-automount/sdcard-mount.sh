@@ -26,13 +26,6 @@ STEAM_HOME=/home/deck
 STEAM_CLIENT_DIR="${STEAM_HOME}/.local/share/Steam/steamrtarm64"
 STEAM_LDLP="${STEAM_CLIENT_DIR}:${STEAM_HOME}/.local/share/Steam/lib/aarch64-linux-gnu"
 
-MOUNT_LOCK="/var/run/sdcard-mount.lock"
-if [[ -e $MOUNT_LOCK && $(pgrep -F "$MOUNT_LOCK") ]]; then
-    echo "$MOUNT_LOCK is active: ignoring action $ACTION"
-    # Do not return success: it could leave the transient unit 'started' without doing the mount.
-    exit 1
-fi
-
 # findmnt, not a parse of `mount`: a label with a space in it splits there.
 MOUNT_POINT=$(findmnt -n -o TARGET --source "${DEVICE}" 2>/dev/null | head -n 1)
 
