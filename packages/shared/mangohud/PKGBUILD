@@ -47,8 +47,8 @@ prepare() {
 
 build() {
   cd MangoHud
-  # buildtype=plain: meson adds no flags over makepkg's. A -march above the base ISA
-  # would SIGILL on the other SoC, since this one binary serves every chip.
+  # buildtype=plain: meson adds no flags over makepkg's, so the build gets the chip tuning
+  # makepkg.conf.d puts in CFLAGS, like every other shared package.
   meson setup build --prefix=/usr --buildtype=plain \
     -Dmangoapp=true \
     -Dwith_nvml=disabled \
