@@ -317,6 +317,8 @@ fi
 
 ROOT_ID="PARTLABEL=${ROOT_GPT_NAME}"; BOOT_ID="PARTLABEL=${BOOT_GPT_NAME}"
 FSTAB_HDR="# steamling — internal install"
+# As in the SD image's fstab: the btrfs root line names no subvol, because the kernel boots the
+# default subvolume and that is how steamling-rollback switches roots.
 if [ "$ROOT_FS" = btrfs ]; then
   cat > "$RMNT/etc/fstab" <<EOF
 ${FSTAB_HDR}
