@@ -576,8 +576,8 @@ else
   note "Governor unit tests" "skipped (no python3)"
 fi
 
-# The handheld scripts that wipe or flash (factory reset, install to internal, the bootloader
-# update) run against a fake system in a user namespace: tests/device/harness.py.
+# The handheld scripts that wipe, flash or switch roots (factory reset, install to internal, the
+# bootloader update, snapshot rollback) run against a fake system: tests/device/harness.py.
 if command -v python3 >/dev/null; then
   if _out="$(cd "${STEAMLING_ROOT}/tests/device" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s . 2>&1)"; then
     _n="$(grep -o 'Ran [0-9]* tests' <<< "${_out}" | grep -o '[0-9]*')"
