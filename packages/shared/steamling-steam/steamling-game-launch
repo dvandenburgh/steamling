@@ -590,13 +590,24 @@ def main():
 
     game_id = appid(args)
     tool = proton_dir(args)
-    settings = {}
+    # The FEX profile file also carries the tweak defaults, but a problem with it must only cost
+    # the FEX profile: the game's other settings (upscaler, Mesa pick, env vars) still apply.
+    contract = None
     try:
         contract = load_fex_contract()
-        settings = merged_settings(load_tweaks(contract["defaults"]), game_id)
-        apply_fex(settings, game_id, contract["profiles"], tool)
     except Exception as exc:
-        log(f"failed to apply FEX config: {exc}")
+        log(f"FEX profiles unreadable, launching without a FEX profile: {exc}")
+    settings = {}
+    try:
+        defaults = contract["defaults"] if contract else {"global": {}, "games": {}}
+        settings = merged_settings(load_tweaks(defaults), game_id)
+    except Exception as exc:
+        log(f"failed to read the game's settings: {exc}")
+    if contract:
+        try:
+            apply_fex(settings, game_id, contract["profiles"], tool)
+        except Exception as exc:
+            log(f"failed to apply FEX config: {exc}")
     for step in (lambda: apply_audio_latency(settings),
                  lambda: apply_mesa_version(settings, tool),
                  lambda: apply_env_vars(settings),
