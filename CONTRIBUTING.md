@@ -59,6 +59,7 @@ Especially welcome:
 | `overlay/` | Image-only seeds no package can own: the deck user's home files and `/etc/plymouth/plymouthd.conf` (plymouth's own file). Programs, units, hooks and system config go in a package. |
 | `config/` | Global build config: `steamling.conf`, base package lists (`config/packages/`). |
 | `docs/` | User-facing guides. |
+| `recovery/` | Ready-made recovery files the guides link to, such as the OpenABL 1.2 kit in `docs/recovering-the-bootloader.md`; each is reproducible from a script in `scripts/`. |
 | `.github/` | Issue and PR templates, the CI workflow. |
 | `.githooks/` | Git hooks; `pre-commit` runs the doc check. |
 | `build/` | Build output (gitignored): rootfs, images, `localrepo/<soc>` and `localrepo/shared`. |
