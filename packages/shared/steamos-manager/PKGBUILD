@@ -2,7 +2,7 @@
 # upstream Rust is needed because the locked base carries no rust/cargo.
 pkgname=steamos-manager
 pkgver=26.4.1.r52.g2c51fc8
-pkgrel=4
+pkgrel=5
 _commit=2c51fc82eabc95f9a61235ca98d4a5249c14239f
 _rustver=1.99.0
 pkgdesc="SteamOS Manager daemon (Steam's system-integration D-Bus service)"
