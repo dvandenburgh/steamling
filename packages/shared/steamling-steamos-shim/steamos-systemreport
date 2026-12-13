@@ -1,0 +1,78 @@
+#!/bin/bash
+# steamling steamos-systemreport shim — what Steam runs for the system report it attaches to a bug
+# report (Settings > System). Valve's version gathers SteamOS-specific state through polkit helpers
+# (rauc slots, the EC log, the A/B partitions); this prints Steamling's equivalents as the deck
+# user, with no root and nothing secret (no Wi-Fi keys, no file contents from home).
+# Every command runs on its own, so one that fails or is missing never ends the report.
+# Steam caps the upload size, so each journal is trimmed to its last 10 MB, as Valve's is.
+set -u
+
+for arg in "$@"; do
+  case "${arg}" in
+    -h|--help) echo "Usage: ${0##*/} [--steam-mode]"; echo "Print system information for a bug report."; exit 0 ;;
+    --steam-mode) ;;   # accepted for compatibility, as Valve's is: it changes nothing
+    *) echo "Usage: ${0##*/} [--steam-mode]" >&2; exit 1 ;;
+  esac
+done
+
+run() {
+  echo "---------------------------------------------------"
+  echo "Command: $1"
+  echo
+  bash -c "{ $1; } 2>&1" || echo "Unable to run command!"
+}
+
+run 'cat /etc/os-release'
+run 'cat /usr/lib/steamling/device.conf'
+run 'uname -a'
+run 'cat /proc/cmdline'
+run 'uptime'
+run "pacman -Q | grep -E '^(steamling|linux-steamling|mesa|gamescope|steamos-manager|inputplumber|proton|fex|scx|neuralscale|xdg-desktop-portal|steam)'"
+
+# Running processes, biggest memory users first, as Valve's report sorts them.
+run 'ps aux k-rss'
+run 'free -m'
+run 'cat /proc/pressure/memory /proc/pressure/cpu /proc/pressure/io'
+run 'zramctl'
+run 'swapon --show'
+
+# Storage, the update snapshots and the SD card.
+run 'lsblk -f'
+run 'df -h -x tmpfs -x devtmpfs'
+run 'findmnt /'
+run 'steamling-rollback --status'
+
+# Power, heat and clocks.
+run 'upower -d'
+run 'for z in /sys/class/thermal/thermal_zone*; do echo "$(cat $z/type): $(cat $z/temp)"; done'
+run 'for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "${p##*/}: $(cat $p/scaling_governor) $(cat $p/scaling_cur_freq) kHz (max $(cat $p/scaling_max_freq))"; done'
+run 'for d in /sys/class/devfreq/*; do echo "${d##*/}: $(cat $d/governor) $(cat $d/cur_freq) Hz"; done'
+run 'cat /sys/kernel/sched_ext/state /sys/kernel/sched_ext/root/ops 2>/dev/null'
+
+# Devices.
+run 'lspci -tv -nn'
+run 'for d in /sys/bus/usb/devices/*; do [ -e $d/idVendor ] && echo "${d##*/} $(cat $d/idVendor):$(cat $d/idProduct) $(cat $d/product 2>/dev/null)"; done'
+run 'cat /proc/bus/input/devices'
+run 'ls -lt /dev/snd/'
+run 'aplay -l'
+run 'arecord -l'
+run 'wpctl status'
+
+# Network. Interface state and reachability only, never a saved network's settings.
+run 'iw dev'
+run 'for i in $(iw dev | awk "/Interface/ {print \$2}"); do iw dev $i link; echo -n "$i power save: "; iw dev $i get power_save; done'
+run 'iw reg get'
+run 'ip addr'
+run 'ip route'
+run 'ping -4 -c4 1.1.1.1'
+run 'ping -6 -c4 2606:4700:4700::1111'
+run 'getent ahostsv4 test.steampowered.com'
+run 'getent ahostsv6 test.steampowered.com'
+
+# Crashes and the first-boot diagnostic.
+run 'coredumpctl -r --since -10d'
+run 'cat /var/log/steamling-diag.txt'
+
+# This boot and the one before it.
+run 'journalctl --no-pager -b 0 | tail -c 10M'
+run 'journalctl --no-pager -b -1 | tail -c 10M'
