@@ -6,7 +6,7 @@
 pkgname=gamescope
 epoch=1
 pkgver=3.17.0.rocknix.20261116.9fda8d1
-pkgrel=5
+pkgrel=6
 _commit=9fda8d1d43154b250d883697e72dcf698178000c
 install=gamescope.install
 pkgdesc="SteamOS session compositing WM — patched (for msm handhelds)"
