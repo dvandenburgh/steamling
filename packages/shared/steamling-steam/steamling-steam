@@ -37,7 +37,8 @@ try touch "${STEAM}/.cef-enable-remote-debugging"
 
 # Re-pin EVERY launch: anything that flips the channel leaves Steam stuck on "Installing update"
 # until this puts it back (steamling-steam-channel says which channel and why).
-/usr/lib/steamling/steamling-steam-channel "${STEAM}"
+# Not fatal: a full disk can't take the one-line write, and Steam should still get to start.
+/usr/lib/steamling/steamling-steam-channel "${STEAM}" || mark "couldn't pin the Steam channel (disk full?)"
 
 # Must precede Steam, which enumerates controllers once at startup; desktop mode leaves the pad
 # on xb360, and only a Deck target gives Steam Input the Steam-native pad (Guide, QAM, L4/L5).
