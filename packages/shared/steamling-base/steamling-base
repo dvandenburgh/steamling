@@ -67,8 +67,9 @@ snapshot_id() { pacman -Q steamling-base-lock 2>/dev/null | awk '{print $2}' | c
 # Installed but in neither locked repo. Guard: on an unsynced device (fresh image,
 # no dbs) an empty repo list would make every installed package look foreign.
 foreign() {
-  local repo
-  repo="$(pacman -Slq steamling steamling-shared $(base_repo) 2>/dev/null | LC_ALL=C sort -u)"
+  local repo base
+  base="$(base_repo)"
+  repo="$(pacman -Slq steamling steamling-shared ${base:+"${base}"} 2>/dev/null | LC_ALL=C sort -u)"
   [ -n "${repo}" ] || return 0
   LC_ALL=C comm -23 <(pacman -Qq | LC_ALL=C sort) <(printf '%s\n' "${repo}")
 }
