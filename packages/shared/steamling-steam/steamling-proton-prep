@@ -1,11 +1,10 @@
 #!/bin/bash
-# ORDER: system tools must be mirrored in, and proton-prep.d hooks run, before the client STARTS
+# ORDER: system tools must be mirrored in before the client STARTS
 # (steamling-steam runs this synchronously). --watch picks up tools installed mid-session. Per-game
 # tweaks live in steamling-game-launch.
 set -u
 
 STEAM="${HOME}/.local/share/Steam"
-HOOKS=/usr/lib/steamling/proton-prep.d
 
 # Dirs an older registration left behind; they duplicate Steam's own entries.
 LEGACY_TOOLDIRS=(proton-11-arm64 proton-experimental-arm64)
@@ -68,16 +67,6 @@ apply() {
   mirror_tools
 }
 
-# Fixups other packages need in place before the client starts (one pass each); they own
-# their own watching, so --watch never runs them.
-run_hooks() {
-  local hook
-  for hook in "${HOOKS}"/*; do
-    [ -x "${hook}" ] || continue
-    "${hook}" || echo "[steamling-proton-prep] hook ${hook##*/} failed" >&2
-  done
-}
-
 case "${1:-}" in
   --watch)
     # A pipe this shell holds both ends of never reaches EOF: a timed read on it is a sleep
@@ -102,6 +91,5 @@ case "${1:-}" in
     ;;
   *)
     apply
-    run_hooks
     ;;
 esac
