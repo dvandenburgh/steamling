@@ -3,7 +3,7 @@
 # and set pkgver to <last release>.<commit date>.<short sha>, which vercmp orders by date.
 pkgname=cemu
 pkgver=2.6.20261120.2f49c07
-pkgrel=1
+pkgrel=2
 _commit=2f49c079da1d50b85cea0ed99aedda58846b3523
 pkgdesc="Cemu — Wii U emulator (native aarch64 build with the ARM64 recompiler)"
 arch=('aarch64')
