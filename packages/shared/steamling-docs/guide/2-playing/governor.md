@@ -290,6 +290,7 @@ for the first few full charges while the battery learns its own capacity.
   confirms and B goes back. As soon as a game starts the buttons go back to where Steam and the
   game expect them, so a Steam game gets A at the bottom and the emulators keep their A on the
   right. The in-game overlay keeps the game's layout too.
+
 - **Back Paddles** (the Retroid Pocket 6; the Nova has none): make a paddle press another button (A, B, X,
   Y, a bumper, a stick click, Select or Start) everywhere: in game mode, desktop mode and
   emulators started outside Steam. **Confirm** and **Back** press Steam's A and B (the bottom
