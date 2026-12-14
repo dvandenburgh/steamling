@@ -4,6 +4,10 @@ Description=Steam Notification Daemon
 # graphical session, so the desktop's own notification server gets the bus name back.
 After=graphical-session.target
 PartOf=graphical-session.target
+# Stated so systemd doesn't add the reverse: a target is ordered after what it Wants= unless the
+# unit already orders itself after the target, and that reverse edge closed a cycle through
+# graphical-session.target, so systemd dropped this unit's start every boot.
+After=steamling-gamemode.target
 
 [Service]
 ExecStart=/usr/bin/steam_notif_daemon
