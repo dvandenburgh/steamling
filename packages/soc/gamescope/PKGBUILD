@@ -106,5 +106,8 @@ build() {
 
 package() {
   cd gamescope
-  meson install -C build --destdir "${pkgdir}"
+  # 3.17.1 needs libdisplay-info 0.4, newer than the base's 0.3, so meson builds it as a static
+  # subproject. Installing that would ship its headers, .pc and di-edid-decode over the base
+  # package's own copies (a file conflict on upgrade); gamescope only needs it linked in.
+  meson install -C build --destdir "${pkgdir}" --skip-subprojects libdisplay-info
 }
