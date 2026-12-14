@@ -102,8 +102,13 @@ class Sandbox:
         Plain text replacement, so include enough of the line to be unambiguous.
         """
         text = (REPO / script).read_text()
-        # the shared shell helper comes from the tree, as the handheld would have it
-        text = text.replace(". /usr/lib/steamling/log.sh", f". {REPO}/packages/shared/steamling-base/log.sh")
+        # The shared shell helper, from the tree as a handheld would have it installed. Copied in:
+        # the checkout may sit under a path a test mounts over (/home).
+        log = self.dir / "lib/log.sh"
+        if not log.exists():
+            log.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(REPO / "packages/shared/steamling-base/log.sh", log)
+        text = text.replace(". /usr/lib/steamling/log.sh", f". {log}")
         for old, new in (rewrite or {}).items():
             text = text.replace(old, new)
         dest = self.write(rel, text)
