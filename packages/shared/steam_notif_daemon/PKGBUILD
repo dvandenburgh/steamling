@@ -6,7 +6,7 @@
 # upstream runs the x86 client's ubuntu12_32/steam, which the ARM client doesn't have.
 pkgname=steam_notif_daemon
 pkgver=1.0.1
-pkgrel=1
+pkgrel=2
 _commit=0ba7aef86eec3efda037258ccb8bdf1ae357a9b9   # v1.0.1
 pkgdesc="Shows desktop notifications as Steam notifications in game mode"
 arch=('aarch64')
