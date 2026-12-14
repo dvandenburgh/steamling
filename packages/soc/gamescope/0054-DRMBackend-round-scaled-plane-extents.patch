@@ -1,0 +1,50 @@
+From 23f94cbdee5bb6e139a9b507fc0701320445c474 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Fri, 11 Dec 2026 18:15:49 -0800
+Subject: [PATCH 4/4] DRMBackend: round scaled plane extents
+
+Scaled layers get their plane size from the layer size divided by a
+reciprocal float scale, truncated. A 640x480 game on the Steam Deck
+panel scans out as 799x1066+1+106 instead of 800 rows, and a 1280x800
+game on a 1440p display gets a 2304x1439 plane, leaving an empty edge
+line.
+
+Round to the nearest pixel, as the OpenVR direct path already does for
+its overlay extents. Fractional fits now round as well, so that Deck
+plane becomes 800x1067+0+106.
+---
+ src/Backends/DRMBackend.cpp | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
+index 9908b0f..ae0dba1 100644
+--- a/src/Backends/DRMBackend.cpp
++++ b/src/Backends/DRMBackend.cpp
+@@ -15,6 +15,7 @@
+ #include <cinttypes>
+ #include <chrono>
+ #include <climits>
++#include <cmath>
+ #include <cstddef>
+ #include <cstdio>
+ #include <condition_variable>
+@@ -2212,12 +2213,13 @@ LiftoffStateCacheEntry FrameInfoToLiftoffStateCacheEntry( struct drm_t *drm, con
+ 
+ 		int32_t crtcX = -frameInfo->layers.get( i ).offset.x;
+ 		int32_t crtcY = -frameInfo->layers.get( i ).offset.y;
+-		uint64_t crtcW = srcWidth / frameInfo->layers.get( i ).scale.x;
+-		uint64_t crtcH = srcHeight / frameInfo->layers.get( i ).scale.y;
++		// Reciprocal-scale error can leave the plane one pixel short.
++		uint64_t crtcW = std::lround( srcWidth / double( frameInfo->layers.get( i ).scale.x ) );
++		uint64_t crtcH = std::lround( srcHeight / double( frameInfo->layers.get( i ).scale.y ) );
+ 
+ 		if (g_bRotated && g_uOutputRotation == 0)
+ 		{
+-			int64_t imageH = frameInfo->layers.get( i ).tex->contentHeight() / frameInfo->layers.get( i ).scale.y;
++			int64_t imageH = std::lround( frameInfo->layers.get( i ).tex->contentHeight() / double( frameInfo->layers.get( i ).scale.y ) );
+ 
+ 			const int32_t x = crtcX;
+ 			const uint64_t w = crtcW;
+-- 
+2.34.1
+

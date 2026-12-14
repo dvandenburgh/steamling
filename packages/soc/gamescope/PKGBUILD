@@ -74,8 +74,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # a pointer lock no longer traps the cursor over another app's window (upstream)
         '0052-wlserver-only-constrain-the-pointer-while-its-client-has-it.patch'
         # Steam recording and Remote Play show the Steam menu over a game that stopped drawing (upstream)
-        '0053-steamcompmgr-track-the-Steam-overlay-in-PipeWire-capture.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0053-steamcompmgr-track-the-Steam-overlay-in-PipeWire-capture.patch'
+        # a scaled game's plane is no longer a row short at scanout (upstream)
+        '0054-DRMBackend-round-scaled-plane-extents.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
