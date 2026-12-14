@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # log.sh — sourced by Steamling's shell scripts (sh or bash): the steps a script runs that may fail
 # without stopping it, but whose failure must not disappear either.
 #
