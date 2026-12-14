@@ -103,8 +103,12 @@ release_display() {
 
 fastfails=0
 first=1
+# Desktop mode for this boot only, after game mode kept failing; any switch the user asks for ends it.
+override=""
+FAILED="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/steamling-gamemode-failed"
 while true; do
-  session="$(cat "${STATE}" 2>/dev/null || echo gamescope)"
+  [ -e "${SWITCH}" ] && override=""
+  session="${override:-$(cat "${STATE}" 2>/dev/null || echo gamescope)}"
   rm -f "${SWITCH}"
   blank
   # Before the clock starts: time spent waiting here is no evidence the session works.
@@ -129,13 +133,28 @@ while true; do
     fastfails=$(( fastfails + 1 ))
     # Desktop mode can be gone or broken (the desktop layer is removable) while Steam still
     # offers it; game mode is the screen that always has a way back.
-    if [ "${fastfails}" -ge 3 ] && [ "${session}" != gamescope ]; then
+    if [ "${fastfails}" -ge 3 ] && [ "${session}" != gamescope ] && [ -z "${override}" ]; then
       echo "steamling-session: desktop mode keeps exiting immediately, back to game mode" >&2
       printf 'gamescope\n' > "${STATE}"
       fastfails=0
+    elif [ "${fastfails}" -ge 3 ] && [ "${session}" = gamescope ] \
+         && command -v steamling-desktop >/dev/null 2>&1; then
+      # A screen with the touch keyboard, Steamling Tools (roll back the last update) and a way
+      # back beats a login prompt on a handheld with no keyboard. Not saved: the next boot tries
+      # game mode again. The flag tells desktop mode to say why it opened.
+      echo "steamling-session: game mode keeps exiting immediately, opening desktop mode for this boot" >&2
+      cp -f "${LOG}" "${FAILED}" 2>/dev/null || : > "${FAILED}"
+      override=plasma
+      fastfails=0
     elif [ "${fastfails}" -ge 3 ]; then
-      printf '\033[?25h' >/dev/tty 2>/dev/null
       echo "steamling-session: '${session}' keeps exiting immediately, see ${LOG}" >&2
+      { printf '\033[?25h\033[2J\033[H'
+        printf 'Steamling could not start game mode or desktop mode.\n\n'
+        printf 'Hold the power button to turn the handheld off, then start it again.\n'
+        printf 'If this keeps happening, an update may be at fault: the Snapshots guide\n'
+        printf '(docs/snapshots.md) shows how to roll it back.\n\n'
+        printf 'What went wrong is in %s and steamling-diag.txt on the boot drive.\n\n' "${LOG}"
+      } >/dev/tty 2>/dev/null
       exit 3
     fi
   else
