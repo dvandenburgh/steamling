@@ -110,6 +110,9 @@ class Sandbox:
             shutil.copy(REPO / "packages/shared/steamling-base/log.sh", log)
         text = text.replace(". /usr/lib/steamling/log.sh", f". {log}")
         for old, new in (rewrite or {}).items():
+            # A rewrite that no longer matches would run the script against the real path.
+            if old not in text:
+                raise AssertionError(f"{script} no longer contains {old!r}")
             text = text.replace(old, new)
         dest = self.write(rel, text)
         dest.chmod(0o755)
