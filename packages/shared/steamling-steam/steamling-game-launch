@@ -530,7 +530,12 @@ def apply_upscaler(settings, game_id, tool):
     target = ns_stage_assets(base)
     if backend.endswith("_npu"):
         if is_arm(tool):
-            ns_stage_npu(target)
+            # A failed copy (a full disk, ldd missing) must cost only the NPU: the layer falls
+            # back to FSR 3 when it finds no NPU runtime, so the rest of the setup still goes on.
+            try:
+                ns_stage_npu(target)
+            except Exception as exc:
+                log(f"upscaler: couldn't set up the NPU, so the game gets FSR 3 instead: {exc}")
         else:
             # An x86 Proton runs the layer under FEX, which can't reach the DSP: it uses FSR 3.
             log("upscaler: the NPU needs an ARM Proton; this game gets FSR 3 instead")
