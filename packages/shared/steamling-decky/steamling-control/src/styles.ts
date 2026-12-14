@@ -47,8 +47,10 @@ export const styles = `
         display: block;
         margin: 0;
       }
+      /* Room under each tab's last line: the 95vh box can reach past the bottom of the screen
+         under the menu's own header, and the last line would sit off it. */
       .steamling-control-tabs .steamling-control-tab-content {
-        padding-bottom: 24px;
+        padding-bottom: calc(24px + 8vh);
       }
       .steamling-control-tabs .steamling-log {
         font-family: monospace;

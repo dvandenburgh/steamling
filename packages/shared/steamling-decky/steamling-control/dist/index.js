@@ -897,8 +897,10 @@ const styles = `
         display: block;
         margin: 0;
       }
+      /* Room under each tab's last line: the 95vh box can reach past the bottom of the screen
+         under the menu's own header, and the last line would sit off it. */
       .steamling-control-tabs .steamling-control-tab-content {
-        padding-bottom: 24px;
+        padding-bottom: calc(24px + 8vh);
       }
       .steamling-control-tabs .steamling-log {
         font-family: monospace;
@@ -2536,7 +2538,7 @@ function ConfigSection({ game, reload }) {
             toaster.toast({ title: t("Import failed"), body: errorText(error) });
         }
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SHARE SETTINGS"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doExport, children: t("Export Game Config") }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doImport, children: t("Import Game Config") }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Saves this game's tweaks and Proton pick to a file in ~/SteamlingGameConfigs, for another handheld or a friend. The fan curve and the Default settings stay on this one.") })] }));
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SHARE SETTINGS"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Saves this game's tweaks and Proton pick to a file in ~/SteamlingGameConfigs, for another handheld or a friend. The fan curve and the Default settings stay on this one.") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doExport, children: t("Export Game Config") }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doImport, children: t("Import Game Config") }) })] }));
 }
 
 function ShaderCache({ appid, name, running }) {

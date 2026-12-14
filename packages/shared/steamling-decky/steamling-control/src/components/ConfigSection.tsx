@@ -139,15 +139,16 @@ export function ConfigSection({ game, reload }: {
   };
   return (
     <PanelSection title={t("SHARE SETTINGS")}>
+      {/* Above the buttons: below the tab's last control, the D-pad never scrolls it into view. */}
+      <div className="steamling-note">
+        {t("Saves this game's tweaks and Proton pick to a file in ~/SteamlingGameConfigs, for another handheld or a friend. The fan curve and the Default settings stay on this one.")}
+      </div>
       <PanelSectionRow>
         <ButtonItem layout="below" onClick={doExport}>{t("Export Game Config")}</ButtonItem>
       </PanelSectionRow>
       <PanelSectionRow>
         <ButtonItem layout="below" onClick={doImport}>{t("Import Game Config")}</ButtonItem>
       </PanelSectionRow>
-      <div className="steamling-note">
-        {t("Saves this game's tweaks and Proton pick to a file in ~/SteamlingGameConfigs, for another handheld or a friend. The fan curve and the Default settings stay on this one.")}
-      </div>
     </PanelSection>
   );
 }
