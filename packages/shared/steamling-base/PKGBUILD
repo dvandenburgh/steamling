@@ -19,8 +19,9 @@ source=('steamling-base'
         'steamling-os-release.service'
         '95-steamling-paccache.hook'
         'steamling-repo.gpg'
-        'retired-packages' 'steamling-retire' 'steamling-retire.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'retired-packages' 'steamling-retire' 'steamling-retire.service'
+        'log.sh')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-base" "${pkgdir}/usr/bin/steamling-base"
@@ -32,6 +33,8 @@ package() {
   install -Dm644 "${srcdir}/51-steamling-update.rules" \
     "${pkgdir}/usr/share/polkit-1/rules.d/51-steamling-update.rules"
   install -Dm755 "${srcdir}/steamling-os-release" "${pkgdir}/usr/lib/steamling/steamling-os-release"
+  # try: the shell helper Steamling's scripts use for steps whose failure goes to the journal
+  install -Dm644 "${srcdir}/log.sh" "${pkgdir}/usr/lib/steamling/log.sh"
   install -Dm644 "${srcdir}/50-steamling-os-release.hook" \
     "${pkgdir}/usr/share/libalpm/hooks/50-steamling-os-release.hook"
   # Statically enabled: an image never runs systemctl enable for it.
