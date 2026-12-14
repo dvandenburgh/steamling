@@ -11,7 +11,7 @@ text="Game mode stopped right after starting, three times in a row, so Steamling
 
 To try game mode again, open Return to Game Mode from the app list, or restart the handheld.
 
-If an update just went in, Steamling Tools can undo it: open it and pick "Roll back the last update".
+If an update just went in, Steamling Tools can undo it: open it and pick \"Roll back the last update\".
 
 What game mode printed before it stopped is saved in ${log}."
 
