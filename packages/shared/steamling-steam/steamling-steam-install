@@ -20,6 +20,7 @@ STEAM_MANIFEST_URL="${STEAM_CDN}/${STEAM_ARM_MANIFEST_NAME}"
 
 # The Steam CDN drops connections mid-stream and returns 502/503 on the big client zip, and
 # default wget gives up on the first HTTP error rather than resuming.
+# shellcheck disable=SC2054  # the commas are wget's own list of HTTP codes
 WGET_RETRY=(-c --tries=20 --waitretry=15 --retry-connrefused --read-timeout=30 --timeout=30
             --retry-on-http-error=408,429,500,502,503,504)
 
