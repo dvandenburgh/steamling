@@ -14,7 +14,7 @@ license=('GPL-2.0-or-later')
 # Depends on steamling-steam-full (a cycle pacman accepts): devices fielded before the metas
 # have this package but not the meta, and -Syu only installs a new name something requires.
 # Build with ./nodeps so makepkg -s does not drag the layer into the chroot.
-depends=('steamling-steam-full' 'steamling-bsp-common>=0.1.0-24'
+depends=('steamling-base' 'steamling-steam-full' 'steamling-bsp-common>=0.1.0-24'
          'gamescope' 'wget' 'unzip' 'curl' 'tar' 'gtk2' 'gdk-pixbuf2' 'openal' 'libcups' 'lsof'
          'noto-fonts' 'noto-fonts-cjk' 'noto-fonts-emoji' 'networkmanager' 'mangohud'
          'steamling-steamos-shim' 'xorg-server-xvfb' 'ffmpeg' 'xorg-xprop' 'python' 'libxrandr' 'neuralscale'
