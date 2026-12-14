@@ -15,6 +15,10 @@ user=deck
 home="$(getent passwd "${user}" | cut -d: -f6)"; home="${home:-/home/${user}}"
 steam="${home}/.local/share/Steam"
 echo "steamling-factory-reset: resetting /home (requested $(cat "${FLAG}" 2>/dev/null))"
+# Deleting a full library of games takes minutes, under nothing but the boot logo: say what's
+# happening, so nobody turns the handheld off halfway (it would finish on the next start anyway).
+say() { command -v plymouth >/dev/null 2>&1 && plymouth display-message --text="$1" 2>/dev/null || true; }
+say "Factory Reset: clearing this handheld's files. This can take a few minutes."
 
 # Nothing of the user's may be running: a lingering user manager would hold files open.
 systemctl stop "user@$(id -u "${user}").service" 2>/dev/null || true
@@ -64,4 +68,5 @@ rm -rf "${HOLD}" "${FLAG}"
 # Steam's first-run setup (language, time zone, Wi-Fi) runs again until it's done.
 : > /etc/steamos-oobe-image
 sync
+say ""
 echo "steamling-factory-reset: /home reset; Steam's first-run setup will run"
