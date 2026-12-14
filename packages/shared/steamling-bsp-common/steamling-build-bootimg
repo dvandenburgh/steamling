@@ -5,6 +5,7 @@
 # SRCROOT builds from another root tree (steamling-rollback passes the target snapshot, so kernel and
 # modules match); OUT_SUFFIX stages beside the live files, which rollback renames after its commit.
 set -euo pipefail
+. /usr/lib/steamling/log.sh
 
 FLASH="${FLASH:-/flash}"
 SRCROOT="${SRCROOT:-}"
@@ -37,7 +38,8 @@ put() {  # <src> <dest>
   sync "$2.part"
   mv -f "$2.part" "$2"
 }
-mount -o remount,rw "$FLASH" 2>/dev/null || true
+# /flash isn't a mount everywhere this runs (an image build); there's nothing to remount then.
+mountpoint -q "$FLASH" && try mount -o remount,rw "$FLASH"
 if [ -z "$OUT_SUFFIX" ] && [ -f "$FLASH/KERNEL" ]; then
   put "$FLASH/KERNEL" "$FLASH/KERNEL.bak"
 fi

@@ -1,9 +1,10 @@
 #!/bin/sh
+. /usr/lib/steamling/log.sh
 for r in /sys/class/usb_role/*-role-switch/role; do
   [ -f "$r" ] || continue
   s="/run/steamling/usb-role.$(basename "$(dirname "$r")")"
   if [ -f "$s" ]; then
-    echo "$(cat "$s")" > "$r" 2>/dev/null || true
+    try write "$r" "$(cat "$s")"
     rm -f "$s"
   fi
 done

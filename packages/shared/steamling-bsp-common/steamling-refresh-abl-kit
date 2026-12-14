@@ -5,6 +5,7 @@
 # the bootloader. It's needed because pacman owns nothing on /flash, so that copy would otherwise
 # stay at the image's version, and people set up a second handheld from it.
 set -euo pipefail
+. /usr/lib/steamling/log.sh
 
 FLASH="${FLASH:-/flash}"
 KIT=/usr/share/steamling/bootloader/openabl
@@ -15,7 +16,7 @@ OLD="${FLASH}/rocknix_abl"   # the kit's name before October 2026
 # build-sd-image.sh populates the FAT itself; /flash is not a mount there.
 mountpoint -q "${FLASH}" || { echo "steamling-refresh-abl-kit: ${FLASH} not mounted — skipping (build chroot?)"; exit 0; }
 
-mount -o remount,rw "${FLASH}" 2>/dev/null || true
+try mount -o remount,rw "${FLASH}"
 mkdir -p "${DEST}"
 # The stock-bootloader backups from the old folder come along first; one already in the new folder
 # wins. Then the old kit files go. Nothing but the kit's own names is ever deleted.
