@@ -72,8 +72,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # a click-through overlay (Discord's) no longer fights Steam for the top until a game freezes (upstream)
         '0051-steamcompmgr-don-t-raise-the-input-focus-over-click-through-windows.patch'
         # a pointer lock no longer traps the cursor over another app's window (upstream)
-        '0052-wlserver-only-constrain-the-pointer-while-its-client-has-it.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0052-wlserver-only-constrain-the-pointer-while-its-client-has-it.patch'
+        # Steam recording and Remote Play show the Steam menu over a game that stopped drawing (upstream)
+        '0053-steamcompmgr-track-the-Steam-overlay-in-PipeWire-capture.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope

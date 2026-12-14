@@ -1,0 +1,88 @@
+From b1a94eb20ee778020ac71d6fc230431805618ab1 Mon Sep 17 00:00:00 2001
+From: zhuhaichao518 <zhuhaichao518@gmail.com>
+Date: Thu, 19 Nov 2026 07:08:35 -0800
+Subject: [PATCH 1/2] steamcompmgr: track Steam overlay changes in PipeWire
+ capture
+
+The duplicate-frame check in the capture path ignores the Steam
+overlay. Over an app that has stopped presenting, opening or
+navigating the Steam menu pushes no frames, so a streaming client
+never sees it.
+
+Opacity is compared alongside the commit because a fade is a property
+change with no commit.
+
+[Steamling: backported to 3.17.1 without the external overlay terms, which come
+with the layer-shell series Steamling does not carry; upstream ValveSoftware/gamescope b1a94eb.]
+
+Co-authored-by: Matthew Schwartz <matthew.schwartz@linux.dev>
+---
+ src/steamcompmgr.cpp | 19 +++++++++++++++----
+ 1 file changed, 15 insertions(+), 4 deletions(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index d8e532d..6016afd 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -3156,11 +3156,18 @@ static void paint_pipewire()
+ 	if ( !bAppIdMatches )
+ 		return;
+ 
++	steamcompmgr_win_t *pOverlay = ( !ulFocusAppId && pFocus->overlayWindow && pFocus->overlayWindow->opacity )
++		? pFocus->overlayWindow : nullptr;
++	const uint64_t ulOverlayCommitId = window_last_done_commit_id( pOverlay );
++	const uint32_t uOverlayOpacity = ulOverlayCommitId ? pOverlay->opacity : 0;
++
+ 	// If the commits are the same as they were last time, don't repaint and don't push a new buffer on the stream.
+ 	static uint64_t s_ulLastFocusCommitId = 0;
+ 	static uint64_t s_ulLastOverrideCommitId = 0;
+ 	static uint64_t s_ulLastUnderlayCommitId = 0;
+ 	static uint64_t s_ulLastDecorationCommitId = 0;
++	static uint64_t s_ulLastOverlayCommitId = 0;
++	static uint32_t s_uLastOverlayOpacity = 0;
+ 
+ 	uint64_t ulFocusCommitId = window_last_done_commit_id( pFocus->focusWindow );
+ 	uint64_t ulOverrideCommitId = window_last_done_commit_id( pFocus->overrideWindow );
+@@ -3177,13 +3184,17 @@ static void paint_pipewire()
+ 	if ( ulFocusCommitId == s_ulLastFocusCommitId &&
+ 	     ulOverrideCommitId == s_ulLastOverrideCommitId &&
+ 	     ulUnderlayCommitId == s_ulLastUnderlayCommitId &&
+-	     ulDecorationCommitId == s_ulLastDecorationCommitId )
++	     ulDecorationCommitId == s_ulLastDecorationCommitId &&
++	     ulOverlayCommitId == s_ulLastOverlayCommitId &&
++	     uOverlayOpacity == s_uLastOverlayOpacity )
+ 		return;
+ 
+ 	s_ulLastFocusCommitId = ulFocusCommitId;
+ 	s_ulLastOverrideCommitId = ulOverrideCommitId;
+ 	s_ulLastUnderlayCommitId = ulUnderlayCommitId;
+ 	s_ulLastDecorationCommitId = ulDecorationCommitId;
++	s_ulLastOverlayCommitId = ulOverlayCommitId;
++	s_uLastOverlayOpacity = uOverlayOpacity;
+ 
+ 	uint32_t uWidth = s_pPipewireBuffer->texture->width();
+ 	uint32_t uHeight = s_pPipewireBuffer->texture->height();
+@@ -3200,7 +3211,7 @@ static void paint_pipewire()
+ 	steamcompmgr_win_t *fit = pFocus->overrideWindow;
+ 
+ 	// Leave room for the overlay painted below.
+-	const int nReservedLayers = ( !ulFocusAppId && pFocus->overlayWindow && pFocus->overlayWindow->opacity ) ? 1 : 0;
++	const int nReservedLayers = ulOverlayCommitId ? 1 : 0;
+ 	frameInfo.nReservedLayers = nReservedLayers;
+ 
+ 	paint_window( pFocus, pFocus->focusWindow, pFocus->focusWindow, &frameInfo, nullptr, PaintWindowFlag::SurfaceTree, 1.0f, fit );
+@@ -3224,9 +3235,9 @@ static void paint_pipewire()
+ 		}
+ 	}
+ 
+-	if ( !ulFocusAppId && pFocus->overlayWindow && pFocus->overlayWindow->opacity )
++	if ( ulOverlayCommitId )
+ 	{
+-		paint_window( pFocus, pFocus->overlayWindow, pFocus->overlayWindow, &frameInfo, nullptr, PaintWindowFlag::DrawBorders | PaintWindowFlag::NoFilter |
++		paint_window( pFocus, pOverlay, pOverlay, &frameInfo, nullptr, PaintWindowFlag::DrawBorders | PaintWindowFlag::NoFilter |
+ 				( cv_overlay_unmultiplied_alpha ? PaintWindowFlag::CoverageMode : 0 )  );
+ 	}
+ 
+-- 
+2.43.0
+
