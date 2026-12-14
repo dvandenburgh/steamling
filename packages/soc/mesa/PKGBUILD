@@ -4,9 +4,9 @@
 pkgbase=mesa
 pkgname=(mesa vulkan-freedreno)
 epoch=2
-pkgver=26.3.1
+pkgver=26.3.2
 _srcver=${pkgver}
-pkgrel=15
+pkgrel=1
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -23,8 +23,7 @@ makedepends=(
 options=(!lto)
 # Turnip and freedreno fixes the 26.3 branch does not have yet (PATCHES.md says where each comes
 # from). Each stays until a release has it; gaps in the numbers are patches a release took.
-# 0001 is still an open merge request and 0002 is on main only. 0004 is a shader compiler crash
-# fix armada carries until upstream has one. 0005 and 0010 are on main only.
+# 0001 is still an open merge request and 0002 is on main only. 0005 and 0010 are on main only.
 # 0013 is the other half of steamling-steam's GAMESCOPE_LIMITER_FILE and is kept across Mesa
 # releases.
 # 0014/0015 let freedreno GL time GMEM against sysmem on A7xx and up and keep the faster one;
@@ -35,43 +34,16 @@ options=(!lto)
 # An image whose format list has a view with a different component swap stays linear, as upstream,
 # since that view would read red as blue (armada).
 # 0020 is the one Turnip fix the previous series had that this branch has not picked up.
-# 0022 fixes a use-after-free when Turnip fails to place a descriptor set in its pool (main only).
-# 0023 keeps Turnip's descriptor sets 64-byte aligned after a pool reset (main only).
-# 0024 stops a Turnip assertion on 64-bit values in inline uniform blocks (26.3 branch).
-# 0025 makes the Vulkan runtime ignore blend attachments a pipeline sets entirely as dynamic state (26.3 branch).
-# 0026 keeps input attachment flags on texture instructions NIR clones (26.3 branch).
-# 0027 fixes NIR's varying optimiser on geometry shaders that store outputs in a loop (26.3 branch).
-# 0028 keeps a DRM swapchain's image type, so implicit sync is chosen again (26.3 branch).
-# 0029 makes Turnip wait for query writes before copying results with their availability (main).
-# 0031/0032 make Turnip's multisampled-render-to-single-sampled path use the right input
-# attachments when a game leaves their indices at the defaults (main).
-# 0033 stops empty Turnip shaders overwriting the dynamic buffer layout of a pipeline built from
-# independent libraries, which DXVK uses, so a shader no longer reads another set's buffer (main).
-# 0034 fixes a stack overrun in NIR's load grouping pass (main).
-# 0035 makes the shader compiler wait correctly after workgroup-shared atomics, so a later write
-# can't land before the atomic has read its operands (main).
-# 0036 counts stencil as well as depth in a pipeline's depth/stencil feedback loop flag, so Turnip
-# turns off LRZ writes for a stencil feedback loop too (main).
+# 0031 makes Turnip's multisampled-render-to-single-sampled path use the right input attachments
+# when a game leaves their indices at the defaults (main).
 # 0037/0038 make Turnip's occlusion queries wait for the GPU's late result writes: availability is
 # written after the accumulated result, and a reset can't be overwritten by a write still in flight
 # (main; 0037 rebased by hand onto the stable branch's epilogue_cs).
 # 0039 caps the combined image samplers Turnip preloads per stage at 16, where a large array cost
 # two packets per element on every rebind for no gain (main).
-# 0040 links a Turnip pipeline with rasterizer discard and no fragment shader library, which DXVK
-# builds for stream output with graphics pipeline libraries (main).
-# 0041 makes freedreno GL grow its A6xx primitive stream when it overflows, instead of mistaking it
-# for the draw stream (main).
 # 0042 keeps dual-source blend outputs apart when NIR vectorises fragment outputs (main).
-# 0043 stops ir3 folding a conversion with the wrong signedness, which depended on pointer order
-# and so changed from run to run (main).
 # 0044 lets freedreno GL import dma-buf buffers, which carry no stride (main).
 # 0045 stops NIR treating an unsized array's zero length as proof an index is out of bounds (main).
-# 0046 builds with -fzero-init-padding-bits=unions: since GCC 15 (the base has 16) a union set to
-# {0} only zeroes its first member, and Mesa relies on the whole union being cleared (26.3 branch).
-# 0047 stops the ir3 shader compiler failing on an fmadz it made itself ("Unhandled ALU op") (26.3 branch).
-# 0048 stops Mesa's gallium loader closing a file descriptor twice, one it no longer owns (26.3 branch).
-# 0049 makes Turnip count memory used against the budget across every Vulkan instance in a process,
-# not per instance, so a game with a second instance no longer sees the whole budget free (26.3 branch).
 # 0050 turns on Turnip's SSBO emulation for Memories in Orbit and Uncharted 4, which lose level
 # geometry on the A7xx (the A740 included) with its native 128 MiB SSBO limit (main).
 # 0051 makes NIR's range analysis follow every component of a vector phi in a loop, so an upper
@@ -121,7 +93,6 @@ options=(!lto)
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
-        '0004-ir3-array_to_ssa-follow-trivial-phi-chains.patch'
         '0005-freedreno-Take-only-in-fence-as-a-hint-for-explicit-sync.patch'
         '0010-tu-Clear-unused-SP_xS_BASEs.patch'
         '0013-dri3-gamescope-limiter-swap-interval-override.patch'
@@ -132,33 +103,13 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0018-tu-keep-mutable-format-images-tiled-with-ubwc.patch'
         '0019-tu-copy-mutable-ubwc-images-through-their-written-format.patch'
         '0020-tu-Skip-zero-sized-inline-uniform-blocks.patch'
-        '0022-tu-Fix-tu_descriptor_set-UAF-in-tu_descriptor_set_create.patch'
-        '0023-tu-Fix-descriptor-set-alignment-after-descriptor-pool-reset.patch'
-        '0024-tu-Lower-UBO-access-sizes-before-lowering-inline-uni.patch'
-        '0025-vulkan-ignore-cbAttachmentCount-when-needed.patch'
-        '0026-nir-clone-preserve-input-attachment-info-of-texture-.patch'
-        '0027-nir-opt_varyings-clear-output_equal_mask-when-GS-has.patch'
-        '0028-vulkan-wsi-Preserve-the-swapchain-image-type.patch'
-        '0029-tu-Properly-wait-for-mem-writes-to-finish-in-emit_copy_query_pool_results.patch'
         '0031-tu-Use-TU_DYN_INPUT_ATT_OFFSET-consistently.patch'
-        '0032-tu-Update-input-attachment-idx-when-MSRTSS-internal-is-used.patch'
-        '0033-tu-mark-dynamic-descriptor-sizes-of-empty-shaders-unknown.patch'
-        '0034-nir-opt_group_loads-fix-stack-overrun.patch'
-        '0035-ir3-fix-is_-ss-sy-_producer-for-local-atomics.patch'
-        '0036-vulkan-runtime-Return-both-aspects-in-DS-feedback-loops-helper.patch'
         '0037-tu-Write-occlusion-query-availability-after-the-accumulated-result.patch'
         '0038-tu-Wait-for-pending-occlusion-query-writes-before-resetting-the-query.patch'
         '0039-tu-a6xx-Limit-combined-image-sampler-preload-to-16-per-stage.patch'
-        '0040-tu-Use-the-empty-FS-when-linking-without-a-fragment-shader-library.patch'
-        '0041-freedreno-a6xx-Fix-VSC-prim-stream-overflow-tag.patch'
         '0042-nir-opt_vectorize_io-Compare-dual-source-blend-index.patch'
-        '0043-ir3-cf-check-each-use-against-the-original-opcode.patch'
         '0044-freedreno-dont-check-stride-when-importing-buffers.patch'
         '0045-nir-Ignore-unsized-arrays-when-checking-dereference-bounds.patch'
-        '0046-meson-use-zero-init-padding-bits-unions-to-clear-unions.patch'
-        '0047-ir3-run-late-algebraic-to-a-fixed-point-in-ir3_context_init.patch'
-        '0048-pipe-loader-do-not-close-fds-twice.patch'
-        '0049-tu-Track-heap-budget-across-instances.patch'
         '0050-tu-Enable-SSBO-emulation-for-Memories-in-Orbit-and-Uncharted-4.patch'
         '0051-nir-range_analysis-track-visited-components-when-walking-loop-phis.patch'
         '0053-driconf-Allow-ranges-to-match-a-single-value.patch'
@@ -185,10 +136,9 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0075-tu-expose-soft-float-fp64-behind-a-driconf-option.patch'
         '0076-tu-dont-close-vm_bind_fence_fd-before-finishing-remaining-BOs.patch'
         '0077-tu-Enable-generic-clear-on-all-A7XX.patch')
-sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
+sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
-            '876e395ae200b6ba675889537e4c9e62da3449da7662cf665e7056e711a7c185'
             '6f4813950202a925df5d014a8d4665c1274a710ccd6779350bbc3b36cc5ffff2'
             'a664c683a68911d647c7b6e2437829126e0791ff1f2405f881d8a3c2422ddc34'
             '0359c7c8dfcd5fbf652d2e3d168a501b4de2a7aa55e3bfb8a18c5971e10abdc4'
@@ -199,33 +149,13 @@ sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961'
             'd384e4be0514e21ecdb772339fbb4ab713c0f3b75bb16e8ffc20576a59501329'
             '24c20cd1c8ba6810f8c9eb4bc01ac67755e33b3d2a004567b4b2cf083a9c8662'
             '8ac0ae731202cdee5c728e4fe07b1328898bb3285f289cb6f095ca64bcd8aab5'
-            'c9c9e6d01d37dcd98507faee8022e574f166f72edf49df475dc9a40297322aa0'
-            'b843e1995229b8aef974b53f67d1f15e9ced9940099c7ee891e0e46a016a652d'
-            'dc8a3a86f8c4912cf5db03cf1f774d88e579f30050ef1c480fd510bbebfca524'
-            'e526a43b7fa74a2ac0adca092efaff3273ac999cf4025da017aa11413423acdc'
-            '813f4a4e404e5e7dfb4a7498555444ef6400e76d8c35b2f45d457bcc4edd3dae'
-            'a4503e4f1b0abd3e8d31f5f26ed453edc4b7655f76f2b5f050f594a0360edeed'
-            '4077b243e12eac178e4894f26a7338779a3939d7080046d74cc9632167977661'
-            'ce88c95e94e18af5a90583dcf1072de6aa382b6f6525db4b851f32564cafa447'
             '8103884c199c04bf72675649ebbcc3e4ab6bf440983e0d75bfa6f704641accc8'
-            '77087f3139dec8ab1fdeef461e4271da3bf0dcca787862e341bdddfca9c4fd42'
-            'fb0cacbc0430963aaf8afe00f85e6021bb3f7790f1df65efa6fe9b4a6c6c7c25'
-            '733f7d0b54a49d14fcad862541bba2b1c3cab16ee97dd109718476274f085ec8'
-            '85d27bcc93558a7adcfb849aaef0388992ff1ffd4fbbfc7b07d487af1a6c34a3'
-            '671a523acbbda050df211a92ab4c0c898f219e89b70d4381df9f6bafaee4bcb0'
             '83285343ed4af5728ac21ebf11373551df1103f1192a41f8fe94966c2e3dc91a'
             '31e4edb3ab4b5ad568e50ef95cb3ff9a284789cad842d6c90d0d1a6695e1f9ae'
             'b8278b519c806954182baaf905854d13ccac14bac0df297ff6355d5a7ebb4246'
-            '8a88769121a807612d829b4552aec4f9cea87e4058ebc5fb32ac1020055259b3'
-            'ee012969f902a9ff299febacdad1c13c4f7747fa80e98fce115bf9a8a7d2fd86'
             '8b0ea639b1f22531000db48dca552083219e034e7a7735d0fdcf2b128df83345'
-            '157d9a35310e6fc59c52e408210043a7dfbb593c7013dcd6c9b460ee47788a08'
             '588fe7bb28f74beb9e37ec5452cf4bb134ca79e2aa5ae96ebe9fb9b95359fa88'
             '943ed2737e417556bba7dfbfeb8da76e9506e3b8eb40eb37f539e1b835dd2c89'
-            '2a41e8ac31c8b5ccfbd7240f0cd2920b89c180ca7c31fefded397c82d2e8c32b'
-            '0af89ccb11053bbaa38d2af0c5d12ee26df9222865765a061a3064de835d9c9c'
-            '3a7991a956a0f352dc650d2e57f8943741737e39e05145737e88e0ab6eda0b05'
-            '5fa0adfedae068964a70a1ad360e48befc8208c9ce441e229fc9b50ab692e340'
             '7590abbfc85ad659b3575ae34286881a2b61c072b9ed66113324ad9ad2d73e2f'
             '0e3c393de91bc8be4537ff69a0dbd945cd2d750bcb3024ebce466980bfb8be62'
             '10f84c32d5c830a36bfcc9b58e762c2678f55131ff74cbb495ea0aabc9ea0625'
