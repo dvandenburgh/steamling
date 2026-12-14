@@ -69,7 +69,9 @@ export function LaunchOptionsModal({ config, game, initial, onChange, closeModal
     <ModalRoot closeModal={closeModal}>
       <ModalTitle>{t("NeuralScale Launch Options")}</ModalTitle>
       <div style={{ fontSize: "13px", opacity: 0.75 }}>
-        {t("The same settings as the NeuralScale tab, as Steam launch options for one game. Launch options win over Governor's settings, and they stay with the game. Pick the settings, then copy the line or add it to the game.")}
+        {appid
+          ? t("The same settings as the NeuralScale tab, as Steam launch options for {name}. Launch options win over Governor's settings, and they stay with the game. Pick the settings, then copy the line or add it to the game.", { name })
+          : t("The same settings as the NeuralScale tab, as Steam launch options for one game. Launch options win over Governor's settings, and they stay with the game. Pick the settings, then copy the line and paste it into the game's Properties, under Launch Options.")}
       </div>
       <NeuralScaleFields config={{ ...config, game: null }} appid={appid} values={values} patch={(patch) => setValues((old) => ({ ...old, ...patch }))} />
       <div style={codeStyle}>{line}</div>

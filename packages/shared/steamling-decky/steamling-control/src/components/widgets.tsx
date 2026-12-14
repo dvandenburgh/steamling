@@ -15,19 +15,21 @@ export function Info({ label, description }: { label: ReactNode; description?: R
   return <Field label={label} description={description} focusable />;
 }
 
-export function SelectEdit({ label, value, options, onChange }: {
+export function SelectEdit({ label, value, options, onChange, placeholder }: {
   label?: ReactNode;
   value: any;
   options: Option[];
   onChange: (data: any) => void;
+  /** Shown in the box while nothing is picked, instead of leaving it blank. */
+  placeholder?: string;
 }) {
   const rgOptions = options.map((option) => (typeof option === "string" ? { data: option, label: option } : option));
   return (
     <PanelSectionRow>
       {label === undefined ? (
-        <Dropdown selectedOption={value} rgOptions={rgOptions} onChange={(option) => onChange(option.data)} />
+        <Dropdown selectedOption={value} rgOptions={rgOptions} strDefaultLabel={placeholder} onChange={(option) => onChange(option.data)} />
       ) : (
-        <DropdownItem label={label} selectedOption={value} rgOptions={rgOptions} onChange={(option) => onChange(option.data)} />
+        <DropdownItem label={label} selectedOption={value} rgOptions={rgOptions} strDefaultLabel={placeholder} onChange={(option) => onChange(option.data)} />
       )}
     </PanelSectionRow>
   );
