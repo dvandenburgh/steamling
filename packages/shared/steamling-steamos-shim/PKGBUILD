@@ -2,7 +2,7 @@
 # (-steamos3 -steamdeck) shells out to; without them the OOBE "required update" step dead-ends.
 pkgname=steamling-steamos-shim
 pkgver=0.2.0
-pkgrel=2
+pkgrel=3
 pkgdesc="SteamOS update/branch/timezone/format/system report/factory reset helpers for the Steam Deck UI on a non-SteamOS base (until real OTA)"
 arch=('any')
 url="https://github.com/Steamling/steamling"
