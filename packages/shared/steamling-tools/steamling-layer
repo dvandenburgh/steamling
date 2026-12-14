@@ -3,6 +3,7 @@
 # unprivileged (the menu polls it); the rest arrives via pkexec under this program's own rule,
 # never a bare `pkexec pacman`.
 set -euo pipefail
+. /usr/lib/steamling/log.sh
 
 META=steamling-emulation-full
 # optdepends of the meta: -S/-Rs do not follow them, so they are handled by name
@@ -65,7 +66,7 @@ user_systemctl() {
   systemctl --machine="${u}@.host" --user "$@"
 }
 kick_seeder() {
-  user_systemctl daemon-reload 2>/dev/null || true
+  try user_systemctl daemon-reload
   user_systemctl restart "${UNIT}" 2>/dev/null \
     || echo "steamling-layer: could not run the config seeder now; log out and back in once"
 }
@@ -114,7 +115,7 @@ case "${1:-status}" in
     [ "${#targets[@]}" -gt 0 ] || { echo "steamling-layer: nothing removable" >&2; exit 1; }
     # never touch ~/Emulation, ~/ES-DE, config dirs or the baseline: a reinstall must merge
     pacman -Rs --noconfirm "${targets[@]}"
-    user_systemctl daemon-reload 2>/dev/null || true
+    try user_systemctl daemon-reload
     echo "installed=no"
     ;;
   *)

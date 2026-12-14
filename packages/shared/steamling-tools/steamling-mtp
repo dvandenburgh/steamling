@@ -6,6 +6,7 @@
 # setup/bind/unbind/teardown are steamling-mtp.service's own steps; awake is
 # steamling-mtp-awake.service, which keeps the handheld from sleeping while a computer is connected.
 set -euo pipefail
+. /usr/lib/steamling/log.sh
 
 UNIT=steamling-mtp.service
 USER_NAME=deck
@@ -65,8 +66,8 @@ case "${1:-status}" in
     ;;
   setup)
     need_root
-    modprobe libcomposite 2>/dev/null || :
-    modprobe usb_f_fs 2>/dev/null || :
+    try modprobe libcomposite
+    try modprobe usb_f_fs
     mountpoint -q /sys/kernel/config || mount -t configfs configfs /sys/kernel/config
     if [ -e "${gadget}" ]; then
       echo "steamling-mtp: a stale gadget is still at ${gadget}" >&2
