@@ -612,6 +612,38 @@ else
   note "shellcheck scripts/" "skipped (not installed)"
 fi
 
+
+# Package scripts too: a stray quote in a message once left a whole notice blank. Libraries
+# without a shebang are read as bash (their consumers are bash or plain sh), and a first comment
+# line in one is not a broken shebang. Left out: dynamic sources ShellCheck can't follow
+# (SC1090/SC1091), variables a library sets for whoever sources it (SC2034), ls | grep over
+# snapshot numbers (SC2010) and local x=$(...) (SC2155).
+if command -v shellcheck >/dev/null; then
+  _sc_ex=SC1090,SC1091,SC2034,SC2010,SC2155
+  _sc_run=() _sc_lib=() _sc_ins=()
+  while IFS= read -r -d '' _f; do
+    case "${_f}" in
+      *.patch|*/dist/*|*.py|*.json|*.md|*/PKGBUILD) ;;
+      *.install) _sc_ins+=("${_f}") ;;
+      *) case "$(head -n1 "${STEAMLING_ROOT}/${_f}")" in
+           '#!/bin/sh'*|'#!/bin/bash'*|'#!/usr/bin/env bash'*|'#!/usr/bin/bash'*) _sc_run+=("${_f}") ;;
+           *) case "${_f}" in *.sh) _sc_lib+=("${_f}") ;; esac ;;
+         esac ;;
+    esac
+  done < <(cd "${STEAMLING_ROOT}" && git ls-files -z -- packages)
+  if _out="$(exec 2>&1; cd "${STEAMLING_ROOT}" || exit 1; _rc=0
+        shellcheck -S warning -e "${_sc_ex}" "${_sc_run[@]}" || _rc=1
+        shellcheck -S warning -s bash -e "${_sc_ex}" "${_sc_ins[@]}" || _rc=1
+        shellcheck -S warning -s bash -e "${_sc_ex},SC1113,SC2096" "${_sc_lib[@]}" || _rc=1
+        exit "${_rc}")"; then
+    note "shellcheck packages/ (${#_sc_run[@]} scripts, ${#_sc_lib[@]} libraries, ${#_sc_ins[@]} hooks)" "ok"
+  else
+    note "shellcheck packages/" "WARNINGS"; printf '%s\n' "${_out}" | grep -E '^In |SC[0-9]{4}' | head -20 | sed 's/^/    /'; fail=1
+  fi
+else
+  note "shellcheck packages/" "skipped (not installed)"
+fi
+
 # A device package's root/ is copied as is, so the git mode is the installed mode: a script
 # committed 644 installs 644 and never runs.
 _mode=""
