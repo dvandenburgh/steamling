@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { hw } from "../components/GameFields";
 import { LaunchOptionsModal } from "../components/LaunchOptionsModal";
 import { FixFields, LogField, UpscalerFields } from "../components/NeuralScaleFields";
-import { SelectEdit } from "../components/widgets";
+import { Info, SelectEdit } from "../components/widgets";
 import { useGameEditor } from "../hooks/useGameEditor";
 import { useQamVisible } from "../hooks/useQamVisible";
 import { getLaunchOptions, neuralScaleTokens } from "../lib/launchOptions";
@@ -70,6 +70,12 @@ export function NeuralScale({ config, setConfig }: {
             {t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") })}
           </div>
         ) : null}
+        <Info
+          label={t("FSR 4 Lite on the NPU")}
+          description={hw(config).npuUpscaler
+            ? t("Ready. It's in the Upscaler list for games that run on an ARM Proton; other games use FSR 3 instead.")
+            : t("Not set up. It needs Qualcomm's NPU runtime, copied onto the handheld over SSH: the NPU guide in Steamling's docs shows how.")}
+        />
       </PanelSection>
       {editing ? (
         <>
@@ -91,13 +97,6 @@ export function NeuralScale({ config, setConfig }: {
         <PanelSectionRow>
           <ButtonItem layout="below" onClick={openLaunchOptions}>{t("Launch Options…")}</ButtonItem>
         </PanelSectionRow>
-      </PanelSection>
-      <PanelSection title={t("NPU")}>
-        <div className="steamling-note">
-          {hw(config).npuUpscaler
-            ? t("Ready: FSR 4 Lite on the NPU is in the Upscaler list. It needs an ARM Proton; other games get FSR 3.")
-            : t("Not set up. Steamling's guide to Qualcomm's NPU runtime shows how to add it over SSH.")}
-        </div>
       </PanelSection>
     </>
   );

@@ -151,8 +151,8 @@ upscaler is working and at what resolution. If a game misbehaves while it thinks
 card, set the Upscaler back to **Off** and restart the game.
 
 An **FSR 4 Lite on the NPU** choice appears too once Qualcomm's QNN runtime is on the handheld;
-[Qualcomm's NPU runtime](npu.md) shows how to fetch it, and the **NPU** section at the
-bottom of the tab says whether it's ready. It is experimental: the NPU code was made for newer
+[Qualcomm's NPU runtime](npu.md) shows how to fetch it, and the **FSR 4 Lite on the NPU** line
+at the top of the tab says whether it's ready. It is experimental: the NPU code was made for newer
 chips and hasn't been proven on the RP6 yet.
 
 ### Game fixes

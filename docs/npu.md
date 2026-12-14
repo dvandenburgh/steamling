@@ -96,8 +96,8 @@ without it Governor keeps the NPU choice hidden. Type `exit` to close the SSH se
 
 ## 5. Pick it in Governor
 
-Close and reopen the Quick Access Menu, then open Governor's **NeuralScale** tab. The **NPU**
-section at the bottom now says it's ready, and **FSR 4 Lite on the NPU (experimental)** is in the
+Close and reopen the Quick Access Menu, then open Governor's **NeuralScale** tab. The **FSR 4 Lite
+on the NPU** line at the top now says it's ready, and **FSR 4 Lite on the NPU (experimental)** is in the
 **Upscaler** list. Pick it for a game and start the game.
 
 Two things to know:
