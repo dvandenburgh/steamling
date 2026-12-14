@@ -4,6 +4,7 @@
 # atomic commit, and cmdline/fstab must keep naming no subvol for / for it to take effect.
 # /home, /var/log, /.snapshots and the pacman cache are separate subvols, so they survive.
 set -euo pipefail
+. /usr/lib/steamling/log.sh
 
 . /usr/lib/steamling/snapshot-lib.sh
 
@@ -155,7 +156,7 @@ btrfs subvolume set-default "$(btrfs inspect-internal rootid "${TOP}/${new}")" "
 
 # A crash in this window leaves *.new for steamling-rollback-repair.service to finish.
 if [ -n "${staged}" ]; then
-  mount -o remount,rw "${FLASH}" 2>/dev/null || true
+  try mount -o remount,rw "${FLASH}"
   shopt -s nullglob
   for f in "${FLASH}/KERNEL.new" "${FLASH}/KERNEL.md5.new"; do
     [ -f "${f}" ] && mv -f "${f}" "${f%.new}"

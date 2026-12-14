@@ -9,7 +9,7 @@ pkgdesc="steamling pre-update btrfs snapshots and rollback (subvolume set-defaul
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
-depends=('btrfs-progs' 'diffutils' 'jq' 'util-linux')
+depends=('steamling-base' 'btrfs-progs' 'diffutils' 'jq' 'util-linux')
 backup=('etc/steamling/snapshots.conf')
 source=('04-steamling-rollback-pending.hook' '05-steamling-snapshot.hook' '99-steamling-snapshot-post.hook'
         'snapshot-lib.sh'

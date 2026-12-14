@@ -3,6 +3,7 @@
 # rollback that died between its set-default commit and the rename (see
 # steamling-rollback). Marker-gated oneshot; always exits 0.
 set -uo pipefail
+. /usr/lib/steamling/log.sh
 
 FLASH=/flash
 mountpoint -q "${FLASH}" || exit 0
@@ -15,7 +16,7 @@ for f in "${FLASH}/KERNEL.new" "${FLASH}/KERNEL.md5.new" "${FLASH}/steamling/Ima
 done
 [ "${#staged[@]}" -gt 0 ] || exit 0
 
-mount -o remount,rw "${FLASH}" 2>/dev/null || true
+try mount -o remount,rw "${FLASH}"
 for f in "${FLASH}/KERNEL.new" "${FLASH}/KERNEL.md5.new"; do
   [ -f "${f}" ] && mv -f "${f}" "${f%.new}"
 done
