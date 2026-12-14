@@ -9,7 +9,7 @@ url="https://dolphin-emu.org"
 license=('GPL-2.0-or-later')
 depends=('bluez-libs' 'bzip2' 'curl' 'enet' 'ffmpeg' 'glslang' 'hidapi' 'libspng' 'libusb'
          'libx11' 'libxi' 'libxrandr' 'lz4' 'lzo' 'pugixml' 'qt6-base' 'qt6-svg' 'sdl3' 'sfml'
-         'speexdsp' 'xxhash' 'xz' 'zlib-ng' 'zstd')
+         'speexdsp' 'xxhash' 'xz' 'zlib-ng' 'zstd' 'fmt' 'miniupnpc')
 # dbus: Qt6's DBus component finds libdbus through pkg-config (dbus-1.pc), and the build chroot
 # only has dbus-broker unless something pulls the reference dbus in.
 makedepends=('alsa-lib' 'cmake' 'dbus' 'git' 'libevdev' 'libpulse' 'miniupnpc' 'ninja' 'pkgconf'

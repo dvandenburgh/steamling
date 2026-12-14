@@ -2,4 +2,3 @@
 # `<package> <version> <depends to add...>`. They are tolerated only while the package is still
 # at that version. scripts/check.sh fails as soon as its PKGBUILD moves on without them, which is
 # when it is being rebuilt anyway: add them to depends then and drop the line.
-dolphin-emu           2609b-1                              fmt miniupnpc
