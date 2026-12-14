@@ -1,0 +1,118 @@
+From cbfc153dc85cdff00b649da3e898e116fa6120e4 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Sat, 5 Dec 2026 02:03:06 -0800
+Subject: [PATCH] steamcompmgr: don't raise the input focus over click-through
+ windows
+
+Discord's game overlay is an override-redirect external overlay with an
+empty input region. In game mode it and Steam's window took turns
+restacking above each other about 3000 times a second each. The focus
+pass raised Steam every time until Xwayland pinned a core and the game
+froze.
+
+X never routes pointer input to a window with an empty input region, so
+skip those like unmapped windows. Follow ShapeNotify so a window above
+the focus that regains an input region triggers a new focus pass.
+---
+ src/steamcompmgr.cpp        | 37 ++++++++++++++++++++++++++++---------
+ src/steamcompmgr_shared.hpp |  1 +
+ 2 files changed, 29 insertions(+), 9 deletions(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index 9257ec1..634821f 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -5027,16 +5027,19 @@ void xwayland_ctx_t::DetermineAndApplyFocus( const std::vector< steamcompmgr_win
+ 	if ( inputFocus == ctx->focus.focusWindow && ctx->focus.overrideWindowMouse )
+ 		inputFocus = ctx->focus.overrideWindowMouse;
+ 
+-	// X routes input by stacking, and only mapped windows take part. GTK4 keeps
+-	// its unmapped popups stacked above their parent, so raising over one of
+-	// those just trades ConfigureNotify events with the client forever.
++	// Raising over a click-through window gains nothing and can loop.
++	auto isRouted = []( steamcompmgr_win_t *pWindow )
++	{
++		return pWindow->xwayland().a.map_state == IsViewable && !pWindow->xwayland().bEmptyInput;
++	};
++
+ 	size_t nWindowCount = 0;
+-	steamcompmgr_win_t *pFirstMapped = nullptr;
++	steamcompmgr_win_t *pFirstRouted = nullptr;
+ 	for ( steamcompmgr_win_t *pWindow = ctx->list; pWindow; pWindow = pWindow->xwayland().next )
+ 	{
+ 		++nWindowCount;
+-		if ( !pFirstMapped && pWindow->xwayland().a.map_state == IsViewable )
+-			pFirstMapped = pWindow;
++		if ( !pFirstRouted && ( pWindow == inputFocus || isRouted( pWindow ) ) )
++			pFirstRouted = pWindow;
+ 	}
+ 
+ 	// Raise the mouse pick together with its menus, preserving the parent menu
+@@ -5062,11 +5065,11 @@ void xwayland_ctx_t::DetermineAndApplyFocus( const std::vector< steamcompmgr_win
+ 			return false;
+ 		};
+ 
+-		bool bNeedsRestack = pFirstMapped != inputFocus;
++		bool bNeedsRestack = pFirstRouted != inputFocus;
+ 		bool bSeenBase = false;
+ 		for ( steamcompmgr_win_t *pWindow = ctx->list; !bNeedsRestack && pWindow; pWindow = pWindow->xwayland().next )
+ 		{
+-			if ( pWindow->xwayland().a.map_state != IsViewable || pWindow == inputFocus )
++			if ( !isRouted( pWindow ) || pWindow == inputFocus )
+ 				continue;
+ 			if ( pWindow == mouseBaseWindow )
+ 				bSeenBase = true;
+@@ -5088,7 +5091,7 @@ void xwayland_ctx_t::DetermineAndApplyFocus( const std::vector< steamcompmgr_win
+ 			XRestackWindows( ctx->dpy, order.data(), order.size() );
+ 		}
+ 	}
+-	else if ( pFirstMapped != inputFocus )
++	else if ( pFirstRouted != inputFocus )
+ 		inputFocus->Raise();
+ 
+ 	wlserver_lock();
+@@ -5977,6 +5980,11 @@ map_win(xwayland_ctx_t* ctx, Window id, unsigned long sequence)
+ 	/* This needs to be here or else we lose transparency messages */
+ 	XSelectInput(ctx->dpy, id, PropertyChangeMask | SubstructureNotifyMask |
+ 		LeaveWindowMask | FocusChangeMask);
++	XShapeSelectInput(ctx->dpy, id, ShapeNotifyMask);
++	int nInputRects = 0, nOrdering = 0;
++	if (XRectangle *pInputRects = XShapeGetRectangles(ctx->dpy, id, ShapeInput, &nInputRects, &nOrdering))
++		XFree(pInputRects);
++	w->xwayland().bEmptyInput = nInputRects == 0;
+ 
+ 	XFlush(ctx->dpy);
+ 
+@@ -9355,6 +9363,17 @@ void xwayland_ctx_t::Dispatch()
+ 				{
+ 					handle_xfixes_selection_notify(ctx, (XFixesSelectionNotifyEvent *) &ev);
+ 				}
++				else if (ev.type == ctx->xshape_event + ShapeNotify)
++				{
++					XShapeEvent *pShapeEvent = (XShapeEvent *) &ev;
++					steamcompmgr_win_t *w = pShapeEvent->kind == ShapeInput ? find_win(ctx, pShapeEvent->window, false) : nullptr;
++					bool bEmptyInput = pShapeEvent->shaped && !pShapeEvent->width;
++					if (w && w->xwayland().bEmptyInput != bEmptyInput)
++					{
++						w->xwayland().bEmptyInput = bEmptyInput;
++						MakeFocusDirty();
++					}
++				}
+ 				break;
+ 		}
+ 		XFlush(ctx->dpy);
+diff --git a/src/steamcompmgr_shared.hpp b/src/steamcompmgr_shared.hpp
+index 9352283..b23eb0a 100644
+--- a/src/steamcompmgr_shared.hpp
++++ b/src/steamcompmgr_shared.hpp
+@@ -90,6 +90,7 @@ struct steamcompmgr_xwayland_win_t
+ 	unsigned long	damage_sequence;
+ 
+ 	Window transientFor;
++	bool bEmptyInput;
+ 
+ 	struct wlserver_x11_surface_info surface;
+ 
+-- 
+2.43.0
+

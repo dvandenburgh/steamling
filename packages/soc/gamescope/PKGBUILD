@@ -66,8 +66,14 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # a focus change that lands mid-pass gets its own pass, not dropped (upstream)
         '0048-steamcompmgr-don-t-lose-focus-changes-made-during-a-focus-pass.patch'
         # Steam keeps X focus while it shows a toast or the touch keyboard (upstream)
-        '0049-steamcompmgr-keep-X-focus-on-Steam-while-it-is-an-overlay.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0049-steamcompmgr-keep-X-focus-on-Steam-while-it-is-an-overlay.patch'
+        # FSR, SGSR and NIS scale into an intermediate that is no longer a pixel short (upstream)
+        '0050-rendervulkan-round-the-upscale-intermediate-size.patch'
+        # a click-through overlay (Discord's) no longer fights Steam for the top until a game freezes (upstream)
+        '0051-steamcompmgr-don-t-raise-the-input-focus-over-click-through-windows.patch'
+        # a pointer lock no longer traps the cursor over another app's window (upstream)
+        '0052-wlserver-only-constrain-the-pointer-while-its-client-has-it.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
