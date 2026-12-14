@@ -83,3 +83,16 @@
 # PHYs other Qualcomm chips use: the eDP PHY and the USB-only QMP PHY. The SM8550's USB and DP share
 # the QMP combo PHY.
 --disable PHY_QCOM_EDP --disable PHY_QCOM_QMP_USB
+
+# Other platforms' parts that don't depend on a platform being picked, so the synced config builds
+# them in: PCIe hosts for Altera, Cavium ThunderX and HiSilicon, Freescale and Xilinx serial ports,
+# Rockchip I2C, the Arm Versatile Express board's controls, SMMUv3, and Qualcomm's server chips'
+# DMA engine, cache monitors and interrupt combiner. SCMI and SCPI are firmware interfaces this SoC
+# doesn't have (its CPU clocks are cpufreq-hw), and virtio messaging is for virtual machines.
+--disable PCIE_ALTERA --disable PCI_HOST_THUNDER_PEM --disable PCI_HOST_THUNDER_ECAM --disable PCI_HISI
+--disable VEXPRESS_CONFIG --disable MFD_VEXPRESS_SYSREG
+--disable SERIAL_XILINX_PS_UART --disable SERIAL_FSL_LPUART
+--disable SERIAL_FSL_LINFLEXUART --disable I2C_RK3X --disable HISI_PMU
+--disable ARM_SMMU_V3 --disable QCOM_HIDMA --disable QCOM_HIDMA_MGMT --disable QCOM_L2_PMU
+--disable QCOM_L3_PMU --disable QCOM_IRQ_COMBINER --disable PINCTRL_SINGLE
+--disable ARM_SCMI_PROTOCOL --disable ARM_SCPI_PROTOCOL --disable RPMSG_VIRTIO
