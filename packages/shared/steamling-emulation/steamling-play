@@ -3,6 +3,7 @@
 # emulator or core swap happens here once and existing shortcuts keep working. ES-DE launches
 # do NOT come through here (es_systems.xml calls the es-* wrappers directly): keep the two aligned.
 set -u
+. /usr/lib/steamling/log.sh
 
 system="${1:-}"; rom="${2:-}"
 if [ -z "${system}" ] || [ -z "${rom}" ]; then
@@ -79,7 +80,7 @@ case "${system}" in
     _id="${rom##*/}"; _id="${_id%.*}"
     run_emu vita3k -r "${_id}" ;;
   wiiu)
-    /usr/lib/steamling/steamling-cemu-profile 2>/dev/null || true   # pad GUID differs per session
+    try /usr/lib/steamling/steamling-cemu-profile   # pad GUID differs per session
     run_emu cemu -f -g "${rom}" ;;
 
   *)

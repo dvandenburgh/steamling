@@ -2,6 +2,7 @@
 # steamling-roms-init - login-time setup for the emulation layer, run as 'deck' by its user unit.
 # Seeds go through steamling-seed-merge. Every step is guarded: a failure must never fail a login.
 set -u
+. /usr/lib/steamling/log.sh
 
 SHARE=/usr/share/steamling-emulation
 PREV=/var/lib/steamling/seed-prev
@@ -120,7 +121,7 @@ seed_b() {  # $1 format, $2 rendered name, $3 target, $4 policy name (optional)
   if have_merge; then
     "${MERGE}" --class b --format "$1" --mode "${MODE}" ${policy[@]+"${policy[@]}"} ${fb[@]+"${fb[@]}"} "${TMP}/new/$2" "$3" 2>&1 || true
   else
-    [ -f "$3" ] || cp "${TMP}/new/$2" "$3" 2>/dev/null || true
+    [ -f "$3" ] || try cp "${TMP}/new/$2" "$3"
   fi
 }
 seed_a() {  # $1 file or dir (absolute, or relative to SHARE), $2 target
@@ -132,7 +133,7 @@ seed_a() {  # $1 file or dir (absolute, or relative to SHARE), $2 target
   elif [ -d "${src}" ]; then
     mkdir -p "$2"; cp -Rn "${src}/." "$2/" 2>/dev/null || true
   else
-    [ -f "$2" ] || cp "${src}" "$2" 2>/dev/null || true
+    [ -f "$2" ] || try cp "${src}" "$2"
   fi
 }
 
@@ -153,7 +154,7 @@ seed_retroarch() {
   local shaders="${HOME}/.config/retroarch/shaders/shaders_slang"
   if [ -d /usr/share/libretro/shaders/shaders_slang ] && [ ! -e "${shaders}" ]; then
     mkdir -p "${HOME}/.config/retroarch/shaders"
-    ln -s /usr/share/libretro/shaders/shaders_slang "${shaders}" 2>/dev/null || true
+    try ln -s /usr/share/libretro/shaders/shaders_slang "${shaders}"
   fi
   [ -d "${SHARE}/retroarch-config" ] && seed_a retroarch-config "${HOME}/.config/retroarch/config"
 }
@@ -163,7 +164,7 @@ seed_armsx2() {
   # fresh seed, the setup wizard and orphaned memcards.
   if [ -f "${HOME}/.config/PCSX2/inis/PCSX2.ini" ] && [ ! -f "${HOME}/.config/ARMSX2/inis/PCSX2.ini" ]; then
     mkdir -p "${HOME}/.config/ARMSX2"
-    cp -a "${HOME}/.config/PCSX2/." "${HOME}/.config/ARMSX2/" 2>/dev/null || true
+    try cp -a "${HOME}/.config/PCSX2/." "${HOME}/.config/ARMSX2/"
   fi
   seed_b ini PCSX2.ini "${HOME}/.config/ARMSX2/inis/PCSX2.ini" armsx2-PCSX2
 }

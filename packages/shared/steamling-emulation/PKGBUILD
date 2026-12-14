@@ -9,7 +9,7 @@ url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # Build with ./nodeps: the meta dep would drag ES-DE/RetroArch/Qt into the chroot. The meta dep
 # is the pre-meta catch-up cycle, see steamling-steam.
-depends=('bash' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24')
+depends=('bash' 'steamling-base' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24')
 install=steamling-emulation.install
 source=('steamling-roms-init' 'steamling-roms-init.service' 'steamling-seed-merge' 'steamling-play' 'steamling-roms-sync' 'steamling-roms-sync.service'
         'steamling-sync'
