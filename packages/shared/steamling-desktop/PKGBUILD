@@ -21,14 +21,19 @@ source=('steamling-desktop' 'steamling-desktop-select' 'return-to-gamemode.deskt
         'steamling-x11.conf'
         'steamling-fontcache-prune' '99-steamling-fontcache.hook'
         'steamling-waydroid-tuning' 'steamling-waydroid-tuning.service'
-        'steamling-waydroid-apk-install' 'waydroid-apk-install.desktop')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'steamling-waydroid-apk-install' 'waydroid-apk-install.desktop'
+        'steamling-gamemode-notice' 'steamling-gamemode-notice.desktop')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-desktop"          "${pkgdir}/usr/bin/steamling-desktop"
   install -Dm755 "${srcdir}/steamling-desktop-select"   "${pkgdir}/usr/bin/steamling-desktop-select"
   install -Dm644 "${srcdir}/return-to-gamemode.desktop" \
     "${pkgdir}/usr/share/applications/return-to-gamemode.desktop"
+  # Why desktop mode opened, when steamling-session fell back to it after game mode kept failing.
+  install -Dm755 "${srcdir}/steamling-gamemode-notice" "${pkgdir}/usr/lib/steamling/steamling-gamemode-notice"
+  install -Dm644 "${srcdir}/steamling-gamemode-notice.desktop" \
+    "${pkgdir}/etc/xdg/autostart/steamling-gamemode-notice.desktop"
   # Not enabled: the NM dispatcher starts it once a link is up.
   install -Dm755 "${srcdir}/steamling-flathub-setup"    "${pkgdir}/usr/bin/steamling-flathub-setup"
   install -Dm644 "${srcdir}/steamling-flathub.service" \

@@ -1,0 +1,22 @@
+#!/bin/bash
+# steamling-gamemode-notice — when game mode stopped right after starting three times in a row,
+# steamling-session opens desktop mode for that boot instead and leaves game mode's last log in
+# the runtime dir. This says so once, at desktop login, with the ways back.
+flag="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/steamling-gamemode-failed"
+[ -e "${flag}" ] || exit 0
+log="${HOME}/steamling-gamemode-failed.log"
+mv -f "${flag}" "${log}" 2>/dev/null || rm -f "${flag}"
+
+text="Game mode stopped right after starting, three times in a row, so Steamling opened desktop mode instead.
+
+To try game mode again, open Return to Game Mode from the app list, or restart the handheld.
+
+If an update just went in, Steamling Tools can undo it: open it and pick "Roll back the last update".
+
+What game mode printed before it stopped is saved in ${log}."
+
+if command -v kdialog >/dev/null 2>&1; then
+  kdialog --title "Steamling" --sorry "${text}"
+elif command -v notify-send >/dev/null 2>&1; then
+  notify-send -u critical -a Steamling "Game mode didn't start" "${text}"
+fi

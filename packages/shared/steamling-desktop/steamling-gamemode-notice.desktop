@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Steamling game mode notice
+Comment=Says why desktop mode opened when game mode couldn't start
+Exec=/usr/lib/steamling/steamling-gamemode-notice
+NoDisplay=true
+X-KDE-autostart-phase=2
