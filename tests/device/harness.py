@@ -140,6 +140,9 @@ class Sandbox:
         environ = {"PATH": f"{self.bin}:/usr/local/bin:/usr/bin:/bin", "HOME": "/root", "LANG": "C.UTF-8",
                    "BASH_ENV": str(bash_env)}
         environ.update(env or {})
-        cmd = ["unshare", "-rm", "bash", "-c", setup, "_", "env", "-i",
+        # setsid: the script gets no controlling terminal, so one that writes to /dev/tty (the
+        # session supervisor's messages, its screen clearing) can't reach the terminal running
+        # the tests, which is the build's when check.sh runs inside ./build.sh.
+        cmd = ["unshare", "-rm", "setsid", "--wait", "bash", "-c", setup, "_", "env", "-i",
                *(f"{k}={v}" for k, v in environ.items()), "bash", str(copy), *args]
         return subprocess.run(cmd, capture_output=True, text=True, input=stdin, timeout=120)
