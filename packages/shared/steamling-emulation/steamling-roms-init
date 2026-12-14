@@ -297,7 +297,8 @@ if [ "${ROMS}" != "${LIBRARY}" ]; then
   [ "${_roms_here}" = 0 ] || while read -r s; do mkdir -p "${ROMS}/${s}"; done < <(steamling-roms-sync --systems)
 fi
 for e in ${EMU_NAMES}; do mkdir -p "${EMU_DROP}/${e}"; done
-# Eden is not shipped any more: hand a device that has it its own copy (cruft.md)
+# Eden is not shipped any more: a device that still has the old packaged copy gets it in its own
+# emulators folder, so removing the package doesn't take the emulator away.
 if [ -x /opt/steamling/emulators/eden/Eden.AppImage ] && [ -z "$(ls -A "${EMU_DROP}/eden" 2>/dev/null)" ]; then
   cp /opt/steamling/emulators/eden/Eden.AppImage "${EMU_DROP}/eden/Eden.AppImage" 2>/dev/null || true
 fi
