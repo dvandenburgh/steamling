@@ -61,3 +61,25 @@
 # synced config leaves it out, so PipeWire could only offer a headset as headphones and BlueZ
 # logged "Protocol not supported" for both hands-free roles at every boot.
 --module BT_RFCOMM --enable BT_RFCOMM_TTY
+
+# Drivers for older Qualcomm generations, built in by the synced config. The SM8550 talks to its
+# power controller over RPMh, not the RPM and its SMD channel, uses GENI serial engines rather than
+# the QUP and MSM UARTs, has the SMMU-500 rather than the old Qualcomm IOMMU, and reads its CPU
+# speed bins through cpufreq-hw. Neither board's device tree names anything these drive.
+# QFPROM stays although neither tree names it: the TSENS temperature sensors depend on it.
+--disable QCOM_SMD_RPM --disable QCOM_CLK_SMD_RPM --disable REGULATOR_QCOM_SMD_RPM --disable QCOM_RPMPD
+--disable RPMSG_QCOM_SMD --disable RPMSG_QCOM_GLINK_RPM --disable QCOM_SMSM --disable QCOM_SPM
+--disable QCOM_CPR --disable QCOM_A53PLL --disable QCOM_HFPLL --disable QCOM_OCMEM --disable QCOM_EBI2
+--disable QCOM_APCS_IPC --disable QCOM_IOMMU --disable ARM_QCOM_CPUFREQ_NVMEM --disable QCOM_LMH
+--disable POWER_RESET_MSM --disable SERIAL_MSM --disable I2C_QUP --disable SPI_QUP --disable SPI_QCOM_QSPI
+--disable RESET_QCOM_AOSS --disable RESET_QCOM_PDC --disable QCOM_WDT --disable QCOM_RMTFS_MEM
+--disable QCOM_PBS --disable USB_QCOM_EUD --disable IPQ_GCC_9650
+--disable MTD_NAND_QCOM --disable MTD_QCOMSMEM_PARTS
+# PMIC blocks of earlier PMICs. The PM8550 family's regulators are RPMh's, its USB-C port and
+# charger sit behind pmic_glink, and its ADC is the gen3 one.
+--disable REGULATOR_QCOM_SPMI --disable REGULATOR_QCOM_USB_VBUS --disable REGULATOR_QCOM_REFGEN
+--disable TYPEC_QCOM_PMIC --disable BACKLIGHT_QCOM_WLED --disable SPMI_PMIC_CLKDIV
+--disable QCOM_SPMI_ADC5 --disable QCOM_SPMI_ADC_TM5 --disable QCOM_SPMI_VADC
+# PHYs other Qualcomm chips use: the eDP PHY and the USB-only QMP PHY. The SM8550's USB and DP share
+# the QMP combo PHY.
+--disable PHY_QCOM_EDP --disable PHY_QCOM_QMP_USB
