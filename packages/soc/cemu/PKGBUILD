@@ -13,7 +13,7 @@ options=('!strip')
 # The wxwidgets-gtk3>=3.3 constraint is what steers resolution to wxwidgets-steamling: ALARM's
 # 3.2 cannot satisfy it. sdl3 (not sdl2): the pinned commit post-dates the SDL3 migration.
 depends=('boost-libs' 'fmt' 'libzip' 'libpng' 'pugixml' 'sdl3' 'wxwidgets-gtk3>=3.3'
-         'wayland' 'bluez-libs' 'libsodium' 'hidapi')
+         'wayland' 'bluez-libs' 'libsodium' 'hidapi' 'sdl2' 'glslang' 'speexdsp')
 makedepends=('git' 'cmake' 'clang' 'llvm' 'ninja' 'boost' 'glslang' 'glm' 'rapidjson'
              'vulkan-headers' 'glu' 'libpulse' 'wayland-protocols')
 source=("cemu::git+https://github.com/cemu-project/Cemu.git#commit=${_commit}")
