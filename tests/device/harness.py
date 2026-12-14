@@ -102,6 +102,8 @@ class Sandbox:
         Plain text replacement, so include enough of the line to be unambiguous.
         """
         text = (REPO / script).read_text()
+        # the shared shell helper comes from the tree, as the handheld would have it
+        text = text.replace(". /usr/lib/steamling/log.sh", f". {REPO}/packages/shared/steamling-base/log.sh")
         for old, new in (rewrite or {}).items():
             text = text.replace(old, new)
         dest = self.write(rel, text)
