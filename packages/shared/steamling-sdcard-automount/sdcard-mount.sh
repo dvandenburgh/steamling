@@ -60,7 +60,11 @@ sync_roms()
         try /usr/bin/install -d -o "${STEAM_UID}" -g "${STEAM_UID}" -- \
             "${MOUNT_POINT}/Emulation" "${MOUNT_POINT}/Emulation/ROMs"
     fi
-    try systemctl -M "${STEAM_UID}@" --user start --no-block steamling-roms-sync.service
+    # A card already in at boot is mounted before deck's user manager is up; the sync that runs
+    # at login (steamling-roms-init) covers it then, so only a running manager is asked.
+    if [[ -S /run/user/${STEAM_UID}/bus ]]; then
+        try systemctl -M "${STEAM_UID}@" --user start --no-block steamling-roms-sync.service
+    fi
 }
 
 do_mount()
