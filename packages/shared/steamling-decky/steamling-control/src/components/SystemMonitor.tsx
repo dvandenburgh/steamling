@@ -1,8 +1,9 @@
-import { Field, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
+import { PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { systemStats } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import { t } from "../i18n";
+import { Info } from "./widgets";
 import type { SystemStats } from "../types";
 
 const REFRESH_MS = 2000;
@@ -99,15 +100,15 @@ export function SystemMonitor() {
       </PanelSectionRow>
       {show && stats ? (
         <>
-          <Field label={t("CPU")} description={cpuText(stats)} />
-          <Field
+          <Info label={t("CPU")} description={cpuText(stats)} />
+          <Info
             label={t("GPU")}
             description={stats.gpu ? t("{mhz} of {max} MHz", { mhz: stats.gpu.mhz, max: stats.gpu.maxMhz }) : dash}
           />
-          <Field label={t("Temperature")} description={tempText(stats)} />
-          <Field label={t("Battery")} description={batteryText(stats)} />
-          {healthText(stats) !== null ? <Field label={t("Battery Health")} description={healthText(stats)} /> : null}
-          <Field
+          <Info label={t("Temperature")} description={tempText(stats)} />
+          <Info label={t("Battery")} description={batteryText(stats)} />
+          {healthText(stats) !== null ? <Info label={t("Battery Health")} description={healthText(stats)} /> : null}
+          <Info
             label={t("Memory")}
             description={
               stats.memory
@@ -119,7 +120,7 @@ export function SystemMonitor() {
             }
           />
           {stats.fan ? (
-            <Field
+            <Info
               label={t("Fan")}
               description={
                 stats.fan.rpm !== null ? t("{rpm} RPM", { rpm: stats.fan.rpm }) : t("{n}% speed", { n: stats.fan.percent ?? 0 })

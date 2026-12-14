@@ -4,6 +4,7 @@ import { deviceInfo, restartGameMode } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { DeviceInfo } from "../types";
 import { t } from "../i18n";
+import { Info } from "./widgets";
 import { errorText } from "../lib/util";
 
 export function About() {
@@ -45,7 +46,7 @@ export function About() {
       <PanelSectionRow>
         <ButtonItem layout="below" onClick={confirmRestart}>{t("Restart Game Mode")}</ButtonItem>
       </PanelSectionRow>
-      {error ? <Field label={t("Error")} description={error} /> : null}
+      {error ? <Info label={t("Error")} description={error} /> : null}
     </PanelSection>
   );
 }

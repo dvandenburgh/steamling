@@ -4,6 +4,7 @@ import { detectSdcard, formatSdcard } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { SdcardInfo } from "../types";
 import { t } from "../i18n";
+import { Info } from "./widgets";
 import { errorText } from "../lib/util";
 
 function cardSummary(card: SdcardInfo | null) {
@@ -127,7 +128,7 @@ export function SdCard() {
           {busy ? t("Formatting…") : t("Format SD Card")}
         </ButtonItem>
       </PanelSectionRow>
-      {status ? <Field label={t("Error")} description={status} /> : null}
+      {status ? <Info label={t("Error")} description={status} /> : null}
     </PanelSection>
   );
 }

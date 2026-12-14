@@ -8,6 +8,7 @@ import { useQamVisible } from "../hooks/useQamVisible";
 import type { SnapshotStatus, UpdateInfo, UpdateStatus } from "../types";
 import { t } from "../i18n";
 import { errorText } from "../lib/util";
+import { Info } from "../components/widgets";
 
 const SHOWN_UPDATES = 8;
 
@@ -187,9 +188,9 @@ export function System() {
           </PanelSectionRow>
         ) : null}
         {(running || (finished && status!.exitCode !== 0)) && status?.log ? (
-          <div className="steamling-note steamling-log">{status.log}</div>
+          <Info label={t("Log")} description={<div className="steamling-log">{status.log}</div>} />
         ) : null}
-        {error ? <Field label={t("Error")} description={error} /> : null}
+        {error ? <Info label={t("Error")} description={error} /> : null}
       </PanelSection>
       {snap?.supported ? (
         <PanelSection title={t("ROLLBACK")}>
@@ -219,8 +220,8 @@ export function System() {
           ) : (
             <Field label={t("No Snapshots Yet")} description={t("One is taken automatically before every update")} />
           )}
-          {rollbackError ? <Field label={t("Rollback Error")} description={rollbackError} /> : null}
-          <Field
+          {rollbackError ? <Info label={t("Rollback Error")} description={rollbackError} /> : null}
+          <Info
             label={t("Storage")}
             description={t("{n} GB free", { n: gb(snap.freeBytes) }) + (snap.lowSpace ? ". " + t("Running low, so snapshots may be skipped") : "")}
           />
