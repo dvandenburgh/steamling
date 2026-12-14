@@ -256,7 +256,8 @@ KEYWORDS = {"if", "then", "else", "elif", "fi", "do", "done", "while", "until", 
             "!", "{", "}", "function", "return", "time"}
 WRAPPERS = {"exec", "sudo", "pkexec", "env", "nohup", "command", "builtin", "nice", "ionice",
             "chrt", "taskset", "setsid", "stdbuf", "xargs", "timeout", "flock", "runuser",
-            "unshare", "chroot"}
+            "unshare", "chroot",
+            "try"}  # log.sh: runs the rest of the line as a command
 NOT_COMMANDS = {"local", "export", "readonly", "declare", "typeset", "unset", "echo", "printf"}
 # A command the script tests for before running it is optional: the script copes without it.
 GUARD_RE = re.compile(r"(?:command\s+-v|type\s+-[pP]|hash|which)\s+[\"']?(?:/usr/s?bin/)?([A-Za-z0-9_][\w.+-]*)"
