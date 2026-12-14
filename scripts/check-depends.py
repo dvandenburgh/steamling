@@ -258,7 +258,8 @@ WRAPPERS = {"exec", "sudo", "pkexec", "env", "nohup", "command", "builtin", "nic
             "chrt", "taskset", "setsid", "stdbuf", "xargs", "timeout", "flock", "runuser",
             "unshare", "chroot",
             "try"}  # log.sh: runs the rest of the line as a command
-NOT_COMMANDS = {"local", "export", "readonly", "declare", "typeset", "unset", "echo", "printf"}
+# write: log.sh's line writer (try write <file> <text>), not util-linux's write(1)
+NOT_COMMANDS = {"local", "export", "readonly", "declare", "typeset", "unset", "echo", "printf", "write"}
 # A command the script tests for before running it is optional: the script copes without it.
 GUARD_RE = re.compile(r"(?:command\s+-v|type\s+-[pP]|hash|which)\s+[\"']?(?:/usr/s?bin/)?([A-Za-z0-9_][\w.+-]*)"
                       r"|-[xef]\s+[\"']?/usr/s?bin/([A-Za-z0-9_][\w.+-]*)")
