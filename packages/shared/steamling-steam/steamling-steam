@@ -176,7 +176,8 @@ systemd-inhibit --what=handle-power-key --mode=block --who=steamling-powerbutton
 PBD=$!
 # systemd-inhibit does not pass a TERM on to its child, so stop the helper itself first.
 trap 'pkill -TERM -P "${PBD}" 2>/dev/null; kill "${PBD}" 2>/dev/null
-      systemctl --user stop steamling-gamemode.target 2>/dev/null' EXIT
+      systemctl --user stop steamling-gamemode.target 2>/dev/null
+      systemctl --user unset-environment DISPLAY QT_QPA_PLATFORM 2>/dev/null' EXIT
 
 # Log to a file, never the tty: tty1 is what shows between compositors on a session switch and
 # must stay blank. Do NOT exec gamescope either, since the session switch pkills it by name.

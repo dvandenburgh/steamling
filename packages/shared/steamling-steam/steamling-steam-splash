@@ -58,6 +58,14 @@ another_steam_window() {
      END { exit !found }'
 }
 
+# User services started from here on (KDE's file picker portal, which game mode's portals use)
+# need Steam's X display; without it the portal backend aborted at its first start. Set before
+# anything below can start the portal. xcb: the user manager can still hold the desktop's
+# WAYLAND_DISPLAY from an earlier desktop session. steamling-steam takes both back on its way out.
+systemctl --user set-environment DISPLAY="${DISPLAY:-}" QT_QPA_PLATFORM=xcb 2>/dev/null \
+  || mark "couldn't give user services the display"
+systemctl --user reset-failed plasma-xdg-desktop-portal-kde.service 2>/dev/null || :
+
 if [ -r "${WATERMARK}" ] && command -v ffplay >/dev/null 2>&1 && command -v xprop >/dev/null 2>&1; then
   # The still ends after one frame; overlay's default eof_action=repeat keeps it on screen.
   # SDL_VIDEODRIVER=x11: the app-id tag is an X property. -fs, not -x/-y: gamescope fits it.
