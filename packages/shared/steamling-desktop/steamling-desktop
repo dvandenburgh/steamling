@@ -42,6 +42,10 @@ export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-${session}}"
 # Game mode points the portal frontend at its own backends (steamling-steam). Hand the desktop its
 # own back before anything here can start the frontend: user services read the manager's copy.
 try systemctl --user unset-environment XDG_DESKTOP_PORTAL_DIR
+# Game mode also gives user services its X display and Qt's xcb platform. steamling-steam takes them
+# back on its way out, but not when the session switch has to kill it, and a desktop service on
+# xcb would come up on the wrong display.
+try systemctl --user unset-environment DISPLAY QT_QPA_PLATFORM
 if [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then
   try systemctl --user set-environment XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP}"
 else
