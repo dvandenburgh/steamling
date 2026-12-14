@@ -129,7 +129,7 @@ be passed to other Steamling users. Importing overwrites that game's settings.
 
 ## NeuralScale
 
-![The NeuralScale tab, the NeuralScale icon in Governor's tab row: what it does, the Game picker, and Launch Options](images/governor-neuralscale.jpeg)
+![The top of the NeuralScale tab: what it does, the Game picker reading Pick a game, and the FSR 4 Lite on the NPU line saying it's ready](images/governor-neuralscale.jpeg)
 
 **NeuralScale** makes a game's DLSS setting run another upscaler on the handheld's GPU: **FSR 4
 Lite**, **FSR 4**, **FSR 3** or **Snapdragon GSR 2**. The game is told it has an NVIDIA RTX card
@@ -138,8 +138,9 @@ only helps games that have DLSS. This is [NeuralScale](https://github.com/Steaml
 made for Winlator by michaelisomer-cyber. The tab shows when the NeuralScale package is
 installed.
 
-Its settings belong to one game at a time. The **Game** dropdown is the same pick as on the This
-Game tab (switching one switches the other), and the game needs **Use Per-Game Settings** on. The
+Its settings belong to one game at a time. The **Game** dropdown, which reads **Pick a game**
+until you do, is the same pick as on the This Game tab (switching one switches the other), and
+the game needs **Use Per-Game Settings** on. The
 same settings are in the game's **Manage → Governor Settings** too.
 
 ### Upscaler
@@ -197,10 +198,13 @@ Some people would rather keep a game's settings in Steam's launch options, where
 the game. **Launch Options...** builds the tab's settings into a launch options line for you, so
 nothing has to be typed. Pick the settings in the menu that opens, then:
 
+![The Launch Options section at the bottom of the NeuralScale tab, with no game picked yet, and its Launch Options... button](images/governor-neuralscale-launch-section.jpeg)
+
 - **Copy** puts the line on the clipboard. In Steam, open the game's **Properties**, and paste it
   into **Launch Options**.
 - **Add to Game** writes it into the game's launch options for you, keeping anything else that's
-  already there.
+  already there. It's there once a game is picked in the **Game** dropdown; with none picked,
+  the menu only offers Copy.
 - **Remove from Game** takes NeuralScale's launch options back out.
 
 Launch options win over the tab's settings for that game, and the tab says so when a game has

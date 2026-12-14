@@ -128,8 +128,9 @@ only helps games that have DLSS. This is [NeuralScale](https://github.com/Steaml
 made for Winlator by michaelisomer-cyber. The tab shows when the NeuralScale package is
 installed.
 
-Its settings belong to one game at a time. The **Game** dropdown is the same pick as on the This
-Game tab (switching one switches the other), and the game needs **Use Per-Game Settings** on. The
+Its settings belong to one game at a time. The **Game** dropdown, which reads **Pick a game**
+until you do, is the same pick as on the This Game tab (switching one switches the other), and
+the game needs **Use Per-Game Settings** on. The
 same settings are in the game's **Manage → Governor Settings** too.
 
 ### Upscaler
@@ -186,7 +187,8 @@ nothing has to be typed. Pick the settings in the menu that opens, then:
 - **Copy** puts the line on the clipboard. In Steam, open the game's **Properties**, and paste it
   into **Launch Options**.
 - **Add to Game** writes it into the game's launch options for you, keeping anything else that's
-  already there.
+  already there. It's there once a game is picked in the **Game** dropdown; with none picked,
+  the menu only offers Copy.
 - **Remove from Game** takes NeuralScale's launch options back out.
 
 Launch options win over the tab's settings for that game, and the tab says so when a game has
