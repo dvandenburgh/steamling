@@ -9,7 +9,7 @@ url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # The format shims pkexec /usr/lib/hwsupport/format-device.sh, shipped by steamling-sdcard-automount.
 # steamling-snapshots: Factory Reset's OS half is a rollback to its factory snapshot.
-depends=('steamling-sdcard-automount' 'polkit' 'steamling-snapshots')
+depends=('steamling-base' 'steamling-sdcard-automount' 'polkit' 'steamling-snapshots')
 source=('steamos-update' 'steamos-select-branch' 'steamos-set-timezone'
         'steamos-format-device' 'steamos-format-sdcard' 'jupiter-biosupdate'
         'steamos-systemreport'

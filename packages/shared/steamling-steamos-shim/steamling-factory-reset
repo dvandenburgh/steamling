@@ -5,6 +5,7 @@
 # it game mode couldn't start (downloading it needs Wi-Fi, which Steam's setup is what configures).
 # Steam's first-run setup comes back too (/etc/steamos-oobe-image).
 set -uo pipefail
+. /usr/lib/steamling/log.sh
 
 FLAG=/home/.steamling-factory-reset
 HOLD=/home/.steamling-factory-reset-client
@@ -51,7 +52,7 @@ find /home -mindepth 1 -maxdepth 1 ! -path "${HOLD}" ! -path "${FLAG}" -exec rm 
 
 # A home as the image makes it: /etc/skel, the XDG folders, and the client back in place.
 mkdir -p "${home}"
-cp -a /etc/skel/. "${home}/" 2>/dev/null || true
+try cp -a /etc/skel/. "${home}/"
 for d in Desktop Documents Downloads Music Pictures Videos; do mkdir -p "${home}/${d}"; done
 mkdir -p "${home}/.local/share"
 mv "${HOLD}/Steam" "${steam}"
