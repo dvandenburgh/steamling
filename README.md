@@ -103,11 +103,13 @@ You don't need to build anything yourself. If you want to anyway, the
 - [Install guide](docs/install.md): putting Steamling on an SD card, and the first start
 - [Install to internal storage](docs/install-to-internal.md): faster loading, uninstalling, and going back to Android
 - [Governor](docs/governor.md): Steamling's menu in Steam
+- [NPU runtime](docs/npu.md): fetching Qualcomm's NPU runtime, for FSR 4 Lite on the NPU
 - [Emulation](docs/emulation-setup.md): playing older consoles' games with ES-DE
 - [Heroic Games Launcher](docs/heroic.md): Epic, GOG and Amazon games
 - [Android apps](docs/waydroid.md): running Android apps with Waydroid
 - [Updating Steamling](docs/updating.md): system updates, and what they cover
 - [Snapshots and rollback](docs/snapshots.md): undoing an update that broke something
+- [Recovering the bootloader](docs/recovering-the-bootloader.md): putting OpenABL 1.2 back on a handheld that updated to 1.3 and stopped starting Steamling
 - [Known issues](docs/known-issues.md): what doesn't work yet
 - [Building Steamling](docs/building/README.md) and [contributing](CONTRIBUTING.md)
 - [About Steamling](docs/about.md): where it came from, and the people it's built on
