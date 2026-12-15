@@ -34,6 +34,7 @@ source=("fex::git+https://github.com/FEX-Emu/FEX.git#commit=${_commit}"
         'toolchain_x86_64.cmake'
         'toolchain_x86_32.cmake'
         'Config.json'
+        '0010-FEXCore-Release-block-link-pages-on-allocator-destruction.patch'
         "fexsysroot-glibc.pkg.tar.zst::${_arch}/g/glibc/glibc-${_glibc}-x86_64.pkg.tar.zst"
         "fexsysroot-lib32-glibc.pkg.tar.zst::${_arch}/l/lib32-glibc/lib32-glibc-${_glibc}-x86_64.pkg.tar.zst"
         "fexsysroot-gcc.pkg.tar.zst::${_arch}/g/gcc/gcc-${_gcc}-x86_64.pkg.tar.zst"
@@ -48,7 +49,7 @@ noextract=('fexsysroot-glibc.pkg.tar.zst'
            'fexsysroot-linux-api-headers.pkg.tar.zst')
 # The sysroot files are pinned by checksum too, so make publish-sources can keep copies of them
 # (the archive is the only other place they live). Moving _glibc, _gcc or _apihdr means new sums.
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP'
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             '2c20828b3a571b272697671c90b1e3a8c426d6a7e7fb99a242099373f2710fe1'
             '23180e188d93640712c7e3ba81c08eb517011454f4b2a389354f6338e3a0d831'
             '80ecc89c7ca567a2c1d460803e1efa434040861f824c34d8fe7000bf27ad82c0'
@@ -61,8 +62,7 @@ prepare() {
   # FEX pins its deps (vixl, jemalloc, Vulkan-Headers, zydis) as submodules and makepkg's
   # git source does not recurse them.
   git submodule update --init --recursive
-  # Fixes from FEX main after the pinned release, until the next release has them (PATCHES.md);
-  # none at the moment.
+  # Fixes for the pinned release, until a FEX release has them (PATCHES.md).
   local p
   for p in "${source[@]}"; do
     case "${p}" in *.patch) patch -p1 < "${srcdir}/${p}" ;; esac
