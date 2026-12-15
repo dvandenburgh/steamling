@@ -90,6 +90,9 @@ options=(!lto)
 # device down no longer closes it twice and leaks the new one (main, mesa-stable; backported).
 # 0077: Turnip clears attachments with the generic clear on every A7xx, as the blob driver does on
 # the A740, instead of the A750 only; upstream found no regressions on the A740 (main).
+# 0078: Turnip emits the cache flushes recorded before a rendering pass that is split across
+# command buffers when the first one ends, where they used to be lost, so a game drawing that way
+# no longer renders wrongly (Mortal Shell 2) (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -135,7 +138,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0074-tu-ir3-treat-descriptor-loads-as-speculatable-again.patch'
         '0075-tu-expose-soft-float-fp64-behind-a-driconf-option.patch'
         '0076-tu-dont-close-vm_bind_fence_fd-before-finishing-remaining-BOs.patch'
-        '0077-tu-Enable-generic-clear-on-all-A7XX.patch')
+        '0077-tu-Enable-generic-clear-on-all-A7XX.patch'
+        '0078-tu-Emit-pending-flushes-when-ending-a-command-buffer-in-a-s-r-chain.patch')
 sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -181,7 +185,8 @@ sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             'cab272c9c385e7c7b8b4492ce5d38ce64675bbf30a51f782b1c6e9fb4371f008'
             'b57a03d63f9b34501551ecb62e5fc59ed4432e04b4cbfff8b39b5f9aa2e22c31'
             'b8ff0cc197546034d3ef5d0cb0fdea24078abbbf4d931bfc3e045f7c34126351'
-            '0b67564901045ab688fb50a5e4b5917c2d81d0b82b6d52b79607eba705d72d63')
+            '0b67564901045ab688fb50a5e4b5917c2d81d0b82b6d52b79607eba705d72d63'
+            'b35bf51d52d467c98ad5b5068aa03c089c0485b4fb6f1244ed4b2f0158ec4e03')
 
 prepare() {
   cd "mesa-${_srcver}"
