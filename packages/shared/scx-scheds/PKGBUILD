@@ -15,9 +15,13 @@ makedepends=('clang' 'git' 'llvm' 'llvm-libs' 'python')
 options=('!lto' '!debug')
 source=("scx::git+https://github.com/sched-ext/scx.git#commit=${_commit}"
         "https://static.rust-lang.org/dist/rust-${_rustver}-aarch64-unknown-linux-gnu.tar.xz"
-        '0008-libbpf-add-128-bit-integer-types-to-linux-types.h.patch')
+        '0008-libbpf-add-128-bit-integer-types-to-linux-types.h.patch'
+        '0011-scx_lavd-Don-t-boost-slices-that-delay-a-waiting-task.patch'
+        '0012-scx_lavd-Keep-the-logical-clock-moving-under-overload.patch')
 sha256sums=('SKIP'
             '5a30ce742be0835d9b23fc862db5cbbbc71464e1c9b1fca22917e10e4ba32a92'
+            'SKIP'
+            'SKIP'
             'SKIP')
 
 _toolchain() {
