@@ -76,8 +76,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # Steam recording and Remote Play show the Steam menu over a game that stopped drawing (upstream)
         '0053-steamcompmgr-track-the-Steam-overlay-in-PipeWire-capture.patch'
         # a scaled game's plane is no longer a row short at scanout (upstream)
-        '0054-DRMBackend-round-scaled-plane-extents.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0054-DRMBackend-round-scaled-plane-extents.patch'
+        # a game on the second Xwayland sees the cursor shown or hidden at once (upstream)
+        '0055-steamcompmgr-flush-cursor-visibility-feedback-to-its-own-Xwayland.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope

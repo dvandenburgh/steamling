@@ -1,0 +1,75 @@
+From c96080df457406075b4afb45438adb6d2c9a1d63 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Mon, 14 Dec 2026 15:29:37 -0800
+Subject: [PATCH] steamcompmgr: flush cursor visibility feedback to its own
+ Xwayland
+
+GAMESCOPE_CURSOR_VISIBLE_FEEDBACK is set on the cursor's own Xwayland,
+but only the root Xwayland's connection is flushed afterwards. When the
+game runs on another Xwayland, the change sits in the buffer until
+unrelated X traffic there flushes it, so clients read a stale value.
+
+Flush where the property is written. It only changes when visibility
+does, so there is nothing to gain from batching it with the root flush.
+---
+ src/steamcompmgr.cpp | 11 ++---------
+ src/steamcompmgr.hpp |  4 ----
+ 2 files changed, 2 insertions(+), 13 deletions(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index 40a2a1d..4b192cb 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -2531,8 +2531,9 @@ void MouseCursor::updateCursorFeedback( bool bForce )
+ 	XChangeProperty(m_ctx->dpy, m_ctx->root, m_ctx->atoms.gamescopeCursorVisibleFeedback, XA_CARDINAL, 32, PropModeReplace,
+ 		(unsigned char *)&value, 1 );
+ 
++	XFlush(m_ctx->dpy);
++
+ 	m_bCursorVisibleFeedback = bVisible;
+-	m_needs_server_flush = true;
+ }
+ 
+ static void
+@@ -11716,16 +11717,8 @@ steamcompmgr_main(int argc, char **argv)
+ 		update_limiter_atoms(root_ctx, false, &flush_root);
+ 
+ 		if (GetCurrentFocus() && GetCurrentFocus()->cursor)
+-		{
+ 			GetCurrentFocus()->cursor->checkSuspension();
+ 
+-			if (GetCurrentFocus()->cursor->needs_server_flush())
+-			{
+-				flush_root = true;
+-				GetCurrentFocus()->cursor->inform_flush();
+-			}
+-		}
+-
+ 		if (flush_root)
+ 		{
+ 			XFlush(root_ctx->dpy);
+diff --git a/src/steamcompmgr.hpp b/src/steamcompmgr.hpp
+index 9d2ad48..29ab280 100644
+--- a/src/steamcompmgr.hpp
++++ b/src/steamcompmgr.hpp
+@@ -94,9 +94,6 @@ public:
+ 
+ 	xwayland_ctx_t *getCtx() const { return m_ctx; }
+ 
+-	bool needs_server_flush() const { return m_needs_server_flush; }
+-	void inform_flush() { m_needs_server_flush = false; }
+-
+ 	void GetDesiredSize( int& nWidth, int &nHeight );
+ 
+ 	void checkSuspension();
+@@ -122,7 +119,6 @@ private:
+ 	xwayland_ctx_t *m_ctx;
+ 
+ 	bool m_bCursorVisibleFeedback = false;
+-	bool m_needs_server_flush = false;
+ };
+ 
+ extern std::vector< wlr_surface * > wayland_surfaces_deleted;
+-- 
+2.34.1
+
