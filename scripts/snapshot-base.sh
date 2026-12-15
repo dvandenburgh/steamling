@@ -203,10 +203,12 @@ done
 
 # pacman's own repo precedence (pacman.conf.in order), not the glob order the dbs
 # were read in: [alarm] sorts first but loses to core/extra at install time.
-extras_unknown="" extras_deps=""
+# An extra this build happened to install (say, the deps of an emulator that was rebuilt) stays on
+# the list: a later build that doesn't install it would otherwise drop it from the base.
+extras_unknown="" extras_deps="" extras_built=""
 for x in ${extras[@]+"${extras[@]}"}; do
   if [ -n "${want[${x}]:-}" ]; then
-    warn "extra ${x} is already part of the installed base — drop it from base-extras.list"
+    extras_built+=" ${x}"
     continue
   fi
   xrepo=""
@@ -217,6 +219,7 @@ for x in ${extras[@]+"${extras[@]}"}; do
   want["${x}"]="${s_ver[${xrepo}|${x}]}"
   log "hosting extra: ${x} ${want[${x}]} (${xrepo}) — not installed by any build"
 done
+[ -z "${extras_built}" ] || log "hosting extras this build installed anyway (they stay on the list):${extras_built}"
 [ -z "${extras_unknown}" ] || die "base-extras.list names packages no sync db carries (typo, or ALARM renamed/dropped them):
 ${extras_unknown}"
 
