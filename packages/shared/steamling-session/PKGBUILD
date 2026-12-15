@@ -1,6 +1,6 @@
 pkgname=steamling-session
-pkgver=0.2.0
-pkgrel=2
+pkgver=0.2.1
+pkgrel=1
 pkgdesc="steamling tty1 session service + game/desktop session supervisor"
 arch=('any')
 url="https://github.com/Steamling/steamling"
