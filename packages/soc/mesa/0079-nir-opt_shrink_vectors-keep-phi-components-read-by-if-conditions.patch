@@ -1,0 +1,90 @@
+From 6084c28e28cb3bbf96dac4091d90aecff3942b71 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Pavel=20Ondra=C4=8Dka?= <pavel.ondracka@gmail.com>
+Date: Fri, 11 Dec 2026 18:14:11 +0100
+Subject: [PATCH] nir/opt_shrink_vectors: keep phi components read by if
+ conditions
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A vec2 phi can feed a comparison used only by an if, while another
+instruction reads just y.
+
+    32x2   %6 = phi b1: %5, b2: %1
+    1      %8 = ball_fequal2 %6, %7 (1.000000, 2.000000)
+    if %8 {
+        32     %9 = mov %6.y
+        ...
+    }
+
+Skipping the if use made the shrinking pass drop x and compare the old y
+twice.
+
+    32     %6 = phi b1: %11, b2: %12
+    1      %8 = ball_fequal2 %6.xx, %7 (1.000000, 2.000000)
+
+Include if conditions when checking for uses of the ALU result outside
+the phi.
+
+Fixes: 94eff7ccd866 ("nir: shrink phi nodes in nir_opt_shrink_vectors")
+Assisted-by: LLM
+Signed-off-by: Pavel Ondračka <pavel.ondracka@gmail.com>
+Reviewed-by: Christian Gmeiner <cgmeiner@igalia.com>
+Reviewed-by: Marek Olšák <maraeo@gmail.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47428>
+---
+ src/compiler/nir/nir_opt_shrink_vectors.c     |  5 +++--
+ .../nir/tests/opt_shrink_vectors_tests.cpp    | 20 +++++++++++++++++++
+ 2 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/src/compiler/nir/nir_opt_shrink_vectors.c b/src/compiler/nir/nir_opt_shrink_vectors.c
+index b3b18e0709ae..c074db8e6e09 100644
+--- a/src/compiler/nir/nir_opt_shrink_vectors.c
++++ b/src/compiler/nir/nir_opt_shrink_vectors.c
+@@ -519,9 +519,10 @@ opt_shrink_vectors_phi(nir_builder *b, nir_phi_instr *instr)
+       /* We don't mark the channels used if the only reader is the original phi.
+        * This can happen in the case of loops.
+        */
+-      nir_foreach_use(alu_use_src, alu_def) {
+-         if (nir_src_use_instr(alu_use_src) != &instr->instr) {
++      nir_foreach_use_including_if(alu_use_src, alu_def) {
++         if (nir_src_is_if(alu_use_src) || nir_src_use_instr(alu_use_src) != &instr->instr) {
+             mask |= src_read_mask;
++            break;
+          }
+       }
+ 
+diff --git a/src/compiler/nir/tests/opt_shrink_vectors_tests.cpp b/src/compiler/nir/tests/opt_shrink_vectors_tests.cpp
+index c86e0015d181..129dbf461d99 100644
+--- a/src/compiler/nir/tests/opt_shrink_vectors_tests.cpp
++++ b/src/compiler/nir/tests/opt_shrink_vectors_tests.cpp
+@@ -260,6 +260,26 @@ TEST_F(nir_opt_shrink_vectors_test, opt_shrink_vectors_vec8)
+    nir_validate_shader(b->shader, NULL);
+ }
+ 
++TEST_F(nir_opt_shrink_vectors_test, opt_shrink_phis_comparison_used_by_if)
++{
++   nir_if *nif = nir_push_if(b, nir_flt_imm(b, nir_channel(b, in_def, 0), 0.0f));
++   nir_def *neg = nir_fneg(b, in_def);
++   nir_pop_if(b, nif);
++   nir_def *phi = nir_if_phi(b, neg, in_def);
++
++   nir_def *equal = nir_ball_fequal2(b, phi, nir_imm_vec2(b, 1, 2));
++   nif = nir_push_if(b, equal);
++   nir_store_var(b, out_var, nir_channel(b, phi, 1), 1);
++   nir_pop_if(b, nif);
++
++   nir_validate_shader(b->shader, NULL);
++   nir_opt_shrink_vectors(b->shader, false);
++   nir_validate_shader(b->shader, NULL);
++
++   EXPECT_EQ(phi->num_components, 2);
++   check_swizzle(&nir_def_as_alu(equal)->src[0], "xy");
++}
++
+ TEST_F(nir_opt_shrink_vectors_test, opt_shrink_phis_loop_simple)
+ {
+    /* Test that the phi is shrinked in the following case.
+-- 
+2.34.1
+
