@@ -3,7 +3,7 @@
 # Shadows the base's copy by repo order: a newer base scx never reaches devices while published.
 pkgname=scx-scheds
 pkgver=1.1.5
-pkgrel=2
+pkgrel=3
 _commit=9e28779f65603bbab06b62392089adc96b9bcc65
 _rustver=1.99.0
 pkgdesc='scx_lavd, the sched_ext scheduler steamling runs'
