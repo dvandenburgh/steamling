@@ -1,0 +1,193 @@
+From cc3586074d5caafbcb9d79a4272733eaaa9ad7e8 Mon Sep 17 00:00:00 2001
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Date: Mon, 14 Dec 2026 17:38:11 +0100
+Subject: [PATCH] tu/lrz: Disable LRZ write when FS reads input attachments
+
+Reading input attachments is the same case as blending: the draw reads
+results of earlier draws, which may be culled by LRZ writes of later
+draws (including the next draws with the same state). It's only a
+problem if they were written by draws in the render pass.
+
+Fixes CTS tests in GMEM:
+```
+dEQP-VK.renderpasses.*.low_resolution_z.*_input_*
+```
+
+Assisted-by: LLM
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47429>
+---
+ src/freedreno/vulkan/tu_cmd_buffer.cc |  8 +++---
+ src/freedreno/vulkan/tu_lrz.cc        | 10 +++++++
+ src/freedreno/vulkan/tu_pass.cc       | 41 +++++++++++++++++++++++++++
+ src/freedreno/vulkan/tu_pass.h        |  5 ++++
+ src/freedreno/vulkan/tu_shader.cc     |  1 +
+ src/freedreno/vulkan/tu_shader.h      |  1 +
+ 6 files changed, 62 insertions(+), 4 deletions(-)
+
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index 415ce3ec1b24..153bf0fc796b 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -7742,13 +7742,13 @@ tu_next_subpass_lrz(struct tu_cmd_buffer *cmd,
+                     const struct tu_subpass *subpass,
+                     const struct tu_subpass *new_subpass)
+ {
++   /* LRZ state depends on tu_subpass::input_attachments_written */
++   cmd->state.dirty |= TU_CMD_DIRTY_LRZ;
++
+    /* If custom resolve writes depth LRZ shouldn't be used for it. */
+    if (new_subpass->custom_resolve) {
+-      if (new_subpass->depth_stencil_attachment.attachment != VK_ATTACHMENT_UNUSED) {
++      if (new_subpass->depth_stencil_attachment.attachment != VK_ATTACHMENT_UNUSED)
+          tu_lrz_disable_during_renderpass<CHIP>(cmd, "Custom resolve writes depth");
+-      } else {
+-         cmd->state.dirty |= TU_CMD_DIRTY_LRZ;
+-      }
+       return;
+    }
+ 
+diff --git a/src/freedreno/vulkan/tu_lrz.cc b/src/freedreno/vulkan/tu_lrz.cc
+index 92b24538f066..ca0298a3e502 100644
+--- a/src/freedreno/vulkan/tu_lrz.cc
++++ b/src/freedreno/vulkan/tu_lrz.cc
+@@ -1525,6 +1525,16 @@ tu6_calculate_lrz_state(struct tu_cmd_buffer *cmd,
+       tu_lrz_disable_write_for_rp(cmd, "Depth write + blending");
+    }
+ 
++   /* Reading input attachments is the same case as blending: the draw reads
++    * results of earlier draws, which may be culled by LRZ writes of later
++    * draws (including the next draws with the same state). It's only a
++    * problem if they were written by draws in the render pass.
++    */
++   if (fs->fs.reads_input_attachments && cmd->state.subpass->input_attachments_written &&
++       z_write_enable && !cmd->device->instance->drirc.misc.disable_conservative_lrz) {
++      tu_lrz_disable_write_for_rp(cmd, "Depth write + input attachment read");
++   }
++
+    /* This is a special case because we want to avoid disabling LRZ when a
+     * renderpass starts with depth-only draw calls, or consists entirely
+     * of them, but also has color attachments.
+diff --git a/src/freedreno/vulkan/tu_pass.cc b/src/freedreno/vulkan/tu_pass.cc
+index 613ccf51eac4..847f7d93721e 100644
+--- a/src/freedreno/vulkan/tu_pass.cc
++++ b/src/freedreno/vulkan/tu_pass.cc
+@@ -509,6 +509,42 @@ tu_render_pass_patch_input_gmem(struct tu_render_pass *pass)
+    STACK_ARRAY_FINISH(written);
+ }
+ 
++/* LRZ writes of later draws may cull fragments of earlier draws, whose
++ * results could be read via input attachments. Mark subpasses reading input
++ * attachments that may have been written as a color or depth/stencil
++ * attachment in this or an earlier subpass.
++ */
++static void
++tu_render_pass_mark_input_attachments_written(struct tu_render_pass *pass)
++{
++   if (pass->attachment_count == 0)
++      return;
++
++   STACK_ARRAY(bool, written, pass->attachment_count);
++   memset(written, 0, pass->attachment_count);
++
++   for (unsigned i = 0; i < pass->subpass_count; i++) {
++      struct tu_subpass *subpass = &pass->subpasses[i];
++
++      for (unsigned j = 0; j < subpass->color_count; j++) {
++         uint32_t a = subpass->color_attachments[j].attachment;
++         if (a != VK_ATTACHMENT_UNUSED)
++            written[a] = true;
++      }
++
++      if (subpass->depth_stencil_attachment.attachment != VK_ATTACHMENT_UNUSED)
++         written[subpass->depth_stencil_attachment.attachment] = true;
++
++      for (unsigned j = 0; j < subpass->input_count; j++) {
++         uint32_t a = subpass->input_attachments[j].attachment;
++         if (a != VK_ATTACHMENT_UNUSED && written[a])
++            subpass->input_attachments_written = true;
++      }
++   }
++
++   STACK_ARRAY_FINISH(written);
++}
++
+ static void
+ tu_render_pass_check_feedback_loop(struct tu_render_pass *pass)
+ {
+@@ -1373,6 +1409,7 @@ tu_CreateRenderPass2(VkDevice _device,
+    }
+ 
+    tu_render_pass_patch_input_gmem(pass);
++   tu_render_pass_mark_input_attachments_written(pass);
+ 
+    tu_render_pass_check_feedback_loop(pass);
+ 
+@@ -1468,6 +1505,7 @@ tu_setup_dynamic_render_pass(struct tu_cmd_buffer *cmd_buffer,
+       resolve_subpass->color_attachments =
+          cmd_buffer->dynamic_custom_resolve_attachments;
+       resolve_subpass->input_attachments = cmd_buffer->dynamic_input_attachments;
++      resolve_subpass->input_attachments_written = true;
+       resolve_subpass->multiview_mask = info->viewMask;
+       resolve_subpass->legacy_dithering_enabled = info->flags &
+          VK_RENDERING_ENABLE_LEGACY_DITHERING_BIT_EXT;
+@@ -1498,6 +1536,8 @@ tu_setup_dynamic_render_pass(struct tu_cmd_buffer *cmd_buffer,
+    subpass->input_count = info->colorAttachmentCount + 1;
+    subpass->color_attachments = cmd_buffer->dynamic_color_attachments;
+    subpass->input_attachments = cmd_buffer->dynamic_input_attachments;
++   /* Input attachments are always attachments of the current rendering. */
++   subpass->input_attachments_written = true;
+    subpass->unresolve_attachments = cmd_buffer->dynamic_unresolve_attachments;
+    subpass->multiview_mask = info->viewMask;
+    subpass->legacy_dithering_enabled = info->flags &
+@@ -1930,6 +1970,7 @@ tu_setup_dynamic_inheritance(struct tu_cmd_buffer *cmd_buffer,
+    subpass->feedback_invalidate = false;
+    subpass->feedback_loop_ds = subpass->feedback_loop_color = false;
+    subpass->input_count = 0;
++   subpass->input_attachments_written = true;
+    subpass->samples = static_cast<VkSampleCountFlagBits>(0);
+    subpass->srgb_cntl = 0;
+    subpass->raster_order_attachment_access = false;
+diff --git a/src/freedreno/vulkan/tu_pass.h b/src/freedreno/vulkan/tu_pass.h
+index c1b9f6205fe8..dceebd5acca3 100644
+--- a/src/freedreno/vulkan/tu_pass.h
++++ b/src/freedreno/vulkan/tu_pass.h
+@@ -63,6 +63,11 @@ struct tu_subpass
+    /* True if we must invalidate UCHE thanks to a feedback loop. */
+    bool feedback_invalidate;
+ 
++   /* True if some input attachment may have been written as a color or
++    * depth/stencil attachment in this or an earlier subpass.
++    */
++   bool input_attachments_written;
++
+    /* In other words - framebuffer fetch support */
+    bool raster_order_attachment_access;
+ 
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 2b6a60f919bd..c383d49f1e2c 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -1153,6 +1153,7 @@ lower_input_attachment(nir_builder *b, nir_tex_instr *tex,
+    /* Record which input attachments are used for tracking feedback loops */
+    if (dynamic_renderpass)
+       shader->fs.dynamic_input_attachments_used |= (1u << (idx / 2));
++   shader->fs.reads_input_attachments = true;
+ 
+    BITSET_SET_RANGE_INSIDE_WORD(b->shader->info.textures_used, idx, (idx + offset_range * 2) - 2);
+ 
+diff --git a/src/freedreno/vulkan/tu_shader.h b/src/freedreno/vulkan/tu_shader.h
+index e729d44d4a07..168dba68d74e 100644
+--- a/src/freedreno/vulkan/tu_shader.h
++++ b/src/freedreno/vulkan/tu_shader.h
+@@ -107,6 +107,7 @@ struct tu_shader
+          bool has_fdm;
+ 
+          uint16_t dynamic_input_attachments_used;
++         bool reads_input_attachments;
+ 
+          struct {
+             uint32_t status;
+-- 
+2.34.1
+

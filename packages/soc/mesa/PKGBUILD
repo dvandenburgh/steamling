@@ -98,6 +98,9 @@ options=(!lto)
 # 0080: Turnip cleans the cache between a compute pass writing a compressed (UBWC) image and a
 # later read of it on all of a7xx gen2, the A740 included, not just the A750: the A740 could read
 # stale data there, which showed as black blocks in frame generation (armada).
+# 0081: Turnip stops LRZ (its early depth pass) writing for draws whose fragment shader reads an
+# input attachment, as it already does for blending: a later draw's depth could cull fragments an
+# input read still needed, so GMEM rendering came out wrong (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -146,7 +149,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0077-tu-Enable-generic-clear-on-all-A7XX.patch'
         '0078-tu-Emit-pending-flushes-when-ending-a-command-buffer-in-a-s-r-chain.patch'
         '0079-nir-opt_shrink_vectors-keep-phi-components-read-by-if-conditions.patch'
-        '0080-tu-apply-the-ubwc-coherency-quirk-to-a7xx-gen2.patch')
+        '0080-tu-apply-the-ubwc-coherency-quirk-to-a7xx-gen2.patch'
+        '0081-tu-lrz-Disable-LRZ-write-when-FS-reads-input-attachments.patch')
 sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -195,7 +199,8 @@ sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             '0b67564901045ab688fb50a5e4b5917c2d81d0b82b6d52b79607eba705d72d63'
             'b35bf51d52d467c98ad5b5068aa03c089c0485b4fb6f1244ed4b2f0158ec4e03'
             'c3af73530a0244cc31f39078961b0ecfab5f9c0284968887f88adf23b5320249'
-            'ffec5d460cccb307b3fbef1a60fd5f05c146c41b045ed6f708edaae248d152d7')
+            'ffec5d460cccb307b3fbef1a60fd5f05c146c41b045ed6f708edaae248d152d7'
+            'a07f755f7c63ecb19ef4caa3ca365b8e2671c4b127434a94e0b40ad08d9276bb')
 
 prepare() {
   cd "mesa-${_srcver}"
