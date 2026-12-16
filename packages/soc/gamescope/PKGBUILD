@@ -80,8 +80,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # a game on the second Xwayland sees the cursor shown or hidden at once (upstream)
         '0055-steamcompmgr-flush-cursor-visibility-feedback-to-its-own-Xwayland.patch'
         # an HDR10 game whose peak is near or above the panel's no longer goes black (armada)
-        '0056-color-keep-the-bt2390-eetf-inside-its-domain.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0056-color-keep-the-bt2390-eetf-inside-its-domain.patch'
+        # Wine's click-through windows (a drop shadow) no longer take focus over the real one (upstream)
+        '0057-steamcompmgr-skip-click-through-windows-in-focus-selection.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
