@@ -44,3 +44,9 @@ polkit-kde-agent
 plasma-pa
 pulseaudio-qt
 qt6-sensors
+
+# --- shadowed by our own builds ---
+# The image installs ALARM's copies from base.list to get started, then [steamling]'s epoch-2
+# builds replace them; the base has to host the ALARM ones or the image can't start.
+mesa
+vulkan-freedreno
