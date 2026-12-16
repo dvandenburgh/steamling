@@ -29,7 +29,7 @@ Co-authored-by: virtudude <virtudude@protonmail.com>
 Assisted-by: LLM
 ---
 diff --git a/Cargo.lock b/Cargo.lock
-index 358c3e8..fc94b23 100644
+index 5452d7f..b20244a 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -1025,6 +1025,7 @@ dependencies = [
@@ -58,7 +58,7 @@ index 358c3e8..fc94b23 100644
  name = "libudev"
  version = "0.3.0"
 diff --git a/Cargo.toml b/Cargo.toml
-index b2f2235..8036e94 100644
+index f8beab7..034975a 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -122,6 +122,7 @@ glob-match = "0.2.1"
@@ -1168,21 +1168,21 @@ index 0000000..23eaf8d
 +    }
 +}
 diff --git a/src/input/composite_device/mod.rs b/src/input/composite_device/mod.rs
-index 9781499..5927810 100644
+index 2a2c0e7..8067fcb 100644
 --- a/src/input/composite_device/mod.rs
 +++ b/src/input/composite_device/mod.rs
-@@ -36,8 +36,8 @@ use crate::{
+@@ -42,8 +42,8 @@ use crate::{
          output_capability::OutputCapability,
          output_event::UinputOutputEvent,
          source::{
--            evdev::EventDevice, hidraw::HidRawDevice, iio::IioDevice, led::LedDevice,
--            tty::TtyDevice, SourceDevice,
-+            evdev::EventDevice, fastrpc::FastRpcDevice, hidraw::HidRawDevice, iio::IioDevice,
-+            led::LedDevice, tty::TtyDevice, SourceDevice,
+-            evdev::EventDevice, hidraw::DriverType, hidraw::HidRawDevice, iio::IioDevice,
+-            led::LedDevice, tty::TtyDevice, SourceDevice,
++            evdev::EventDevice, fastrpc::FastRpcDevice, hidraw::DriverType, hidraw::HidRawDevice,
++            iio::IioDevice, led::LedDevice, tty::TtyDevice, SourceDevice,
          },
          target::TargetDeviceTypeId,
      },
-@@ -1832,6 +1832,12 @@ impl CompositeDevice {
+@@ -1874,6 +1874,12 @@ impl CompositeDevice {
                          let device = TtyDevice::new(device, self.client(), source_config.clone())?;
                          SourceDevice::Tty(device)
                      }
@@ -1196,7 +1196,7 @@ index 9781499..5927810 100644
                          return Err(format!(
                              "Unspported subsystem: {subsystem}, unable to add source device {}",
 diff --git a/src/input/manager.rs b/src/input/manager.rs
-index 2f15628..44665ee 100644
+index a1d70e6..adb0e31 100644
 --- a/src/input/manager.rs
 +++ b/src/input/manager.rs
 @@ -27,15 +27,15 @@ use crate::config::{
@@ -1219,7 +1219,7 @@ index 2f15628..44665ee 100644
      target::{TargetDevice, TargetDeviceTypeId},
  };
  use crate::udev::{
-@@ -191,6 +191,8 @@ pub struct Manager {
+@@ -194,6 +194,8 @@ pub struct Manager {
      /// Devices that udev has not finished initializing, keyed by
      /// (subsystem, sysname) with the recheck attempt count
      uninitialized_udev_devices: HashMap<(String, String), u32>,
@@ -1227,8 +1227,8 @@ index 2f15628..44665ee 100644
 +    fastrpc_enabled: bool,
  }
  
- impl Manager {
-@@ -231,6 +233,7 @@ impl Manager {
+ /// Returns the hidraw driver type for a source device, if one matches.
+@@ -312,6 +314,7 @@ impl Manager {
              composite_device_targets: HashMap::new(),
              composite_device_tasks: Default::default(),
              manage_all_devices: false,
@@ -1236,7 +1236,7 @@ index 2f15628..44665ee 100644
              target_gamepad_order: vec![],
              target_gamepad_order_changing: false,
              uninitialized_udev_devices: HashMap::new(),
-@@ -1363,6 +1366,7 @@ impl Manager {
+@@ -1492,6 +1495,7 @@ impl Manager {
                  "iio" => iio::get_dbus_path(sys_name),
                  "leds" => led::get_dbus_path(sys_name),
                  "tty" => tty::get_dbus_path(sys_name),
@@ -1244,7 +1244,7 @@ index 2f15628..44665ee 100644
                  _ => return Err(format!("Device subsystem not supported: {subsystem:?}").into()),
              };
              let conn = self.dbus.connection().clone();
-@@ -1390,6 +1394,10 @@ impl Manager {
+@@ -1519,6 +1523,10 @@ impl Manager {
                      let tty_iface = SourceTtyInterface::new(dev);
                      dbus.register(tty_iface);
                  }
@@ -1255,7 +1255,7 @@ index 2f15628..44665ee 100644
                  _ => (),
              }
  
-@@ -1570,6 +1578,28 @@ impl Manager {
+@@ -1699,6 +1707,28 @@ impl Manager {
                  }
              }
  
@@ -1284,7 +1284,7 @@ index 2f15628..44665ee 100644
              _ => {
                  return Err(format!("Device subsystem not supported: {subsystem:?}").into());
              }
-@@ -1646,6 +1676,8 @@ impl Manager {
+@@ -1802,6 +1832,8 @@ impl Manager {
                  .match_subsystem("hidraw")?
                  .match_subsystem("iio")?
                  .match_subsystem("input")?
@@ -1293,7 +1293,7 @@ index 2f15628..44665ee 100644
                  .listen()?;
  
              let mut poll = Poll::new()?;
-@@ -1667,6 +1699,9 @@ impl Manager {
+@@ -1823,6 +1855,9 @@ impl Manager {
                          .subsystem()
                          .map(|s| s.to_string_lossy().to_string())
                          .unwrap_or_default();
@@ -1303,7 +1303,7 @@ index 2f15628..44665ee 100644
  
                      match action.to_string_lossy().trim() {
                          "add" => {
-@@ -1717,6 +1752,15 @@ impl Manager {
+@@ -1873,6 +1908,15 @@ impl Manager {
          let tty_devices = tty_devices.into_iter().map(|dev| dev.into()).collect();
          Manager::discover_devices(cmd_tx, tty_devices).await?;
  
@@ -1692,7 +1692,7 @@ index 9264752..038b80c 100644
              SourceDevice::Iio(device) => device.get_device_path(),
              SourceDevice::Led(device) => device.get_device_path(),
 diff --git a/src/udev/device.rs b/src/udev/device.rs
-index 37f6093..0a97b03 100644
+index 72d0ca8..eb7bd69 100644
 --- a/src/udev/device.rs
 +++ b/src/udev/device.rs
 @@ -1,7 +1,6 @@
@@ -1751,7 +1751,7 @@ index 37f6093..0a97b03 100644
              syspath: device.syspath().to_string_lossy().to_string(),
              sysname: device.sysname().to_string_lossy().to_string(),
              name: Some(device.name().to_string()),
-@@ -636,6 +638,9 @@ impl UdevDevice {
+@@ -644,6 +646,9 @@ impl UdevDevice {
              "leds" => {
                  format!("leds://{}", self.sysname)
              }
@@ -1761,7 +1761,7 @@ index 37f6093..0a97b03 100644
              _ => "".to_string(),
          }
      }
-@@ -707,11 +712,17 @@ impl From<::udev::Device> for UdevDevice {
+@@ -715,11 +720,17 @@ impl From<::udev::Device> for UdevDevice {
              .unwrap_or(Path::new(""))
              .to_string_lossy()
              .to_string();

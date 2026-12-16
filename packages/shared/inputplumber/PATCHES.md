@@ -1,6 +1,6 @@
 # InputPlumber patches
 
-Applied on top of v0.86.0, unchanged from 0.85.0. 0001-0004 come from armada's InputPlumber package (`0005-`, `0006-`, `0008-`
+Applied on top of v0.86.1. Its manager fixes touch the files 0001 adds the FastRPC source to, so 0001's import line and one manager.rs hunk were refreshed (the result is the same code); 0002-0008 are unchanged from 0.86.0. 0001-0004 come from armada's InputPlumber package (`0005-`, `0006-`, `0008-`
 and `0009-` there), rebased from 0.83.0. Numbers are never reused.
 
 - `0001-feat-ssc-qualcomm-sensor-core-support.patch`: the FastRPC IMU source, from
