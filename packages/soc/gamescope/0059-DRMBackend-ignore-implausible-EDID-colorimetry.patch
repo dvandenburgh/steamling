@@ -1,0 +1,138 @@
+From 0a3874ee40adda1e55e153d0b05325dcfbedc9c0 Mon Sep 17 00:00:00 2001
+From: Pei-Hsin Yang <peihsiny@valvesoftware.com>
+Date: Wed, 22 Jul 2026 16:17:51 -0700
+Subject: [PATCH] DRMBackend: ignore implausible EDID colorimetry
+
+Some displays report swapped or corrupt primaries in their EDID. The
+color transform maps content through them, so it comes out with the
+wrong hues or black, and the same values reach the display again as
+default mastering metadata.
+
+Judge the values by their geometry because distance from 709 also flags
+real wide gamut panels. Fall back as a whole, since one bad coordinate
+leaves the others untrustworthy.
+
+Co-authored-by: Matthew Schwartz <matthew.schwartz@linux.dev>
+
+[Steamling: context refreshed to apply on top of 0056, which changes the same color_helpers files and tests; the change itself is upstream's, unaltered.]
+---
+ src/Backends/DRMBackend.cpp  | 16 ++++++++++++++--
+ src/color_helpers.cpp        | 19 +++++++++++++++++++
+ src/color_helpers.h          |  2 ++
+ tests/test_color_helpers.cpp | 34 ++++++++++++++++++++++++++++++++++
+ 4 files changed, 69 insertions(+), 2 deletions(-)
+
+diff --git a/src/Backends/DRMBackend.cpp b/src/Backends/DRMBackend.cpp
+--- a/src/Backends/DRMBackend.cpp
++++ b/src/Backends/DRMBackend.cpp
+@@ -3002,12 +3002,24 @@
+ 			const di_edid_chromaticity_coords *pChroma = di_edid_get_chromaticity_coords( pEdid );
+ 			if ( pChroma && pChroma->red_x != 0.0f )
+ 			{
+-				drm_log.infof( "[colorimetry]: EDID with colorimetry detected. Using it" );
+-				m_Mutable.DisplayColorimetry = displaycolorimetry_t
++				const displaycolorimetry_t edidColorimetry
+ 				{
+ 					.primaries = { { pChroma->red_x, pChroma->red_y }, { pChroma->green_x, pChroma->green_y }, { pChroma->blue_x, pChroma->blue_y } },
+ 					.white = { pChroma->white_x, pChroma->white_y },
+ 				};
++
++				if ( BIsPlausibleColorimetry( edidColorimetry ) )
++				{
++					drm_log.infof( "[colorimetry]: EDID with colorimetry detected. Using it" );
++					m_Mutable.DisplayColorimetry = edidColorimetry;
++				}
++				else
++				{
++					drm_log.warnf( "[colorimetry]: EDID colorimetry is implausible, assuming 709 instead of r %f %f g %f %f b %f %f w %f %f",
++						pChroma->red_x, pChroma->red_y, pChroma->green_x, pChroma->green_y,
++						pChroma->blue_x, pChroma->blue_y, pChroma->white_x, pChroma->white_y );
++					m_Mutable.DisplayColorimetry = displaycolorimetry_709;
++				}
+ 			}
+ 			else
+ 			{
+diff --git a/src/color_helpers.cpp b/src/color_helpers.cpp
+--- a/src/color_helpers.cpp
++++ b/src/color_helpers.cpp
+@@ -875,6 +875,25 @@
+     return true;
+ }
+ 
++bool BIsPlausibleColorimetry( const displaycolorimetry_t & colorimetry )
++{
++    const auto & [ r, g, b ] = colorimetry.primaries;
++    const glm::vec2 & white = colorimetry.white;
++
++    auto isWhiteLeftOf = [&]( const glm::vec2 & from, const glm::vec2 & to )
++    {
++        const glm::vec2 edge = to - from;
++        const glm::vec2 toWhite = white - from;
++        return edge.x * toWhite.y - edge.y * toWhite.x > 0.f;
++    };
++
++    if ( !isWhiteLeftOf( r, g ) || !isWhiteLeftOf( g, b ) || !isWhiteLeftOf( b, r ) )
++        return false;
++
++    // Rotated primaries get this far because they keep the winding of correct ones.
++    return r.x > g.x && r.x > b.x && g.y > r.y && g.y > b.y;
++}
++
+ bool BIsWideGamut( const displaycolorimetry_t & nativeDisplayOutput )
+ {
+     // Use red as a sentinal for a wide-gamut display; DCI-P3 red sits exactly on the threshold
+diff --git a/src/color_helpers.h b/src/color_helpers.h
+--- a/src/color_helpers.h
++++ b/src/color_helpers.h
+@@ -391,6 +391,8 @@
+ // identity grids are exact, so grid entries alone decide.
+ bool BIsIdentityLut( const lut1d_t & lut1d, const lut3d_t & lut3d, float flTolerance );
+ 
++bool BIsPlausibleColorimetry( const displaycolorimetry_t & colorimetry );
++
+ // Build colorimetry and a gamut mapping for the given SDR configuration
+ // Note: the output colorimetry will use the native display's white point
+ // Only the color gamut will change
+diff --git a/tests/test_color_helpers.cpp b/tests/test_color_helpers.cpp
+--- a/tests/test_color_helpers.cpp
++++ b/tests/test_color_helpers.cpp
+@@ -101,3 +101,37 @@
+ 		previous = grey;
+ 	}
+ }
++
++TEST_CASE( "Real display gamuts are plausible", "[color_helpers]" )
++{
++	REQUIRE( BIsPlausibleColorimetry( displaycolorimetry_709 ) );
++	REQUIRE( BIsPlausibleColorimetry( displaycolorimetry_2020 ) );
++	REQUIRE( BIsPlausibleColorimetry( displaycolorimetry_widegamutgeneric ) );
++	REQUIRE( BIsPlausibleColorimetry( displaycolorimetry_steamdeck_spec ) );
++}
++
++TEST_CASE( "Corrupt EDID colorimetry is implausible", "[color_helpers]" )
++{
++	const glm::vec2 r = displaycolorimetry_709.primaries.r;
++	const glm::vec2 g = displaycolorimetry_709.primaries.g;
++	const glm::vec2 b = displaycolorimetry_709.primaries.b;
++	const glm::vec2 w = displaycolorimetry_709.white;
++
++	const displaycolorimetry_t corrupt[] = {
++		{ { r, b, g }, w },
++		{ { g, r, b }, w },
++		{ { b, g, r }, w },
++		{ { g, b, r }, w },
++		{ { b, r, g }, w },
++		{ { r, g, g }, w },
++		{ { glm::vec2( r.x ), g, b }, w },
++		{ { r, g, b }, glm::vec2( 0.f ) },
++		// This is the colorimetry of the CHO0030 HDR TV.
++		{ { { 0.6376f, 0.3486f }, { 0.2851f, 0.5898f }, { 0.1406f, 0.7314f } }, { 0.3115f, 0.3271f } },
++	};
++	for ( const auto &colorimetry : corrupt )
++	{
++		CAPTURE( &colorimetry - corrupt );
++		REQUIRE_FALSE( BIsPlausibleColorimetry( colorimetry ) );
++	}
++}
+-- 
+2.47.0

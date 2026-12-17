@@ -84,8 +84,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # Wine's click-through windows (a drop shadow) no longer take focus over the real one (upstream)
         '0057-steamcompmgr-skip-click-through-windows-in-focus-selection.patch'
         # two use-after-free crashes after a game's windows go away (upstream)
-        '0058-steamcompmgr-wlserver-fix-override_surface-and-surface-lifetime-UAFs.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0058-steamcompmgr-wlserver-fix-override_surface-and-surface-lifetime-UAFs.patch'
+        # a TV or monitor with broken colour data in its EDID gets standard colours, not wrong ones (upstream)
+        '0059-DRMBackend-ignore-implausible-EDID-colorimetry.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
