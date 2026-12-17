@@ -1,0 +1,196 @@
+From b53039091a5601190597ad8e382e2e7967af0fa4 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Wed, 16 Dec 2026 13:19:23 -0800
+Subject: [PATCH] steamcompmgr, wlserver: fix override_surface and surface
+ lifetime UAFs
+
+ReparentNotify(parent == ctx->root) inserted duplicate windows into
+ctx->list when an X11 window was already tracked, so DestroyNotify
+left stale windows behind after the client exited. At the same time,
+wlserver could clear or overwrite wl_surface_info->x11_surface without
+detaching override_surface, leaving freed wlr_surface pointers to be
+dereferenced in handle_presented_for_window().
+
+Guard add_win() against duplicate XIDs and keep wlserver's
+x11_surface and override_surface back-pointers consistent across
+destroy_content_override(), wlserver_x11_surface_info_set_wlr(), and
+wlserver_x11_surface_info_finish(). Also re-read surfaces after taking
+wlserver_lock() in steamcompmgr_flush_frame_done() and guard
+paint_window()'s subsurface tree walk against stale commit surfaces.
+---
+ src/steamcompmgr.cpp | 12 ++++++----
+ src/wlserver.cpp     | 54 ++++++++++++++++++++++++++++++--------------
+ 2 files changed, 45 insertions(+), 21 deletions(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index bce7bc8..95694f2 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -2969,7 +2969,7 @@ paint_window(global_focus_t *pFocus, steamcompmgr_win_t *w, steamcompmgr_win_t *
+ 		if ( rootSurface )
+ 		{
+ 			wlserver_lock();
+-			if ( w->type != steamcompmgr_win_type_t::XDG || rootSurface == w->main_surface() )
++			if ( rootSurface == w->main_surface() || rootSurface == w->override_surface() )
+ 			{
+ 				static bool s_bWarnedAboutBelowSubsurfaces = false;
+ 				if ( !s_bWarnedAboutBelowSubsurfaces && !wl_list_empty( &rootSurface->current.subsurfaces_below ) )
+@@ -6483,6 +6483,9 @@ get_win_pid(xwayland_ctx_t *ctx, Window id)
+ static void
+ add_win(xwayland_ctx_t *ctx, Window id, Window prev, unsigned long sequence)
+ {
++	if ( find_win( ctx, id, false ) )
++		return;
++
+ 	steamcompmgr_win_t				*new_win = new steamcompmgr_win_t{};
+ 	steamcompmgr_win_t				**p;
+ 
+@@ -7389,8 +7392,7 @@ static constexpr uint64_t k_ulVRRScheduleFudge = 200'000; // 0.2ms
+ static void
+ steamcompmgr_flush_frame_done( steamcompmgr_win_t *w )
+ {
+-	wlr_surface *current_surface = w->current_surface();
+-	if ( current_surface && w->unlockedForFrameCallback && w->receivedDoneCommit )
++	if ( w->unlockedForFrameCallback && w->receivedDoneCommit && w->current_surface() )
+ 	{
+ 		// TODO: Look into making this _RAW
+ 		// wlroots, seems to just use normal MONOTONIC
+@@ -7398,7 +7400,6 @@ steamcompmgr_flush_frame_done( steamcompmgr_win_t *w )
+ 		struct timespec now;
+ 		clock_gettime(CLOCK_MONOTONIC, &now);
+ 
+-		wlr_surface *main_surface = w->main_surface();
+ 		w->unlockedForFrameCallback = false;
+ 		w->receivedDoneCommit = false;
+ 
+@@ -7411,6 +7412,9 @@ steamcompmgr_flush_frame_done( steamcompmgr_win_t *w )
+ 		// Acknowledge commit once.
+ 		wlserver_lock();
+ 
++		wlr_surface *current_surface = w->current_surface();
++		wlr_surface *main_surface = w->main_surface();
++
+ 		if ( main_surface != nullptr )
+ 		{
+ 			// Subsurfaces and popups commit independently of their toplevel.
+diff --git a/src/wlserver.cpp b/src/wlserver.cpp
+index 0707754..56733c3 100644
+--- a/src/wlserver.cpp
++++ b/src/wlserver.cpp
+@@ -887,7 +887,16 @@ void gamescope_xwayland_server_t::destroy_content_override( struct wlserver_cont
+ 	{
+ 		wlserver_wl_surface_info *wl_surface_info = get_wl_surface_info( co->surface );
+ 		if ( wl_surface_info )
+-			wl_surface_info->x11_surface = nullptr;
++		{
++			wlserver_x11_surface_info *x11_surface = wl_surface_info->x11_surface;
++			if ( x11_surface && x11_surface->xwayland_server == co->server && x11_surface->x11_id == co->x11_window )
++			{
++				if ( x11_surface->override_surface == co->surface )
++					x11_surface->override_surface = nullptr;
++				if ( x11_surface->main_surface != co->surface )
++					wl_surface_info->x11_surface = nullptr;
++			}
++		}
+ 	}
+ 
+ 	if ( co->gamescope_swapchain )
+@@ -903,22 +912,24 @@ void gamescope_xwayland_server_t::destroy_content_override( struct wlserver_x11_
+ #ifdef GAMESCOPE_SWAPCHAIN_DEBUG
+ 	wl_log.infof( "destroy_content_override LOOKUP: x11_surface: %p x11_window: 0x%x surf: %p", x11_surface, x11_surface->x11_id, surf );
+ #endif
++	if ( x11_surface->override_surface == surf )
++		x11_surface->override_surface = nullptr;
++
+ 	auto iter = content_overrides.find( x11_surface->x11_id );
+ 	if (iter == content_overrides.end())
+ 		return;
+ 
+-	if ( x11_surface->override_surface == surf )
+-		x11_surface->override_surface = nullptr;
+-
+ 	struct wlserver_content_override *co = iter->second;
+ 
+ #ifdef GAMESCOPE_SWAPCHAIN_DEBUG
+ 	wl_log.infof( "destroy_content_override LOOKUP FOUND: x11_surface: %p x11_window: 0x%x surf: %p co: %p co->surface: %p", x11_surface, x11_surface->x11_id, surf, co, co->surface );
+ #endif
+ 
+-	co->gamescope_swapchain = nullptr;
+ 	if (co->surface == surf)
++	{
++		co->gamescope_swapchain = nullptr;
+ 		destroy_content_override(iter->second);
++	}
+ }
+ 
+ void gamescope_xwayland_server_t::clear_content_override_swapchain( struct wl_resource *gamescope_swapchain_resource )
+@@ -4438,12 +4449,19 @@ static void wlserver_x11_surface_info_set_wlr( struct wlserver_x11_surface_info
+ 	}
+ 
+ 	wlserver_wl_surface_info *wl_surf_info = get_wl_surface_info(wlr_surf);
++	if ( wl_surf_info->x11_surface && wl_surf_info->x11_surface != surf )
++	{
++		if ( wl_surf_info->x11_surface->override_surface == wlr_surf )
++			wl_surf_info->x11_surface->override_surface = nullptr;
++		if ( wl_surf_info->x11_surface->main_surface == wlr_surf )
++			wl_surf_info->x11_surface->main_surface = nullptr;
++	}
+ 	if (override)
+ 	{
+-		if ( surf->override_surface )
++		if ( surf->override_surface && surf->override_surface != wlr_surf )
+ 		{
+ 			wlserver_wl_surface_info *wl_info = get_wl_surface_info(surf->override_surface);
+-			if (wl_info)
++			if ( wl_info && wl_info->x11_surface == surf && surf->main_surface != surf->override_surface )
+ 				wl_info->x11_surface = nullptr;
+ 		}
+ 
+@@ -4451,10 +4469,10 @@ static void wlserver_x11_surface_info_set_wlr( struct wlserver_x11_surface_info
+ 	}
+ 	else
+ 	{
+-		if ( surf->main_surface )
++		if ( surf->main_surface && surf->main_surface != wlr_surf )
+ 		{
+ 			wlserver_wl_surface_info *wl_info = get_wl_surface_info(surf->main_surface);
+-			if (wl_info)
++			if ( wl_info && wl_info->x11_surface == surf && surf->override_surface != surf->main_surface )
+ 				wl_info->x11_surface = nullptr;
+ 		}
+ 
+@@ -4569,21 +4587,23 @@ void wlserver_x11_surface_info_finish( struct wlserver_x11_surface_info *surf )
+ {
+ 	assert( wlserver_is_lock_held() );
+ 
+-	if (surf->main_surface)
++	struct wlr_surface *main_surface = surf->main_surface;
++	if (main_surface)
+ 	{
+-		surf->xwayland_server->destroy_content_override( surf, surf->main_surface );
++		surf->xwayland_server->destroy_content_override( surf, main_surface );
+ 
+-		wlserver_wl_surface_info *wl_info = get_wl_surface_info(surf->main_surface);
+-		if (wl_info)
++		wlserver_wl_surface_info *wl_info = get_wl_surface_info(main_surface);
++		if (wl_info && wl_info->x11_surface == surf)
+ 			wl_info->x11_surface = nullptr;
+ 	}
+ 
+-	if (surf->override_surface)
++	struct wlr_surface *override_surface = surf->override_surface;
++	if (override_surface)
+ 	{
+-		surf->xwayland_server->destroy_content_override( surf, surf->override_surface );
++		surf->xwayland_server->destroy_content_override( surf, override_surface );
+ 
+-		wlserver_wl_surface_info *wl_info = get_wl_surface_info(surf->override_surface);
+-		if (wl_info)
++		wlserver_wl_surface_info *wl_info = get_wl_surface_info(override_surface);
++		if (wl_info && wl_info->x11_surface == surf)
+ 			wl_info->x11_surface = nullptr;
+ 	}
+ 
+-- 
+2.34.1
+
