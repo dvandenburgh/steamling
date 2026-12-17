@@ -2,7 +2,7 @@
 # upstream's Linux release assets are x86_64-only. Desktop aarch64 Linux is the least-CI'd
 # upstream combination, so a version bump can need compile fixes.
 pkgname=azahar
-pkgver=2127.1
+pkgver=2127.1.1
 pkgrel=1
 pkgdesc="Azahar — 3DS emulator (Citra successor), native aarch64 build"
 arch=('aarch64')
@@ -14,7 +14,7 @@ depends=('boost-libs' 'crypto++' 'enet' 'fmt' 'glslang' 'hicolor-icon-theme' 'li
 makedepends=('boost' 'catch2' 'cmake' 'dbus' 'doxygen' 'ninja' 'nlohmann-json' 'pkgconf' 'qt6-tools'
              'rapidjson' 'spirv-headers' 'vulkan-headers')
 source=("https://github.com/azahar-emu/azahar/releases/download/${pkgver}/azahar-unified-source-${pkgver}.tar.xz")
-sha256sums=('09e50e7a9e4ed843cb3425cc484b65209d61e5ffd22d68577ce07707580adca5')
+sha256sums=('ec69549178fe097c26f9a9146f57585ae0134e57f9f3d7ccb2309168d2d6659e')
 
 prepare() {
   cd "azahar-unified-source-${pkgver}"
