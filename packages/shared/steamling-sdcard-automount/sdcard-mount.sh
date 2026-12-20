@@ -96,7 +96,10 @@ do_mount()
     TAIL_COUNT=$((4294967295 - TAIL_START))
     IDMAP="u:0:0:${STEAMOS_UID} u:${STEAMOS_UID}:${STEAM_UID}:1 u:${STEAM_UID}:${STEAMOS_UID}:1 u:${TAIL_START}:${TAIL_START}:${TAIL_COUNT}"
     IDMAP+=" g:0:0:${STEAMOS_UID} g:${STEAMOS_UID}:${STEAM_UID}:1 g:${STEAM_UID}:${STEAMOS_UID}:1 g:${TAIL_START}:${TAIL_START}:${TAIL_COUNT}"
-    OPTS="rw,noatime,X-mount.idmap=${IDMAP}"
+    # lazytime keeps file time updates in memory until the file's data is written anyway (or a day
+    # passes, or the card is unmounted), so a game rewriting its saves and logs doesn't also cost the
+    # card a metadata write each time; noatime already leaves reads alone.
+    OPTS="rw,noatime,lazytime,X-mount.idmap=${IDMAP}"
 
     # Steam only handles ext4 external drives, which is what its own "Format" produces.
     if [[ ${ID_FS_TYPE} != "ext4" ]]; then
