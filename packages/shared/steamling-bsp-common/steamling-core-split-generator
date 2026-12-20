@@ -1,0 +1,30 @@
+#!/bin/sh
+# steamling-core-split-generator — systemd generator: background services run on the small cores.
+# Games are pinned to the big cores (steamling-steam-env) and audio/video irqs moved to the small
+# ones (steamling-rt-ladder); the services below had no placement, so their threads woke hundreds of
+# times a second on the game's cores (InputPlumber's input loops, ~400/s each, on cpu3, cpu5 and
+# cpu7). Each gets a drop-in with CPUAffinity= the small cores, which the controller's serial irq
+# already sits on. The split comes from cores.sh, as for games; a board where it can't be told gets
+# nothing. A unit that isn't installed just ignores its drop-in.
+# Generators get <normal> <early> <late> output dirs; the drop-ins go in <normal>.
+out="${1:-}"
+[ -n "${out}" ] || exit 0
+
+UNITS="inputplumber.service steamos-manager.service steamling-decky-loader.service
+steamling-perfd.service steamling-fancontrol.service steamling-power-log.service
+steamling-volumed.service steamling-ssc.service steamling-dsu.service steamling-mtp.service
+steamling-smb.service steam-notif-daemon.service NetworkManager.service bluetooth.service
+upower.service"
+
+. /usr/lib/steamling/cores.sh
+small="$(steamling_small_cores)"
+[ -n "${small}" ] || exit 0
+# The small list has to leave the big cores out: an empty or full split pins nothing.
+[ -n "$(steamling_big_cores guess)" ] || exit 0
+
+for unit in ${UNITS}; do
+  mkdir -p "${out}/${unit}.d" || continue
+  printf '[Service]\nCPUAffinity=%s\n' "$(echo "${small}" | tr ',' ' ')" \
+    > "${out}/${unit}.d/50-steamling-small-cores.conf"
+done
+exit 0
