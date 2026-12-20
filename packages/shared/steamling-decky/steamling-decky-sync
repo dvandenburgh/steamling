@@ -1,36 +1,109 @@
 #!/bin/bash
 # steamling-decky-sync — seed Decky Loader + OS-shipped plugins into deck's homebrew dir.
-# Decky self-updates inside ~/homebrew, so the loader is replaced only when the OS bundles a
-# strictly newer version; a user's self-updated loader must never be downgraded. OS-shipped
-# plugins are system UI and get re-copied every boot; other plugin dirs are left alone.
+#
+# Decky 4 runs only on Steam's new UI (the Vite build, ES modules), Decky 3 only on the webpack
+# one, and a Decky on the wrong one loads its plugins with nothing to draw them with. So both are
+# bundled (/usr/share/decky-loader/{webpack,vite}) and the one for the installed Steam UI goes in:
+#  - none installed: the one for this UI (webpack when the UI can't be told yet);
+#  - an x86_64 build installed: the native one replaces it, so it stops running under FEX;
+#  - the other UI's major installed (Decky's updater offers 4.x on a webpack Steam): this UI's;
+#  - this UI's major installed: replaced only by a strictly newer bundled one, so a newer loader
+#    Decky updated itself to is never downgraded.
+# A UI that can't be told (files missing, or both signs at once mid-update) keeps what is there.
+# From armada (armada-decky-loader).
+#
+# With --check, run when Steam rewrites its UI files (steamling-decky-ui.path): waits for them to
+# settle, and swaps the loader, restarting it, only when it no longer fits.
+# OS-shipped plugins are system UI and get re-copied every run; other plugin dirs are left alone.
 set -euo pipefail
 
 user_name=deck
 homebrew="/home/${user_name}/homebrew"
-loader_src=/usr/share/decky-loader/PluginLoader
-loader_version_src=/usr/share/decky-loader/.loader.version
+steamui="/home/${user_name}/.local/share/Steam/steamui"
+bundled=/usr/share/decky-loader
 src=/usr/share/decky-plugins
+services="${homebrew}/services"
+
+log() { echo "steamling-decky-sync: $*" >&2; }
 
 elf_machine() { od -An -tx1 -j18 -N2 "$1" 2>/dev/null | tr -d ' \n'; }
 
-loader_needs_seed() {
-    [[ ! -x "${homebrew}/services/PluginLoader" ]] && return 0
-    [[ -f "${loader_version_src}" ]] || return 1
-    [[ -f "${homebrew}/services/.loader.version" ]] || return 0
-
-    # sort -V ranks -pre1 above the release; ~pre1 sorts below it.
-    local bundled current newest
-    bundled=$(<"${loader_version_src}"); bundled=${bundled//-/\~}
-    current=$(<"${homebrew}/services/.loader.version"); current=${current//-/\~}
-    newest=$(printf '%s\n%s\n' "${current}" "${bundled}" | sort -V | tail -n1)
-    [[ "${newest}" == "${bundled}" ]] || return 1
-    [[ "${bundled}" != "${current}" ]] && return 0
-    # Same version, but the installed copy is the x86_64 build (b7 00 = aarch64): the native one
-    # replaces it, so the loader stops running under FEX.
-    [[ "$(elf_machine "${homebrew}/services/PluginLoader")" != b700 && "$(elf_machine "${loader_src}")" == b700 ]]
+# vite, webpack, or nothing when the files don't say (missing, or both signs mid-update).
+steam_ui() {
+    local index="${steamui}/index.html" library="${steamui}/library.js" module=0 webpack=0
+    [[ -r "${index}" && -r "${library}" ]] || return 0
+    grep -Eq "<script[^>]*[[:space:]]type=[\"']?module([\"'[:space:]>]|$)" "${index}" && module=1
+    grep -q webpackChunksteamui "${library}" && webpack=1
+    if (( module && !webpack )); then echo vite
+    elif (( webpack && !module )); then echo webpack
+    fi
 }
 
-install -d -m 0755 "${homebrew}/services"
+# The UI a loader version is for: Decky 4 and later need the Vite UI.
+ui_of() {
+    local major="${1#v}"; major="${major%%.*}"
+    [[ "${major}" =~ ^[0-9]+$ ]] || return 0
+    if (( major >= 4 )); then echo vite; else echo webpack; fi
+}
+
+# a > b, for release tags with an optional -preN (sort -V ranks -pre1 above the release; ~pre1 below).
+newer() {
+    local a="${1//-/\~}" b="${2//-/\~}"
+    [[ "${a}" != "${b}" && "$(printf '%s\n%s\n' "${a}" "${b}" | sort -V | tail -n1)" == "${a}" ]]
+}
+
+# Which bundled loader to install, or nothing to keep the installed one.
+decide() {
+    local ui="$1" current="" current_ui bundled_tag
+    if [[ ! -x "${services}/PluginLoader" ]]; then
+        echo "${ui:-webpack}"; return
+    fi
+    [[ -f "${services}/.loader.version" ]] && current=$(<"${services}/.loader.version")
+    current_ui=$(ui_of "${current}")
+    if [[ "$(elf_machine "${services}/PluginLoader")" != b700 ]]; then
+        echo "${ui:-${current_ui:-webpack}}"; return
+    fi
+    [[ -n "${ui}" ]] || return 0
+    if [[ "${current_ui}" != "${ui}" ]]; then
+        echo "${ui}"; return
+    fi
+    [[ -f "${bundled}/${ui}/.loader.version" ]] || return 0
+    bundled_tag=$(<"${bundled}/${ui}/.loader.version")
+    if newer "${bundled_tag}" "${current}"; then echo "${ui}"; fi
+}
+
+install_loader() {
+    local ui="$1"
+    if [[ ! -x "${bundled}/${ui}/PluginLoader" ]]; then
+        log "no bundled loader for the ${ui} Steam UI"
+        return 1
+    fi
+    install -d -m 0755 "${services}"
+    install -Dpm 0755 "${bundled}/${ui}/PluginLoader" "${services}/PluginLoader"
+    install -Dpm 0644 "${bundled}/${ui}/.loader.version" "${services}/.loader.version"
+    chown "${user_name}:${user_name}" "${services}/PluginLoader" "${services}/.loader.version"
+    log "installed the bundled $(<"${bundled}/${ui}/.loader.version") for the ${ui} Steam UI"
+}
+
+if [[ "${1:-}" == --check ]]; then
+    # Steam swaps its UI files one by one: wait until three looks in a row agree.
+    last=unset count=0
+    for _ in $(seq 1 30); do
+        ui=$(steam_ui)
+        if [[ "${ui}" == "${last}" ]]; then count=$((count + 1)); else count=1; last="${ui}"; fi
+        (( count >= 3 )) && break
+        sleep "${STEAMLING_DECKY_SETTLE:-2}"
+    done
+    target=$(decide "${last}")
+    [[ -n "${target}" ]] || exit 0
+    log "Steam UI is now ${last:-unknown}: swapping the loader"
+    systemctl stop steamling-decky-loader.service || true
+    install_loader "${target}" || true
+    systemctl start steamling-decky-loader.service || true
+    exit 0
+fi
+
+install -d -m 0755 "${services}"
 install -d -m 0755 "${homebrew}/plugins"
 install -d -m 0755 "${homebrew}/settings"
 
@@ -41,9 +114,10 @@ if [[ -f "${foreign_unit}" && ! -L "${foreign_unit}" ]]; then
     rm -f "${foreign_unit}"
 fi
 
-if loader_needs_seed && [[ -x "${loader_src}" ]]; then
-    install -Dpm 0755 "${loader_src}" "${homebrew}/services/PluginLoader"
-    [[ ! -f "${loader_version_src}" ]] || install -Dpm 0644 "${loader_version_src}" "${homebrew}/services/.loader.version"
+ui=$(steam_ui)
+target=$(decide "${ui}")
+if [[ -n "${target}" ]]; then
+    install_loader "${target}" || true
 fi
 
 # No loader.json seed: Decky's own default, the stable channel, has ARM support now.
@@ -58,6 +132,6 @@ if [[ -d "$src" ]]; then
 fi
 
 chown "${user_name}:${user_name}" "${homebrew}"
-chown -R "${user_name}:${user_name}" "${homebrew}/services"
+chown -R "${user_name}:${user_name}" "${services}"
 chown -R "${user_name}:${user_name}" "${homebrew}/plugins"
 [[ ! -d "${homebrew}/settings" ]] || chown -R "${user_name}:${user_name}" "${homebrew}/settings"

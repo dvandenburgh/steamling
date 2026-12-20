@@ -114,7 +114,7 @@ EOF
 
   chroot "${root}" systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
   chroot "${root}" systemctl enable steamling-fancontrol.service 2>/dev/null || true
-  chroot "${root}" systemctl enable steamling-decky-sync.service steamling-decky-loader.service 2>/dev/null || true
+  chroot "${root}" systemctl enable steamling-decky-sync.service steamling-decky-loader.service steamling-decky-ui.path 2>/dev/null || true
   # steamling-flathub.service deliberately absent: at boot it fails on DNS (the NM dispatcher starts it).
 
   # iwd must not run its own netconfig or it fights NM for DHCP.

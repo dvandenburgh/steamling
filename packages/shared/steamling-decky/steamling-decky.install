@@ -1,0 +1,21 @@
+# steamling-decky-ui.path swaps Decky Loader when Steam moves between its webpack and Vite UIs.
+# The image enables it at build; a handheld that updates gets it here. Started too, since the
+# next Steam update may be the one that moves.
+_enable_ui_watch() {
+  systemctl enable steamling-decky-ui.path >/dev/null 2>&1 || true
+  [ -d /run/systemd/system ] || return 0
+  systemctl daemon-reload >/dev/null 2>&1 || true
+  systemctl start steamling-decky-ui.path >/dev/null 2>&1 || true
+}
+
+post_install() {
+  _enable_ui_watch
+}
+
+post_upgrade() {
+  _enable_ui_watch
+}
+
+post_remove() {
+  systemctl disable steamling-decky-ui.path >/dev/null 2>&1 || true
+}

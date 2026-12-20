@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch Steam's UI files, to keep Decky Loader on the version that runs on them
+
+[Path]
+# Steam rewrites these when it updates itself, which can move it between its webpack UI (Decky 3)
+# and its Vite UI (Decky 4); steamling-decky-sync --check swaps the loader when that happens.
+PathChanged=/home/deck/.local/share/Steam/steamui/index.html
+PathChanged=/home/deck/.local/share/Steam/steamui/library.js
+Unit=steamling-decky-ui.service
+
+[Install]
+WantedBy=multi-user.target

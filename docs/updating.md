@@ -16,6 +16,11 @@ an update installs.
 Some things update on their own: the Steam client updates itself and tells you when one is ready,
 Decky offers its own updates, and games update through Steam as usual.
 
+Decky 4 and later only run on Steam's newest interface, and Decky 3 only on the one before it, so
+Steamling keeps the Decky that fits the Steam you have. If Decky updates itself to a version your
+Steam can't run, Steamling puts the right one back at the next restart, or as soon as Steam itself
+updates. A newer Decky that does fit is kept.
+
 ## What an update covers
 
 - **Steamling's own parts**: the core of the system (the kernel), the graphics drivers, Steam's

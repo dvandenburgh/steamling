@@ -3,7 +3,7 @@
 # The plugin frontend (dist/index.js) is prebuilt and committed — no node at package build time.
 pkgname=steamling-decky
 pkgver=0.2.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Decky Loader (native arm64) + the Governor QAM plugin"
 arch=('aarch64')
 # PluginLoader is a PyInstaller onefile build: stripping would cut off the archive appended to it.
@@ -12,23 +12,37 @@ url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # Every game's launch options name steamling-game-launch; older steamling-steam releases lack it.
 depends=('fex-emu' 'fex-rootfs' 'steamling-steam>=0.1.0-67')
-_loaderver=v3.3.1
+install='steamling-decky.install'
+# Decky 3 runs only on Steam's webpack UI and Decky 4 only on its Vite UI, so both ship and
+# steamling-decky-sync installs the one the installed Steam UI needs.
+_loader_webpack=v3.3.1
+_loader_vite=v4.0.0
+_decky=https://github.com/SteamDeckHomebrew/decky-loader/releases/download
 source=('steamling-decky-run' 'steamling-decky-sync' 'steamling-decky-killall' 'steamling-decky-sync.service'
-        'steamling-decky-loader.service' 'PluginLoader.json'
-        "PluginLoader-${_loaderver}::https://github.com/SteamDeckHomebrew/decky-loader/releases/download/${_loaderver}/PluginLoader-arm64")
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            '6320bcf990aacc1c7a8aff67e17c98ece66601d1a7cc3d21d4259c7273adb2bb')
+        'steamling-decky-loader.service' 'steamling-decky-ui.path' 'steamling-decky-ui.service'
+        'PluginLoader.json'
+        "PluginLoader-${_loader_webpack}::${_decky}/${_loader_webpack}/PluginLoader-arm64"
+        "PluginLoader-${_loader_vite}::${_decky}/${_loader_vite}/PluginLoader-arm64")
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+            '6320bcf990aacc1c7a8aff67e17c98ece66601d1a7cc3d21d4259c7273adb2bb'
+            '2c448e6610275d649f94e0e8c55b1b48b8f3cc49c591a7083e0a929d1ec2e5d6')
 
 package() {
-  install -Dm755 "${srcdir}/PluginLoader-${_loaderver}" "${pkgdir}/usr/share/decky-loader/PluginLoader"
-  printf '%s\n' "${_loaderver}" > "${srcdir}/loader.version"
-  install -Dm644 "${srcdir}/loader.version"          "${pkgdir}/usr/share/decky-loader/.loader.version"
+  local ui ver
+  for ui in webpack vite; do
+    if [[ ${ui} == webpack ]]; then ver=${_loader_webpack}; else ver=${_loader_vite}; fi
+    install -Dm755 "${srcdir}/PluginLoader-${ver}" "${pkgdir}/usr/share/decky-loader/${ui}/PluginLoader"
+    printf '%s\n' "${ver}" > "${srcdir}/loader-${ui}.version"
+    install -Dm644 "${srcdir}/loader-${ui}.version" "${pkgdir}/usr/share/decky-loader/${ui}/.loader.version"
+  done
 
   install -Dm755 "${srcdir}/steamling-decky-run"       "${pkgdir}/usr/lib/steamling/steamling-decky-run"
   install -Dm755 "${srcdir}/steamling-decky-sync"      "${pkgdir}/usr/lib/steamling/steamling-decky-sync"
   install -Dm755 "${srcdir}/steamling-decky-killall"   "${pkgdir}/usr/lib/steamling/decky-bin/killall"
   install -Dm644 "${srcdir}/steamling-decky-sync.service"   "${pkgdir}/usr/lib/systemd/system/steamling-decky-sync.service"
   install -Dm644 "${srcdir}/steamling-decky-loader.service" "${pkgdir}/usr/lib/systemd/system/steamling-decky-loader.service"
+  install -Dm644 "${srcdir}/steamling-decky-ui.path"    "${pkgdir}/usr/lib/systemd/system/steamling-decky-ui.path"
+  install -Dm644 "${srcdir}/steamling-decky-ui.service" "${pkgdir}/usr/lib/systemd/system/steamling-decky-ui.service"
   # Decky's self-updater restarts plugin_loader.service; the symlink aliases it to ours.
   ln -s steamling-decky-loader.service "${pkgdir}/usr/lib/systemd/system/plugin_loader.service"
   install -Dm644 "${srcdir}/PluginLoader.json"       "${pkgdir}/usr/share/fex-emu/AppConfig/PluginLoader.json"

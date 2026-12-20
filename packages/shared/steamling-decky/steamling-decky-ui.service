@@ -1,0 +1,7 @@
+[Unit]
+Description=Put in the Decky Loader that runs on Steam's current UI
+After=steamling-decky-sync.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/steamling/steamling-decky-sync --check
