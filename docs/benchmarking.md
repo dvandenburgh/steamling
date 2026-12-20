@@ -100,11 +100,13 @@ again when you're done.
 ### Video
 
 The SoC has a video decoder chip that plays H.264, HEVC and VP9 video without loading the CPU.
-Apps that play video through FFmpeg can use it, Moonlight among them, for streaming games from
-your PC. `steamling-bench video` makes a 10 second 1080p60 test clip, decodes it once on the CPU
-and once on the chip, and shows the speed and CPU use of each. The chip should use far less CPU.
-If its lines say `failed`, or `ffmpeg hardware decoders` says `none`, the chip isn't working on
-your handheld, and that output is useful in a bug report.
+Apps reach it in one of two ways: straight through FFmpeg, as Moonlight does for streaming games
+from your PC, or through VA-API, the usual Linux route that Firefox, mpv and GStreamer apps take.
+`steamling-bench video` makes a 10 second 1080p60 test clip and decodes it on the CPU, on the chip
+directly, and on the chip through VA-API, and shows the speed and CPU use of each. Both chip
+lines should use far less CPU than the software one. If a line says `failed`, or `ffmpeg hardware
+decoders` or `VA-API driver` says `none`, that way to the chip isn't working on your handheld, and
+the output is useful in a bug report.
 
 ## Comparing two runs
 

@@ -25,7 +25,8 @@ USAGE = """usage: steamling-bench <test> [options]
   load [MINUTES]            clocks, temperatures, power and fan while you play (default 10)
   input [SECONDS] [DEVICE]  how often the controller reports and how evenly (sudo; default 10)
   frames [CSV]              frame times from a MangoHud log (default: the newest one)
-  video                     whether the video decoder chip works, and what it saves over the CPU
+  video                     whether the video decoder chip works (directly and through VA-API),
+                            and what it saves over the CPU
   compare A B               two results side by side
   list                      saved results
 """
@@ -545,9 +546,13 @@ def cmd_video(_args):
     decoders = run(["ffmpeg", "-hide_banner", "-decoders"])
     hw = {codec: f"{codec}_v4l2m2m" for codec in ("h264", "hevc", "vp9")
           if f" {codec}_v4l2m2m " in decoders}
+    # The same chip through VA-API, the way browsers, mpv and GStreamer reach it (qcom-va-driver).
+    render = "/dev/dri/renderD128"
+    vaapi = os.path.exists("/usr/lib/dri/qcom_drv_video.so") and os.path.exists(render)
     lines = info_lines() + [
         f"video devices: {', '.join(video_devices()) or 'none'}",
         f"ffmpeg hardware decoders: {', '.join(hw.values()) or 'none'}",
+        f"VA-API driver: {'qcom' if vaapi else 'none'}",
     ]
     # A 10 second 1080p60 clip, made here so every handheld decodes the same thing.
     seconds, fps = 10, 60
@@ -555,7 +560,7 @@ def cmd_video(_args):
     encoders = {"h264": "libx264", "hevc": "libx265"}
     with tempfile.TemporaryDirectory() as tmp:
         for codec, encoder in encoders.items():
-            if codec not in hw:
+            if codec not in hw and not vaapi:
                 continue
             clip = os.path.join(tmp, f"{codec}.mkv")
             print(f"making a {codec} test clip...", flush=True)
@@ -565,10 +570,14 @@ def cmd_video(_args):
             if not ok:
                 lines.append(f"{codec}: could not make a test clip with {encoder}")
                 continue
-            for label, decoder in (("software", codec), ("hardware", hw[codec])):
+            ways = [("software", ["-c:v", codec])]
+            if codec in hw:
+                ways.append(("hardware", ["-c:v", hw[codec]]))
+            if vaapi:
+                ways.append(("VA-API", ["-hwaccel", "vaapi", "-hwaccel_device", render]))
+            for label, how in ways:
                 print(f"decoding {codec} in {label}...", flush=True)
-                wall, cpu, ok = timed(["ffmpeg", "-v", "error", "-c:v", decoder, "-i", clip,
-                                       "-f", "null", "-"])
+                wall, cpu, ok = timed(["ffmpeg", "-v", "error", *how, "-i", clip, "-f", "null", "-"])
                 if not ok:
                     lines.append(f"{codec} {label} decode: failed")
                     continue
