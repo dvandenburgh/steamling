@@ -58,6 +58,11 @@ Controllers that work as soon as they're connected include Xbox, PlayStation, Sw
 8BitDo pads. The 8BitDo Ultimate 2C Wireless, for example, works all three ways:
 
 - **Wireless adapter (2.4G):** plug the adapter into the dock or the handheld and turn the controller on.
+  If the controller feels laggy or sluggish this way, move the adapter away from the dock: a
+  dock's USB 3 ports and its HDMI cable give off radio noise on the same 2.4 GHz band the adapter
+  uses. A short USB extension cable is the easy fix. To check the link, run
+  `sudo steamling-bench input 10 8BitDo` while moving the sticks: a good one reports hundreds of
+  times a second.
 - **Cable:** connect it with a USB-C cable.
 - **Bluetooth:** pair it from Steam's Bluetooth settings like any other controller.
 
