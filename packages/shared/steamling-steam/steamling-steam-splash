@@ -49,13 +49,20 @@ mark() {
   logger -t "${TAG}" -- "${msg}" 2>/dev/null || true
 }
 
-# GAMESCOPE_FOCUSABLE_WINDOWS is [window, appid, pid] triplets; 2 = the X connection is gone.
-another_steam_window() {
+# GAMESCOPE_FOCUSABLE_WINDOWS is [window, appid, pid] triplets: prints the Steam windows not owned
+# by pid $1 (the splash); 2 = the X connection is gone.
+steam_windows() {
   local list
   list="$(xprop -root -notype GAMESCOPE_FOCUSABLE_WINDOWS 2>/dev/null)" || return 2
   printf '%s\n' "${list}" | awk -F'[=,]' -v app="${STEAM_APPID}" -v me="$1" \
-    '{ for (i = 3; i + 1 <= NF; i += 3) if ($i + 0 == app && $(i + 1) + 0 != me) { found = 1; exit } }
-     END { exit !found }'
+    '{ for (i = 3; i + 1 <= NF; i += 3) if ($i + 0 == app && $(i + 1) + 0 != me) print $(i - 1) + 0 }'
+}
+
+# Whether one of the given windows is as big as the X screen. Steam maps its window before it has
+# its final size, and gamescope showed it scaled into the middle of the screen until it resized.
+fills_screen() {
+  /usr/lib/steamling/steamling-x-window-size "$@" 2>/dev/null |
+    awk '$1 == "screen" { w = $2; h = $3; next } w && $2 == w && $3 == h { found = 1 } END { exit !found }'
 }
 
 # User services started from here on (KDE's file picker portal, which game mode's portals use)
@@ -104,14 +111,31 @@ if [ -r "${WATERMARK}" ] && command -v ffplay >/dev/null 2>&1 && command -v xpro
     fi
     mark "splash up (pid ${splash_pid})"
 
-    # No timeout on purpose: a stuck Steam update should keep the splash, not go black.
+    # No timeout until Steam has a window: a stuck Steam update should keep the splash, not go
+    # black. Once it has one, the splash stays until the window fills the screen and has had half a
+    # second to draw, or 8 s have passed, so a window that never matches can't hold it up.
+    seen=""
     while kill -0 "${splash_pid}" 2>/dev/null; do
-      another_steam_window "${splash_pid}"
-      case $? in
-        0) mark "Steam window mapped; dropping the splash"; kill "${splash_pid}" 2>/dev/null || true; break ;;
-        2) break ;;
-      esac
-      sleep 0.5
+      windows="$(steam_windows "${splash_pid}")" || break
+      if [ -n "${windows}" ]; then
+        if [ -z "${seen}" ]; then
+          seen="${SECONDS}"
+          mark "Steam window mapped; waiting for it to fill the screen"
+        fi
+        # shellcheck disable=SC2086  # one window id per word
+        if fills_screen ${windows}; then
+          sleep 0.5
+          mark "Steam window fills the screen; dropping the splash"
+          kill "${splash_pid}" 2>/dev/null || true
+          break
+        fi
+        if (( SECONDS - seen >= 8 )); then
+          mark "Steam window didn't fill the screen within 8 s; dropping the splash anyway"
+          kill "${splash_pid}" 2>/dev/null || true
+          break
+        fi
+      fi
+      sleep 0.25
     done
     wait "${splash_pid}" 2>/dev/null
   ) & )

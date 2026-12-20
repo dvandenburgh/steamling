@@ -2,7 +2,7 @@
 # gamescope launcher, and the ARM-Proton compat-tool plumbing.
 pkgname=steamling-steam
 pkgver=0.2.1
-pkgrel=4
+pkgrel=5
 pkgdesc="Native ARM64 Steam Big Picture (gamescope) for the RP6 — installer + launcher"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -10,7 +10,8 @@ license=('GPL-2.0-or-later')
 # wget/unzip/curl/tar/xorg-server-xvfb serve steamling-steam-install, which runs in the image bake
 # and again at first launch if the client is missing, so they stay depends. The rest are dlopen
 # deps the ARM client needs and nothing on a from-scratch ALARM base pulls in.
-# ffmpeg (ffplay) + xorg-xprop: steamling-steam-splash. python: steamling-powerbuttond.
+# ffmpeg (ffplay) + xorg-xprop: steamling-steam-splash. python: steamling-powerbuttond and
+# steamling-x-window-size (which loads libX11, a dependency of libxrandr).
 # Depends on steamling-steam-full (a cycle pacman accepts): devices fielded before the metas
 # have this package but not the meta, and -Syu only installs a new name something requires.
 # Build with ./nodeps so makepkg -s does not drag the layer into the chroot.
@@ -23,7 +24,7 @@ depends=('steamling-base' 'steamling-steam-full' 'steamling-bsp-common>=0.1.0-24
          'steam-im-modules' 'xdg-desktop-portal' 'xdg-desktop-portal-holo' 'xdg-desktop-portal-gamescope'
          'steam_notif_daemon')
 install=steamling-steam.install
-source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash' 'steamling-steam-sync' 'steam' 'steam.desktop'
+source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash' 'steamling-x-window-size' 'steamling-steam-sync' 'steam' 'steam.desktop'
         'steam-256.png' 'steam-512.png'
         'steamling-proton-prep' 'steamling-proton-prep.service'
         'steamling-game-launch' 'steamling-steam-env' 'steamling-steam-channel' 'steamling-proton-wrapper' 'fex-profiles.json'
@@ -34,7 +35,7 @@ source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash' 'st
         'steamling-steam-overlay.conf'
         'steamling-gamemode.target' 'gamescope-portals.conf' 'kde.portal'
         'gamescope-session.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
@@ -42,6 +43,7 @@ package() {
   install -Dm755 "${srcdir}/steamling-steam-install" "${pkgdir}/usr/bin/steamling-steam-install"
   install -Dm755 "${srcdir}/steamling-steam"         "${pkgdir}/usr/bin/steamling-steam"
   install -Dm755 "${srcdir}/steamling-steam-splash"  "${pkgdir}/usr/lib/steamling/steamling-steam-splash"
+  install -Dm755 "${srcdir}/steamling-x-window-size" "${pkgdir}/usr/lib/steamling/steamling-x-window-size"
   # lives here, not in steamling-emulation: it must still run (and prune) after the layer is removed
   install -Dm755 "${srcdir}/steamling-steam-sync"    "${pkgdir}/usr/bin/steamling-steam-sync"
   install -Dm755 "${srcdir}/steam"                 "${pkgdir}/usr/bin/steam"
