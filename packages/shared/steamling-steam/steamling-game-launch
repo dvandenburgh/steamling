@@ -33,6 +33,9 @@ LAVD_MODES = ("autopilot", "performance", "balanced", "powersave")
 # Exported by steamling-steam-env from STEAMLING_BIG_CORES; a per-game envVars entry may replace
 # them, a launch option that already changed them wins.
 PIN_KEYS = ("STEAM_LAUNCH_WRAPPER_AFFINITY_LIST", "WINE_CPU_TOPOLOGY", "PROTON_CPU_TOPOLOGY")
+# FEX's code caches for games whose Steam cache folder sits on another drive (an SD card).
+FEX_DISK_CACHE_DIR = "steamling-fex-cache"
+FEX_DISK_CACHE_KEEP_DAYS = 60
 PIN_ENV_SNIPPET = '. /usr/lib/steamling/steamling-steam-env; env'
 # NeuralScale (the neuralscale package): per-game "upscaler" backend for the Vulkan layer. The
 # ids are the layer's own backend names; "_npu" ones need a QNN runtime the user supplies.
@@ -157,6 +160,45 @@ def resolve_profile(settings, profiles):
     if isinstance(profile_id, str) and profile_id in profiles:
         return profiles[profile_id]
     return profiles["default"]
+
+
+def same_drive(path, other):
+    # The cache folder may not exist yet: its nearest existing parent says which drive it is on.
+    while not path.exists() and path != path.parent:
+        path = path.parent
+    return path.stat().st_dev == other.stat().st_dev
+
+
+def place_fex_disk_cache(game_id, tool):
+    # Proton turns on FEX's code cache (FEX_DISKCACHE=1) and FEX keeps it in the game's Steam
+    # cache folder, on the SD card for a game installed there. Its writes then compete with the
+    # game's own reads, which slow cards handle badly: Chrono Trigger sat waiting on the card,
+    # with FEX's cache writer stuck behind the card's journal, at under 2 MB/s. A game whose cache
+    # folder is on another drive than home gets its FEX cache on internal storage instead.
+    if not is_arm(tool) or os.environ.get("FEX_APP_CACHE_LOCATION"):
+        return
+    shader = os.environ.get("STEAM_COMPAT_SHADER_PATH", "").strip()
+    if not shader.startswith("/"):
+        return
+    home = pathlib.Path.home()
+    if same_drive(pathlib.Path(shader), home):
+        return
+    cache = os.environ.get("XDG_CACHE_HOME", "")
+    base = (pathlib.Path(cache) if cache.startswith("/") else home / ".cache") / FEX_DISK_CACHE_DIR
+    target = base / (game_id or "global")
+    target.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # The folder's time is when the game last ran; FEX lets each cache reach 1 GB, so the caches
+    # of games not run for a while go.
+    os.utime(target)
+    cutoff = time.time() - FEX_DISK_CACHE_KEEP_DAYS * 86400
+    for old in base.iterdir():
+        try:
+            if old != target and old.is_dir() and old.stat().st_mtime < cutoff:
+                shutil.rmtree(old)
+        except OSError:
+            pass
+    # FEX appends DiskCache/ to this, so it needs the trailing slash.
+    os.environ["FEX_APP_CACHE_LOCATION"] = f"{target}/"
 
 
 def apply_fex(settings, game_id, profiles, tool):
@@ -668,6 +710,7 @@ def main():
                  lambda: apply_xalia(settings),
                  lambda: apply_game_modes(settings),
                  lambda: apply_upscaler(settings, game_id, tool),
+                 lambda: place_fex_disk_cache(game_id, tool),
                  lambda: drop_foreign_builtin_links(tool),
                  lambda: heal_arm_prefix(tool)):
         try:

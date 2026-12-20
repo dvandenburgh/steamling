@@ -436,6 +436,12 @@ The card is formatted the same way a Steam Deck formats one, and Steam can use i
 it shows up as a place to install games. Cards formatted here also work in a Steam Deck, and the
 other way round.
 
+A slow card makes games load slowly, however fast the handheld is. Look for **A2** (or at
+least **A1**) on the card, which means it handles the many small reads games make. Steamling keeps
+FEX's translation cache for games on the card on the built-in storage, so the card only has to
+read the game itself. To check a game against the card, move it to built-in storage in Steam
+(**Properties → Installed Files → Move install folder**) and compare.
+
 ## System
 
 ![The System tab: up to date, Check for Updates, then Rollback with the last snapshot and the packages that update changed](images/governor-updater.jpeg)
