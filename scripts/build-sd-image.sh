@@ -18,6 +18,8 @@ OUT="${IMAGE_DIR}/steamling-${SOC}-sd.img"   # one image per SoC family -> name 
 
 [ -f "${KERNEL_IMG}" ] || die "no ${KERNEL_IMG} — run 'make kernel' first"
 [ -d "${ROOTFS_DIR}" ] || die "no rootfs at ${ROOTFS_DIR} — run 'sudo make build' first"
+[ ! -e "${ROOTFS_DIR}.incomplete" ] \
+  || die "the rootfs at ${ROOTFS_DIR} is from a build that stopped part way — run 'sudo make build' again first"
 
 LOOP=""; MNT=""; PARTIAL=""
 cleanup() {

@@ -384,6 +384,11 @@ bootstrap_steam_seed() {
 }
 
 main() {
+  # Marks the rootfs as half-built until the end of this run: make sd-image refuses one, since a
+  # build that stopped part way leaves a tree that looks whole but is missing packages.
+  mkdir -p "$(dirname "${ROOTFS_DIR}")"
+  : > "${ROOTFS_DIR}.incomplete"
+
   # 1. base rootfs
   progress_detail "unpacking the Arch Linux ARM base"
   "${STEAMLING_ROOT}/scripts/bootstrap.sh"
@@ -459,6 +464,7 @@ main() {
     link_installed_into_cache "${ROOTFS_DIR}"
   fi
 
+  rm -f "${ROOTFS_DIR}.incomplete"
   # The rootfs is complete. Assembling it into a flashable image (partitions, boot KERNEL,
   # first-boot config) is a separate step: scripts/build-sd-image.sh (make sd-image).
   ok "build-image: rootfs ready at ${ROOTFS_DIR} — run 'make sd-image' to assemble a flashable image"
