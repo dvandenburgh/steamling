@@ -19,12 +19,18 @@ OUT="${IMAGE_DIR}/steamling-${SOC}-sd.img"   # one image per SoC family -> name 
 [ -f "${KERNEL_IMG}" ] || die "no ${KERNEL_IMG} — run 'make kernel' first"
 [ -d "${ROOTFS_DIR}" ] || die "no rootfs at ${ROOTFS_DIR} — run 'sudo make build' first"
 
-LOOP=""; MNT=""
+LOOP=""; MNT=""; PARTIAL=""
 cleanup() {
   # -R: the root mount carries the subvol mounts (@home etc.) beneath it
   [ -n "${MNT}" ] && mountpoint -q "${MNT}" && umount -R "${MNT}" 2>/dev/null || true
   [ -n "${MNT}" ] && rmdir "${MNT}" 2>/dev/null || true
   [ -n "${LOOP}" ] && losetup -d "${LOOP}" 2>/dev/null || true
+  # A build that stopped part way leaves an image that looks finished but doesn't boot; it must
+  # not sit under the name people flash and publish-image.sh compresses.
+  if [ -n "${PARTIAL}" ]; then
+    rm -f "${PARTIAL}"
+    warn "SD image build stopped part way; removed the unfinished ${PARTIAL##*/}"
+  fi
 }
 trap cleanup EXIT
 
@@ -219,6 +225,7 @@ main() {
   progress_detail "partitioning a ${img_mib} MiB image"
   mkdir -p "${IMAGE_DIR}"
   rm -f "${OUT}"
+  PARTIAL="${OUT}"
   truncate -s "${img_mib}M" "${OUT}"
 
   log "partitioning (GPT: ${SD_BOOT_PARTNAME} fat32 + ${ROOT_LABEL} btrfs)"
@@ -291,7 +298,7 @@ main() {
   [ "${free_kib}" -ge $(( 512 * 1024 )) ] \
     || die "btrfs root has only $(( free_kib / 1024 )) MiB free after populate (< 512 MiB) — raise SD_SLACK_MIB or check compression"
   sync; umount -R "${MNT}"; rmdir "${MNT}"; MNT=""
-  losetup -d "${LOOP}"; LOOP=""
+  losetup -d "${LOOP}"; LOOP=""; PARTIAL=""
   trap - EXIT
 
   ok "SD image ready -> ${OUT}  ($(du -h "${OUT}" | cut -f1))"
