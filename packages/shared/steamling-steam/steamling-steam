@@ -36,9 +36,15 @@ cd "${CLIENT_DIR}" 2>/dev/null || { echo "missing ${CLIENT_DIR}" >&2; exit 1; }
 try touch "${STEAM}/.cef-enable-remote-debugging"
 
 # Re-pin EVERY launch: anything that flips the channel leaves Steam stuck on "Installing update"
-# until this puts it back (steamling-steam-channel says which channel and why).
+# until this puts it back. It also names the arm64 client channel Steam runs with -clientbeta
+# (steamling-steam-channel says which channels and why).
 # Not fatal: a full disk can't take the one-line write, and Steam should still get to start.
-/usr/lib/steamling/steamling-steam-channel "${STEAM}" || mark "couldn't pin the Steam channel (disk full?)"
+CLIENT_BETA=()
+if channel="$(/usr/lib/steamling/steamling-steam-channel "${STEAM}")" && [ -n "${channel}" ]; then
+  CLIENT_BETA=(-clientbeta "${channel}")
+else
+  mark "couldn't pin the Steam channel (disk full?)"
+fi
 
 # Must precede Steam, which enumerates controllers once at startup; desktop mode leaves the pad
 # on xb360, and only a Deck target gives Steam Input the Steam-native pad (Guide, QAM, L4/L5).
@@ -219,5 +225,5 @@ env -u WAYLAND_DISPLAY \
   gamescope "${GS_OUTPUT[@]}" -W "${GS_W}" -H "${GS_H}" -r "${REFRESH}" --rt --xwayland-count 2 --mangoapp --backend drm \
     --force-orientation "${ORIENT}" "${GS_HDR[@]}" -e -- \
     /usr/lib/steamling/steamling-steam-splash "${GS_W}x${GS_H}" -- \
-    env LD_LIBRARY_PATH="${LDLP}" ${STEAM_PRELOAD:+LD_PRELOAD="${STEAM_PRELOAD}"} "${CLIENT}" -gamepadui -steamos3 -steampal -steamdeck -noverifyfiles -noshaders \
+    env LD_LIBRARY_PATH="${LDLP}" ${STEAM_PRELOAD:+LD_PRELOAD="${STEAM_PRELOAD}"} "${CLIENT}" -gamepadui -steamos3 -steampal -steamdeck "${CLIENT_BETA[@]}" -noverifyfiles -noshaders \
   >"${GS_LOG}" 2>&1

@@ -1,10 +1,10 @@
 #!/bin/bash
 # steamling-steam-install — download Valve's NATIVE ARM64 Steam runtime + client, and bootstrap the
-# client into a complete install tree. The channel is steamdeck_stable: Valve's stable arm64 client
-# now carries the gamepadui font + vgui payload Big Picture needs, which once only the
-# steamdeck_publicbeta channel did (plain publicbeta never has it: CreateGlFont fails). Armada moved
-# its new installs to stable on the same client. steam and steamling-steam pin the same name, and
-# build-image.sh reads it from here for the baked seed.
+# client into a complete install tree. package/beta says steamdeck_stable, which Big Picture needs,
+# but the client comes from linux_arm64_stable: Valve stopped updating the arm64 steamdeck_ clients
+# and ships them there now, with the gamepadui font + vgui payload Big Picture needs (plain
+# publicbeta never had it: CreateGlFont fails). steam and steamling-steam run the same channel with
+# -clientbeta (steamling-steam-channel), and build-image.sh reads it from here for the baked seed.
 set -e
 set -o pipefail
 
@@ -14,7 +14,8 @@ RUNTIME_DIR="${STEAM}/steam-runtime-steamrt-arm64"
 CLIENT_DIR="${STEAM}/steamrtarm64"
 RUNTIME_TAR_URL="https://repo.steampowered.com/steamrt3c/images/latest-public-beta/steam-runtime-steamrt-arm64.tar.xz"
 STEAM_CDN="https://client-update.steamstatic.com"
-STEAM_ARM_CHANNEL="steamdeck_stable"
+STEAM_ARM_BETA="steamdeck_stable"
+STEAM_ARM_CHANNEL="linux_arm64_stable"
 STEAM_ARM_MANIFEST_NAME="steam_client_${STEAM_ARM_CHANNEL}_linuxarm64"
 STEAM_MANIFEST_URL="${STEAM_CDN}/${STEAM_ARM_MANIFEST_NAME}"
 
@@ -72,7 +73,7 @@ if [ ! -d "${CLIENT_DIR}" ]; then
   unzip -o "${zip_path}" -d "${STEAM}" || die "client extract failed"
   rm -f "${zip_path}"
   chmod +x "${CLIENT_DIR}/steam"
-  mkdir -p "${STEAM}/package"; echo "${STEAM_ARM_CHANNEL}" > "${STEAM}/package/beta"
+  mkdir -p "${STEAM}/package"; echo "${STEAM_ARM_BETA}" > "${STEAM}/package/beta"
   # 'root' is load-bearing: Steam execs $HOME/.steam/root/steam_msg.sh on errors. Targets stay
   # relative so the baked tree survives extraction under a different HOME.
   mkdir -p "${STEAM_DOT}"
@@ -90,11 +91,13 @@ fi
 #    steamrtarm64 must come FIRST on LD_LIBRARY_PATH so its bundled libvpx/libav win.
 log "Bootstrapping native client under Xvfb (self-update + install layout; can take minutes)..."
 LD_LIBRARY_PATH="${CLIENT_DIR}:${STEAM}/lib/aarch64-linux-gnu" \
-  timeout 900 xvfb-run -a "${CLIENT_DIR}/steam" -steamdeck -exitsteam || true
+  timeout 900 xvfb-run -a "${CLIENT_DIR}/steam" -steamdeck -clientbeta "${STEAM_ARM_CHANNEL}" -exitsteam || true
 
 installed_manifest="${STEAM}/package/${STEAM_ARM_MANIFEST_NAME}.installed"
 if [ -f "${installed_manifest}" ] && [ -f "${CLIENT_DIR}/steamui.so" ]; then
   log "Bootstrap complete (${STEAM_ARM_MANIFEST_NAME}.installed present)."
+  # Copy the manifest under package/beta's name now, so the seed's first start doesn't reinstall.
+  /usr/lib/steamling/steamling-steam-channel "${STEAM}" >/dev/null || true
 else
   warn "Bootstrap may be incomplete (no .installed manifest / steamui.so) — check network / rerun."
 fi

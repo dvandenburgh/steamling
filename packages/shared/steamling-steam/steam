@@ -34,7 +34,9 @@ if [ -z "${DISPLAY:-}" ]; then
 fi
 
 # Re-pin here too, so desktop mode and game mode always agree on the channel. See steamling-steam.
-/usr/lib/steamling/steamling-steam-channel "${STEAM}"
+CLIENT_BETA=()
+channel="$(/usr/lib/steamling/steamling-steam-channel "${STEAM}")" && [ -n "${channel}" ] \
+  && CLIENT_BETA=(-clientbeta "${channel}")
 
 # Same game-launch pin + CPU topology as game mode.
 . /usr/lib/steamling/steamling-steam-env
@@ -46,4 +48,4 @@ if [ -f /usr/lib/libXrandr.so.2 ]; then
   export LD_PRELOAD="/usr/lib/libXrandr.so.2${LD_PRELOAD:+:${LD_PRELOAD}}"
 fi
 
-exec "${CLIENT}" "$@"
+exec "${CLIENT}" "${CLIENT_BETA[@]}" "$@"

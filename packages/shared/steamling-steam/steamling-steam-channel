@@ -1,23 +1,60 @@
 #!/bin/bash
-# steamling-steam-channel <Steam dir> - pin the client channel in package/beta before Steam starts.
-# The ARM64 Big Picture client needs a steamdeck_ channel. A channel picked in Steam's own
-# settings is always a steamdeck_ one and is kept, installed or not: Steam downloads that
-# channel's client itself, and putting the old channel back made the switch impossible (it
+# steamling-steam-channel <Steam dir> - pin the channel in package/beta before Steam starts, and
+# print the client channel to run with -clientbeta.
+#
+# The ARM64 Big Picture client needs a steamdeck_ channel in package/beta. A channel picked in
+# Steam's own settings is always a steamdeck_ one and is kept, installed or not: Steam downloads
+# that channel's client itself, and putting the old channel back made the switch impossible (it
 # undid a move from the beta to stable on every launch). Anything else in the file (empty, a
 # desktop channel, a stray value) is what leaves Steam on "installed version 0", stuck on
 # "Installing update", so it is replaced:
-#  - by stable if its client is installed, else the beta if that's the one installed (an
+#  - by stable if a stable client is installed, else the beta if that's the one installed (an
 #    install from before the move to stable);
 #  - a fresh install, or one with neither, gets stable, as steamling-steam-install does.
+#
+# Valve stopped updating the arm64 steamdeck_ clients (stable stays on the October 21 build,
+# the beta on November 3) and ships them on linux_arm64_stable and linux_arm64_publicbeta now.
+# -clientbeta runs the matching one for this session only, leaving package/beta alone. Steam's
+# updater reads the installed version from the manifest named after package/beta, so once the
+# linux_arm64 client is the newest install its manifest is copied to that name; without it Steam
+# reinstalls the client on every start. From armada. Drop the -clientbeta half once the steamdeck_
+# channels get current clients again.
 steam="${1:?usage: steamling-steam-channel <Steam dir>}"
-installed() { [ -e "${steam}/package/steam_client_$1_linuxarm64.installed" ]; }
-current="$(cat "${steam}/package/beta" 2>/dev/null)"
-case "${current}" in
-  steamdeck_?*) exit 0 ;;
+pkg="${steam}/package"
+installed() { [ -e "${pkg}/steam_client_$1_linuxarm64.installed" ]; }
+
+beta="$(cat "${pkg}/beta" 2>/dev/null)"
+case "${beta}" in
+  steamdeck_?*) ;;
+  *)
+    beta=steamdeck_stable
+    if ! installed steamdeck_stable && ! installed linux_arm64_stable \
+       && { installed steamdeck_publicbeta || installed linux_arm64_publicbeta; }; then
+      beta=steamdeck_publicbeta
+    fi
+    mkdir -p "${pkg}"
+    echo "${beta}" > "${pkg}/beta" || exit 1
+    ;;
 esac
-channel=steamdeck_stable
-if ! installed steamdeck_stable && installed steamdeck_publicbeta; then
-  channel=steamdeck_publicbeta
-fi
-mkdir -p "${steam}/package"
-echo "${channel}" > "${steam}/package/beta"
+
+case "${beta}" in
+  steamdeck_publicbeta | steamdeck_beta) channel=linux_arm64_publicbeta ;;
+  *) channel=linux_arm64_stable ;;
+esac
+
+# Only the newest install's manifest may sit under package/beta's name: after a move between
+# stable and the beta, the other channel's copy would tell Steam a client is there that isn't.
+newest=""
+for f in "${pkg}"/steam_client_*_linuxarm64.installed; do
+  [ -e "${f}" ] || continue
+  if [ -z "${newest}" ] || [ "${f}" -nt "${newest}" ]; then newest="${f}"; fi
+done
+beta_manifest="${pkg}/steam_client_${beta}_linuxarm64.manifest"
+case "${newest##*/}" in
+  "steam_client_${channel}_linuxarm64.installed")
+    cp -p "${newest%.installed}.manifest" "${beta_manifest}" 2>/dev/null ;;
+  "steam_client_${beta}_linuxarm64.installed") ;;
+  *) rm -f "${beta_manifest}" ;;
+esac
+
+echo "${channel}"
