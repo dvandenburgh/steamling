@@ -90,8 +90,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # WM_STATE no longer reads past its buffer (upstream)
         '0060-steamcompmgr-fix-64-bit-WM_STATE-property-element-size.patch'
         # Wine gets an answer to a resize that changes nothing (upstream)
-        '0061-steamcompmgr-send-synthetic-ConfigureNotify-on-no-op-ConfigureRequest.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0061-steamcompmgr-send-synthetic-ConfigureNotify-on-no-op-ConfigureRequest.patch'
+        # a Wine game takes input again when you come back to it (upstream)
+        '0062-steamcompmgr-support-ICCCM-WM_TAKE_FOCUS.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
