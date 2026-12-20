@@ -88,8 +88,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # a TV or monitor with broken colour data in its EDID gets standard colours, not wrong ones (upstream)
         '0059-DRMBackend-ignore-implausible-EDID-colorimetry.patch'
         # WM_STATE no longer reads past its buffer (upstream)
-        '0060-steamcompmgr-fix-64-bit-WM_STATE-property-element-size.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0060-steamcompmgr-fix-64-bit-WM_STATE-property-element-size.patch'
+        # Wine gets an answer to a resize that changes nothing (upstream)
+        '0061-steamcompmgr-send-synthetic-ConfigureNotify-on-no-op-ConfigureRequest.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
