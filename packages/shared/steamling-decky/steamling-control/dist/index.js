@@ -2905,10 +2905,16 @@ function homeCss() {
 function patchDeckyChrome() {
     try {
         const hook = window.__TABS_HOOK_INSTANCE;
-        const tab = hook?.tabs?.find((candidate) => candidate?.id === DFL.QuickAccessTab.Decky);
+        const qamState = hook?.qamState;
+        const tabs = Array.isArray(hook?.tabs) ? hook.tabs : qamState?.publicState?.()?.tabs;
+        const tab = tabs?.find((candidate) => candidate?.id === DFL.QuickAccessTab.Decky);
         const icon = tab?.icon;
         const content = tab?.content;
         const state = content?.props?.deckyState;
+        const refresh = () => {
+            state?.notifyUpdate?.();
+            qamState?.eventBus?.dispatchEvent?.(new Event("update"));
+        };
         const iconKids = icon?.props?.children;
         if (!state || !Array.isArray(iconKids) || iconKids.length < 1 || !content?.props?.children)
             return () => { };
@@ -2918,11 +2924,11 @@ function patchDeckyChrome() {
         const panel = content.props.children;
         iconKids[0] = governorMark("1em");
         content.props.children = (SP_JSX.jsxs("div", { className: HOME_CLASS, children: [SP_JSX.jsx("style", { children: homeCss() }), panel, SP_JSX.jsx(DeckyLinks, { state: state })] }));
-        state.notifyUpdate?.();
+        refresh();
         return () => {
             iconKids[0] = plug;
             content.props.children = panel;
-            state.notifyUpdate?.();
+            refresh();
         };
     }
     catch (error) {

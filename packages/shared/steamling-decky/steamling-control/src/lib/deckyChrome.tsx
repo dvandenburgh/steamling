@@ -6,11 +6,12 @@ import { t } from "../i18n";
 
 // Decky's own Quick Access tab, made Steamling's: the Governor mark in place of the plug on the
 // tab, and Decky's store and settings as full-width rows under the plugin list instead of two
-// small buttons beside the title. Decky has no API for either, so this edits the two elements
-// it registered with its tab hook (window.__TABS_HOOK_INSTANCE, Decky 3.x): the icon's first child
-// and the panel's content. Both sit inside Decky's DeckyStateContextProvider, which re-renders
-// its children on every Decky state change, so a notifyUpdate makes the edit show. Anything not
-// shaped as expected is left alone, so a Decky that changes its layout keeps its own.
+// small buttons beside the title. This edits the two elements Decky registered with its tab hook
+// (window.__TABS_HOOK_INSTANCE): the icon's first child and the panel's content. Decky 3 keeps its
+// tabs on the hook itself, Decky 4 in the hook's qamState. Both sit inside Decky's
+// DeckyStateContextProvider, which re-renders its children on every Decky state change, so a
+// notifyUpdate makes the edit show; Decky 4's tab state is told too. Anything not shaped as
+// expected is left alone, so a Decky that changes its layout keeps its own.
 
 type DeckyState = {
   _activePlugin?: unknown;
@@ -64,10 +65,16 @@ function homeCss() {
 export function patchDeckyChrome(): () => void {
   try {
     const hook = (window as any).__TABS_HOOK_INSTANCE;
-    const tab = hook?.tabs?.find((candidate: any) => candidate?.id === QuickAccessTab.Decky);
+    const qamState = hook?.qamState;
+    const tabs: any[] | undefined = Array.isArray(hook?.tabs) ? hook.tabs : qamState?.publicState?.()?.tabs;
+    const tab = tabs?.find((candidate: any) => candidate?.id === QuickAccessTab.Decky);
     const icon = tab?.icon;
     const content = tab?.content;
     const state: DeckyState | undefined = content?.props?.deckyState;
+    const refresh = () => {
+      state?.notifyUpdate?.();
+      qamState?.eventBus?.dispatchEvent?.(new Event("update"));
+    };
     const iconKids = icon?.props?.children;
     if (!state || !Array.isArray(iconKids) || iconKids.length < 1 || !content?.props?.children) return () => {};
     if (Object.isFrozen(icon.props) || Object.isFrozen(iconKids) || Object.isFrozen(content.props)) return () => {};
@@ -82,11 +89,11 @@ export function patchDeckyChrome(): () => void {
         <DeckyLinks state={state} />
       </div>
     );
-    state.notifyUpdate?.();
+    refresh();
     return () => {
       iconKids[0] = plug;
       content.props.children = panel;
-      state.notifyUpdate?.();
+      refresh();
     };
   } catch (error) {
     return () => {};
