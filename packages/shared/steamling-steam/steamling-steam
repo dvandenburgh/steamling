@@ -131,6 +131,11 @@ GS_ENV+=(STEAM_MULTIPLE_XWAYLANDS=1
          SRT_URLOPEN_PREFER_STEAM=1 STEAM_DISABLE_AUDIO_DEVICE_SWITCHING=1 STEAM_ALLOW_DRIVE_UNMOUNT=1)
 # The desktop name Valve's own game mode uses: the portal backends (below) and apps go by it.
 GS_ENV+=(XDG_CURRENT_DESKTOP=gamescope)
+# Set for every game by Valve's game mode and gamescope-session-plus alike: SDL games don't minimize
+# when Steam's overlay or the quick access menu takes focus; Mesa's Vulkan presents on Xwayland
+# don't wait for a "ready" round trip that gamescope makes pointless; and Xwayland offers games the
+# usual list of resolutions instead of the native one only, which gamescope then scales.
+GS_ENV+=(SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0 vk_xwayland_wait_ready=false XWAYLAND_FORCE_ENABLE_EXTRA_MODES=1)
 
 # The performance overlay's settings file. Steam writes the overlay level picked in the quick
 # access menu here and mangoapp re-reads it on every change; without the variable neither knows
