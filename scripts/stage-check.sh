@@ -293,6 +293,23 @@ for s in "${LIVE_SOCS[@]}"; do
   check_reach "$s"
 done
 
+# A new shared package can arrive for a per-SoC package that is staged but not yet live (a BSP
+# that starts depending on it). make publish-changed then publishes the shared tree first and the
+# per-SoC tree right after, so a dependency from a staged per-SoC package counts as reach here.
+declare -A pending_reach   # name -> "<pkg> (staged for <soc>)"
+if [ "${STEAMLING_REPO_SCOPE}" = "shared" ]; then
+  for s in "${LIVE_SOCS[@]}"; do
+    for f in "${BUILD_DIR}/stage/${s}"/*.pkg.tar.*; do
+      [ -f "$f" ] && [[ "$f" != *.sig ]] || continue
+      while read -r _t _r pn spec; do
+        [ "${_t}" = D ] || [ "${_t}" = O ] || continue
+        spec="${spec%%[<>=]*}"
+        [ -n "${pending_reach["${spec}"]+x}" ] || pending_reach["${spec}"]="${pn} (staged for ${s})"
+      done < <(pkginfo_facts "${s}" "$f")
+    done
+  done
+fi
+
 log "reach (roots: ${ROOTS[*]} steamling-device-<soc>)"
 for n in "${!staged[@]}"; do
   [ -n "${reached["${n}"]+x}" ] && continue
@@ -310,6 +327,9 @@ for n in "${!staged[@]}"; do
         [ "${spec%%[<>=]*}" = "${n}" ] && { via="replaced by ${k%@*} (${k#*@})"; break 2; }
       done <<< "${repl["${k}"]}"
     done
+  fi
+  if [ -z "${via}" ] && [ -n "${pending_reach["${n}"]+x}" ]; then
+    via="needed by ${pending_reach["${n}"]}: publish that tree right after this one"
   fi
   if [ -n "${via}" ]; then
     note "reach" "${n}: ${via}"
