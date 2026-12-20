@@ -572,6 +572,45 @@ def apply_upscaler(settings, game_id, tool):
         os.environ.setdefault(key, value)
 
 
+# Proton links a prefix's Wine builtins to absolute paths in its own lib/wine (or lib64/wine).
+BUILTIN_LINK = re.compile(r"^/.*/lib(64)?/wine/")
+
+
+def drop_foreign_builtin_links(tool):
+    # Proton relinks only the builtins its prefix template has, so a DLL that only the Proton a
+    # game ran on before shipped stays linked into that Proton's Wine, and the current Wine loads
+    # it: after one run on Proton CachyOS, a 32-bit DOSBox game crashed on every launch on Proton
+    # 11 loading CachyOS's wpcap.dll. Links under drive_c/windows into another Wine tree go,
+    # unless the running Proton's template has the same path and relinks it. ~15 ms a prefix.
+    # From armada.
+    compat = os.environ.get("STEAM_COMPAT_DATA_PATH", "").strip()
+    if tool is None or not compat.startswith("/"):
+        return
+    prefix = pathlib.Path(compat) / "pfx"
+    templates = [tool / "files/share" / name for name in ("default_pfx", "default_pfx_arm64")]
+    if not any(t.is_dir() for t in templates):
+        return  # Proton builds its template on first run; until then its builtins are unknown
+    own = (os.path.normpath(tool) + os.sep, os.path.realpath(tool) + os.sep)
+    dropped = 0
+    for top, dirs, files in os.walk(prefix / "drive_c/windows"):
+        for name in (*dirs, *files):
+            path = os.path.join(top, name)
+            try:
+                target = os.readlink(path)
+            except OSError:
+                continue
+            if not BUILTIN_LINK.search(target) or target.startswith(own[0]) \
+                    or os.path.realpath(target).startswith(own[1]):
+                continue
+            rel = os.path.relpath(path, prefix)
+            if any(os.path.lexists(t / rel) for t in templates):
+                continue
+            os.unlink(path)
+            dropped += 1
+    if dropped:
+        log(f"removed {dropped} prefix links into another Proton's Wine")
+
+
 def heal_arm_prefix(tool):
     # Steam's first-time setup runs VC-redist installers that plant amd64 CRT DLLs (real files)
     # into the prefix; wine's NATIVE arm64 services then die c000007b at boot, and
@@ -629,6 +668,7 @@ def main():
                  lambda: apply_xalia(settings),
                  lambda: apply_game_modes(settings),
                  lambda: apply_upscaler(settings, game_id, tool),
+                 lambda: drop_foreign_builtin_links(tool),
                  lambda: heal_arm_prefix(tool)):
         try:
             step()
