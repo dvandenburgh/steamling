@@ -327,13 +327,15 @@ fetch_alarm_tarball() {
   fi
   if [ ! -f "${tarball}" ]; then
     log "downloading ALARM rootfs: ${STEAMLING_ALARM_TARBALL_URL}"
-    curl -fL --retry 3 -o "${tarball}" "${STEAMLING_ALARM_TARBALL_URL}"
+    # Into a .part first, so an interrupted download never sits in the cache under the real name.
+    curl -fL --retry 3 -o "${tarball}.part" "${STEAMLING_ALARM_TARBALL_URL}" || die "ALARM rootfs download failed"
+    mv -f "${tarball}.part" "${tarball}"
   else
     log "using cached ALARM rootfs: ${tarball}"
   fi
   if [ -n "${STEAMLING_ALARM_SHA256}" ]; then
     echo "${STEAMLING_ALARM_SHA256}  ${tarball}" | sha256sum -c - >/dev/null \
-      || die "ALARM tarball sha256 mismatch — refusing to build"
+      || { rm -f "${tarball}"; die "ALARM tarball sha256 mismatch — refusing to build; removed the cached copy, run again to download it afresh (if it fails again, check STEAMLING_ALARM_SHA256)"; }
     ok "ALARM tarball checksum verified"
   else
     if [ -n "${md5}" ]; then

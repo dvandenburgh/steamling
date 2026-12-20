@@ -68,12 +68,16 @@ fetch_source() {
   local tb="${CACHE_DIR}/linux-${KERNEL_VERSION}.tar.xz"
   if [ ! -f "${tb}" ]; then
     log "downloading kernel source: ${KERNEL_SOURCE_URL}"
-    curl -fL --retry 3 -o "${tb}" "${KERNEL_SOURCE_URL}"
+    # Into a .part first: an interrupted download left a truncated tarball under the real name,
+    # which every later run then reused and failed the checksum on.
+    curl -fL --retry 3 -o "${tb}.part" "${KERNEL_SOURCE_URL}" || die "kernel source download failed"
+    mv -f "${tb}.part" "${tb}"
   else
     log "using cached kernel source: ${tb}"
   fi
   if [ -n "${KERNEL_SOURCE_SHA256}" ]; then
-    echo "${KERNEL_SOURCE_SHA256}  ${tb}" | sha256sum -c - || die "kernel source sha256 mismatch"
+    echo "${KERNEL_SOURCE_SHA256}  ${tb}" | sha256sum -c - \
+      || { rm -f "${tb}"; die "kernel source sha256 mismatch: removed the cached ${tb##*/}, run again to download it afresh (if it fails again, check KERNEL_SOURCE_SHA256)"; }
     ok "kernel source checksum verified"
   else
     warn "KERNEL_SOURCE_SHA256 unset — build is NOT reproducible (pin it for releases)"
