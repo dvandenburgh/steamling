@@ -106,7 +106,9 @@ You don't need to build anything yourself. If you want to anyway, the
 - [NPU runtime](docs/npu.md): fetching Qualcomm's NPU runtime, for FSR 4 Lite on the NPU
 - [Emulation](docs/emulation-setup.md): playing older consoles' games with ES-DE
 - [Heroic Games Launcher](docs/heroic.md): Epic, GOG and Amazon games
+- [Cloud gaming](docs/cloud-gaming.md): Xbox Cloud Gaming and GeForce NOW in a browser
 - [Android apps](docs/waydroid.md): running Android apps with Waydroid
+- [Desktop controls](docs/desktop-controls.md): using the controller in desktop mode
 - [Updating Steamling](docs/updating.md): system updates, and what they cover
 - [Snapshots and rollback](docs/snapshots.md): undoing an update that broke something
 - [Recovering the bootloader](docs/recovering-the-bootloader.md): putting OpenABL 1.2 back on a handheld that updated to 1.3 and stopped starting Steamling
