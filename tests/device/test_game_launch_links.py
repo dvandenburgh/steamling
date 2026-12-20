@@ -1,5 +1,5 @@
 """steamling-game-launch: prefix links into another Proton's Wine go before launch, everything
-else in the prefix stays."""
+else in the prefix stays, and the prefix is only walked when the Proton changed."""
 import importlib.machinery
 import importlib.util
 import os
@@ -67,6 +67,24 @@ class ForeignBuiltinLinks(unittest.TestCase):
         self.run_it(self.current)
         self.assertFalse(any(self.present(rel) for rel in self.foreign))
         self.assertTrue(all(self.present(rel) for rel in [*self.kept, "native.dll"]))
+
+    def test_the_same_proton_again_skips_the_walk(self):
+        self.run_it(self.current)
+        os.symlink(f"{self.root}/third/files/lib/wine/aarch64-windows/x.dll", self.sys32 / "late.dll")
+        self.run_it(self.current)
+        self.assertTrue(self.present("late.dll"))
+
+    def test_another_proton_walks_again(self):
+        self.run_it(self.current)
+        os.symlink(f"{self.root}/third/files/lib/wine/aarch64-windows/x.dll", self.sys32 / "late.dll")
+        self.run_it(self.other)
+        self.assertFalse(self.present("late.dll"))
+
+    def test_a_prefix_not_made_yet_only_records_the_proton(self):
+        shutil.rmtree(self.compat / "pfx")
+        self.run_it(self.current)
+        self.assertEqual((self.compat / ".steamling-last-proton").read_text().strip(),
+                         os.path.realpath(self.current))
 
     def test_no_proton_leaves_the_prefix_alone(self):
         self.run_it(None)

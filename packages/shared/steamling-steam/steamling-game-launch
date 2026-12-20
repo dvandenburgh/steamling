@@ -688,15 +688,36 @@ def drop_foreign_builtin_links(tool):
     # game ran on before shipped stays linked into that Proton's Wine, and the current Wine loads
     # it: after one run on Proton CachyOS, a 32-bit DOSBox game crashed on every launch on Proton
     # 11 loading CachyOS's wpcap.dll. Links under drive_c/windows into another Wine tree go,
-    # unless the running Proton's template has the same path and relinks it. ~15 ms a prefix.
-    # From armada.
+    # unless the running Proton's template has the same path and relinks it. From armada.
+    # Such links only appear when the prefix last ran on another Proton, so the walk (thousands of
+    # entries: ~15 ms on internal storage, but seconds on a slow SD card holding the prefix, before
+    # its metadata is cached) only runs when the Proton changed since the last walk.
     compat = os.environ.get("STEAM_COMPAT_DATA_PATH", "").strip()
     if tool is None or not compat.startswith("/"):
         return
+    marker = pathlib.Path(compat) / ".steamling-last-proton"
+    this_proton = os.path.realpath(tool)
+    try:
+        if marker.read_text().strip() == this_proton:
+            return
+    except OSError:
+        pass
     prefix = pathlib.Path(compat) / "pfx"
     templates = [tool / "files/share" / name for name in ("default_pfx", "default_pfx_arm64")]
     if not any(t.is_dir() for t in templates):
         return  # Proton builds its template on first run; until then its builtins are unknown
+    if (prefix / "drive_c/windows").is_dir():
+        dropped = _drop_links_into(prefix, tool, templates)
+        if dropped:
+            log(f"removed {dropped} prefix links into another Proton's Wine")
+    # else no prefix yet: this Proton builds it from its own template, with nothing foreign in it.
+    try:
+        marker.write_text(this_proton + "\n")
+    except OSError:
+        pass
+
+
+def _drop_links_into(prefix, tool, templates):
     own = (os.path.normpath(tool) + os.sep, os.path.realpath(tool) + os.sep)
     dropped = 0
     for top, dirs, files in os.walk(prefix / "drive_c/windows"):
@@ -714,8 +735,7 @@ def drop_foreign_builtin_links(tool):
                 continue
             os.unlink(path)
             dropped += 1
-    if dropped:
-        log(f"removed {dropped} prefix links into another Proton's Wine")
+    return dropped
 
 
 def heal_arm_prefix(tool):
