@@ -3,6 +3,7 @@
 # runs it OUTERMOST, before steam-launch-wrapper and every compat tool, so env set here reaches
 # pressure-vessel and Valve's FEX alike. Applies /etc/steamling/game-tweaks.json, then execs the
 # command; no tweak may stop the game launching.
+import ast
 import json
 import os
 import pathlib
@@ -162,6 +163,48 @@ def resolve_profile(settings, profiles):
     return profiles["default"]
 
 
+def steam_fex_values():
+    # Our FEX_APP_CONFIG stops Proton writing its own, which carried Steam's per-game TSO and
+    # Multiblock (appinfo, STEAM_FEX_*) and a FEX pick made in Steam (STEAM_COMPAT_FEX_CONFIG).
+    # Under the Default profile they count, read the way Proton reads them; a Governor profile
+    # pick still wins over both.
+    values = {}
+    for key, env in (("TSOEnabled", "STEAM_FEX_TSOENABLED"), ("Multiblock", "STEAM_FEX_MULTIBLOCK")):
+        if os.environ.get(env, "") in ("0", "1"):
+            values[key] = os.environ[env]
+    picked = os.environ.get("STEAM_COMPAT_FEX_CONFIG", "")
+    if picked:
+        values["TSOEnabled"] = "1" if "TSOEnabled:1" in picked else "0"
+        values["Multiblock"] = "1" if "Multiblock:1" in picked else "0"
+    return values
+
+
+def proton_fex_overrides(tool, steam_game_id):
+    # Proton's own per-game FEX fixes (fex_application_profiles in its proton script, e.g. exact
+    # x87 for The Witcher 3's setup), which went with Proton's config. Read from the Proton that
+    # runs the game, so they follow its updates; only a plain dict literal is taken.
+    if tool is None or not steam_game_id:
+        return {}
+    script = tool / "proton"
+    try:
+        tree = ast.parse(script.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, SyntaxError, ValueError):
+        return {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "fex_application_profiles" for t in node.targets):
+            try:
+                table = ast.literal_eval(node.value)
+            except ValueError:
+                return {}
+            entry = table.get(str(steam_game_id)) if isinstance(table, dict) else None
+            if isinstance(entry, dict):
+                return {str(k): {str(a): str(b) for a, b in v.items()}
+                        for k, v in entry.items() if isinstance(v, dict)}
+            return {}
+    return {}
+
+
 def same_drive(path, other):
     # The cache folder may not exist yet: its nearest existing parent says which drive it is on.
     while not path.exists() and path != path.parent:
@@ -214,6 +257,11 @@ def apply_fex(settings, game_id, profiles, tool):
         config = json.load(f)
     allowed = set().union(*(p["config"].keys() for p in profiles.values()))
     config.setdefault("Config", {}).update({k: v for k, v in profile["config"].items() if k in allowed})
+    if profile is profiles["default"]:
+        config["Config"].update(steam_fex_values())
+    overrides = proton_fex_overrides(tool, os.environ.get("SteamGameId") or game_id)
+    if overrides:
+        config.setdefault("AppOverrides", {}).update(overrides)
 
     config_dir = fex_config_dir()
     config_dir.mkdir(mode=0o700, parents=True, exist_ok=True)

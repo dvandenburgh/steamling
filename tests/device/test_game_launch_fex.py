@@ -1,6 +1,8 @@
-"""steamling-game-launch: where FEX keeps its code cache for a game on another drive."""
+"""steamling-game-launch: FEX settings Proton would have written itself (Steam's per-game values,
+Proton's per-game overrides), and where FEX keeps its code cache for a game on another drive."""
 import importlib.machinery
 import importlib.util
+import json
 import os
 import tempfile
 import time
@@ -48,6 +50,56 @@ class Base(unittest.TestCase):
                  if not k.startswith(("STEAM_FEX_", "STEAM_COMPAT_", "FEX_", "SteamGameId"))}
         clean.update(values)
         return mock.patch.dict(os.environ, clean, clear=True)
+
+
+class SteamValues(Base):
+    def test_appinfo_values_count(self):
+        with self.env(STEAM_FEX_TSOENABLED="0", STEAM_FEX_MULTIBLOCK="1"):
+            self.assertEqual(self.launch.steam_fex_values(), {"TSOEnabled": "0", "Multiblock": "1"})
+
+    def test_a_pick_in_steam_wins_over_appinfo(self):
+        with self.env(STEAM_FEX_TSOENABLED="1", STEAM_COMPAT_FEX_CONFIG="TSOEnabled:0,Multiblock:1"):
+            self.assertEqual(self.launch.steam_fex_values(), {"TSOEnabled": "0", "Multiblock": "1"})
+
+    def test_nothing_from_steam_changes_nothing(self):
+        with self.env(STEAM_COMPAT_FEX_CONFIG=""):
+            self.assertEqual(self.launch.steam_fex_values(), {})
+
+
+class ProtonOverrides(Base):
+    def test_the_games_entry_is_read_from_the_running_proton(self):
+        self.assertEqual(self.launch.proton_fex_overrides(self.tool, "292030"),
+                         {"setup*": {"X87ReducedPrecision": "0"}})
+
+    def test_other_games_and_odd_scripts_get_nothing(self):
+        self.assertEqual(self.launch.proton_fex_overrides(self.tool, "613830"), {})
+        (self.tool / "proton").write_text("this is not python (")
+        self.assertEqual(self.launch.proton_fex_overrides(self.tool, "292030"), {})
+        self.assertEqual(self.launch.proton_fex_overrides(None, "292030"), {})
+
+
+class WrittenConfig(Base):
+    def run_apply(self, profile_id, **env):
+        base = self.root / "Config.json"
+        base.write_text(json.dumps({"Config": {"RootFS": "x"}}))
+        profiles = {
+            "default": {"config": {"TSOEnabled": "1", "Multiblock": "1"}, "steam": "TSOEnabled:1,Multiblock:1"},
+            "fast": {"config": {"TSOEnabled": "0", "Multiblock": "1"}, "steam": "TSOEnabled:0,Multiblock:1"},
+        }
+        with self.env(XDG_CACHE_HOME=str(self.root / "cache"), **env), \
+                mock.patch.object(self.launch, "BASE_FEX_CONFIG", base):
+            self.launch.apply_fex({"fexProfile": profile_id}, "292030", profiles, self.tool)
+            return json.loads(Path(os.environ["FEX_APP_CONFIG"]).read_text())
+
+    def test_default_takes_steams_values_and_protons_overrides(self):
+        config = self.run_apply("default", STEAM_FEX_TSOENABLED="0", SteamGameId="292030")
+        self.assertEqual(config["Config"]["TSOEnabled"], "0")
+        self.assertEqual(config["AppOverrides"], {"setup*": {"X87ReducedPrecision": "0"}})
+
+    def test_a_governor_pick_wins_over_steam(self):
+        config = self.run_apply("fast", STEAM_FEX_TSOENABLED="1", SteamGameId="292030")
+        self.assertEqual(config["Config"]["TSOEnabled"], "0")
+        self.assertIn("AppOverrides", config)
 
 
 class DiskCache(Base):
