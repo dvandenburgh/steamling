@@ -30,6 +30,8 @@ dts/qcom/qcs8550-retroidpocket-rpnova.dts
 patches/20-version/9998-silence-initramfs-unpack-warn.patch
 -patches/20-version/0016-drm-msm-dp-return-0-from-audio_prepare-when-cable-is-disconnected.patch
 patches/30-sm8550/0001-pcie-update-sm8550-dtsi.patch
+# The stable xHCI handoff checks for an all-ones read inside the wait 0071 removes.
+patches/30-sm8550/0071-HACK-fix-usb-boot-hang.patch
 # 7.3 handles MI2S clocks in the DAI; the board DT gives it the bit clock instead of 0036's card clock.
 -patches/30-sm8550/0036_ASoC--qcom--sc8280xp-Add-support-for-Primary-I2S.patch
 patches/30-sm8550/0104-drm-panel-Add-Retroid-Pocket-6-panel.patch

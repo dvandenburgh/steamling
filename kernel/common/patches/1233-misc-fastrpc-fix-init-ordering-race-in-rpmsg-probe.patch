@@ -64,15 +64,16 @@ Signed-off-by: Vinayak Katoch <vinayak.katoch@oss.qualcomm.com>
 Signed-off-by: Srinivas Kandagatla <srini@kernel.org>
 Link: https://patch.msgid.link/20261127104354.8452-3-srini@kernel.org
 Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+[Steamling: refreshed for 7.3.10, where b67b0d6dc ("misc: fastrpc: drop the DSP-response reference on channel removal") added a schedule_work() to fastrpc_notify_users(); the moved copy keeps it, the change is otherwise unaltered]
 ---
- drivers/misc/fastrpc.c | 82 +++++++++++++++++++++++++-----------------
- 1 file changed, 50 insertions(+), 32 deletions(-)
+ drivers/misc/fastrpc.c | 96 ++++++++++++++++++++++++++++++--------------------
+ 1 file changed, 57 insertions(+), 39 deletions(-)
 
 diff --git a/drivers/misc/fastrpc.c b/drivers/misc/fastrpc.c
-index da0b2333a..0bbc1e000 100644
+index 439bd7e26..05e089213 100644
 --- a/drivers/misc/fastrpc.c
 +++ b/drivers/misc/fastrpc.c
-@@ -2542,6 +2542,18 @@ static int fastrpc_init_reserved_mem(struct fastrpc_channel_ctx *cctx,
+@@ -2562,6 +2562,25 @@ static int fastrpc_init_reserved_mem(struct fastrpc_channel_ctx *cctx,
  				  cctx->vmperms, cctx->vmcount);
  }
  
@@ -84,6 +85,13 @@ index da0b2333a..0bbc1e000 100644
 +	list_for_each_entry(ctx, &user->pending, node) {
 +		ctx->retval = -EPIPE;
 +		complete(&ctx->work);
++		/*
++		 * fastrpc_invoke_send() took a second reference for the
++		 * DSP response that will now never arrive since the
++		 * channel is gone; schedule the matching put the same
++		 * way a real response would via fastrpc_rpmsg_callback().
++		 */
++		schedule_work(&ctx->put_work);
 +	}
 +	spin_unlock(&user->lock);
 +}
@@ -91,7 +99,7 @@ index da0b2333a..0bbc1e000 100644
  static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
  {
  	struct device *rdev = &rpdev->dev;
-@@ -2551,6 +2563,8 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+@@ -2571,6 +2590,8 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
  	bool secure_dsp;
  	unsigned int vmids[FASTRPC_MAX_VMIDS];
  	const struct fastrpc_soc_data *soc_data;
@@ -100,7 +108,7 @@ index da0b2333a..0bbc1e000 100644
  
  	soc_data = device_get_match_data(rdev);
  
-@@ -2599,6 +2613,23 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+@@ -2619,6 +2640,23 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
  	data->poll_mode_supported = soc_data->poll_mode_supported ||
  		of_machine_get_match(fastrpc_poll_supported_machines);
  
@@ -124,7 +132,7 @@ index da0b2333a..0bbc1e000 100644
  	switch (domain_id) {
  	case ADSP_DOMAIN_ID:
  	case MDSP_DOMAIN_ID:
-@@ -2607,7 +2638,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+@@ -2627,7 +2665,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
  		data->unsigned_support = false;
  		err = fastrpc_device_register(rdev, data, secure_dsp, domain);
  		if (err)
@@ -133,7 +141,7 @@ index da0b2333a..0bbc1e000 100644
  		break;
  	case CDSP_DOMAIN_ID:
  	case GDSP_DOMAIN_ID:
-@@ -2615,7 +2646,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+@@ -2635,7 +2673,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
  		/* Create both device nodes so that we can allow both Signed and Unsigned PD */
  		err = fastrpc_device_register(rdev, data, true, domain);
  		if (err)
@@ -142,7 +150,7 @@ index da0b2333a..0bbc1e000 100644
  
  		err = fastrpc_device_register(rdev, data, false, domain);
  		if (err)
-@@ -2623,26 +2654,9 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+@@ -2643,26 +2681,9 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
  		break;
  	default:
  		err = -EINVAL;
@@ -170,7 +178,7 @@ index da0b2333a..0bbc1e000 100644
  	return 0;
  
  err_deregister_fdev:
-@@ -2651,23 +2665,27 @@ err_deregister_fdev:
+@@ -2671,30 +2692,27 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
  	if (data->secure_fdevice)
  		misc_deregister(&data->secure_fdevice->miscdev);
  
@@ -203,6 +211,13 @@ index da0b2333a..0bbc1e000 100644
 -	list_for_each_entry(ctx, &user->pending, node) {
 -		ctx->retval = -EPIPE;
 -		complete(&ctx->work);
+-		/*
+-		 * fastrpc_invoke_send() took a second reference for the
+-		 * DSP response that will now never arrive since the
+-		 * channel is gone; schedule the matching put the same
+-		 * way a real response would via fastrpc_rpmsg_callback().
+-		 */
+-		schedule_work(&ctx->put_work);
 -	}
 -	spin_unlock(&user->lock);
 -}
@@ -212,4 +227,3 @@ index da0b2333a..0bbc1e000 100644
  	struct fastrpc_channel_ctx *cctx = dev_get_drvdata(&rpdev->dev);
 -- 
 2.43.0
-
