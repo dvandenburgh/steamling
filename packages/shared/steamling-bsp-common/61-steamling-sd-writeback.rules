@@ -1,0 +1,9 @@
+# The microSD card may hold only 32 MiB of unwritten data, its own limit inside the global one
+# (vm.dirty_bytes, 256 MiB, in 60-steamling-gaming.conf). The card serves reads badly while it
+# writes, and with the global limit alone a Steam download, an update or a game's saves could pile
+# up to 256 MiB that the card then spends seconds writing, with a running game's reads waiting
+# behind it. At the cap the writer slows down a little as it goes instead. strict_limit holds the
+# card to it even while the global limit isn't reached. CachyOS's 61-writeback-limits.rules caps
+# SD cards too, at 256 MiB, which is no lower than our global limit.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="mmcblk[0-9]*", \
+    ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="33554432"
