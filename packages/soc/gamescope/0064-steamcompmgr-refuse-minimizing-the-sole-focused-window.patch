@@ -1,0 +1,293 @@
+From 9122be1b3897b5e052075f21f91acb61b802ae1f Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Tue, 15 Dec 2026 15:22:43 -0800
+Subject: [PATCH] steamcompmgr: refuse minimizing the sole focused window
+
+Honoring WM_CHANGE_STATE to IconicState on the only focusable window
+leaves RPGMaker/NW.js games under Proton 10 frozen after clicking
+minimize, since gamescope only un-iconifies a window on focus change.
+Honoring it in multi-window apps also needs focus selection to prefer
+non-iconic windows so another window can take over.
+
+Rank iconic windows below normal ones, defer the focused window's
+iconic request to the focus pass, and restore NormalState if no other
+window takes focus. When the same window stays active, bounce
+_NET_ACTIVE_WINDOW through ourWindow for 50 ms before restoring it with
+WM_TAKE_FOCUS. Wine ignores _NET_ACTIVE_WINDOW = None and skips
+deactivation on FocusOut while _NET_ACTIVE_WINDOW is supported, so the
+bounce is needed to give Chromium/NW.js a focus edge after SC_RESTORE.
+---
+ src/steamcompmgr.cpp        | 134 +++++++++++++++++++++++++++++++++---
+ src/steamcompmgr_shared.hpp |   1 +
+ src/xwayland_ctx.hpp        |   2 +
+ 3 files changed, 126 insertions(+), 11 deletions(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index 88d045b..9ee3a03 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -4523,6 +4523,9 @@ is_focus_priority_greater( steamcompmgr_win_t *a, steamcompmgr_win_t *b )
+ 	if ( win_skip_and_not_fullscreen( a ) != win_skip_and_not_fullscreen( b ) )
+ 		return !win_skip_and_not_fullscreen( a );
+ 
++	if ( a->isIconic != b->isIconic )
++		return !a->isIconic;
++
+ 	// Prefer normal windows over dialogs
+ 	// if we are an override redirect/dropdown window.
+ 	if ( win_maybe_a_dropdown( a ) && win_maybe_a_dropdown( b ) &&
+@@ -4855,7 +4858,7 @@ found:;
+ 						continue;
+ 
+ 					if ( candidate != focus && candidate->xwayland().transientFor == focus->xwayland().id &&
+-						!win_maybe_a_dropdown( candidate ) && !win_is_click_through( candidate ) )
++						!candidate->isIconic && !win_maybe_a_dropdown( candidate ) && !win_is_click_through( candidate ) )
+ 					{
+ 						bFoundTransient = true;
+ 						focus = candidate;
+@@ -4995,10 +4998,11 @@ found:;
+ 	return vecPossibleFocusWindows;
+  }
+ 
+-static void set_wm_state( xwayland_ctx_t *ctx, Window win, uint32_t state )
++static void set_wm_state( xwayland_ctx_t *ctx, steamcompmgr_win_t *w, uint32_t state )
+ {
++	w->isIconic = ( state == ICCCM_ICONIC_STATE );
+ 	unsigned long wmState[] = { state, None };
+-	XChangeProperty(ctx->dpy, win, ctx->atoms.WMStateAtom, ctx->atoms.WMStateAtom, 32,
++	XChangeProperty(ctx->dpy, w->xwayland().id, ctx->atoms.WMStateAtom, ctx->atoms.WMStateAtom, 32,
+ 				PropModeReplace, (unsigned char *)wmState,
+ 				sizeof(wmState) / sizeof(wmState[0]));
+ }
+@@ -5035,6 +5039,70 @@ static void send_wm_take_focus( xwayland_ctx_t *ctx, steamcompmgr_win_t *w )
+ 	XSendEvent( ctx->dpy, w->xwayland().id, False, NoEventMask, &event );
+ }
+ 
++// How long _NET_ACTIVE_WINDOW stays bounced on ourWindow after refusing to
++// iconify the sole focused window, giving Wine and Chromium/NW.js time to
++// observe the inactive edge before reactivating.
++static constexpr uint64_t k_ulIconicReactivateDelayNs = 50'000'000ull;
++
++static void update_pending_reactivate_timer();
++
++static gamescope::CTimerFunction g_PendingReactivateTimer{ []
++{
++	uint64_t ulNowNs = get_time_in_nanos();
++	gamescope_xwayland_server_t *server = NULL;
++	for ( size_t i = 0; ( server = wlserver_get_xwayland_server( i ) ); i++ )
++	{
++		if ( server->ctx->pendingReactivateWindow == None ||
++			 ulNowNs < server->ctx->pendingReactivateTimeNs )
++			continue;
++
++		Window targetWin = server->ctx->pendingReactivateWindow;
++		server->ctx->pendingReactivateWindow = None;
++		server->ctx->pendingReactivateTimeNs = 0;
++
++		if ( server->ctx->activeWindow == targetWin )
++		{
++			XChangeProperty( server->ctx->dpy, server->ctx->root, server->ctx->atoms.netActiveWindowAtom,
++							 XA_WINDOW, 32, PropModeReplace, (unsigned char *)&targetWin, 1 );
++			send_wm_take_focus( server->ctx.get(), find_win( server->ctx.get(), targetWin, false ) );
++			XFlush( server->ctx->dpy );
++			if ( server->ctx->HasQueuedEvents() )
++			{
++				server->ctx->Dispatch();
++				ulNowNs = get_time_in_nanos();
++			}
++		}
++	}
++
++	update_pending_reactivate_timer();
++}};
++
++static void update_pending_reactivate_timer()
++{
++	uint64_t ulNextNs = UINT64_MAX;
++	gamescope_xwayland_server_t *server = NULL;
++	for ( size_t i = 0; ( server = wlserver_get_xwayland_server( i ) ); i++ )
++	{
++		if ( server->ctx->pendingReactivateWindow != None )
++			ulNextNs = std::min( ulNextNs, server->ctx->pendingReactivateTimeNs );
++	}
++
++	if ( ulNextNs != UINT64_MAX )
++		g_PendingReactivateTimer.ArmTimer( ulNextNs );
++	else
++		g_PendingReactivateTimer.DisarmTimer();
++}
++
++static void clear_pending_reactivate( xwayland_ctx_t *ctx )
++{
++	if ( ctx->pendingReactivateWindow == None )
++		return;
++
++	ctx->pendingReactivateWindow = None;
++	ctx->pendingReactivateTimeNs = 0;
++	update_pending_reactivate_timer();
++}
++
+ void xwayland_ctx_t::DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* > vecPossibleFocusWindows )
+ {
+ 	xwayland_ctx_t *ctx = this;
+@@ -5119,11 +5187,18 @@ void xwayland_ctx_t::DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* >
+ 	{
+ 		if ( prevFocusWindow != ctx->focus.focusWindow )
+ 		{
++			if ( prevFocusWindow && prevFocusWindow->isIconic )
++			{
++				xwm_log.debugf( "Faking WM_CHANGE_STATE to ICONIC for window 0x%lx", prevFocusWindow->xwayland().id );
++				set_wm_state( ctx, prevFocusWindow, ICCCM_ICONIC_STATE );
++			}
++
+ 			Window id = ctx->focus.focusWindow->xwayland().id;
+ 
+-			/* Some games (e.g. DOOM Eternal) don't react well to being put back as
+-			* iconic, so never do that. Only take them out of iconic. */
+-			set_wm_state( ctx, id, ICCCM_NORMAL_STATE );
++			/* Some games (e.g. DOOM Eternal) don't react well to being marked
++			 * iconic on focus loss, so only honor explicit WM_CHANGE_STATE
++			 * requests above and always restore NormalState on focus gain. */
++			set_wm_state( ctx, ctx->focus.focusWindow, ICCCM_NORMAL_STATE );
+ 
+ 			gpuvis_trace_printf( "determine_and_apply_focus focus %lu", id );
+ 
+@@ -5136,6 +5211,24 @@ void xwayland_ctx_t::DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* >
+ 				system( buf );
+ 			}
+ 		}
++		else if ( ctx->focus.focusWindow->isIconic )
++		{
++			xwm_log.debugf( "Refusing WM_CHANGE_STATE to ICONIC for sole focus window 0x%lx", ctx->focus.focusWindow->xwayland().id );
++			set_wm_state( ctx, ctx->focus.focusWindow, ICCCM_NORMAL_STATE );
++			if ( ctx->activeWindow == ctx->focus.focusWindow->xwayland().id &&
++				 !ctx->focus.focusWindow->xwayland().a.override_redirect )
++			{
++				// Wine ignores _NET_ACTIVE_WINDOW = None and skips deactivation on
++				// FocusOut while _NET_ACTIVE_WINDOW is supported. Bounce through
++				// ourWindow to force an inactive -> active edge after un-iconify.
++				Window tempWin = ctx->ourWindow;
++				XChangeProperty( ctx->dpy, ctx->root, ctx->atoms.netActiveWindowAtom,
++								 XA_WINDOW, 32, PropModeReplace, (unsigned char *)&tempWin, 1 );
++				ctx->pendingReactivateWindow = ctx->focus.focusWindow->xwayland().id;
++				ctx->pendingReactivateTimeNs = get_time_in_nanos() + k_ulIconicReactivateDelayNs;
++				update_pending_reactivate_timer();
++			}
++		}
+ 	}
+ 
+ 	steamcompmgr_win_t *keyboardFocusWin = inputFocus;
+@@ -5232,6 +5325,7 @@ void xwayland_ctx_t::DetermineAndApplyFocus( std::vector< steamcompmgr_win_t* >
+ 			XChangeProperty(ctx->dpy, ctx->root, ctx->atoms.netActiveWindowAtom,
+ 							XA_WINDOW, 32, PropModeReplace, (unsigned char *)&activeWindow, 1);
+ 			ctx->activeWindow = activeWindow;
++			clear_pending_reactivate( ctx );
+ 
+ 			if ( keyboardFocusWindow == keyboardFocusWin->xwayland().id &&
+ 				 ctx->currentKeyboardFocusWindow != keyboardFocusWindow )
+@@ -6445,7 +6539,7 @@ map_win(xwayland_ctx_t* ctx, Window id, unsigned long sequence)
+ 
+ 	MakeFocusDirty();
+ 
+-	set_wm_state( ctx, w->xwayland().id, ICCCM_NORMAL_STATE );
++	set_wm_state( ctx, w, ICCCM_NORMAL_STATE );
+ }
+ 
+ static void
+@@ -6472,8 +6566,11 @@ unmap_win(xwayland_ctx_t *ctx, Window id, bool fade)
+ 	if ( ctx->activeWindow == id )
+ 		ctx->activeWindow = None;
+ 
++	if ( ctx->pendingReactivateWindow == id )
++		clear_pending_reactivate( ctx );
++
+ 	finish_unmap_win(ctx, w);
+-	set_wm_state( ctx, w->xwayland().id, ICCCM_WITHDRAWN_STATE );
++	set_wm_state( ctx, w, ICCCM_WITHDRAWN_STATE );
+ }
+ 
+ std::string
+@@ -6941,6 +7038,8 @@ destroy_win(xwayland_ctx_t *ctx, Window id, bool gone, bool fade)
+ 		ctx->currentKeyboardFocusWindow = None;
+ 	if (ctx->activeWindow == id && gone)
+ 		ctx->activeWindow = None;
++	if (ctx->pendingReactivateWindow == id && gone)
++		clear_pending_reactivate( ctx );
+ 
+ 	for ( auto &iter : g_VirtualConnectorFocuses )
+ 	{
+@@ -7222,8 +7321,18 @@ handle_wm_change_state(xwayland_ctx_t *ctx, steamcompmgr_win_t *w, XClientMessag
+ 	long state = ev->data.l[0];
+ 
+ 	if (state == ICCCM_ICONIC_STATE) {
+-		xwm_log.debugf("Faking WM_CHANGE_STATE to ICONIC for window 0x%lx", w->xwayland().id);
+-		set_wm_state( ctx, w->xwayland().id, ICCCM_ICONIC_STATE );
++		if ( w == ctx->focus.focusWindow )
++		{
++			// Defer WM_STATE to DetermineAndApplyFocus so focus selection decides
++			// whether another window can take focus or iconic must be refused.
++			w->isIconic = true;
++			MakeFocusDirty();
++		}
++		else
++		{
++			xwm_log.debugf("Faking WM_CHANGE_STATE to ICONIC for window 0x%lx", w->xwayland().id);
++			set_wm_state( ctx, w, ICCCM_ICONIC_STATE );
++		}
+ 	} else {
+ 		xwm_log.debugf("Unhandled WM_CHANGE_STATE to %ld for window 0x%lx", state, w->xwayland().id);
+ 	}
+@@ -7248,7 +7357,7 @@ handle_client_message(xwayland_ctx_t *ctx, XClientMessageEvent *ev)
+ 		else if ( ev->message_type == ctx->atoms.netActiveWindowAtom )
+ 		{
+ 			w->Raise();
+-			if ( ctx->activeWindow != None )
++			if ( ctx->activeWindow != None && ctx->pendingReactivateWindow == None )
+ 			{
+ 				XChangeProperty( ctx->dpy, ctx->root, ctx->atoms.netActiveWindowAtom,
+ 								 XA_WINDOW, 32, PropModeReplace, (unsigned char *)&ctx->activeWindow, 1 );
+@@ -8477,6 +8586,8 @@ handle_property_notify(xwayland_ctx_t *ctx, XPropertyEvent *ev)
+ 			});
+ #endif
+ 
++			clear_pending_reactivate( server->ctx.get() );
++
+ 			wlserver_lock();
+ 			g_SteamCompMgrWaiter.RemoveWaitable( server->ctx.get() );
+ 			wlserver_destroy_xwayland_server(server);
+@@ -11035,6 +11146,7 @@ steamcompmgr_main(int argc, char **argv)
+ 
+ 	g_SteamCompMgrWaiter.AddWaitable( &GetVBlankTimer() );
+ 	g_SteamCompMgrWaiter.AddWaitable( &g_FPSLimitVRRTimer );
++	g_SteamCompMgrWaiter.AddWaitable( &g_PendingReactivateTimer );
+ 	GetVBlankTimer().ArmNextVBlank( true );
+ 	WatchMangoappConfig();
+ 
+diff --git a/src/steamcompmgr_shared.hpp b/src/steamcompmgr_shared.hpp
+index 814d890..251e3f2 100644
+--- a/src/steamcompmgr_shared.hpp
++++ b/src/steamcompmgr_shared.hpp
+@@ -163,6 +163,7 @@ struct steamcompmgr_win_t {
+ 	bool skipTaskbar = false; 
+ 	bool skipPager = false;
+ 	bool isMaximized = false;
++	bool isIconic = false;
+ 	bool supportsTakeFocus = false;
+ 	unsigned int requestedWidth = 0;
+ 	unsigned int requestedHeight = 0;
+diff --git a/src/xwayland_ctx.hpp b/src/xwayland_ctx.hpp
+index 5319206..f8b5812 100644
+--- a/src/xwayland_ctx.hpp
++++ b/src/xwayland_ctx.hpp
+@@ -97,6 +97,8 @@ struct xwayland_ctx_t final : public gamescope::IWaitable
+ 	Window 			currentKeyboardFocusWindow;
+ 	Window			focusControlWindow;
+ 	Window			activeWindow = None;
++	Window			pendingReactivateWindow = None;
++	uint64_t		pendingReactivateTimeNs = 0;
+ 
+ 	std::unique_ptr<MouseCursor> cursor;
+ 
+-- 
+2.34.1
+
