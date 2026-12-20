@@ -186,6 +186,8 @@ export type LedSideKey = "left" | "right" | "both";
 export interface LedConfig {
   available: boolean;
   enabled: boolean;
+  /** Both rings show the battery level instead of the chosen colours. */
+  battery: boolean;
   linked: boolean;
   left: LedSide;
   right: LedSide;

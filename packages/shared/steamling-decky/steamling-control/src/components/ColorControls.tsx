@@ -15,9 +15,11 @@ interface ColorControlsProps {
   hsv: [number, number, number];
   brightness: number;
   onCommit: (hsv: [number, number, number], brightness: number) => void;
+  /** Only the brightness slider, for when something else picks the colour. */
+  brightnessOnly?: boolean;
 }
 
-export function ColorControls({ zone, hsv, brightness, onCommit }: ColorControlsProps) {
+export function ColorControls({ zone, hsv, brightness, onCommit, brightnessOnly }: ColorControlsProps) {
   const [hue, saturation] = hsv;
   const [localH, setLocalH] = useState(hsv[0]);
   const [localS, setLocalS] = useState(hsv[1]);
@@ -66,6 +68,8 @@ export function ColorControls({ zone, hsv, brightness, onCommit }: ColorControls
 
   return (
     <>
+      {!brightnessOnly && (
+      <>
       <PanelSectionRow>
         <SliderField
           label={t("Hue")}
@@ -96,6 +100,8 @@ export function ColorControls({ zone, hsv, brightness, onCommit }: ColorControls
           onChange={setSaturation}
         />
       </PanelSectionRow>
+      </>
+      )}
       <PanelSectionRow>
         <SliderField
           label={t("Brightness")}

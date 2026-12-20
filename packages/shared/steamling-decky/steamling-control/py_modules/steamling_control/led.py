@@ -7,9 +7,10 @@ from .system import atomically_write
 
 # Stick RGB rings are multicolor LED-class devices; sysfs resets on reboot, so state is
 # persisted here and re-applied from Plugin._main on load. The RP6 names four ring segments per
-# stick, rgb:l1..l4 and rgb:r1..r4; the Nova has none, so the panel hides the controls there.
+# stick, rgb:l1..l4 and rgb:r1..r4 (the Nova too); a board without them gets no controls.
 LED_CONFIG = Path("/etc/steamling/led.json")
 LED_CLASS_DIR = Path("/sys/class/leds")
+POWER_SUPPLY_DIR = Path("/sys/class/power_supply")
 
 # The QAM flushes both sticks' pending edits in one tick on close, so setters land concurrently.
 _LOCK = threading.Lock()
@@ -26,6 +27,8 @@ def _available():
 
 DEFAULTS = {
     "enabled": False,
+    # Both rings show the battery instead of the chosen colours, at the left ring's brightness.
+    "battery": False,
     "linked": True,
     "left": {"r": 0, "g": 200, "b": 255, "brightness": 180},
     "right": {"r": 0, "g": 200, "b": 255, "brightness": 180},
@@ -49,6 +52,7 @@ def _sanitize(data):
     if not isinstance(data, dict):
         return clean
     clean["enabled"] = bool(data.get("enabled", DEFAULTS["enabled"]))
+    clean["battery"] = bool(data.get("battery", DEFAULTS["battery"]))
     clean["linked"] = bool(data.get("linked", DEFAULTS["linked"]))
     for side in ("left", "right"):
         src = data.get(side)
@@ -91,24 +95,93 @@ def _write_segment(led, rgb, brightness):
     (led / "brightness").write_text(f"{value}\n", encoding="utf-8")
 
 
-def _apply_side(segments, rgb, brightness):
-    for led in segments:
+def _set_blink(led, blink):
+    # The kernel's timer trigger blinks at the set brightness, half a second on and off, with no
+    # wakeups here. Leaving a trigger turns the LED off, so this goes before the colour is written.
+    try:
+        current = (led / "trigger").read_text(encoding="utf-8")
+    except OSError:
+        return
+    active = "[timer]" in current
+    if blink != active:
         try:
-            _write_segment(led, rgb, brightness)
+            (led / "trigger").write_text("timer\n" if blink else "none\n", encoding="utf-8")
         except OSError:
             pass
 
 
-def _apply_config(data):
+def _apply_side(segments, rgb, brightness, blink=False):
+    for led in segments:
+        try:
+            if not blink:
+                _set_blink(led, False)
+            _write_segment(led, rgb, brightness)
+            if blink:
+                _set_blink(led, True)
+        except OSError:
+            pass
+
+
+# Battery colours, as ROCKNIX shows them on these rings: green, then yellow, orange and red as the
+# charge runs down, red blinking at 10% and below; amber while charging, green once nearly full.
+GREEN, YELLOW, ORANGE, RED = (0, 255, 0), (255, 125, 0), (255, 20, 0), (255, 0, 0)
+
+
+def battery_state(supply_dir=None):
+    """(capacity, charging) of the battery, or None when there is none to read."""
+    for supply in sorted((supply_dir or POWER_SUPPLY_DIR).glob("*")):
+        try:
+            if (supply / "type").read_text(encoding="utf-8").strip() != "Battery":
+                continue
+            capacity = int((supply / "capacity").read_text(encoding="utf-8").strip())
+            status = (supply / "status").read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            continue
+        return capacity, status in ("Charging", "Full")
+    return None
+
+
+def battery_look(capacity, charging):
+    """(rgb, blink) for a charge level."""
+    if charging:
+        return (GREEN if capacity >= 95 else ORANGE), False
+    if capacity <= 10:
+        return RED, True
+    if capacity <= 20:
+        return RED, False
+    if capacity <= 30:
+        return ORANGE, False
+    if capacity <= 40:
+        return YELLOW, False
+    return GREEN, False
+
+
+# What the rings show now, so the periodic battery check writes only when that changes.
+_shown = None
+
+
+def _apply_config(data, supply_dir=None):
+    global _shown
     left_leds = _segments("left")
     right_leds = _segments("right")
     if not data["enabled"]:
         for led in left_leds + right_leds:
+            _set_blink(led, False)
             try:
                 (led / "brightness").write_text("0\n", encoding="utf-8")
             except OSError:
                 pass
+        _shown = None
         return
+    if data["battery"]:
+        state = battery_state(supply_dir)
+        if state is not None:
+            rgb, blink = battery_look(*state)
+            brightness = data["left"]["brightness"]
+            _apply_side(left_leds + right_leds, rgb, brightness, blink)
+            _shown = (rgb, blink, brightness)
+            return
+    _shown = None
     left = data["left"]
     right = data["right"] if not data["linked"] else left
     _apply_side(left_leds, _rgb(left), left["brightness"])
@@ -158,6 +231,29 @@ def set_led_enabled(enabled):
         _save(data)
         _apply_config(data)
         return _with_available(data)
+
+
+def set_led_battery(on):
+    with _LOCK:
+        data = _load()
+        data["battery"] = bool(on)
+        _save(data)
+        _apply_config(data)
+        return _with_available(data)
+
+
+def refresh_battery_led(supply_dir=None):
+    """Repaint the rings when the battery has moved to another colour; a no-op otherwise."""
+    with _LOCK:
+        data = _load()
+        if not (data["enabled"] and data["battery"] and _available()):
+            return
+        state = battery_state(supply_dir)
+        if state is None:
+            return
+        rgb, blink = battery_look(*state)
+        if _shown != (rgb, blink, data["left"]["brightness"]):
+            _apply_config(data, supply_dir)
 
 
 def restore_led():

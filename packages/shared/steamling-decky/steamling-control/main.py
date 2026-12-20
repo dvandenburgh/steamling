@@ -14,7 +14,14 @@ from steamling_control.device import (
 )
 from steamling_control.gamepad import sync_gamepad
 from steamling_control.gyro import gyro_status, set_gyro
-from steamling_control.led import restore_led, set_led, set_led_enabled, set_led_linked
+from steamling_control.led import (
+    refresh_battery_led,
+    restore_led,
+    set_led,
+    set_led_battery,
+    set_led_enabled,
+    set_led_linked,
+)
 from steamling_control.modes import fan_mode, lavd_mode, set_fan_mode, set_lavd_mode
 from steamling_control.overlay import overlay_status, reassert_in_background, set_overlay
 from steamling_control.paddles import paddle_status, set_face_unified, set_paddles, sync_layout
@@ -42,6 +49,7 @@ class Plugin:
 
     async def _main(self):
         await asyncio.to_thread(restore_led)
+        self._battery_led = asyncio.get_running_loop().create_task(self._watch_battery_led())
         await asyncio.to_thread(restore_rumble)
         # The session starts the overlay off; put back the level picked here.
         reassert_in_background()
@@ -49,7 +57,20 @@ class Plugin:
         await asyncio.to_thread(sync_touch, self._running_appid)
         await asyncio.to_thread(sync_layout, self._running_appid)
 
+    # The stick lights' battery mode: the charge moves slowly, so a look every 30 s is plenty, and
+    # it only writes when the colour changes.
+    async def _watch_battery_led(self):
+        while True:
+            await asyncio.sleep(30)
+            try:
+                await asyncio.to_thread(refresh_battery_led)
+            except Exception:
+                pass
+
     async def _unload(self):
+        task = getattr(self, "_battery_led", None)
+        if task:
+            task.cancel()
         await asyncio.to_thread(calibration.cancel)
         await asyncio.to_thread(sync_touch, None)
         await asyncio.to_thread(sync_gamepad, None)
@@ -153,6 +174,9 @@ class Plugin:
 
     async def set_led_enabled(self, enabled):
         return await asyncio.to_thread(set_led_enabled, enabled)
+
+    async def set_led_battery(self, on):
+        return await asyncio.to_thread(set_led_battery, bool(on))
 
     async def check_updates(self):
         return await asyncio.to_thread(check_updates)

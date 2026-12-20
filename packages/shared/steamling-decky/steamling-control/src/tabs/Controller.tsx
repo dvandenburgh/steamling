@@ -1,6 +1,6 @@
 import { PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import type { Dispatch, SetStateAction } from "react";
-import { setLed, setLedEnabled, setLedLinked } from "../backend";
+import { setLed, setLedBattery, setLedEnabled, setLedLinked } from "../backend";
 import { BackPaddles } from "../components/BackPaddles";
 import { Calibration } from "../components/Calibration";
 import { ColorControls } from "../components/ColorControls";
@@ -68,6 +68,20 @@ function StickLights({ config, setConfig, reload }: TabProps) {
         </PanelSectionRow>
         <PanelSectionRow>
           <ToggleField
+            label={t("Show Battery Level")}
+            description={t("Green when charged, then yellow, orange and red, blinking below 10%; amber while charging")}
+            checked={led.battery}
+            disabled={!led.enabled}
+            onChange={(value) =>
+              setLedBattery(value)
+                .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
+                .catch(() => reload())
+            }
+          />
+        </PanelSectionRow>
+        {!led.battery && (
+        <PanelSectionRow>
+          <ToggleField
             label={t("Link Left & Right")}
             description={t("Match both sticks to the same color")}
             checked={led.linked}
@@ -79,9 +93,16 @@ function StickLights({ config, setConfig, reload }: TabProps) {
             }
           />
         </PanelSectionRow>
+        )}
       </PanelSection>
 
-      {led.enabled && (
+      {led.enabled && led.battery && (
+        <PanelSection title={t("BOTH STICKS")}>
+          {/* The battery colours use the left ring's brightness; its colour is kept for later. */}
+          <ColorControls zone="battery" hsv={leftHsv} brightness={led.left.brightness} onCommit={commitLeft} brightnessOnly />
+        </PanelSection>
+      )}
+      {led.enabled && !led.battery && (
         led.linked ? (
           <PanelSection title={t("BOTH STICKS")}>
             <ColorControls zone="both" hsv={leftHsv} brightness={led.left.brightness} onCommit={commitBoth} />
