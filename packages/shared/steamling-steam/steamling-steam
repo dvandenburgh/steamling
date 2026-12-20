@@ -136,6 +136,10 @@ GS_ENV+=(XDG_CURRENT_DESKTOP=gamescope)
 # don't wait for a "ready" round trip that gamescope makes pointless; and Xwayland offers games the
 # usual list of resolutions instead of the native one only, which gamescope then scales.
 GS_ENV+=(SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0 vk_xwayland_wait_ready=false XWAYLAND_FORCE_ENABLE_EXTRA_MODES=1)
+# Qt apps started from game mode (emulators' setup windows, anything added as a non-Steam game) take
+# desktop mode's Plasma theme, icons and colours, as Valve's game mode has them, instead of bare Qt
+# with missing icons. plasma-integration is in the base.
+GS_ENV+=(QT_QPA_PLATFORMTHEME=kde)
 
 # The performance overlay's settings file. Steam writes the overlay level picked in the quick
 # access menu here and mangoapp re-reads it on every change; without the variable neither knows
