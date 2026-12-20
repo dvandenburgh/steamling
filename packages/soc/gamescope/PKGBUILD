@@ -6,7 +6,7 @@
 pkgname=gamescope
 epoch=1
 pkgver=3.17.1.rocknix.20261203.1058731
-pkgrel=6
+pkgrel=7
 _commit=1058731efb46f634d3cec0b354aa2d40ad85b5df   # 3.17.1
 install=gamescope.install
 pkgdesc="SteamOS session compositing WM — patched (for msm handhelds)"
@@ -86,8 +86,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # two use-after-free crashes after a game's windows go away (upstream)
         '0058-steamcompmgr-wlserver-fix-override_surface-and-surface-lifetime-UAFs.patch'
         # a TV or monitor with broken colour data in its EDID gets standard colours, not wrong ones (upstream)
-        '0059-DRMBackend-ignore-implausible-EDID-colorimetry.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0059-DRMBackend-ignore-implausible-EDID-colorimetry.patch'
+        # WM_STATE no longer reads past its buffer (upstream)
+        '0060-steamcompmgr-fix-64-bit-WM_STATE-property-element-size.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope

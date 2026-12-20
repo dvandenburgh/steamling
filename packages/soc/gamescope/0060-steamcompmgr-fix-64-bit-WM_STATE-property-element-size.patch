@@ -1,0 +1,30 @@
+From ed957f983705572a62e01c032498c326f71cab65 Mon Sep 17 00:00:00 2001
+From: Matthew Schwartz <matthew.schwartz@linux.dev>
+Date: Tue, 15 Dec 2026 15:18:50 -0800
+Subject: [PATCH] steamcompmgr: fix 64-bit WM_STATE property element size
+
+XChangeProperty with format 32 reads an array of unsigned long on the
+client side, so passing a two-element uint32_t array reads 8 bytes past
+the stack buffer on LP64.
+
+Use unsigned long for the WM_STATE array instead.
+---
+ src/steamcompmgr.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index 95694f2..67e216a 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -4997,7 +4997,7 @@ found:;
+ 
+ static void set_wm_state( xwayland_ctx_t *ctx, Window win, uint32_t state )
+ {
+-	uint32_t wmState[] = { state, None };
++	unsigned long wmState[] = { state, None };
+ 	XChangeProperty(ctx->dpy, win, ctx->atoms.WMStateAtom, ctx->atoms.WMStateAtom, 32,
+ 				PropModeReplace, (unsigned char *)wmState,
+ 				sizeof(wmState) / sizeof(wmState[0]));
+-- 
+2.34.1
+
