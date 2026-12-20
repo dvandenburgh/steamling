@@ -19,3 +19,11 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
   yaw and roll (and flips one of them) in the Steam Deck targets. The RP6's gyro config
   (the family BSP's RSInput config) was set up against the old order, so the gyro would come out with yaw
   and roll swapped. Drop it once a tilt test in Steam on the RP6 shows which order is right.
+- `0009-feat-source-wait-for-evdev-input-instead-of-polling.patch` (ours): source drivers whose device
+  hands them a file descriptor wait for input with poll(2) instead of sleeping a fixed 2.5 ms between
+  polls; the evdev gamepad and keyboard devices do. Measured on the RP6, the built-in pad's and the
+  gpio buttons' threads each woke about 400 times a second at idle, and an event waited up to 2.5 ms
+  to be read. The driver still wakes at least every 10 ms for its command channel (rumble, LEDs),
+  keeps the timed sleep while the translator has delayed events, and falls back to it if the
+  descriptor errors or hangs up; the FastRPC IMU source has no descriptor and polls as before.
+  Tests for the wait cover input waiting, the timeout and a hung-up descriptor. Worth sending upstream.

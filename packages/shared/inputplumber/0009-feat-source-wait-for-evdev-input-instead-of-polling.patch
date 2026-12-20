@@ -1,0 +1,196 @@
+From: Steamling
+Subject: [PATCH] feat(source): wait for evdev input instead of polling on a timer
+
+Every source driver slept a fixed POLL_RATE (2.5 ms) between polls, so each evdev device woke
+its thread 400 times a second whether or not there was input: on a Retroid Pocket 6 the built-in
+pad and the gpio buttons cost two threads at ~400 wake-ups/s each, all the time, and an event was
+handled up to 2.5 ms after it arrived. A source input device can now hand the driver a file
+descriptor that becomes readable when it has input (the evdev gamepad and keyboard devices do,
+which also settles their "use epoll" TODO), and the driver waits on it with poll(2) instead of
+sleeping. It still wakes at least every 10 ms (INPUT_WAIT_MAX) to service its command channel
+(force feedback, LEDs), keeps the old timed sleep while the event translator has events
+scheduled for later, and falls back to the sleep if the descriptor errors or hangs up. Drivers
+that don't offer a descriptor are unchanged.
+---
+diff --git a/src/input/event/evdev/translator.rs b/src/input/event/evdev/translator.rs
+index d922d9a..96ece11 100644
+--- a/src/input/event/evdev/translator.rs
++++ b/src/input/event/evdev/translator.rs
+@@ -154,6 +154,11 @@ impl EventTranslator {
+         self.translatable_events.contains(&event_signature)
+     }
+ 
++    /// Whether any events are scheduled for later
++    pub fn has_scheduled_events(&self) -> bool {
++        !self.scheduled_events.is_empty()
++    }
++
+     /// Poll for scheduled events
+     pub fn poll(&mut self) -> Vec<NativeEvent> {
+         let mut ready_events = vec![];
+diff --git a/src/input/source/evdev/gamepad.rs b/src/input/source/evdev/gamepad.rs
+index ecb8c79..32dad4d 100644
+--- a/src/input/source/evdev/gamepad.rs
++++ b/src/input/source/evdev/gamepad.rs
+@@ -490,6 +490,16 @@ impl GamepadEventDevice {
+ }
+ 
+ impl SourceInputDevice for GamepadEventDevice {
++    fn input_fd(&self) -> Option<std::os::fd::RawFd> {
++        Some(std::os::fd::AsRawFd::as_raw_fd(&self.device))
++    }
++
++    fn has_scheduled_events(&self) -> bool {
++        self.translator
++            .as_ref()
++            .is_some_and(|translator| translator.has_scheduled_events())
++    }
++
+     /// Poll the given input device for input events
+     fn poll(&mut self) -> Result<Vec<NativeEvent>, InputError> {
+         let mut native_events = vec![];
+diff --git a/src/input/source/evdev/keyboard.rs b/src/input/source/evdev/keyboard.rs
+index abf9de5..64d7e4e 100644
+--- a/src/input/source/evdev/keyboard.rs
++++ b/src/input/source/evdev/keyboard.rs
+@@ -72,6 +72,16 @@ impl KeyboardEventDevice {
+ }
+ 
+ impl SourceInputDevice for KeyboardEventDevice {
++    fn input_fd(&self) -> Option<std::os::fd::RawFd> {
++        Some(std::os::fd::AsRawFd::as_raw_fd(&self.device))
++    }
++
++    fn has_scheduled_events(&self) -> bool {
++        self.translator
++            .as_ref()
++            .is_some_and(|translator| translator.has_scheduled_events())
++    }
++
+     /// Poll the given input device for input events
+     fn poll(&mut self) -> Result<Vec<NativeEvent>, InputError> {
+         let mut native_events = vec![];
+diff --git a/src/input/source/mod.rs b/src/input/source/mod.rs
+index 15bf095..68de148 100644
+--- a/src/input/source/mod.rs
++++ b/src/input/source/mod.rs
+@@ -48,6 +48,9 @@ pub mod tty;
+ const BUFFER_SIZE: usize = 2048;
+ /// Default poll rate (2.5ms/400Hz)
+ const POLL_RATE: Duration = Duration::from_micros(2500);
++/// The longest a driver whose device can be waited on goes without checking its command channel
++/// (force feedback, LEDs) while no input arrives.
++const INPUT_WAIT_MAX: Duration = Duration::from_millis(10);
+ 
+ /// Possible errors for a source device client
+ #[derive(Error, Debug)]
+@@ -120,6 +123,19 @@ pub trait SourceInputDevice {
+     /// Poll the given input device for input events
+     fn poll(&mut self) -> Result<Vec<NativeEvent>, InputError>;
+ 
++    /// A file descriptor that becomes readable when the device has input. A device that has one
++    /// is waited on between polls instead of polled on a timer, so an idle device costs no
++    /// wake-ups and input is handled as soon as it arrives.
++    fn input_fd(&self) -> Option<std::os::fd::RawFd> {
++        None
++    }
++
++    /// Whether the device has events scheduled for later (a chord's delayed release, say), which
++    /// need it polled on time even when no input arrives.
++    fn has_scheduled_events(&self) -> bool {
++        false
++    }
++
+     /// Returns the possible input events this device is capable of emitting
+     fn get_capabilities(&self) -> Result<Vec<Capability>, InputError>;
+ 
+@@ -476,10 +492,19 @@ impl<T: SourceInputDevice + SourceOutputDevice + Send + 'static> SourceDriver<T>
+                     }
+ 
+                     let poll_time = poll_time_start.elapsed();
+-                    // Sleep up to the configured duration after polling timeout
++                    // Sleep up to the configured duration after polling timeout, or for a device
++                    // that can be waited on, until it has input (checking commands at least every
++                    // INPUT_WAIT_MAX).
+                     if let Some(remaining) = self.options.poll_rate.checked_sub(poll_time) {
+                         log::trace!("{:?}: Sleep time remaining: {remaining:?}", device_id);
+-                        thread::sleep(remaining);
++                        let input_fd = match implementation.has_scheduled_events() {
++                            true => None,
++                            false => implementation.input_fd(),
++                        };
++                        match input_fd {
++                            Some(fd) if wait_for_input(fd, INPUT_WAIT_MAX) => (),
++                            _ => thread::sleep(remaining),
++                        }
+                     } else {
+                         log::trace!("{:?}: Total poll time: {poll_time:?} ", device_id);
+                     }
+@@ -907,3 +932,67 @@ impl HapticPulseSeries {
+         self.finished
+     }
+ }
++
++/// Waits until `fd` is readable or `timeout` passes. Returns false if the descriptor can't be
++/// waited on (an error, or it hung up), so the caller falls back to its timed sleep instead of
++/// spinning on a descriptor that is always "ready".
++fn wait_for_input(fd: std::os::fd::RawFd, timeout: Duration) -> bool {
++    let mut pfd = libc::pollfd {
++        fd,
++        events: libc::POLLIN,
++        revents: 0,
++    };
++    let ms = timeout.as_millis().min(i32::MAX as u128) as libc::c_int;
++    // SAFETY: pfd is a valid pollfd for the duration of the call, and nfds is 1.
++    let ret = unsafe { libc::poll(&mut pfd, 1, ms) };
++    if ret < 0 {
++        return std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted;
++    }
++    pfd.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) == 0
++}
++
++#[cfg(test)]
++mod wait_tests {
++    use std::{
++        os::fd::AsRawFd,
++        time::{Duration, Instant},
++    };
++
++    use super::wait_for_input;
++
++    fn pipe() -> (std::fs::File, std::fs::File) {
++        let mut fds = [0; 2];
++        // SAFETY: fds has room for the two descriptors pipe() writes.
++        assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
++        // SAFETY: pipe() just handed over both descriptors, each owned once here.
++        unsafe {
++            use std::os::fd::FromRawFd;
++            (std::fs::File::from_raw_fd(fds[0]), std::fs::File::from_raw_fd(fds[1]))
++        }
++    }
++
++    #[test]
++    fn returns_at_once_when_input_is_waiting() {
++        use std::io::Write;
++        let (read, mut write) = pipe();
++        write.write_all(b"x").unwrap();
++        let start = Instant::now();
++        assert!(wait_for_input(read.as_raw_fd(), Duration::from_secs(5)));
++        assert!(start.elapsed() < Duration::from_secs(1));
++    }
++
++    #[test]
++    fn returns_after_the_timeout_without_input() {
++        let (read, _write) = pipe();
++        let start = Instant::now();
++        assert!(wait_for_input(read.as_raw_fd(), Duration::from_millis(30)));
++        assert!(start.elapsed() >= Duration::from_millis(25));
++    }
++
++    #[test]
++    fn a_hung_up_descriptor_falls_back_to_sleeping() {
++        let (read, write) = pipe();
++        drop(write);
++        assert!(!wait_for_input(read.as_raw_fd(), Duration::from_secs(5)));
++    }
++}
