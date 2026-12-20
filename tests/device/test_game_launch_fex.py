@@ -1,5 +1,5 @@
 """steamling-game-launch: FEX settings Proton would have written itself (Steam's per-game values,
-Proton's per-game overrides), and where FEX keeps its code cache for a game on another drive."""
+Proton's per-game overrides), and where Steam's per-game caches go for a game on another drive."""
 import importlib.machinery
 import importlib.util
 import json
@@ -102,39 +102,61 @@ class WrittenConfig(Base):
         self.assertIn("AppOverrides", config)
 
 
-class DiskCache(Base):
-    def run_place(self, other_drive, game_id="613830", **env):
+class SteamCaches(Base):
+    def run_relocate(self, other_drive, game_id="613830", **env):
         home = self.root / "home"
         home.mkdir(exist_ok=True)
-        shader = self.root / "sdcard/steamapps/shadercache" / game_id
-        with self.env(STEAM_COMPAT_SHADER_PATH=str(shader), **env), \
+        shader = f"{self.root}/sdcard/steamapps/shadercache/{game_id}"
+        values = {"STEAM_COMPAT_SHADER_PATH": shader,
+                  "MESA_SHADER_CACHE_DIR": shader,
+                  "DXVK_STATE_CACHE_PATH": f"{shader}/DXVK_state_cache",
+                  "STEAM_COMPAT_DATA_PATH": f"{self.root}/sdcard/steamapps/compatdata/{game_id}"}
+        values.update(env)
+        with self.env(**values), \
                 mock.patch.object(Path, "home", return_value=home), \
                 mock.patch.object(self.launch, "same_drive", return_value=not other_drive):
-            self.launch.place_fex_disk_cache(game_id, self.tool)
-            return os.environ.get("FEX_APP_CACHE_LOCATION"), home
+            self.launch.relocate_steam_caches(game_id)
+            return dict(os.environ), home
 
     def test_a_game_on_another_drive_caches_on_internal_storage(self):
-        where, home = self.run_place(True)
-        self.assertEqual(where, f"{home}/.cache/steamling-fex-cache/613830/")
-        self.assertTrue(Path(where).is_dir())
+        env, home = self.run_relocate(True)
+        cache = f"{home}/.cache/steamling-steam-cache/613830"
+        self.assertEqual(env["STEAM_COMPAT_SHADER_PATH"], cache)
+        self.assertEqual(env["MESA_SHADER_CACHE_DIR"], cache)
+        self.assertEqual(env["DXVK_STATE_CACHE_PATH"], f"{cache}/DXVK_state_cache")
+        self.assertTrue(Path(cache).is_dir())
+        # The prefix, with the game's saves, stays on the card.
+        self.assertEqual(env["STEAM_COMPAT_DATA_PATH"], f"{self.root}/sdcard/steamapps/compatdata/613830")
 
     def test_a_game_on_internal_storage_keeps_steams_folder(self):
-        where, _ = self.run_place(False)
-        self.assertIsNone(where)
+        env, _ = self.run_relocate(False)
+        self.assertEqual(env["STEAM_COMPAT_SHADER_PATH"], f"{self.root}/sdcard/steamapps/shadercache/613830")
 
-    def test_a_location_already_set_is_kept(self):
-        where, _ = self.run_place(True, FEX_APP_CACHE_LOCATION="/somewhere/")
-        self.assertEqual(where, "/somewhere/")
+    def test_a_similar_path_is_not_rewritten(self):
+        other = f"{self.root}/sdcard/steamapps/shadercache/6138300"
+        env, _ = self.run_relocate(True, OTHER_CACHE=other)
+        self.assertEqual(env["OTHER_CACHE"], other)
+
+    def test_the_fex_cache_an_earlier_build_kept_moves_in(self):
+        old = self.root / "home/.cache/steamling-fex-cache/613830/DiskCache/abc"
+        old.mkdir(parents=True)
+        (old / "RWCacheDB.foz").write_text("x")
+        _, home = self.run_relocate(True)
+        moved = home / ".cache/steamling-steam-cache/613830/fex-emu/DiskCache/abc/RWCacheDB.foz"
+        self.assertEqual(moved.read_text(), "x")
 
     def test_caches_of_games_not_run_for_a_while_go(self):
-        base = self.root / "home/.cache/steamling-fex-cache"
+        base = self.root / "home/.cache/steamling-steam-cache"
         old, recent = base / "100", base / "200"
-        for d in (old, recent):
-            (d / "DiskCache").mkdir(parents=True)
+        stale_fex = self.root / "home/.cache/steamling-fex-cache/300"
+        for d in (old, recent, stale_fex):
+            (d / "x").mkdir(parents=True)
         long_ago = time.time() - 90 * 86400
-        os.utime(old, (long_ago, long_ago))
-        self.run_place(True)
+        for d in (old, stale_fex):
+            os.utime(d, (long_ago, long_ago))
+        self.run_relocate(True)
         self.assertFalse(old.exists())
+        self.assertFalse(stale_fex.exists())
         self.assertTrue(recent.exists())
 
     def test_the_drive_check_follows_the_nearest_existing_folder(self):

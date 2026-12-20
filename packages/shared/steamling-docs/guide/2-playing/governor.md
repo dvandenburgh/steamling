@@ -402,8 +402,8 @@ other way round.
 
 A slow card makes games load slowly, however fast the handheld is. Look for **A2** (or at
 least **A1**) on the card, which means it handles the many small reads games make. Steamling keeps
-FEX's translation cache for games on the card on the built-in storage, so the card only has to
-read the game itself. To check a game against the card, move it to built-in storage in Steam
+the caches of games on the card (their shader caches and FEX's translation cache) on the built-in
+storage, so the card only has to read the game itself; their saves stay on the card with the game. To check a game against the card, move it to built-in storage in Steam
 (**Properties → Installed Files → Move install folder**) and compare.
 
 ## System
