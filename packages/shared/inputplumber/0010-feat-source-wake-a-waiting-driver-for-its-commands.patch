@@ -1,0 +1,309 @@
+From: Steamling
+Subject: [PATCH] feat(source): wake a waiting source driver for its commands
+
+With the previous patch an evdev source driver waits on its device instead of sleeping on a
+timer, but its command channel (force feedback uploads and plays, LED writes, the event filter)
+is a tokio channel it can't wait on, so commands were only picked up when the wait timed out:
+up to 10 ms late for every rumble Steam sent, against 2.5 ms before.
+
+Give each driver a doorbell, an eventfd that its SourceDeviceClient writes after every command it
+sends, and wait on it next to the device, so a command wakes the driver at once. The wait can
+then be long: 100 ms, which only matters if the eventfd couldn't be made, in which case the
+driver keeps the 10 ms bound.
+
+A test checks that a client command wakes the wait and that the wait clears the doorbell.
+---
+diff --git a/src/input/source/client.rs b/src/input/source/client.rs
+index 5ec84bf..0748b5e 100644
+--- a/src/input/source/client.rs
++++ b/src/input/source/client.rs
+@@ -1,4 +1,8 @@
+-use std::{sync::mpsc::channel, time::Duration};
++use std::{
++    os::fd::{AsRawFd, OwnedFd},
++    sync::{mpsc::channel, Arc},
++    time::Duration,
++};
+ 
+ use evdev::FFEffectData;
+ use thiserror::Error;
+@@ -46,6 +50,9 @@ impl From<TrySendError<SourceCommand>> for ClientError {
+ #[derive(Debug, Clone)]
+ pub struct SourceDeviceClient {
+     tx: Sender<SourceCommand>,
++    /// The source thread's doorbell: written after every command, so a thread waiting for
++    /// input picks the command up at once instead of at its next timed wakeup.
++    wake: Option<Arc<OwnedFd>>,
+ }
+ 
+ impl From<Sender<SourceCommand>> for SourceDeviceClient {
+@@ -56,7 +63,33 @@ impl From<Sender<SourceCommand>> for SourceDeviceClient {
+ 
+ impl SourceDeviceClient {
+     pub fn new(tx: Sender<SourceCommand>) -> Self {
+-        Self { tx }
++        Self { tx, wake: None }
++    }
++
++    /// A client that also rings the source thread's doorbell after every command.
++    pub fn with_wake(tx: Sender<SourceCommand>, wake: Option<Arc<OwnedFd>>) -> Self {
++        Self { tx, wake }
++    }
++
++    fn ring(&self) {
++        if let Some(fd) = &self.wake {
++            let one: u64 = 1;
++            // SAFETY: writes the 8 bytes of `one` to an eventfd this client holds open. A full
++            // counter (EAGAIN) means the thread already has a wakeup pending, which is enough.
++            unsafe { libc::write(fd.as_raw_fd(), (&one as *const u64).cast(), 8) };
++        }
++    }
++
++    fn try_send(&self, cmd: SourceCommand) -> Result<(), ClientError> {
++        self.tx.try_send(cmd)?;
++        self.ring();
++        Ok(())
++    }
++
++    async fn send_unbounded(&self, cmd: SourceCommand) -> Result<(), ClientError> {
++        self.tx.send(cmd).await?;
++        self.ring();
++        Ok(())
+     }
+ 
+     /// Send the given command to the source device. This method uses a timeout
+@@ -64,6 +97,7 @@ impl SourceDeviceClient {
+     async fn send(&self, cmd: SourceCommand) -> Result<(), ClientError> {
+         let result = self.tx.send_timeout(cmd, DEFAULT_TIMEOUT).await;
+         let Err(err) = result else {
++            self.ring();
+             return Ok(());
+         };
+         match err {
+@@ -87,7 +121,7 @@ impl SourceDeviceClient {
+     /// a device-specific id of the uploaded effect if it is successful.
+     pub async fn upload_effect(&self, effect: FFEffectData) -> Result<i16, ClientError> {
+         let (tx, rx) = channel();
+-        self.tx.try_send(SourceCommand::UploadEffect(effect, tx))?;
++        self.try_send(SourceCommand::UploadEffect(effect, tx))?;
+         match rx.recv_timeout(Duration::from_millis(200)) {
+             Ok(result) => match result {
+                 Ok(id) => Ok(id),
+@@ -103,8 +137,7 @@ impl SourceDeviceClient {
+         effect_id: i16,
+         effect: FFEffectData,
+     ) -> Result<(), ClientError> {
+-        self.tx
+-            .send(SourceCommand::UpdateEffect(effect_id, effect))
++        self.send_unbounded(SourceCommand::UpdateEffect(effect_id, effect))
+             .await?;
+         Ok(())
+     }
+@@ -112,8 +145,7 @@ impl SourceDeviceClient {
+     /// Erase the effect with the given id from the source device.
+     pub async fn erase_effect(&self, effect_id: i16) -> Result<(), ClientError> {
+         let (tx, rx) = channel();
+-        self.tx
+-            .try_send(SourceCommand::EraseEffect(effect_id, tx))?;
++        self.try_send(SourceCommand::EraseEffect(effect_id, tx))?;
+         match rx.recv_timeout(Duration::from_secs(1)) {
+             Ok(result) => match result {
+                 Ok(_) => Ok(()),
+@@ -126,7 +158,7 @@ impl SourceDeviceClient {
+     /// Update the event filter for this source device.
+     pub async fn get_filtered_events(&self) -> Result<Vec<Capability>, ClientError> {
+         let (tx, rx) = channel();
+-        self.tx.send(SourceCommand::GetEventFilter(tx)).await?;
++        self.send_unbounded(SourceCommand::GetEventFilter(tx)).await?;
+         match rx.recv_timeout(Duration::from_secs(1)) {
+             Ok(result) => Ok(result),
+             Err(_err) => Err(ClientError::ChannelClosed),
+@@ -135,7 +167,7 @@ impl SourceDeviceClient {
+ 
+     /// Update the event filter for this source device.
+     pub async fn set_filtered_events(&self, events: Vec<Capability>) -> Result<(), ClientError> {
+-        self.tx.send(SourceCommand::SetEventFilter(events)).await?;
++        self.send_unbounded(SourceCommand::SetEventFilter(events)).await?;
+         Ok(())
+     }
+ 
+@@ -161,7 +193,7 @@ impl SourceDeviceClient {
+ 
+     /// Stop the source device.
+     pub async fn stop(&self) -> Result<(), ClientError> {
+-        self.tx.send(SourceCommand::Stop).await?;
++        self.send_unbounded(SourceCommand::Stop).await?;
+         Ok(())
+     }
+ }
+diff --git a/src/input/source/mod.rs b/src/input/source/mod.rs
+index 68de148..0d16565 100644
+--- a/src/input/source/mod.rs
++++ b/src/input/source/mod.rs
+@@ -48,9 +48,12 @@ pub mod tty;
+ const BUFFER_SIZE: usize = 2048;
+ /// Default poll rate (2.5ms/400Hz)
+ const POLL_RATE: Duration = Duration::from_micros(2500);
+-/// The longest a driver whose device can be waited on goes without checking its command channel
+-/// (force feedback, LEDs) while no input arrives.
+-const INPUT_WAIT_MAX: Duration = Duration::from_millis(10);
++/// The longest a driver whose device can be waited on sleeps while no input arrives. Commands
++/// (force feedback, LEDs) ring the driver's doorbell and wake it at once; this only bounds a
++/// wait if the doorbell couldn't be made.
++const INPUT_WAIT_MAX: Duration = Duration::from_millis(100);
++/// Without a doorbell, commands are only seen when the wait ends, so it ends sooner.
++const INPUT_WAIT_NO_DOORBELL: Duration = Duration::from_millis(10);
+ 
+ /// Possible errors for a source device client
+ #[derive(Error, Debug)]
+@@ -238,6 +241,8 @@ pub struct SourceDriver<T: SourceInputDevice + SourceOutputDevice> {
+     composite_device: CompositeDeviceClient,
+     tx: mpsc::Sender<SourceCommand>,
+     rx: mpsc::Receiver<SourceCommand>,
++    /// Rung by every [SourceDeviceClient] command, so a driver waiting on its device wakes for it.
++    wake: Option<Arc<std::os::fd::OwnedFd>>,
+ }
+ 
+ impl<T: SourceInputDevice + SourceOutputDevice + Send + 'static> SourceDriver<T> {
+@@ -313,6 +318,7 @@ impl<T: SourceInputDevice + SourceOutputDevice + Send + 'static> SourceDriver<T>
+             composite_device,
+             tx,
+             rx,
++            wake: doorbell(),
+         }
+     }
+ 
+@@ -388,7 +394,7 @@ impl<T: SourceInputDevice + SourceOutputDevice + Send + 'static> SourceDriver<T>
+ 
+     /// Returns a transmitter channel that can be used to send events to this device
+     pub fn client(&self) -> SourceDeviceClient {
+-        self.tx.clone().into()
++        SourceDeviceClient::with_wake(self.tx.clone(), self.wake.clone())
+     }
+ 
+     /// Returns udev device information about the device as a reference
+@@ -501,8 +507,16 @@ impl<T: SourceInputDevice + SourceOutputDevice + Send + 'static> SourceDriver<T>
+                             true => None,
+                             false => implementation.input_fd(),
+                         };
++                        let wake_fd = self
++                            .wake
++                            .as_ref()
++                            .map(|fd| std::os::fd::AsRawFd::as_raw_fd(fd.as_ref()));
++                        let limit = match wake_fd {
++                            Some(_) => INPUT_WAIT_MAX,
++                            None => INPUT_WAIT_NO_DOORBELL,
++                        };
+                         match input_fd {
+-                            Some(fd) if wait_for_input(fd, INPUT_WAIT_MAX) => (),
++                            Some(fd) if wait_for_input(fd, wake_fd, limit) => (),
+                             _ => thread::sleep(remaining),
+                         }
+                     } else {
+@@ -933,22 +947,52 @@ impl HapticPulseSeries {
+     }
+ }
+ 
+-/// Waits until `fd` is readable or `timeout` passes. Returns false if the descriptor can't be
+-/// waited on (an error, or it hung up), so the caller falls back to its timed sleep instead of
+-/// spinning on a descriptor that is always "ready".
+-fn wait_for_input(fd: std::os::fd::RawFd, timeout: Duration) -> bool {
+-    let mut pfd = libc::pollfd {
+-        fd,
+-        events: libc::POLLIN,
+-        revents: 0,
+-    };
++/// A non-blocking eventfd for [SourceDeviceClient] to ring, or None if one can't be made (the
++/// driver then wakes on a shorter timer instead).
++fn doorbell() -> Option<Arc<std::os::fd::OwnedFd>> {
++    // SAFETY: eventfd takes no pointers; a non-negative result is a new descriptor owned here.
++    let fd = unsafe { libc::eventfd(0, libc::EFD_NONBLOCK | libc::EFD_CLOEXEC) };
++    if fd < 0 {
++        log::warn!("No doorbell for a source device: {}", std::io::Error::last_os_error());
++        return None;
++    }
++    // SAFETY: fd was just created and nothing else owns it.
++    Some(Arc::new(unsafe { std::os::fd::FromRawFd::from_raw_fd(fd) }))
++}
++
++/// Waits until `fd` is readable, the doorbell `wake` is rung, or `timeout` passes, and clears a
++/// rung doorbell. Returns false if `fd` can't be waited on (an error, or it hung up), so the
++/// caller falls back to its timed sleep instead of spinning on a descriptor that is always
++/// "ready".
++fn wait_for_input(
++    fd: std::os::fd::RawFd,
++    wake: Option<std::os::fd::RawFd>,
++    timeout: Duration,
++) -> bool {
++    let mut pfds = [
++        libc::pollfd {
++            fd,
++            events: libc::POLLIN,
++            revents: 0,
++        },
++        libc::pollfd {
++            fd: wake.unwrap_or(-1),
++            events: libc::POLLIN,
++            revents: 0,
++        },
++    ];
+     let ms = timeout.as_millis().min(i32::MAX as u128) as libc::c_int;
+-    // SAFETY: pfd is a valid pollfd for the duration of the call, and nfds is 1.
+-    let ret = unsafe { libc::poll(&mut pfd, 1, ms) };
++    // SAFETY: pfds is valid for the call and holds 2 entries; poll ignores the negative fd.
++    let ret = unsafe { libc::poll(pfds.as_mut_ptr(), 2, ms) };
+     if ret < 0 {
+         return std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted;
+     }
+-    pfd.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) == 0
++    if pfds[1].revents & libc::POLLIN != 0 {
++        let mut count = 0u64;
++        // SAFETY: reads the eventfd's 8-byte counter into `count`, which resets it.
++        unsafe { libc::read(pfds[1].fd, (&mut count as *mut u64).cast(), 8) };
++    }
++    pfds[0].revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) == 0
+ }
+ 
+ #[cfg(test)]
+@@ -977,7 +1021,7 @@ mod wait_tests {
+         let (read, mut write) = pipe();
+         write.write_all(b"x").unwrap();
+         let start = Instant::now();
+-        assert!(wait_for_input(read.as_raw_fd(), Duration::from_secs(5)));
++        assert!(wait_for_input(read.as_raw_fd(), None, Duration::from_secs(5)));
+         assert!(start.elapsed() < Duration::from_secs(1));
+     }
+ 
+@@ -985,7 +1029,7 @@ mod wait_tests {
+     fn returns_after_the_timeout_without_input() {
+         let (read, _write) = pipe();
+         let start = Instant::now();
+-        assert!(wait_for_input(read.as_raw_fd(), Duration::from_millis(30)));
++        assert!(wait_for_input(read.as_raw_fd(), None, Duration::from_millis(30)));
+         assert!(start.elapsed() >= Duration::from_millis(25));
+     }
+ 
+@@ -993,6 +1037,22 @@ mod wait_tests {
+     fn a_hung_up_descriptor_falls_back_to_sleeping() {
+         let (read, write) = pipe();
+         drop(write);
+-        assert!(!wait_for_input(read.as_raw_fd(), Duration::from_secs(5)));
++        assert!(!wait_for_input(read.as_raw_fd(), None, Duration::from_secs(5)));
++    }
++
++    #[tokio::test]
++    async fn a_command_rings_the_doorbell_and_wakes_the_wait() {
++        let (read, _write) = pipe();
++        let wake = super::doorbell().expect("eventfd");
++        let (tx, _rx) = tokio::sync::mpsc::channel(4);
++        let client = super::SourceDeviceClient::with_wake(tx, Some(wake.clone()));
++        client.set_filtered_events(vec![]).await.unwrap();
++        let start = Instant::now();
++        assert!(wait_for_input(read.as_raw_fd(), Some(wake.as_raw_fd()), Duration::from_secs(5)));
++        assert!(start.elapsed() < Duration::from_secs(1));
++        // The wait cleared the doorbell, so the next one runs to its timeout.
++        let start = Instant::now();
++        assert!(wait_for_input(read.as_raw_fd(), Some(wake.as_raw_fd()), Duration::from_millis(30)));
++        assert!(start.elapsed() >= Duration::from_millis(25));
+     }
+ }

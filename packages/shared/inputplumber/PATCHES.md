@@ -23,7 +23,14 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
   hands them a file descriptor wait for input with poll(2) instead of sleeping a fixed 2.5 ms between
   polls; the evdev gamepad and keyboard devices do. Measured on the RP6, the built-in pad's and the
   gpio buttons' threads each woke about 400 times a second at idle, and an event waited up to 2.5 ms
-  to be read. The driver still wakes at least every 10 ms for its command channel (rumble, LEDs),
-  keeps the timed sleep while the translator has delayed events, and falls back to it if the
+  to be read. With 0010 a command wakes the driver at once (without it, the driver woke every 10 ms
+  to look for one); it keeps the timed sleep while the translator has delayed events, and falls back to it if the
   descriptor errors or hangs up; the FastRPC IMU source has no descriptor and polls as before.
   Tests for the wait cover input waiting, the timeout and a hung-up descriptor. Worth sending upstream.
+- `0010-feat-source-wake-a-waiting-driver-for-its-commands.patch` (ours): 0009's wait couldn't see the
+  command channel, so force feedback and LED commands waited for the wait to time out, up to 10 ms
+  for every rumble Steam sends. Each driver now has a doorbell, an eventfd its SourceDeviceClient
+  writes after every command, and waits on it beside the device, so commands are handled at once and
+  the wait can run to 100 ms at idle. A test checks a client command wakes the wait. The FastRPC IMU
+  source still polls: its samples arrive through the GLib loop it pumps from poll(). Goes upstream
+  with 0009.
