@@ -2,7 +2,7 @@
 # RP6 standard and TOP-DPAD models share rp6.conf) and the input maps are model-gated.
 pkgname=steamling-bsp-sm8550
 pkgver=0.2.1
-pkgrel=2
+pkgrel=3
 pkgdesc="steamling board support: Retroid Pocket 6 and Nova (SM8550) - board dispatch, input maps, suspend config, audio UCM"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -10,7 +10,8 @@ license=('GPL-2.0-or-later')
 # The firmware reaches the fleet through this edge: -Syu never installs a new name alone.
 depends=('fastrpc'  # the compute DSP (NPU) for apps that bring their own runtime
          'steamling-bsp-common>=0.1.1-1.6' 'steamling-firmware-sm8550>=0.1.1-2'
-         'hexagonrpc' 'libssc>=0.4.4-1.1')  # 1.6: steamling-ssc; 2: the RP6's sensor data
+         'hexagonrpc' 'libssc>=0.4.4-1.1'  # 1.6: steamling-ssc; 2: the RP6's sensor data
+         'qcom-va-driver')  # hardware video decode and encode for VA-API programs
 # One BSP per device (wrong-device guard); replaces= migrates the retired per-device BSPs.
 provides=('steamling-bsp')
 conflicts=('steamling-bsp'

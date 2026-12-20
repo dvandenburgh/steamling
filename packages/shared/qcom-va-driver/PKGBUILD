@@ -1,0 +1,36 @@
+# qcom-va-driver - VA-API over the SM8550's iris video block (V4L2), so programs that decode or
+# encode video through VA-API do it in hardware: Firefox and Chromium, mpv, Moonlight and
+# chiaki-ng, FFmpeg, GStreamer. Without it they all decode on the CPU. Radxa's driver, built as
+# armada builds it: decode and encode only, none of the optional video processing back ends
+# (they want the compute DSP's toolchain or a copy path nothing here uses). The kernel side, the
+# decode-order and buffer-pool iris patches it relies on, is already in linux-steamling (1106,
+# 1226-1228). Installs as qcom_drv_video.so with the msm_drv_video.so name libva looks for.
+pkgname=qcom-va-driver
+_commit=f71edf3e38431fc23644f52c6f9db9772535cbe6
+pkgver=1.2.0.r2.f71edf3
+pkgrel=1
+pkgdesc="VA-API driver for the Qualcomm iris video decoder and encoder"
+arch=('aarch64')
+url="https://github.com/radxa-pkg/qcom-va-driver"
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'libva' 'libdrm')
+makedepends=('git' 'meson' 'ninja')
+optdepends=('libva-utils: vainfo, to see what the driver offers')
+source=("qcom-va-driver::git+https://github.com/radxa-pkg/qcom-va-driver.git#commit=${_commit}"
+        '0001-encoder-step-buffer-timestamps-by-the-frame-period.patch')
+sha256sums=('SKIP' 'SKIP')
+
+prepare() {
+  cd qcom-va-driver
+  patch -p1 < "${srcdir}/0001-encoder-step-buffer-timestamps-by-the-frame-period.patch"
+}
+
+build() {
+  arch-meson qcom-va-driver build \
+    -Dgpu_copy=disabled -Dcdsp_vpp=disabled -Dvulkan_vpp=disabled -Dv4l2_symlink=false
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "${pkgdir}"
+}

@@ -1,0 +1,39 @@
+From: Steamling
+Subject: [PATCH] encoder: step buffer timestamps by the frame period
+
+Iris firmware rate control takes each frame's duration from the gap
+between the timestamps of the raw frames it is given. The encoder
+stamped them with a counter, one microsecond apart, so the firmware
+saw an absurd frame rate and every bitrate came out about the same
+size: armada measured 2, 8 and 20 Mbps H.264 all landing near
+1.8 Mbps, and FFmpeg's h264_v4l2m2m does the same when fed such
+timestamps.
+
+Step each timestamp by the period of the current frame rate instead.
+The frame rate can change mid-encode now, so the step is taken from
+the settings in force for this frame, and it never drops below one
+microsecond, so the timestamps still rise with every frame and still
+identify each job.
+
+Rebased from armada-os/armada's
+packages/qcom-va-driver/patches/0001-encoder-stamp-input-buffers-at-the-configured-frame-rate.patch
+(virtudude), which computes the timestamp from a frame count and so
+assumes the rate never changes within a context.
+---
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index 55a8dc2..4bad95f 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -947,7 +947,11 @@ std::shared_ptr<EncodeTask> Encoder::encode(const EncodeSettings &s, const Encod
+             q.plane.m.fd = memory->fd;
+         q.plane.length = memory->size;
+         q.plane.bytesused = e.input_size;
+-        const uint64_t token = e.token + 1;
++        // Iris rate control takes each frame's duration from the gap between buffer
++        // timestamps, so a counter (frames 1 us apart) left every bitrate at about the same
++        // size. Step by the current frame period instead; it still rises with every frame.
++        const uint64_t period = uint64_t(e.settings.fps_den) * 1000000 / e.settings.fps_num;
++        const uint64_t token = e.token + std::max<uint64_t>(period, 1);
+         q.buffer.timestamp.tv_sec = token / 1000000;
+         q.buffer.timestamp.tv_usec = token % 1000000;
+         auto job = std::make_shared<Impl::Job>();

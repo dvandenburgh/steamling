@@ -47,6 +47,7 @@ winlator-neuralscale.git    https://github.com/michaelisomer-cyber/Winlator-Neur
 linux.git:retroid           https://github.com/RetroidPocket/linux.git                      blobless  retroidpocket/*
 retroid-alsa-ucm-conf.git   https://github.com/RetroidPocket/alsa-ucm-conf.git              full
 umtp-responder.git          https://github.com/viveris/uMTP-Responder.git                   full
+qcom-va-driver.git          https://github.com/radxa-pkg/qcom-va-driver.git                 full
 # The Steam Frame's sources as evlaV republishes them: its packaging, and its SM8650 kernel
 # (deckard-linux-no-oopsies), which rides in linux.git like Retroid's.
 deckard.git                 https://github.com/evlaV/deckard.git                            blobless
