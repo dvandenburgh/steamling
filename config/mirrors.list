@@ -82,3 +82,5 @@ proton-ge.git                         https://github.com/GloriousEggroll/proton-
 # Valve's arm64 Steam client manifests, the files Steam itself reads to find each channel's build.
 steam-client/steam_client_steamdeck_stable_linuxarm64      https://client-update.steamstatic.com/steam_client_steamdeck_stable_linuxarm64      file
 steam-client/steam_client_steamdeck_publicbeta_linuxarm64  https://client-update.steamstatic.com/steam_client_steamdeck_publicbeta_linuxarm64  file
+steam-client/steam_client_linux_arm64_stable_linuxarm64     https://client-update.steamstatic.com/steam_client_linux_arm64_stable_linuxarm64     file
+steam-client/steam_client_linux_arm64_publicbeta_linuxarm64 https://client-update.steamstatic.com/steam_client_linux_arm64_publicbeta_linuxarm64 file
