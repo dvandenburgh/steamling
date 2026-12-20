@@ -87,11 +87,11 @@ install_loader() {
 
 if [[ "${1:-}" == --check ]]; then
     # Steam swaps its UI files one by one: wait until three looks in a row agree.
-    last=unset count=0
+    last=unset agree=0
     for _ in $(seq 1 30); do
         ui=$(steam_ui)
-        if [[ "${ui}" == "${last}" ]]; then count=$((count + 1)); else count=1; last="${ui}"; fi
-        (( count >= 3 )) && break
+        if [[ "${ui}" == "${last}" ]]; then agree=$((agree + 1)); else agree=1; last="${ui}"; fi
+        (( agree >= 3 )) && break
         sleep "${STEAMLING_DECKY_SETTLE:-2}"
     done
     target=$(decide "${last}")
