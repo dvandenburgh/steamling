@@ -92,8 +92,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # Wine gets an answer to a resize that changes nothing (upstream)
         '0061-steamcompmgr-send-synthetic-ConfigureNotify-on-no-op-ConfigureRequest.patch'
         # a Wine game takes input again when you come back to it (upstream)
-        '0062-steamcompmgr-support-ICCCM-WM_TAKE_FOCUS.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0062-steamcompmgr-support-ICCCM-WM_TAKE_FOCUS.patch'
+        # Wine's activation requests always get their reply (upstream)
+        '0063-steamcompmgr-republish-_NET_ACTIVE_WINDOW-on-activation-requests.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
