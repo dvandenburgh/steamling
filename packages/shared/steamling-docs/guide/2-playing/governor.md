@@ -304,8 +304,11 @@ for the first few full charges while the battery learns its own capacity.
 - **Gyro** (the Retroid Pocket 6): switches the gyro off or on. Gyro aiming itself is set up per
   game in Steam's controller settings; see [Supported devices](../1-getting-started/devices.md#gyro). Switching
   restarts the controller, so it drops out for a moment.
-- **Stick Lights** (the Retroid Pocket 6): **Enable**, **Link Left & Right** to give both sticks
-  one colour, then colour and brightness per stick.
+- **Stick Lights** (the Retroid Pocket 6 and Nova): **Enable**, **Link Left & Right** to give both
+  sticks one colour, then colour and brightness per stick. **Show Battery Level** turns both rings
+  into a charge meter instead: green, then yellow at 40%, orange at 30% and red at 20%, blinking
+  red at 10% and below. While charging they're amber, and green once the battery is nearly full.
+  Brightness still works, and your colours come back when you switch it off.
 
 ## Files
 
