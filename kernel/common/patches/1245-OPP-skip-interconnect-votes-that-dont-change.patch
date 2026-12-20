@@ -1,0 +1,76 @@
+From: Steamling
+Subject: [PATCH] OPP: skip interconnect votes that don't change
+
+On SM8550 every CPU frequency change sets the new OPP's bandwidth on all
+three of the CPU's interconnect paths (LLCC, DDR, L3), and the LLCC and
+DDR votes are sent to RPMh as a synchronous batch even when the value is
+the one already in place. Neighbouring CPU OPPs mostly share those
+votes. In a perf profile of a game, schedutil's kthreads took about 5%
+of the samples on the cores the game ran on, with RPMh's TCS writes and
+the delay loop polling them among the hottest kernel functions.
+
+Skip a path whose vote equals the current OPP's. The current OPP is
+only trusted once the table is enabled, and a forced set still sends
+everything. This leans on the same thing the existing early return for
+an unchanged OPP does: that a vote stays in place until it's replaced.
+
+---
+diff --git a/drivers/opp/core.c b/drivers/opp/core.c
+index 4ccce7b6a..982083d3d 100644
+--- a/drivers/opp/core.c
++++ b/drivers/opp/core.c
+@@ -1148,7 +1148,8 @@ static int _opp_config_regulator_single(struct device *dev,
+ }
+ 
+ static int _set_opp_bw(const struct opp_table *opp_table,
+-		       struct dev_pm_opp *opp, struct device *dev)
++		       struct dev_pm_opp *opp, struct device *dev,
++		       struct dev_pm_opp *old_opp)
+ {
+ 	u32 avg, peak;
+ 	int i, ret;
+@@ -1164,6 +1165,15 @@ static int _set_opp_bw(const struct opp_table *opp_table,
+ 			avg = opp->bandwidth[i].avg;
+ 			peak = opp->bandwidth[i].peak;
+ 		}
++		/*
++		 * Neighbouring OPPs often share a path's vote. Sending it again
++		 * still costs a synchronous round trip on RPMh-backed paths, on
++		 * every CPU frequency change, so skip a path whose vote is the
++		 * one already in place.
++		 */
++		if (old_opp && old_opp->bandwidth && old_opp->bandwidth[i].avg == avg &&
++		    old_opp->bandwidth[i].peak == peak)
++			continue;
+ 		ret = icc_set_bw(opp_table->paths[i], avg, peak);
+ 		if (ret) {
+ 			dev_err(dev, "Failed to %s bandwidth[%d]: %d\n",
+@@ -1276,7 +1286,7 @@ static int _disable_opp_table(struct device *dev, struct opp_table *opp_table)
+ 	if (!_get_opp_count(opp_table))
+ 		return 0;
+ 
+-	ret = _set_opp_bw(opp_table, NULL, dev);
++	ret = _set_opp_bw(opp_table, NULL, dev, NULL);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -1336,7 +1346,8 @@ static int _set_opp(struct device *dev, struct opp_table *opp_table,
+ 		if (ret)
+ 			return ret;
+ 
+-		ret = _set_opp_bw(opp_table, opp, dev);
++		ret = _set_opp_bw(opp_table, opp, dev,
++				  !forced && opp_table->enabled ? old_opp : NULL);
+ 		if (ret) {
+ 			dev_err(dev, "Failed to set bw: %d\n", ret);
+ 			return ret;
+@@ -1373,7 +1384,8 @@ static int _set_opp(struct device *dev, struct opp_table *opp_table,
+ 			}
+ 		}
+ 
+-		ret = _set_opp_bw(opp_table, opp, dev);
++		ret = _set_opp_bw(opp_table, opp, dev,
++				  !forced && opp_table->enabled ? old_opp : NULL);
+ 		if (ret) {
+ 			dev_err(dev, "Failed to set bw: %d\n", ret);
+ 			return ret;
