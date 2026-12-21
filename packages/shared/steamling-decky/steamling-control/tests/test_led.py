@@ -53,23 +53,57 @@ class BatteryLedTest(TempDirCase):
         return (self.leds / name / "multi_intensity").read_text().strip()
 
     def test_levels(self):
-        self.assertEqual(led.battery_look(80, False), (led.GREEN, False))
+        # None: a healthy charge keeps the colours picked in Governor
+        self.assertEqual(led.battery_look(80, False), (None, False))
         self.assertEqual(led.battery_look(35, False), (led.YELLOW, False))
         self.assertEqual(led.battery_look(25, False), (led.ORANGE, False))
         self.assertEqual(led.battery_look(15, False), (led.RED, False))
         self.assertEqual(led.battery_look(10, False), (led.RED, True))
         self.assertEqual(led.battery_look(50, True), (led.ORANGE, False))
-        self.assertEqual(led.battery_look(96, True), (led.GREEN, False))
+        self.assertEqual(led.battery_look(96, True), (None, False))
 
     def test_reads_the_battery_not_the_charger(self):
         self.assertEqual(led.battery_state(self.supplies), (80, False))
 
-    def test_battery_mode_paints_both_rings(self):
+    def brightness(self, name="rgb:l1"):
+        return (self.leds / name / "brightness").read_text().strip()
+
+    def test_a_healthy_charge_keeps_the_picked_colours(self):
+        led.set_led_linked(False)
+        led.set_led("left", 255, 0, 0, 100)
+        led.set_led("right", 0, 0, 255, 200)
         led.set_led_enabled(True)
         led.set_led_battery(True)
         # blue green red order on the RP6
-        self.assertEqual(self.ring("rgb:l1"), "0 255 0")
-        self.assertEqual(self.ring("rgb:r1"), "0 255 0")
+        self.assertEqual(self.ring("rgb:l1"), "0 0 255")
+        self.assertEqual(self.ring("rgb:r1"), "255 0 0")
+
+    def test_a_low_charge_paints_both_rings_at_their_own_brightness(self):
+        led.set_led_linked(False)
+        led.set_led("left", 255, 0, 0, 100)
+        led.set_led("right", 0, 0, 255, 200)
+        led.set_led_enabled(True)
+        led.set_led_battery(True)
+        self.charge(25, "Discharging")
+        led.refresh_battery_led()
+        self.assertEqual(self.ring("rgb:l1"), "0 20 255")
+        self.assertEqual(self.ring("rgb:r1"), "0 20 255")
+        self.assertEqual((self.brightness("rgb:l1"), self.brightness("rgb:r1")), ("100", "200"))
+        # back above 40%: the picked colours return
+        self.charge(60, "Discharging")
+        led.refresh_battery_led()
+        self.assertEqual(self.ring("rgb:r1"), "255 0 0")
+
+    def test_charging_is_amber_until_nearly_full(self):
+        led.set_led("both", 0, 255, 0, 150)
+        led.set_led_enabled(True)
+        led.set_led_battery(True)
+        self.charge(60, "Charging")
+        led.refresh_battery_led()
+        self.assertEqual(self.ring(), "0 20 255")
+        self.charge(97, "Charging")
+        led.refresh_battery_led()
+        self.assertEqual(self.ring(), "0 255 0")
 
     def test_refresh_follows_the_charge_and_blinks_when_low(self):
         led.set_led_enabled(True)
@@ -80,6 +114,11 @@ class BatteryLedTest(TempDirCase):
         self.charge(8, "Discharging")
         led.refresh_battery_led()
         self.assertEqual((self.leds / "rgb:l1" / "trigger").read_text(), "timer\n")
+        # charged back up past 40%: the blink stops with the warning
+        self.charge(50, "Discharging")
+        (self.leds / "rgb:l1" / "trigger").write_text("[timer] none\n")
+        led.refresh_battery_led()
+        self.assertEqual((self.leds / "rgb:l1" / "trigger").read_text(), "none\n")
 
     def test_refresh_writes_nothing_while_the_colour_holds(self):
         led.set_led_enabled(True)

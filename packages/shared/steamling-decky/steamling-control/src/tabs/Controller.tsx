@@ -69,7 +69,7 @@ function StickLights({ config, setConfig, reload }: TabProps) {
         <PanelSectionRow>
           <ToggleField
             label={t("Show Battery Level")}
-            description={t("Green when charged, then yellow, orange and red, blinking below 10%; amber while charging")}
+            description={t("Your colors while charged, then yellow, orange and red, blinking below 10%; amber while charging")}
             checked={led.battery}
             disabled={!led.enabled}
             onChange={(value) =>
@@ -79,7 +79,6 @@ function StickLights({ config, setConfig, reload }: TabProps) {
             }
           />
         </PanelSectionRow>
-        {!led.battery && (
         <PanelSectionRow>
           <ToggleField
             label={t("Link Left & Right")}
@@ -93,16 +92,10 @@ function StickLights({ config, setConfig, reload }: TabProps) {
             }
           />
         </PanelSectionRow>
-        )}
       </PanelSection>
 
-      {led.enabled && led.battery && (
-        <PanelSection title={t("BOTH STICKS")}>
-          {/* The battery colours use the left ring's brightness; its colour is kept for later. */}
-          <ColorControls zone="battery" hsv={leftHsv} brightness={led.left.brightness} onCommit={commitLeft} brightnessOnly />
-        </PanelSection>
-      )}
-      {led.enabled && !led.battery && (
+      {/* Battery mode keeps these colours while the charge is healthy, so they stay on screen. */}
+      {led.enabled && (
         led.linked ? (
           <PanelSection title={t("BOTH STICKS")}>
             <ColorControls zone="both" hsv={leftHsv} brightness={led.left.brightness} onCommit={commitBoth} />

@@ -27,7 +27,8 @@ def _available():
 
 DEFAULTS = {
     "enabled": False,
-    # Both rings show the battery instead of the chosen colours, at the left ring's brightness.
+    # The rings keep the chosen colours while the charge is healthy and show the battery instead
+    # once it runs low or while it charges.
     "battery": False,
     "linked": True,
     "left": {"r": 0, "g": 200, "b": 255, "brightness": 180},
@@ -122,9 +123,10 @@ def _apply_side(segments, rgb, brightness, blink=False):
             pass
 
 
-# Battery colours, as ROCKNIX shows them on these rings: green, then yellow, orange and red as the
-# charge runs down, red blinking at 10% and below; amber while charging, green once nearly full.
-GREEN, YELLOW, ORANGE, RED = (0, 255, 0), (255, 125, 0), (255, 20, 0), (255, 0, 0)
+# Battery colours, as ROCKNIX shows them on these rings: yellow, orange and red as the charge runs
+# down, red blinking at 10% and below, amber while charging. Where ROCKNIX shows green (a healthy
+# charge, or nearly full on the charger) the rings keep the colours picked in Governor.
+YELLOW, ORANGE, RED = (255, 125, 0), (255, 20, 0), (255, 0, 0)
 
 
 def battery_state(supply_dir=None):
@@ -142,9 +144,9 @@ def battery_state(supply_dir=None):
 
 
 def battery_look(capacity, charging):
-    """(rgb, blink) for a charge level."""
+    """(rgb, blink) for a charge level; rgb None means the picked colours."""
     if charging:
-        return (GREEN if capacity >= 95 else ORANGE), False
+        return (None if capacity >= 95 else ORANGE), False
     if capacity <= 10:
         return RED, True
     if capacity <= 20:
@@ -153,7 +155,12 @@ def battery_look(capacity, charging):
         return ORANGE, False
     if capacity <= 40:
         return YELLOW, False
-    return GREEN, False
+    return None, False
+
+
+def _sides(data):
+    left = data["left"]
+    return left, (left if data["linked"] else data["right"])
 
 
 # What the rings show now, so the periodic battery check writes only when that changes.
@@ -173,19 +180,13 @@ def _apply_config(data, supply_dir=None):
                 pass
         _shown = None
         return
-    if data["battery"]:
-        state = battery_state(supply_dir)
-        if state is not None:
-            rgb, blink = battery_look(*state)
-            brightness = data["left"]["brightness"]
-            _apply_side(left_leds + right_leds, rgb, brightness, blink)
-            _shown = (rgb, blink, brightness)
-            return
-    _shown = None
-    left = data["left"]
-    right = data["right"] if not data["linked"] else left
-    _apply_side(left_leds, _rgb(left), left["brightness"])
-    _apply_side(right_leds, _rgb(right), right["brightness"])
+    left, right = _sides(data)
+    look = battery_look(*battery_state(supply_dir) or (100, False)) if data["battery"] else (None, False)
+    _shown = look
+    rgb, blink = look
+    # Each ring warns at its own brightness, as it shows its colour.
+    _apply_side(left_leds, rgb or _rgb(left), left["brightness"], blink)
+    _apply_side(right_leds, rgb or _rgb(right), right["brightness"], blink)
 
 
 def _with_available(data):
@@ -251,8 +252,8 @@ def refresh_battery_led(supply_dir=None):
         state = battery_state(supply_dir)
         if state is None:
             return
-        rgb, blink = battery_look(*state)
-        if _shown != (rgb, blink, data["left"]["brightness"]):
+        # Colour and brightness changes repaint on their own, so only the battery's look counts.
+        if _shown != battery_look(*state):
             _apply_config(data, supply_dir)
 
 
