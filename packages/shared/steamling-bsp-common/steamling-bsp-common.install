@@ -71,6 +71,14 @@ _perfd() {
   systemctl restart steamling-perfd.service 2>/dev/null || true
 }
 
+# The resident helpers that moved to steamlingd: a running Python copy, whose file this upgrade
+# removed, gives way now rather than at the next boot. try-restart leaves a stopped unit stopped.
+_steamlingd() {
+  [ -d /run/systemd/system ] || return 0
+  systemctl daemon-reload
+  systemctl try-restart steamling-power-log.service 2>/dev/null || true
+}
+
 # Applies the kernel-thread priorities now rather than at the next boot; reruns are harmless.
 _rt_ladder() {
   [ -d /run/systemd/system ] || return 0
@@ -94,5 +102,6 @@ post_upgrade() {
   _retire_gamescope_rt
   _retire_gaming_limits
   _perfd
+  _steamlingd
   _rt_ladder
 }

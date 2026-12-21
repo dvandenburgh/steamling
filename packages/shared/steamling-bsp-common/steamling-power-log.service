@@ -4,7 +4,7 @@ After=basic.target
 
 [Service]
 Type=simple
-ExecStart=/usr/lib/steamling/steamling-power-log
+ExecStart=/usr/lib/steamling/steamlingd power-log
 Restart=on-failure
 RestartSec=30
 # Ten-second samples of sysfs and /proc: never in a game's way.
