@@ -309,10 +309,11 @@ for the first few full charges while the battery learns its own capacity.
   game in Steam's controller settings; see [Supported devices](../1-getting-started/devices.md#gyro). Switching
   restarts the controller, so it drops out for a moment.
 - **Stick Lights** (the Retroid Pocket 6 and Nova): **Enable**, **Link Left & Right** to give both
-  sticks one colour, then colour and brightness per stick. **Show Battery Level** turns both rings
-  into a charge meter instead: green, then yellow at 40%, orange at 30% and red at 20%, blinking
-  red at 10% and below. While charging they're amber, and green once the battery is nearly full.
-  Brightness still works, and your colours come back when you switch it off.
+  sticks one colour, then **Color**, **Saturation** and **Brightness** per stick, each with a
+  strip underneath showing what it picks. **Show Battery Level** keeps your colours while the
+  battery is healthy and only takes over when it needs attention: yellow at 40%, orange at 30%
+  and red at 20%, blinking red at 10% and below. While charging the rings are amber until the
+  battery is nearly full, then your colours come back. Each ring keeps its own brightness either way.
 
 ## Files
 
