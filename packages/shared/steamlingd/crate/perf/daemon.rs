@@ -119,13 +119,8 @@ impl Hardware {
             .and_then(|p| read(format!("{CPUFREQ}/{p}/scaling_governor")).ok()).unwrap_or_default()
     }
 
-    /// Whether a charger or powered dock is connected: any supply other than a battery that
-    /// reports itself online.
     fn external_power(&self) -> bool {
-        sys::list(POWER_SUPPLY).iter().any(|n| {
-            read(format!("{POWER_SUPPLY}/{n}/type")).is_ok_and(|t| t != "Battery")
-                && read(format!("{POWER_SUPPLY}/{n}/online")).is_ok_and(|o| o == "1")
-        })
+        external_power_in(Path::new(POWER_SUPPLY))
     }
 
     fn reset_stock(&mut self) -> std::io::Result<()> {
@@ -137,6 +132,27 @@ impl Hardware {
         }
         Ok(())
     }
+}
+
+/// Whether a charger or powered dock that can carry the handheld is connected: a supply other
+/// than a battery that reports itself online, and for USB only once it has negotiated Power
+/// Delivery. A plain 5 V brick (DCP, CDP, or Type-C current) is online too, but under load the
+/// battery still drains on one, and charger_profile's faster clocks would only drain it sooner.
+/// The PD contract changes usb_type, which raises the udev change event that calls PowerChanged.
+fn external_power_in(root: &Path) -> bool {
+    sys::list(root).iter().any(|n| {
+        let attr = |a: &str| read(root.join(n).join(a));
+        let Ok(kind) = attr("type") else { return false };
+        if kind == "Battery" || attr("online").map_or(true, |o| o != "1") {
+            return false;
+        }
+        match attr("usb_type") {
+            // The value in force is the bracketed one: "Unknown SDP [DCP] CDP ... PD PD_PPS".
+            Ok(types) => types.split_whitespace().any(|t| matches!(t, "[PD]" | "[PD_DRP]" | "[PD_PPS]")),
+            // Older kernels put the charger kind in type itself: USB_DCP, USB_PD, USB_PD_DRP.
+            Err(_) => !kind.starts_with("USB") || kind.starts_with("USB_PD"),
+        }
+    })
 }
 
 pub struct Perf {
@@ -671,4 +687,61 @@ pub fn run() -> Result<()> {
         std::future::pending::<()>().await;
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::external_power_in;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn tree(name: &str, supplies: &[(&str, &[(&str, &str)])]) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("steamlingd-psy-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (s, attrs) in supplies {
+            fs::create_dir_all(root.join(s)).unwrap();
+            for (a, v) in *attrs {
+                fs::write(root.join(s).join(a), format!("{v}\n")).unwrap();
+            }
+        }
+        root
+    }
+
+    const BATTERY: (&str, &[(&str, &str)]) = ("battery", &[("type", "Battery"), ("status", "Not charging")]);
+
+    #[test]
+    fn a_plain_usb_charger_is_not_external_power() {
+        // What an RP6 on a 5 V wall brick reports: both USB supplies online, neither on PD.
+        let root = tree("dcp", &[BATTERY,
+            ("qcom-battmgr-usb", &[("type", "USB"), ("online", "1"), ("usb_type", "Unknown SDP [DCP] CDP ACA C PD PD_DRP PD_PPS BrickID")]),
+            ("qcom-battmgr-wls", &[("type", "Wireless"), ("online", "0")]),
+            ("ucsi-source-psy-pmic_glink.ucsi.01", &[("type", "USB"), ("online", "1"), ("usb_type", "[C] PD PD_PPS")])]);
+        assert!(!external_power_in(&root));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn pd_and_non_usb_supplies_are() {
+        for (name, kind, usb_type) in [("pd", "USB", Some("C [PD] PD_PPS")), ("pps", "USB", Some("Unknown SDP DCP [PD_PPS]")),
+                                       ("mains", "Mains", None), ("wls", "Wireless", None),
+                                       ("oldpd", "USB_PD", None)] {
+            let mut attrs = vec![("type", kind), ("online", "1")];
+            if let Some(t) = usb_type { attrs.push(("usb_type", t)); }
+            let root = tree(name, &[BATTERY, ("psy", &attrs)]);
+            assert!(external_power_in(&root), "{name}");
+            fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    #[test]
+    fn offline_or_unknown_usb_is_not() {
+        for (name, attrs) in [("off", vec![("type", "USB"), ("online", "0"), ("usb_type", "[PD]")]),
+                              ("bare", vec![("type", "USB"), ("online", "1")]),
+                              ("olddcp", vec![("type", "USB_DCP"), ("online", "1")])] {
+            let root = tree(name, &[BATTERY, ("psy", &attrs)]);
+            assert!(!external_power_in(&root), "{name}");
+            fs::remove_dir_all(root).unwrap();
+        }
+        assert!(!external_power_in(std::path::Path::new("/nonexistent")));
+    }
 }
