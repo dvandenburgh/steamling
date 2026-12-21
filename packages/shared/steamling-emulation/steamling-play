@@ -31,8 +31,9 @@ run_emu() {  # $1 = emulator name; remaining args = emulator flags (rom appended
 }
 
 # ES-DE records the per-system alternative emulator in the gamelist; the Steam tile must match.
+# It's written at the top, and a scraped gamelist can run to megabytes, so sed stops at the first.
 esde_alt_emulator() {  # $1 system -> prints the label, or nothing
-  sed -n 's/.*<label>\(.*\)<\/label>.*/\1/p' "${HOME}/ES-DE/gamelists/$1/gamelist.xml" 2>/dev/null | head -1
+  sed -n 's/.*<label>\(.*\)<\/label>.*/\1/;T;p;q' "${HOME}/ES-DE/gamelists/$1/gamelist.xml" 2>/dev/null || true
 }
 
 case "${system}" in
