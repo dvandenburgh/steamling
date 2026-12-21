@@ -3,7 +3,7 @@ name = "steamlingd"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
-description = "Steamling's resident helpers: power log, motion server, volume rocker"
+description = "Steamling's resident helpers: power log, motion server, volume rocker, power profiles"
 license = "GPL-2.0-or-later"
 publish = false
 # crate/, not src/: makepkg owns src/ in a package folder.
@@ -14,6 +14,8 @@ path = "crate/main.rs"
 
 [dependencies]
 libc = "0.2"
+serde_json = { version = "1", features = ["preserve_order"] }
+zbus = { version = "5.12", default-features = false, features = ["async-io"] }
 
 [profile.release]
 opt-level = "s"

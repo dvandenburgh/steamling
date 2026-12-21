@@ -2,15 +2,18 @@
 //   steamlingd power-log       battery, temperature and clock log (steamling-power-report)
 //   steamlingd dsu             the motion sensor for emulators (cemuhook/DSU on 127.0.0.1)
 //   steamlingd volumed         the volume rocker in game mode
-// Each was a Python daemon of its own; the shared binary's pages count once.
+//   steamlingd perfd           power profiles behind Steam's performance controls (D-Bus)
+//   steamlingd perfd --reset-stock
+// They were four Python daemons, about 65 MB between them; the shared binary's pages count once.
 mod dsu;
+mod perf;
 mod powerlog;
 mod sys;
 mod volumed;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: steamlingd power-log | dsu | volumed";
+const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -19,6 +22,8 @@ fn main() -> ExitCode {
         ["power-log"] => powerlog::run(),
         ["dsu"] => dsu::run(),
         ["volumed"] => volumed::run(),
+        ["perfd"] => perf::daemon::run(),
+        ["perfd", "--reset-stock"] => perf::daemon::reset_stock(),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);

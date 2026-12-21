@@ -1,6 +1,7 @@
 // Small helpers over sysfs, /proc and libc shared by the parts.
 use std::ffi::CStr;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -15,6 +16,11 @@ pub fn read_or(path: impl AsRef<Path>, default: &str) -> String {
 /// A file's contents as an integer, or `default` if it can't be read or parsed.
 pub fn read_int(path: impl AsRef<Path>, default: i64) -> i64 {
     fs::read_to_string(path).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(default)
+}
+
+/// A file's contents, trimmed; errors pass through.
+pub fn read(path: impl AsRef<Path>) -> io::Result<String> {
+    fs::read_to_string(path).map(|s| s.trim().to_string())
 }
 
 /// The names in a folder, sorted; empty if it can't be read.
@@ -114,3 +120,20 @@ pub fn uid_of(name: &str) -> Option<u32> {
     }
 }
 
+/// Writes `text` to `path` through a temporary file in the same folder, mode 0644.
+pub fn atomic_write(path: &Path, text: &str) -> io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::PermissionsExt;
+    let dir = path.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(dir)?;
+    let tmp = dir.join(format!(".{}.{}.tmp", path.file_name().and_then(|n| n.to_str()).unwrap_or("state"), std::process::id()));
+    {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(text.as_bytes())?;
+        f.sync_all()?;
+    }
+    fs::set_permissions(&tmp, fs::Permissions::from_mode(0o644))?;
+    fs::rename(&tmp, path).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })
+}
