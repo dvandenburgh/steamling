@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Peshkov <slimstalker@gmail.com>
+Date: Fri, 18 Dec 2026 17:21:28 +0500
+Subject: [PATCH] tu: Enable SSBO emulation for The Last of Us Part II
+ Remastered
+
+The Last of Us Part II Remastered loses level geometry on Adreno 7xx with
+the native 128 MiB SSBO limit. Enable SSBO emulation in its application
+profile.
+
+Generated-by: LLM
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47614>
+---
+ src/freedreno/vulkan/00-turnip-defaults.conf | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/freedreno/vulkan/00-turnip-defaults.conf b/src/freedreno/vulkan/00-turnip-defaults.conf
+index a5cd57dbe26..33dc02111a7 100644
+--- a/src/freedreno/vulkan/00-turnip-defaults.conf
++++ b/src/freedreno/vulkan/00-turnip-defaults.conf
+@@ -146,6 +146,9 @@
+         <application name="UNCHARTED: Legacy of Thieves Collection" application_name_match="^(u4|tll)(-l)?[.]exe$">
+             <option name="tu_enable_ssbo_emulation" value="true" />
+         </application>
++        <application name="The Last of Us Part II Remastered" application_name_match="^tlou-ii(-l)?[.]exe$">
++            <option name="tu_enable_ssbo_emulation" value="true" />
++        </application>
+         <application name="Red Dead Redemption 2" application_name_match="Red Dead Redemption 2">
+             <!-- RDR2's native Vulkan renderer reports this application name
+                  (its D3D12/vkd3d-proton path reports the executable name
