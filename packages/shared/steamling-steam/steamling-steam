@@ -52,8 +52,12 @@ fi
 # Must precede Steam, which enumerates controllers once at startup; desktop mode leaves the pad
 # on xb360, and only a Deck target gives Steam Input the Steam-native pad (Guide, QAM, L4/L5).
 # deck-uhid, not USB/IP `deck`: vhci vetoes suspend (see bsp-common inputplumber-sleep-pre).
+# It mostly waits on InputPlumber over D-Bus, so it runs while the Proton prep and library sync
+# below do, and gamescope waits for it.
+PAD_TARGET=""
 if command -v steamling-gamepad-target >/dev/null 2>&1; then
-  steamling-gamepad-target deck-uhid || true
+  steamling-gamepad-target deck-uhid &
+  PAD_TARGET=$!
 fi
 
 # Must run BEFORE gamescope: Steam reads compatibilitytools.d only at startup. Never fatal under
@@ -228,6 +232,9 @@ systemctl --user start steamling-gamemode.target 2>/dev/null \
 STEAM_PRELOAD=""
 [ -f /usr/lib/libXrandr.so.2 ] && STEAM_PRELOAD="/usr/lib/libXrandr.so.2${LD_PRELOAD:+:${LD_PRELOAD}}"
 
+# The pad has to be the Steam-native one before Steam starts (above).
+[ -z "${PAD_TARGET}" ] || wait "${PAD_TARGET}" || true
+mark "controller ready"
 # gamescope paints black until a client presents; the splash covers that, then execs Steam.
 mark "starting gamescope"
 # gamepadui sizes its UI from the output's physical mm; the ~96 DPI default reads as a desktop
