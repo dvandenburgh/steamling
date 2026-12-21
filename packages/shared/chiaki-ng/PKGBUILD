@@ -1,8 +1,9 @@
 # chiaki-ng — PlayStation Remote Play: plays a PS5 or PS4 on the handheld, over the home network
 # or the internet. Built here so it links against the base's FFmpeg; on the SM8550 it decodes
 # through VA-API (qcom-va-driver) and draws through libplacebo, since Turnip has no Vulkan video.
-# Its curl, nanopb and jerasure come from its own submodules, as upstream builds them: the base's
-# curl isn't built the way chiaki-ng's CMake looks for it.
+# nanopb and jerasure come from its own submodules, as upstream builds them. curl is the base's:
+# the submodule's copy is too old for OpenSSL 4, whose ASN.1 types it still reaches into, and the
+# base's curl has WebSockets, which is all chiaki-ng needs from its own.
 # nanopb's generator needs Python's protobuf module, which the base doesn't carry, so the
 # pure-Python release matching the base's protoc rides along as a source and only the build sees
 # it. Bump protobuf with the base's protobuf, so the two versions keep matching.
@@ -23,23 +24,21 @@ source=("chiaki-ng::git+https://github.com/streetpea/chiaki-ng.git#tag=v${pkgver
         'nanopb::git+https://github.com/nanopb/nanopb.git'
         'jerasure::git+https://github.com/streetpea/jerasure.git'
         'gf-complete::git+https://github.com/streetpea/gf-complete.git'
-        'curl::git+https://github.com/curl/curl.git'
         'cpp-steam-tools::git+https://github.com/streetpea/cpp-steam-tools.git'
         "https://files.pythonhosted.org/packages/source/p/protobuf/protobuf-${_pyprotobuf}.tar.gz")
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             '497d0463ff3316681da6c0b9e8d06cb465d61abce00b613ab42226175644d1bb')
 
 prepare() {
   cd chiaki-ng
-  # Only the submodules a Linux build reads: not the tests', Android's or the Switch's.
+  # Only the submodules a Linux build reads: not the tests', Android's, the Switch's or curl.
   local m
-  for m in nanopb jerasure gf-complete curl cpp-steam-tools; do
+  for m in nanopb jerasure gf-complete cpp-steam-tools; do
     git submodule init "third-party/${m}"
     git config "submodule.third-party/${m}.url" "${srcdir}/${m}"
   done
   git -c protocol.file.allow=always submodule update \
-    third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl \
-    third-party/cpp-steam-tools
+    third-party/nanopb third-party/jerasure third-party/gf-complete third-party/cpp-steam-tools
 }
 
 build() {
@@ -51,7 +50,7 @@ build() {
     -DCHIAKI_ENABLE_TESTS=OFF \
     -DCHIAKI_ENABLE_CLI=OFF \
     -DCHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER=ON \
-    -DCHIAKI_USE_SYSTEM_CURL=OFF \
+    -DCHIAKI_USE_SYSTEM_CURL=ON \
     -DCHIAKI_USE_SYSTEM_NANOPB=OFF \
     -DCHIAKI_USE_SYSTEM_JERASURE=OFF
   cmake --build build
