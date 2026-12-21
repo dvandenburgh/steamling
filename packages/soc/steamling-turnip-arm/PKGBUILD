@@ -2,8 +2,8 @@
 # "Mesa Version" tweak selects by pointing VK_DRIVER_FILES at them (ARM Proton path).
 # Counterpart of steamling-turnip-x86; same per-SoC tuning contract as packages/soc/mesa.
 pkgname=steamling-turnip-arm
-pkgver=20261115
-pkgrel=3
+pkgver=20261221
+pkgrel=1
 pkgdesc="Pinned aarch64 Turnip builds for per-game Mesa selection (SoC-tuned)"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -24,25 +24,25 @@ options=(!lto)
 # The newest release entry is the one the system Mesa was on before its current series,
 # unpatched: the way back for a game the current one breaks.
 declare -gA _commits=(
-  ['27.0.0devel']=e7371b0711bb1cd38c39d1c05e5578c445cc6bca  # main, 2026-10-25
+  ['27.0.0devel']=e6c6daaa32a3eeb90d2c17e0bf74ec19e53844ad  # main, 2026-12-21
 )
 # The series mesa itself ships comes from its vk-arm payload; pinning mesa's pkgver here = file conflict.
 # Older vulkan-freedreno builds own a payload dir this package now ships, hence the conflict.
 conflicts=('vulkan-freedreno<2:26.3.0')
-_versions=('25.2.8' '25.3.6' '26.0.8' '26.1.6' '26.2.7' '27.0.0devel')
+_versions=('25.2.8' '25.3.6' '26.0.8' '26.1.8' '26.2.8' '27.0.0devel')
 source=('0001-c11-threads-fix-build-on-c23.patch'
         'https://archive.mesa3d.org/mesa-25.2.8.tar.xz'
         'https://archive.mesa3d.org/mesa-25.3.6.tar.xz'
         'https://archive.mesa3d.org/mesa-26.0.8.tar.xz'
-        'https://archive.mesa3d.org/mesa-26.1.6.tar.xz'
-        'https://archive.mesa3d.org/mesa-26.2.7.tar.xz'
+        'https://archive.mesa3d.org/mesa-26.1.8.tar.xz'
+        'https://archive.mesa3d.org/mesa-26.2.8.tar.xz'
         "https://gitlab.freedesktop.org/mesa/mesa/-/archive/${_commits[27.0.0devel]}/mesa-${_commits[27.0.0devel]}.tar.gz")
 sha256sums=('SKIP'
             '097842f3e49d996868b38688db87b006f7d4541e93ce86d2f341d8b3e7be7c93'
             '59217efeac3b64e7ced958324b9db7494f1e0741aeb22d780276514cc1b8f206'
             'caf1c0061a68e88dfa74967a7e780c0e85d65b6c4e334cd69095a5dc54ad78bc'
-            '5296b88a0f1e012e2cb9ada150a2bbadf728ca81e5a4fb2ab43c83a4d2158606'
-            '04294f75d22e9f61cd1e050206bc48b3d39366e788f1803a3368e3d5a872ce18'
+            'b320f65874fd9653ac6c0bd1616605387344e1247411a50c797b5f3fb9dc0b55'
+            '58878dbad3a4bf7ec29639f5db8e2905631a52169729282a2f2614adf3cecbcf'
             'SKIP')
 
 # A commit build extracts to mesa-<commit>, a release to mesa-<ver>; RC tarballs keep the hyphen
