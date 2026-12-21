@@ -104,3 +104,13 @@ pub fn unix_now() -> f64 {
         .unwrap_or(0.0)
 }
 
+/// The uid of a user, by name.
+pub fn uid_of(name: &str) -> Option<u32> {
+    let cname = std::ffi::CString::new(name).ok()?;
+    // SAFETY: getpwnam returns a pointer into static storage or NULL; read at once.
+    unsafe {
+        let pw = libc::getpwnam(cname.as_ptr());
+        if pw.is_null() { None } else { Some((*pw).pw_uid) }
+    }
+}
+
