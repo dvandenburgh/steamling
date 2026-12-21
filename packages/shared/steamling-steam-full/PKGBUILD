@@ -3,8 +3,8 @@
 # compat tools) hang off the steamling-device-<soc> metapackages instead.
 pkgname=steamling-steam-full
 pkgver=0.2.1
-pkgrel=1
-pkgdesc="steamling optional layer: Steam gamescope session, FEX x86 runtime, Decky, Heroic"
+pkgrel=2
+pkgdesc="steamling optional layer: Steam gamescope session, FEX x86 runtime, Decky, Heroic, Moonlight"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
@@ -19,7 +19,8 @@ depends=('steamling-steam'
          'fex-rootfs'
          'steamling-turnip-arm'
          'steamling-turnip-x86'
-         'heroic-games-launcher-bin')   # Epic, GOG and Amazon games, a tile in Steam
+         'heroic-games-launcher-bin'    # Epic, GOG and Amazon games, a tile in Steam
+         'moonlight-qt')                # streaming games from your own PC, a tile in Steam
 
 package() {
   :   # pure metapackage

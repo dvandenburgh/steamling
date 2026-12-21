@@ -1,0 +1,38 @@
+# moonlight-qt — Moonlight, for streaming games from your own PC (Sunshine, Apollo or GeForce
+# Experience) to the handheld. Built here rather than taken from ALARM so it links against the
+# base's FFmpeg, whatever ALARM has moved on to. On the SM8550 its VA-API path reaches the iris
+# video block through qcom-va-driver and hands the decoded frames to the GPU as dma-bufs, so a
+# 1080p stream costs next to no CPU. Under gamescope it opens fullscreen on its own.
+# Bump = pkgver and the new sha256 (the release's MoonlightSrc tarball carries the submodules).
+pkgname=moonlight-qt
+pkgver=6.2.0
+pkgrel=1
+pkgdesc="Moonlight game streaming client, for playing games streamed from your own PC"
+arch=('aarch64')
+url="https://moonlight-stream.org"
+license=('GPL-3.0-or-later')
+depends=('gcc-libs' 'glibc' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'sdl2-compat' 'sdl2_ttf'
+         'ffmpeg' 'libva' 'libdrm' 'libplacebo' 'libglvnd' 'libx11' 'wayland' 'opus' 'openssl')
+makedepends=('vulkan-headers')
+source=("MoonlightSrc-${pkgver}.tar.gz::https://github.com/moonlight-stream/moonlight-qt/releases/download/v${pkgver}/MoonlightSrc-${pkgver}.tar.gz")
+noextract=("MoonlightSrc-${pkgver}.tar.gz")
+sha256sums=('217afac54e4f8734f3d97b32cb8c8b46b677e87f25b77c945343dd06f359e189')
+
+prepare() {
+  # The tarball has no top folder, so it gets one here rather than spilling into srcdir.
+  rm -rf moonlight
+  mkdir moonlight
+  bsdtar -xf "MoonlightSrc-${pkgver}.tar.gz" -C moonlight
+}
+
+build() {
+  mkdir -p build
+  cd build
+  qmake6 PREFIX=/usr CONFIG+=release ../moonlight/moonlight-qt.pro
+  make
+}
+
+package() {
+  cd build
+  make INSTALL_ROOT="${pkgdir}" install
+}
