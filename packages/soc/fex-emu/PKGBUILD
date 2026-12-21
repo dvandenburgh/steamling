@@ -5,7 +5,7 @@
 pkgname=fex-emu
 _commit=89de358992ff7d14a789010f320d067866d9697d
 pkgver=2612.1
-pkgrel=2
+pkgrel=3
 pkgdesc="Fast usermode x86/x86-64 emulator for AArch64, built with host+guest thunks"
 arch=('aarch64')
 url="https://github.com/FEX-Emu/FEX"
@@ -139,8 +139,11 @@ package() {
   install -dm0755 "${pkgdir}/usr/share/fex-emu/RootFS"
   install -dm0755 "${pkgdir}/usr/share/fex-emu/overlays"
 
-  # Config.json ships ThunksDB all-zero: a non-zero entry makes pressure-vessel's graphics
-  # capture copy guest thunk stubs into the SLR container, which FEX then refuses to bless
-  # ("NoExec instruction in entry block"). Re-enable per-app via FEX_APP_CONFIG, not here.
+  # The global config sets only what differs from FEX's own defaults, so a FEX update's better
+  # defaults reach us: the rootfs, reduced x87 precision (as ARM Proton's FEX has it), and
+  # ThunksDB all-zero: a non-zero entry makes pressure-vessel's graphics capture copy guest thunk
+  # stubs into the SLR container, which FEX then refuses to bless ("NoExec instruction in entry
+  # block"). Re-enable per-app via FEX_APP_CONFIG, not here. ARM Proton's FEX reads Proton's own
+  # config instead, and steamling-game-launch layers only Governor's choices over it.
   install -Dm0644 "${srcdir}/Config.json" "${pkgdir}/usr/share/fex-emu/Config.json"
 }
