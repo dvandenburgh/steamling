@@ -434,8 +434,13 @@ main() {
   mount --bind "${LOCALREPO_SHARED}" "${BROOT}/localrepo-shared"
   mkdir -p "${PKG_CCACHE_DIR}" "${BROOT}/build/ccache"
   mount --bind "${PKG_CCACHE_DIR}" "${BROOT}/build/ccache"
-  chroot "${BROOT}" chown builder:builder /build/ccache
-  [ ! -x "${BROOT}/usr/bin/ccache" ] || chroot "${BROOT}" env CCACHE_DIR=/build/ccache ccache --zero-stats >/dev/null 2>&1 || true
+  # Everything in the cache is the builder's: a ccache run as root (the stats calls did that
+  # before) leaves folders the builder can't write in, and every build through ccache then fails
+  # its compiler check ("failed to create temporary file"). Only what isn't the builder's is
+  # touched, so a big cache costs one walk.
+  chroot "${BROOT}" find /build/ccache ! -user builder -exec chown -h builder:builder {} +
+  [ ! -x "${BROOT}/usr/bin/ccache" ] \
+    || chroot "${BROOT}" runuser -u builder -- env CCACHE_DIR=/build/ccache ccache --zero-stats >/dev/null 2>&1 || true
   # Initialize both dbs so the repos are valid even on the first/partial run
   # (one full re-add; per-package registration during the run adds only new artifacts).
   local rmount rdb
@@ -549,7 +554,7 @@ main() {
   fi
 
   if [ -x "${BROOT}/usr/bin/ccache" ] && [ "${built}" -gt 0 ]; then
-    log "ccache this run: $(chroot "${BROOT}" env CCACHE_DIR=/build/ccache ccache --show-stats 2>/dev/null \
+    log "ccache this run: $(chroot "${BROOT}" runuser -u builder -- env CCACHE_DIR=/build/ccache ccache --show-stats 2>/dev/null \
       | grep -m1 -iE '^ *(cacheable calls|hits):' | sed 's/^ *//')"
   fi
   umount "${BROOT}/build/ccache"
