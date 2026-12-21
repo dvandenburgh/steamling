@@ -80,14 +80,11 @@ class ProtonOverrides(Base):
 
 class WrittenConfig(Base):
     def run_apply(self, profile_id, **env):
-        base = self.root / "Config.json"
-        base.write_text(json.dumps({"Config": {"RootFS": "x"}}))
         profiles = {
             "default": {"config": {"TSOEnabled": "1", "Multiblock": "1"}, "steam": "TSOEnabled:1,Multiblock:1"},
             "fast": {"config": {"TSOEnabled": "0", "Multiblock": "1"}, "steam": "TSOEnabled:0,Multiblock:1"},
         }
-        with self.env(XDG_CACHE_HOME=str(self.root / "cache"), **env), \
-                mock.patch.object(self.launch, "BASE_FEX_CONFIG", base):
+        with self.env(XDG_CACHE_HOME=str(self.root / "cache"), **env):
             self.launch.apply_fex({"fexProfile": profile_id}, "292030", profiles, self.tool)
             return json.loads(Path(os.environ["FEX_APP_CONFIG"]).read_text())
 
@@ -100,6 +97,15 @@ class WrittenConfig(Base):
         config = self.run_apply("fast", STEAM_FEX_TSOENABLED="1", SteamGameId="292030")
         self.assertEqual(config["Config"]["TSOEnabled"], "0")
         self.assertIn("AppOverrides", config)
+
+    def test_protons_own_tuning_is_left_alone(self):
+        # Only the profile's keys go in: Proton's MaxInst and the system FEX's RootFS stay out.
+        config = self.run_apply("default")
+        self.assertEqual(config["Config"], {"TSOEnabled": "1", "Multiblock": "1"})
+
+    def test_fex_logs_into_a_proton_log(self):
+        self.assertEqual(self.run_apply("default", PROTON_LOG="1")["Config"]["SilentLog"], "0")
+        self.assertNotIn("SilentLog", self.run_apply("default", PROTON_LOG="0")["Config"])
 
 
 class SteamCaches(Base):

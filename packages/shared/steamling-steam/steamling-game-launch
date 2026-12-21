@@ -15,7 +15,6 @@ import sys
 import time
 
 
-BASE_FEX_CONFIG = pathlib.Path("/usr/share/fex-emu/Config.json")
 TWEAKS_CONFIG = pathlib.Path("/etc/steamling/game-tweaks.json")
 FEX_PROFILES_CONFIG = pathlib.Path("/usr/share/steamling/fex-profiles.json")
 TURNIP_ARM_DIR = pathlib.Path("/usr/share/steamling/vk-arm")
@@ -270,12 +269,17 @@ def apply_fex(settings, game_id, profiles, tool):
         os.environ["STEAM_COMPAT_FEX_CONFIG"] = steam
     if not is_arm(tool):
         return
-    with BASE_FEX_CONFIG.open(encoding="utf-8") as f:
-        config = json.load(f)
-    allowed = set().union(*(p["config"].keys() for p in profiles.values()))
-    config.setdefault("Config", {}).update({k: v for k, v in profile["config"].items() if k in allowed})
+    # Proton points its FEX at its own share/fex-emu (FEX_APP_CONFIG_LOCATION), whose Config.json
+    # holds Valve's tuning for ARM Proton, a 500-instruction block limit among it, and this file
+    # is layered over that. So it carries only what we decide: the profile, Steam's per-game
+    # values and Proton's per-game overrides. Copying the system FEX config in as well, as this
+    # used to, overrode that tuning with FEX's generic defaults in every game.
+    config = {"Config": dict(profile["config"])}
     if profile is profiles["default"]:
         config["Config"].update(steam_fex_values())
+    # Proton's own file lets FEX log into the Proton log when one is being written.
+    if os.environ.get("PROTON_LOG", "") not in ("", "0"):
+        config["Config"]["SilentLog"] = "0"
     overrides = proton_fex_overrides(tool, os.environ.get("SteamGameId") or game_id)
     if overrides:
         config.setdefault("AppOverrides", {}).update(overrides)
