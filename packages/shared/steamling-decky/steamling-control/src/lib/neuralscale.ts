@@ -15,6 +15,23 @@ export const upscalerOptions = (npu: boolean) => [
   ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite on the NPU (experimental)") }] : []),
 ];
 
+/** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS and has no
+ * Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
+export const autoOptions = [
+  { data: "", label: t("Off") },
+  { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
+  { data: "fsr4_1_full_gpu", label: t("FSR 4") },
+  { data: "fsr3", label: t("FSR 3") },
+  { data: "sgsr2", label: t("Snapdragon GSR 2") },
+];
+
+/** The Upscaler list's entry for "no pick of its own": the setting is left out of the game's
+ * settings, so Automatic decides. */
+export const AUTOMATIC = "automatic";
+
+/** The automatic upscaler set for every game, or "" when there is none. */
+export const automaticUpscaler = (globalSettings: Record<string, any>) => pick(autoOptions, globalSettings.upscalerAuto);
+
 export const sharpnessOptions = [
   { data: "", label: t("Default") },
   { data: "0", label: t("Off") },

@@ -1,10 +1,13 @@
 import { ToggleField, PanelSectionRow } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { upscalerStatus } from "../backend";
+import { shipsDlss, upscalerStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import { t } from "../i18n";
 import {
+  AUTOMATIC,
   RDR2_APPID,
+  autoOptions,
+  automaticUpscaler,
   colorOptions,
   isNpuBackend,
   pick,
@@ -22,7 +25,40 @@ type Props = {
   appid: string;
   values: Record<string, any>;
   patch: (patch: Record<string, any>) => void;
+  /** Offer Automatic; Steam launch options can't say it, so their builder leaves it out. */
+  automatic?: boolean;
 };
+
+/** The automatic upscaler, when it applies to these settings: one is set for every game, and the
+ * game has no Upscaler pick of its own. */
+function automaticFor({ config, values, automatic = true }: Props): string {
+  return automatic && values.upscaler === undefined ? automaticUpscaler(config.tweaks.global) : "";
+}
+
+/** Whether the game ships DLSS, which decides Automatic, as its last launch found. */
+function DlssNote({ appid, upscaler }: { appid: string; upscaler: string }) {
+  const [dlss, setDlss] = useState<boolean | null>(null);
+  const visible = useQamVisible();
+  useEffect(() => {
+    if (!appid || !visible) return;
+    let live = true;
+    shipsDlss(appid)
+      .then((found) => {
+        if (live) setDlss(found);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [appid, visible]);
+  const name = autoOptions.find((option) => option.data === upscaler)?.label ?? upscaler;
+  const text = dlss === true
+    ? t("This game ships DLSS, so it gets {upscaler} by itself. Pick DLSS in its graphics settings.", { upscaler: name })
+    : dlss === false
+      ? t("There's no DLSS in this game's files, so it runs without the upscaler.")
+      : t("Whether this game ships DLSS is checked the next time it starts.");
+  return <div className="steamling-note">{text}</div>;
+}
 
 const STATUS_MS = 2000;
 
@@ -72,12 +108,19 @@ function UpscalerNow({ appid }: { appid: string }) {
 
 /** Changes reach a running game straight away when it was started with the upscaler on; the
  * NPU's power setting is read when the game starts. */
-export function UpscalerFields({ config, appid, values, patch }: Props) {
-  const options = upscalerOptions(Boolean(hw(config).npuUpscaler));
-  const value = pick(options, values.upscaler);
+export function UpscalerFields(props: Props) {
+  const { config, appid, values, patch, automatic = true } = props;
+  const picks = upscalerOptions(Boolean(hw(config).npuUpscaler));
+  const auto = automatic ? automaticUpscaler(config.tweaks.global) : "";
+  const autoName = autoOptions.find((option) => option.data === auto)?.label ?? "";
+  const options = auto ? [{ data: AUTOMATIC, label: t("Automatic ({upscaler} with DLSS)", { upscaler: autoName }) }, ...picks] : picks;
+  const value = automaticFor(props) ? AUTOMATIC : pick(picks, values.upscaler);
+  // Automatic leaves the setting out of the game's settings, which is what lets it decide.
+  const change = (id: string) => patch({ upscaler: id === AUTOMATIC ? undefined : id });
   return (
     <>
-      <SelectEdit label={t("Upscaler")} value={value} options={options} onChange={(id) => patch({ upscaler: id })} />
+      <SelectEdit label={t("Upscaler")} value={value} options={options} onChange={change} />
+      {value === AUTOMATIC ? <DlssNote appid={appid} upscaler={auto} /> : null}
       {value ? (
         <>
           <SelectEdit
@@ -94,9 +137,11 @@ export function UpscalerFields({ config, appid, values, patch }: Props) {
               onChange={(id) => patch({ upscalerPower: id })}
             />
           ) : null}
-          <div className="steamling-note">
-            {t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.")}
-          </div>
+          {value !== AUTOMATIC ? (
+            <div className="steamling-note">
+              {t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.")}
+            </div>
+          ) : null}
         </>
       ) : null}
       {config.game?.appid === appid ? <UpscalerNow appid={appid} /> : null}
@@ -118,8 +163,9 @@ function Toggle({ label, description, checked, onChange }: {
 }
 
 /** For a game that looks or behaves wrong upscaled. The layer reads these when the game starts. */
-export function FixFields({ appid, values, patch }: Props) {
-  if (!values.upscaler) {
+export function FixFields(props: Props) {
+  const { appid, values, patch } = props;
+  if (!values.upscaler && !automaticFor(props)) {
     return <div className="steamling-note">{t("These show once the Upscaler is on.")}</div>;
   }
   return (
@@ -183,7 +229,7 @@ export function NeuralScaleFields(props: Props) {
   return (
     <>
       <UpscalerFields {...props} />
-      {props.values.upscaler ? <FixFields {...props} /> : null}
+      {props.values.upscaler || automaticFor(props) ? <FixFields {...props} /> : null}
       <LogField {...props} />
     </>
   );

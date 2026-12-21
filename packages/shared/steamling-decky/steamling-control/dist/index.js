@@ -81,6 +81,8 @@ const overlayStatus = () => call("overlay_status");
 const setOverlay = (level) => call("set_overlay", level);
 const systemStats = () => call("system_stats");
 const upscalerStatus = (appid) => call("upscaler_status", appid);
+/** Whether the game ships DLSS, as its last launch found; null until it has been launched. */
+const shipsDlss = (appid) => call("ships_dlss", appid);
 
 // One entry per language, keyed by its two-letter code ("de", "es", ...). English is the source
 // text in the code, so it needs no catalog.
@@ -1813,6 +1815,20 @@ const upscalerOptions = (npu) => [
     { data: "sgsr2", label: t("Snapdragon GSR 2") },
     ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite on the NPU (experimental)") }] : []),
 ];
+/** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS and has no
+ * Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
+const autoOptions = [
+    { data: "", label: t("Off") },
+    { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
+    { data: "fsr4_1_full_gpu", label: t("FSR 4") },
+    { data: "fsr3", label: t("FSR 3") },
+    { data: "sgsr2", label: t("Snapdragon GSR 2") },
+];
+/** The Upscaler list's entry for "no pick of its own": the setting is left out of the game's
+ * settings, so Automatic decides. */
+const AUTOMATIC = "automatic";
+/** The automatic upscaler set for every game, or "" when there is none. */
+const automaticUpscaler = (globalSettings) => pick(autoOptions, globalSettings.upscalerAuto);
 const sharpnessOptions = [
     { data: "", label: t("Default") },
     { data: "0", label: t("Off") },
@@ -1875,6 +1891,37 @@ function launchTokens(values) {
     return tokens;
 }
 
+/** The automatic upscaler, when it applies to these settings: one is set for every game, and the
+ * game has no Upscaler pick of its own. */
+function automaticFor({ config, values, automatic = true }) {
+    return automatic && values.upscaler === undefined ? automaticUpscaler(config.tweaks.global) : "";
+}
+/** Whether the game ships DLSS, which decides Automatic, as its last launch found. */
+function DlssNote({ appid, upscaler }) {
+    const [dlss, setDlss] = SP_REACT.useState(null);
+    const visible = useQamVisible();
+    SP_REACT.useEffect(() => {
+        if (!appid || !visible)
+            return;
+        let live = true;
+        shipsDlss(appid)
+            .then((found) => {
+            if (live)
+                setDlss(found);
+        })
+            .catch(() => { });
+        return () => {
+            live = false;
+        };
+    }, [appid, visible]);
+    const name = autoOptions.find((option) => option.data === upscaler)?.label ?? upscaler;
+    const text = dlss === true
+        ? t("This game ships DLSS, so it gets {upscaler} by itself. Pick DLSS in its graphics settings.", { upscaler: name })
+        : dlss === false
+            ? t("There's no DLSS in this game's files, so it runs without the upscaler.")
+            : t("Whether this game ships DLSS is checked the next time it starts.");
+    return SP_JSX.jsx("div", { className: "steamling-note", children: text });
+}
 const STATUS_MS = 2000;
 /** While the game runs: what the upscaler is doing, read from the layer's status file. */
 function UpscalerNow({ appid }) {
@@ -1913,17 +1960,24 @@ function UpscalerNow({ appid }) {
 }
 /** Changes reach a running game straight away when it was started with the upscaler on; the
  * NPU's power setting is read when the game starts. */
-function UpscalerFields({ config, appid, values, patch }) {
-    const options = upscalerOptions(Boolean(hw(config).npuUpscaler));
-    const value = pick(options, values.upscaler);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), value: value, options: options, onChange: (id) => patch({ upscaler: id }) }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Sharpness"), value: pick(sharpnessOptions, values.upscalerSharpness), options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), isNpuBackend(value) ? (SP_JSX.jsx(SelectEdit, { label: t("NPU Power"), value: pick(powerOptions, values.upscalerPower), options: powerOptions, onChange: (id) => patch({ upscalerPower: id }) })) : null, SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.") })] })) : null, config.game?.appid === appid ? SP_JSX.jsx(UpscalerNow, { appid: appid }) : null] }));
+function UpscalerFields(props) {
+    const { config, appid, values, patch, automatic = true } = props;
+    const picks = upscalerOptions(Boolean(hw(config).npuUpscaler));
+    const auto = automatic ? automaticUpscaler(config.tweaks.global) : "";
+    const autoName = autoOptions.find((option) => option.data === auto)?.label ?? "";
+    const options = auto ? [{ data: AUTOMATIC, label: t("Automatic ({upscaler} with DLSS)", { upscaler: autoName }) }, ...picks] : picks;
+    const value = automaticFor(props) ? AUTOMATIC : pick(picks, values.upscaler);
+    // Automatic leaves the setting out of the game's settings, which is what lets it decide.
+    const change = (id) => patch({ upscaler: id === AUTOMATIC ? undefined : id });
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), value: value, options: options, onChange: change }), value === AUTOMATIC ? SP_JSX.jsx(DlssNote, { appid: appid, upscaler: auto }) : null, value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Sharpness"), value: pick(sharpnessOptions, values.upscalerSharpness), options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), isNpuBackend(value) ? (SP_JSX.jsx(SelectEdit, { label: t("NPU Power"), value: pick(powerOptions, values.upscalerPower), options: powerOptions, onChange: (id) => patch({ upscalerPower: id }) })) : null, value !== AUTOMATIC ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.") })) : null] })) : null, config.game?.appid === appid ? SP_JSX.jsx(UpscalerNow, { appid: appid }) : null] }));
 }
 function Toggle({ label, description, checked, onChange }) {
     return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: label, description: description, checked: checked, onChange: onChange }) }));
 }
 /** For a game that looks or behaves wrong upscaled. The layer reads these when the game starts. */
-function FixFields({ appid, values, patch }) {
-    if (!values.upscaler) {
+function FixFields(props) {
+    const { appid, values, patch } = props;
+    if (!values.upscaler && !automaticFor(props)) {
         return SP_JSX.jsx("div", { className: "steamling-note", children: t("These show once the Upscaler is on.") });
     }
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Only for a game that looks wrong upscaled. These apply the next time the game starts.") }), SP_JSX.jsx(SelectEdit, { label: t("Color Fix"), value: pick(colorOptions, values.upscalerColor), options: colorOptions, onChange: (id) => patch({ upscalerColor: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("When colors come out washed out, too dark or too bright: Standard for most games, HDR for a game running in HDR.") }), SP_JSX.jsx(Toggle, { label: t("Force Auto Exposure"), description: t("When the picture flickers or jumps between too bright and too dark"), checked: values.upscalerAutoExposure === true, onChange: (on) => patch({ upscalerAutoExposure: on }) }), SP_JSX.jsx(Toggle, { label: t("Low-Res Motion Data"), description: t("When moving things smear or leave trails"), checked: values.upscalerNoDisplayMv === true, onChange: (on) => patch({ upscalerNoDisplayMv: on }) }), SP_JSX.jsx(SelectEdit, { label: t("Reported Video Memory"), value: pick(vramOptions, values.upscalerVramMb), options: vramOptions, onChange: (id) => patch({ upscalerVramMb: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("For a game that won't start, or keeps its textures low, because it thinks the graphics card is too small. The GPU shares the handheld's memory, so stay under what yours has.") }), appid === RDR2_APPID ? (SP_JSX.jsx(Toggle, { label: t("Unlock DLSS in Red Dead Redemption 2"), description: t("Patches the game in memory so its menu offers DLSS. Only works on versions without Arxan anti-tamper."), checked: values.upscalerRdr2 === true, onChange: (on) => patch({ upscalerRdr2: on }) })) : null] }));
@@ -1933,7 +1987,7 @@ function LogField({ values, patch }) {
 }
 /** Everything at once, for the library modal. */
 function NeuralScaleFields(props) {
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(UpscalerFields, { ...props }), props.values.upscaler ? SP_JSX.jsx(FixFields, { ...props }) : null, SP_JSX.jsx(LogField, { ...props })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(UpscalerFields, { ...props }), props.values.upscaler || automaticFor(props) ? SP_JSX.jsx(FixFields, { ...props }) : null, SP_JSX.jsx(LogField, { ...props })] }));
 }
 
 const codeStyle = {
@@ -1984,7 +2038,7 @@ function LaunchOptionsModal({ config, game, initial, onChange, closeModal }) {
     };
     return (SP_JSX.jsxs(DFL.ModalRoot, { closeModal: closeModal, children: [SP_JSX.jsx(ModalTitle, { children: t("NeuralScale Launch Options") }), SP_JSX.jsx("div", { style: { fontSize: "13px", opacity: 0.75 }, children: appid
                     ? t("The same settings as the NeuralScale tab, as Steam launch options for {name}. Launch options win over Governor's settings, and they stay with the game. Pick the settings, then copy the line or add it to the game.", { name })
-                    : t("The same settings as the NeuralScale tab, as Steam launch options for one game. Launch options win over Governor's settings, and they stay with the game. Pick the settings, then copy the line and paste it into the game's Properties, under Launch Options.") }), SP_JSX.jsx(NeuralScaleFields, { config: { ...config, game: null }, appid: appid, values: values, patch: (patch) => setValues((old) => ({ ...old, ...patch })) }), SP_JSX.jsx("div", { style: codeStyle, children: line }), onGame.length ? (SP_JSX.jsx("div", { style: { fontSize: "13px", opacity: 0.75 }, children: t("{name}'s launch options already set: {tokens}", { name, tokens: onGame.join(" ") }) })) : null, SP_JSX.jsxs(DFL.Focusable, { style: { display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }, children: [SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, onClick: copy, children: t("Copy") }), appid ? (SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, disabled: current === null, onClick: () => put(tokens), children: t("Add to Game") })) : null, onGame.length ? (SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, onClick: () => put([]), children: t("Remove from Game") })) : null, SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, onClick: () => closeModal?.(), children: t("Close") })] })] }));
+                    : t("The same settings as the NeuralScale tab, as Steam launch options for one game. Launch options win over Governor's settings, and they stay with the game. Pick the settings, then copy the line and paste it into the game's Properties, under Launch Options.") }), SP_JSX.jsx(NeuralScaleFields, { config: { ...config, game: null }, appid: appid, values: values, patch: (patch) => setValues((old) => ({ ...old, ...patch })), automatic: false }), SP_JSX.jsx("div", { style: codeStyle, children: line }), onGame.length ? (SP_JSX.jsx("div", { style: { fontSize: "13px", opacity: 0.75 }, children: t("{name}'s launch options already set: {tokens}", { name, tokens: onGame.join(" ") }) })) : null, SP_JSX.jsxs(DFL.Focusable, { style: { display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }, children: [SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, onClick: copy, children: t("Copy") }), appid ? (SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, disabled: current === null, onClick: () => put(tokens), children: t("Add to Game") })) : null, onGame.length ? (SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, onClick: () => put([]), children: t("Remove from Game") })) : null, SP_JSX.jsx(DFL.DialogButton, { style: { flex: "1 1 40%" }, onClick: () => closeModal?.(), children: t("Close") })] })] }));
 }
 
 /** Which game a tab edits, and how its settings change. The This Game and NeuralScale tabs share
@@ -2069,10 +2123,19 @@ function NeuralScale({ config, setConfig }) {
             live = false;
         };
     }, [appid, visible, checked]);
+    // Automatic belongs to every game, so it's saved with the settings for every game, whichever
+    // game is picked here.
+    const setAutomatic = (upscaler) => setConfig((current) => {
+        if (!current)
+            return current;
+        const next = { ...current, tweaks: clone(current.tweaks) };
+        next.tweaks.global.upscalerAuto = upscaler;
+        return next;
+    });
     const openLaunchOptions = () => DFL.showModal(SP_JSX.jsx(LaunchOptionsModal, { config: config, game: appid ? game : null, initial: editing ? values : {}, onChange: () => setChecked((n) => n + 1) }));
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("NEURALSCALE"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Turns a game's DLSS setting into FSR 4, FSR 3 or Snapdragon GSR 2. The game is told it has an RTX card, so pick DLSS in its graphics settings.") }), SP_JSX.jsx(SelectEdit, { label: t("Game"), value: appid, options: gameOptions, onChange: setSelectedGame, placeholder: t("Pick a game") }), !appid ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("Each game keeps its own upscaler settings.") })) : !perGameEnabled ? (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: t("The upscaler is set for one game at a time, so this game needs its own settings."), checked: false, onChange: setPerGameEnabled })) : null, onGame.length ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") }) })) : null, SP_JSX.jsx(Info, { label: t("FSR 4 Lite on the NPU"), description: hw(config).npuUpscaler
                             ? t("Ready. It's in the Upscaler list for games that run on an ARM Proton; other games use FSR 3 instead.")
-                            : t("Not set up. It needs Qualcomm's NPU runtime, copied onto the handheld over SSH, and the compute DSP running: the NPU guide in Steamling's docs shows how.") })] }), editing ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("UPSCALER"), children: SP_JSX.jsx(UpscalerFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("GAME FIXES"), children: SP_JSX.jsx(FixFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("TROUBLESHOOTING"), children: SP_JSX.jsx(LogField, { ...fields }) })] })) : null, SP_JSX.jsxs(DFL.PanelSection, { title: t("LAUNCH OPTIONS"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: appid
+                            : t("Not set up. It needs Qualcomm's NPU runtime, copied onto the handheld over SSH, and the compute DSP running: the NPU guide in Steamling's docs shows how.") })] }), SP_JSX.jsxs(DFL.PanelSection, { title: t("GAMES WITH DLSS"), children: [SP_JSX.jsx(SelectEdit, { label: t("Automatic"), value: automaticUpscaler(config.tweaks.global), options: autoOptions, onChange: setAutomatic }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Turns the upscaler on by itself in every game that ships DLSS, unless the game has an Upscaler pick of its own. Whether a game has DLSS is checked when it starts.") })] }), editing ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("UPSCALER"), children: SP_JSX.jsx(UpscalerFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("GAME FIXES"), children: SP_JSX.jsx(FixFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("TROUBLESHOOTING"), children: SP_JSX.jsx(LogField, { ...fields }) })] })) : null, SP_JSX.jsxs(DFL.PanelSection, { title: t("LAUNCH OPTIONS"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: appid
                             ? t("Rather use Steam's launch options? Build these settings into a line to copy, or add it to the game for you, without typing.")
                             : t("Rather use Steam's launch options? Build these settings into a line to copy. Pick a game first and Governor can add it to the game for you.") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: openLaunchOptions, children: t("Launch Options…") }) })] })] }));
 }

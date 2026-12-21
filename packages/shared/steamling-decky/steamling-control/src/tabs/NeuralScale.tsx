@@ -8,6 +8,8 @@ import { Info, SelectEdit } from "../components/widgets";
 import { useGameEditor } from "../hooks/useGameEditor";
 import { useQamVisible } from "../hooks/useQamVisible";
 import { getLaunchOptions, neuralScaleTokens } from "../lib/launchOptions";
+import { autoOptions, automaticUpscaler } from "../lib/neuralscale";
+import { clone } from "../lib/util";
 import type { Config } from "../types";
 import { t } from "../i18n";
 
@@ -39,6 +41,15 @@ export function NeuralScale({ config, setConfig }: {
       live = false;
     };
   }, [appid, visible, checked]);
+  // Automatic belongs to every game, so it's saved with the settings for every game, whichever
+  // game is picked here.
+  const setAutomatic = (upscaler: string) =>
+    setConfig((current) => {
+      if (!current) return current;
+      const next = { ...current, tweaks: clone(current.tweaks) };
+      next.tweaks.global.upscalerAuto = upscaler;
+      return next;
+    });
   const openLaunchOptions = () =>
     showModal(
       <LaunchOptionsModal
@@ -76,6 +87,17 @@ export function NeuralScale({ config, setConfig }: {
             ? t("Ready. It's in the Upscaler list for games that run on an ARM Proton; other games use FSR 3 instead.")
             : t("Not set up. It needs Qualcomm's NPU runtime, copied onto the handheld over SSH, and the compute DSP running: the NPU guide in Steamling's docs shows how.")}
         />
+      </PanelSection>
+      <PanelSection title={t("GAMES WITH DLSS")}>
+        <SelectEdit
+          label={t("Automatic")}
+          value={automaticUpscaler(config.tweaks.global)}
+          options={autoOptions}
+          onChange={setAutomatic}
+        />
+        <div className="steamling-note">
+          {t("Turns the upscaler on by itself in every game that ships DLSS, unless the game has an Upscaler pick of its own. Whether a game has DLSS is checked when it starts.")}
+        </div>
       </PanelSection>
       {editing ? (
         <>

@@ -18,8 +18,11 @@ interface GameTweak {
   touchDisabled?: boolean;
   /** Virtual pad while this game runs (steamling_control/gamepad.py); "" = game mode's Steam Deck pad. */
   gamepadType?: string;
-  /** NeuralScale backend steamling-game-launch turns the game's DLSS into; "" = off. */
+  /** NeuralScale backend steamling-game-launch turns the game's DLSS into; "" = off, absent =
+   * Automatic decides. */
   upscaler?: string;
+  /** Global only: the upscaler a game with no pick of its own gets when it ships DLSS; "" = none. */
+  upscalerAuto?: string;
   /** Upscaler sharpening in percent; "" = the layer's default. */
   upscalerSharpness?: string;
   /** NPU power profile for an "_npu" upscaler ("turbo", "burst"); "" = balanced. */

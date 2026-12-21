@@ -26,6 +26,35 @@ class UpscalerTest(TempDirCase):
         self.assertEqual(upscaler.upscaler_for(tweaks("fsr3", enabled=False), "5"), ("", ""))
         self.assertEqual(upscaler.upscaler_for(tweaks("dlss"), "5"), ("", ""))
 
+    def test_automatic_fills_in_for_a_game_with_dlss_and_no_pick(self):
+        auto = {"global": {"upscalerAuto": "fsr4_1_lite_gpu"}, "games": {"5": {"enabled": True}}}
+        self.assertEqual(upscaler.upscaler_for(auto, "5", base=self.tmp), ("", ""))
+        self.write("dlss.json", '{"5": {"path": "/g", "build": "1", "dlss": false}, "6": {"dlss": true}}')
+        self.assertEqual(upscaler.upscaler_for(auto, "5", base=self.tmp), ("", ""))
+        self.assertEqual(upscaler.upscaler_for(auto, "6", base=self.tmp), ("fsr4_1_lite_gpu", ""))
+        self.assertIs(upscaler.ships_dlss("6", base=self.tmp), True)
+        self.assertIsNone(upscaler.ships_dlss("7", base=self.tmp))
+        # the game's own pick wins, Off included; the NPU can't be automatic
+        auto["games"]["6"] = {"enabled": True, "upscaler": ""}
+        self.assertEqual(upscaler.upscaler_for(auto, "6", base=self.tmp), ("", ""))
+        auto["games"]["6"] = {"enabled": True}
+        auto["global"]["upscalerAuto"] = "fsr4_1_lite_npu"
+        self.assertEqual(upscaler.upscaler_for(auto, "6", base=self.tmp), ("", ""))
+
+    def test_sync_keeps_an_automatic_upscaler_on(self):
+        self.write("dlss.json", '{"5": {"dlss": true}}')
+        ctrl = self.write("ctrl/5.txt", "enabled=1\nbackend=fsr3\nsharpness=0.55\n")
+        auto = {"global": {"upscalerAuto": "fsr3"}, "games": {}}
+        upscaler.sync_upscaler("5", auto, base=self.tmp)
+        self.assertEqual(ctrl.read_text(), "enabled=1\nbackend=fsr3\nsharpness=0.55\n")
+        auto["global"]["upscalerAuto"] = ""
+        upscaler.sync_upscaler("5", auto, base=self.tmp)
+        self.assertEqual(ctrl.read_text(), "enabled=0\nsharpness=0.55\n")
+
+    def test_automatic_upscalers_match_the_launcher(self):
+        launch = launcher()
+        self.assertEqual(upscaler.AUTO_BACKENDS, launch["NS_AUTO_BACKENDS"])
+
     def test_ctrl_text_matches_the_launcher(self):
         self.assertEqual(upscaler.ctrl_text("sgsr2", "40"), "enabled=1\nbackend=sgsr2\nsharpness=0.40\n")
         self.assertEqual(upscaler.ctrl_text("", ""), "enabled=0\nsharpness=0.55\n")

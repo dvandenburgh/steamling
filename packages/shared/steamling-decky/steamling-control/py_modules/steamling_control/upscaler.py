@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import time
@@ -10,6 +11,10 @@ from .tweaks import load_tweaks
 # reaches the running game straight away. The layer writes status/<appid>.txt while it works.
 BASE = Path("/home/deck/.cache/steamling-neuralscale")
 BACKENDS = ("auto", "fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu", "fsr4_1_full_npu")
+# Automatic (upscalerAuto, for every game): the upscaler a game gets by itself when it ships DLSS
+# and has no pick of its own. steamling-game-launch finds out at launch and notes the answer in
+# dlss.json, which this reads.
+AUTO_BACKENDS = ("fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2")
 # The status file is rewritten at least four times a second while the game upscales.
 LIVE_SECONDS = 3
 # steamling-game-launch ends the control file with this when the game's Steam launch options
@@ -17,13 +22,28 @@ LIVE_SECONDS = 3
 FROM_LAUNCH_OPTIONS = "source=launch-options"
 
 
-def upscaler_for(tweaks, appid):
-    # Same merge as steamling-game-launch: per-game values only count while the game is enabled.
+def ships_dlss(appid, base=BASE):
+    # True or False once the game has been launched since it was installed or updated, else None.
+    try:
+        entry = json.loads((base / "dlss.json").read_text(encoding="utf-8")).get(str(appid))
+    except (OSError, ValueError, AttributeError):
+        return None
+    dlss = entry.get("dlss") if isinstance(entry, dict) else None
+    return dlss if isinstance(dlss, bool) else None
+
+
+def upscaler_for(tweaks, appid, base=BASE):
+    # Same merge as steamling-game-launch: per-game values only count while the game is enabled,
+    # and Automatic only fills in for a game with no Upscaler pick of its own.
     settings = dict(tweaks.get("global") or {})
     game = (tweaks.get("games") or {}).get(str(appid))
     if isinstance(game, dict) and game.get("enabled") is True:
         settings.update(game)
-    backend = str(settings.get("upscaler") or "")
+    if "upscaler" in settings:
+        backend = str(settings.get("upscaler") or "")
+    else:
+        auto = str(settings.get("upscalerAuto") or "")
+        backend = auto if auto in AUTO_BACKENDS and ships_dlss(appid, base) else ""
     sharpness = str(settings.get("upscalerSharpness") or "")
     return (backend if backend in BACKENDS else ""), sharpness
 
@@ -44,7 +64,7 @@ def sync_upscaler(running_appid, tweaks=None, base=BASE):
     ctrl = base / "ctrl" / f"{running_appid}.txt"
     if not ctrl.is_file():
         return None
-    text = ctrl_text(*upscaler_for(tweaks if tweaks is not None else load_tweaks(), running_appid))
+    text = ctrl_text(*upscaler_for(tweaks if tweaks is not None else load_tweaks(), running_appid, base))
     try:
         current = ctrl.read_text()
         if current == text or FROM_LAUNCH_OPTIONS in current.splitlines():
