@@ -6,6 +6,7 @@
 //   steamlingd perfd --reset-stock
 // They were four Python daemons, about 65 MB between them; the shared binary's pages count once.
 mod dsu;
+mod evdev;
 mod perf;
 mod powerlog;
 mod sys;
