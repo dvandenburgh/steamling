@@ -70,7 +70,9 @@ Rules that catch most first-time contributors:
 
 - **Kernel config changes go in a delta**, not in `kernel/<soc>/config` - that file is a
   synced ROCKNIX snapshot and `make sync` overwrites it. Use `kernel/<soc>/config-delta` for
-  one chip, or the delta block in `scripts/build-kernel.sh` for every chip.
+  one chip, or `kernel/common/config-delta` for every chip. If an option must stay built in
+  (`=y`), also list it in the matching `config-assert`, and the build fails if a later config
+  sync drops it.
 - **Anything in `overlay/` or the image scripts only reaches people who reflash.** A handheld
   updating from a new build with `pacman -Syu` never sees it. If a fix needs to reach existing installs, it belongs in a
   package with a bumped `pkgrel`. If it genuinely cannot, say so in the PR.
