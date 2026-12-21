@@ -55,7 +55,6 @@ less
 htop
 jq
 zstd
-python-evdev
 bluez
 bluez-utils
 sbc                  # without a codec lib, BT headphones pair but give no audio sink
