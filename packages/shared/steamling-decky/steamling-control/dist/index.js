@@ -1079,7 +1079,15 @@ const COMMIT_DELAY = 350;
 // Hardware brightness is 0-255; the slider shows percent so it reads like the other two.
 const briToPercent = (bri) => Math.round((bri / 255) * 100);
 const percentToBri = (percent) => Math.round((percent / 100) * 255);
-function ColorControls({ zone, hsv, brightness, onCommit, brightnessOnly }) {
+// What each slider runs through, drawn as a strip of our own under it. Steam's slider markup has
+// no stable class names any more (its CSS modules are hashed per client build), so colouring its
+// track from here stopped working; a strip we draw ourselves doesn't depend on it.
+function Strip({ background }) {
+    return SP_JSX.jsx("div", { style: { height: "8px", borderRadius: "4px", margin: "2px 0 10px", background } });
+}
+const SPECTRUM = "linear-gradient(to right, hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%), " +
+    "hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%))";
+function ColorControls({ hsv, brightness, onCommit }) {
     const [hue, saturation] = hsv;
     const [localH, setLocalH] = SP_REACT.useState(hsv[0]);
     const [localS, setLocalS] = SP_REACT.useState(hsv[1]);
@@ -1121,25 +1129,7 @@ function ColorControls({ zone, hsv, brightness, onCommit, brightnessOnly }) {
     const setHue = (h) => schedule(h, localS, localBri);
     const setSaturation = (s) => schedule(localH, s, localBri);
     const setBrightness = (b) => schedule(localH, localS, b);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [!brightnessOnly && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Hue"), value: localH, min: 0, max: 359, step: 1, showValue: true, validValues: "range", valueSuffix: "\u00B0", bottomSeparator: "thick", className: `steamling-led-${zone}-h`, onChange: setHue }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Saturation"), value: localS, min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", bottomSeparator: "thick", className: `steamling-led-${zone}-s`, onChange: setSaturation }) })] })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Brightness"), value: briToPercent(localBri), min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", bottomSeparator: "thick", className: `steamling-led-${zone}-v`, onChange: (percent) => setBrightness(percentToBri(percent)) }) }), SP_JSX.jsx("style", { children: `
-        .steamling-led-${zone}-h .${DFL.gamepadSliderClasses.SliderTrack} {
-          background: linear-gradient(to right,
-            hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%),
-            hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%)) !important;
-          --left-track-color: #0000 !important;
-          --colored-toggles-main-color: #0000 !important;
-        }
-        .steamling-led-${zone}-s .${DFL.gamepadSliderClasses.SliderTrack} {
-          background: linear-gradient(to right, hsl(0,0%,100%), hsl(${localH},100%,50%)) !important;
-          --left-track-color: #0000 !important;
-          --colored-toggles-main-color: #0000 !important;
-        }
-        .steamling-led-${zone}-v .${DFL.gamepadSliderClasses.SliderTrack} {
-          background: linear-gradient(to right, hsl(0,0%,0%), hsl(${localH},${localS}%,50%)) !important;
-          --left-track-color: #0000 !important;
-          --colored-toggles-main-color: #0000 !important;
-        }
-      ` })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx(DFL.SliderField, { label: t("Color"), value: localH, min: 0, max: 359, step: 1, validValues: "range", bottomSeparator: "none", onChange: setHue }), SP_JSX.jsx(Strip, { background: SPECTRUM })] }), SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx(DFL.SliderField, { label: t("Saturation"), value: localS, min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", bottomSeparator: "none", onChange: setSaturation }), SP_JSX.jsx(Strip, { background: `linear-gradient(to right, hsl(0,0%,100%), hsl(${localH},100%,50%))` })] }), SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx(DFL.SliderField, { label: t("Brightness"), value: briToPercent(localBri), min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", bottomSeparator: "none", onChange: (percent) => setBrightness(percentToBri(percent)) }), SP_JSX.jsx(Strip, { background: `linear-gradient(to right, hsl(0,0%,0%), hsl(${localH},${localS}%,50%))` })] })] }));
 }
 
 /** Off or on means restarting InputPlumber, so the controller drops out for a second. */
@@ -1306,7 +1296,7 @@ function StickLights({ config, setConfig, reload }) {
                                 .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
                                 .catch(() => reload()) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Link Left & Right"), description: t("Match both sticks to the same color"), checked: led.linked, disabled: !led.enabled, onChange: (value) => setLedLinked(value)
                                 .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-                                .catch(() => reload()) }) })] }), led.enabled && (led.linked ? (SP_JSX.jsx(DFL.PanelSection, { title: t("BOTH STICKS"), children: SP_JSX.jsx(ColorControls, { zone: "both", hsv: leftHsv, brightness: led.left.brightness, onCommit: commitBoth }) })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("LEFT STICK"), children: SP_JSX.jsx(ColorControls, { zone: "left", hsv: leftHsv, brightness: led.left.brightness, onCommit: commitLeft }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("RIGHT STICK"), children: SP_JSX.jsx(ColorControls, { zone: "right", hsv: rightHsv, brightness: led.right.brightness, onCommit: commitRight }) })] })))] }));
+                                .catch(() => reload()) }) })] }), led.enabled && (led.linked ? (SP_JSX.jsx(DFL.PanelSection, { title: t("BOTH STICKS"), children: SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commitBoth }) })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("LEFT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commitLeft }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("RIGHT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: rightHsv, brightness: led.right.brightness, onCommit: commitRight }) })] })))] }));
 }
 
 // Replaces the stock "Add a Non-Steam Game" flow: Steam's file browser cannot open a new

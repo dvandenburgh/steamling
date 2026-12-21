@@ -98,15 +98,15 @@ function StickLights({ config, setConfig, reload }: TabProps) {
       {led.enabled && (
         led.linked ? (
           <PanelSection title={t("BOTH STICKS")}>
-            <ColorControls zone="both" hsv={leftHsv} brightness={led.left.brightness} onCommit={commitBoth} />
+            <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commitBoth} />
           </PanelSection>
         ) : (
           <>
             <PanelSection title={t("LEFT STICK")}>
-              <ColorControls zone="left" hsv={leftHsv} brightness={led.left.brightness} onCommit={commitLeft} />
+              <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commitLeft} />
             </PanelSection>
             <PanelSection title={t("RIGHT STICK")}>
-              <ColorControls zone="right" hsv={rightHsv} brightness={led.right.brightness} onCommit={commitRight} />
+              <ColorControls hsv={rightHsv} brightness={led.right.brightness} onCommit={commitRight} />
             </PanelSection>
           </>
         )
