@@ -1,0 +1,23 @@
+[package]
+name = "steamlingd"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Steamling's resident helpers: power log"
+license = "GPL-2.0-or-later"
+publish = false
+# crate/, not src/: makepkg owns src/ in a package folder.
+
+[[bin]]
+name = "steamlingd"
+path = "crate/main.rs"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 16
+panic = "abort"
+strip = true
