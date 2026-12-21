@@ -238,7 +238,7 @@ Concretely:
 
 1. Boot to game mode, open the QAM, Governor -> Controller -> Stick Lights.
 2. Move the Brightness slider to ~10%. Expected: the rings dim smoothly and stay the
-   chosen hue. Before this change the bottom third of the slider was nearly dead and
+   chosen colour. Before this change the bottom third of the slider was nearly dead and
    0% lost the colour permanently.
 3. Reboot. Expected: the rings come back at the same colour and brightness.
 
@@ -273,7 +273,8 @@ check it, which is the single biggest reason a PR stalls.
 - **Committed build output must be reproducible.** `packages/shared/steamling-decky/steamling-control/dist/`
   is committed and I rebuild it from your sources during review; it should come out
   byte-identical with the pinned toolchain (`npm ci && npm run build`), and `npx tsc --noEmit`
-  should be clean. Commit `dist/index.js` and `dist/index.js.map` alongside the `src/` change.
+  should be clean. Commit `dist/index.js`, `dist/index.js.map` and `dist/.src-hash` alongside
+  the `src/` change; `make check` uses the hash to catch a `src/` change nobody rebuilt.
 - **Patch series**: numbered files in the package directory, added to `source=()` with
   matching checksums, applying cleanly against the pinned base. If you touch a component
   with a row in `PATCHES.md`, update that row: what it carries now, plus anything
