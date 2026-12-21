@@ -15,6 +15,7 @@ works offline after the first run. With no copy and no network it says so and pa
 Usage: check-base-deps.py [--db FILE]     (exit 1 on anything unresolved)
 """
 import argparse
+import atexit
 import io
 import os
 import pathlib
@@ -22,6 +23,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -76,10 +78,18 @@ def base_db(path=None):
             data = r.read()
     except OSError as e:
         return None, f"base {label}: no cached database and the download failed ({e})"
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    tmp = cache.with_suffix(".part")
-    tmp.write_bytes(data)
-    os.replace(tmp, cache)
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache.with_suffix(".part")
+        tmp.write_bytes(data)
+        os.replace(tmp, cache)
+    except OSError:
+        # build/cache made by an earlier sudo run isn't ours to write: check this copy, keep none.
+        fd, name = tempfile.mkstemp(suffix=".db")
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        atexit.register(os.unlink, name)
+        return pathlib.Path(name), None
     return cache, None
 
 
