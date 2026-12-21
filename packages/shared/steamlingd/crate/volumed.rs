@@ -16,8 +16,8 @@
 //
 // Staying alive and cheap:
 //  - Devices are matched by what they report (the volume keys), not by name: on sm8550
-//    InputPlumber grabs gpio-keys and re-emits the keys on its virtual keyboard, so that copy is
-//    the one seen here.
+//    InputPlumber grabs gpio-keys and re-emits volume up on its virtual keyboard, so that copy is
+//    the one seen here, while volume down comes straight from the PMIC's key.
 //  - With no device present yet it keeps rescanning rather than exiting.
 //  - InputPlumber's virtual keyboard comes and goes (the suspend hook stops InputPlumber). A
 //    hung-up fd would make poll() return at once forever, so a fd is dropped the moment it errors
