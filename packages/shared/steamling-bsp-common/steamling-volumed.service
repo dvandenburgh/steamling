@@ -9,6 +9,25 @@ Type=simple
 ExecStart=/usr/lib/steamling/steamlingd volumed
 Restart=on-failure
 RestartSec=5
+# It reads the input devices and runs wpctl against the deck user's PipeWire socket in
+# /run/user (so no ProtectHome, which hides /run/user); nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=char-input r
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+MemoryDenyWriteExecute=yes
+LockPersonality=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

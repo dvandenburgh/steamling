@@ -9,6 +9,27 @@ ExecStart=/usr/lib/steamling/steamlingd perfd
 ExecStopPost=/usr/lib/steamling/steamlingd perfd --reset-stock
 Restart=on-failure
 RestartSec=2
+# It writes the CPU and GPU frequency limits in /sys and its state file, and talks D-Bus; nothing
+# else. /sys stays writable (ProtectKernelTunables would make it read-only). StateDirectory makes
+# /var/lib/steamling writable, and creates it if no install script has yet.
+StateDirectory=steamling
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+MemoryDenyWriteExecute=yes
+LockPersonality=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target
