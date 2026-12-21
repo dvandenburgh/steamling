@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dhruv Mark Collins <mark@igalia.com>
+Date: Mon, 7 Dec 2026 12:20:34 +0000
+Subject: [PATCH] drm/msm: limit the CPU's resume latency while a commit waits
+ for fences
+
+A flip's commit worker waits for its plane fence and then has a few
+hundred microseconds of register programming to do before the vblank.
+On the headset its CPU often reached a deep idle state while it waited,
+and the wakeup when the fence signalled then took up to a few hundred
+microseconds more, enough to miss the vblank with a flip that would
+otherwise have made it.
+
+Set fence_wait_resume_latency_us to 100 us, which leaves the waiting
+CPU only WFI. In a synthetic 144 Hz test this removed the last 1 to 2 %
+of missed vblanks that remained with the other fixes.
+
+Signed-off-by: Dhruv Mark Collins <mark@igalia.com>
+Assisted-by: LLM
+(cherry picked from evlaV/deckard-linux-no-oopsies sm8650-7.2 commit 1c647e910316)
+
+---
+diff --git a/drivers/gpu/drm/msm/msm_kms.c b/drivers/gpu/drm/msm/msm_kms.c
+index e5d0ea629448..7d303e78677b 100644
+--- a/drivers/gpu/drm/msm/msm_kms.c
++++ b/drivers/gpu/drm/msm/msm_kms.c
+@@ -288,6 +288,9 @@ int msm_drm_kms_init(struct device *dev, const struct drm_driver *drv)
+ 	/* Enable normalization of plane zpos */
+ 	ddev->mode_config.normalize_zpos = true;
+ 
++	/* Keep the commit worker's CPU out of deep idle while it waits for its fences. */
++	ddev->mode_config.fence_wait_resume_latency_us = 100;
++
+ 	ddev->mode_config.funcs = &mode_config_funcs;
+ 	ddev->mode_config.helper_private = &mode_config_helper_funcs;
+ 

@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dhruv Mark Collins <mark@igalia.com>
+Date: Mon, 7 Dec 2026 12:20:34 +0000
+Subject: [PATCH] drm/atomic-helper: optionally limit CPU resume latency while
+ waiting for fences
+
+A nonblocking commit's worker sleeps in
+drm_atomic_helper_wait_for_fences() until the plane fences signal, and
+the CPU it sleeps on is otherwise idle, so the idle governor may pick a
+deep idle state for it. The commit then also waits for that state's exit
+before it can program the flip. The deep states of the sm8650 CPUs
+declare exit latencies of 1.3 to 1.9 ms, longer than the margin a 144 Hz
+flip has left once its fence signals.
+
+Add drm_mode_config.fence_wait_resume_latency_us. If a driver sets it,
+the helper limits the waiting CPU's resume latency to that value with a
+PM QoS request for as long as it waits for a fence that hasn't signalled
+yet.
+
+Signed-off-by: Dhruv Mark Collins <mark@igalia.com>
+Assisted-by: LLM
+(cherry picked from evlaV/deckard-linux-no-oopsies sm8650-7.2 commit 37a25de4fb12; context refreshed for 7.4)
+
+---
+diff --git a/drivers/gpu/drm/drm_atomic_helper.c b/drivers/gpu/drm/drm_atomic_helper.c
+index 60e69061faa9..2883a898e92a 100644
+--- a/drivers/gpu/drm/drm_atomic_helper.c
++++ b/drivers/gpu/drm/drm_atomic_helper.c
+@@ -25,9 +25,11 @@
+  * Daniel Vetter <daniel.vetter@ffwll.ch>
+  */
+ 
++#include <linux/cpu.h>
+ #include <linux/export.h>
+ #include <linux/dma-fence.h>
+ #include <linux/ktime.h>
++#include <linux/pm_qos.h>
+ #include <linux/media-bus-format.h>
+ 
+ #include <drm/drm_atomic.h>
+@@ -1835,12 +1837,16 @@ static void set_fence_deadline(struct drm_device *dev,
+  * to wait **before** we do anything that can't be easily rolled back. That is
+  * before we call drm_atomic_helper_swap_state().
+  *
++ * If &drm_mode_config.fence_wait_resume_latency_us is set, the CPU's resume
++ * latency is limited to it while waiting.
++ *
+  * Returns zero if success or < 0 if dma_fence_wait() fails.
+  */
+ int drm_atomic_helper_wait_for_fences(struct drm_device *dev,
+ 				      struct drm_atomic_commit *state,
+ 				      bool pre_swap)
+ {
++	unsigned int resume_latency_us = dev->mode_config.fence_wait_resume_latency_us;
+ 	struct drm_plane *plane;
+ 	struct drm_plane_state *new_plane_state;
+ 	int i, ret;
+@@ -1848,17 +1854,30 @@ int drm_atomic_helper_wait_for_fences(struct drm_device *dev,
+ 	set_fence_deadline(dev, state);
+ 
+ 	for_each_new_plane_in_state(state, plane, new_plane_state, i) {
++		struct dev_pm_qos_request qos = {};
++		struct device *cpu_dev = NULL;
++
+ 		if (!new_plane_state->fence)
+ 			continue;
+ 
+ 		WARN_ON(!new_plane_state->fb);
+ 
++		if (resume_latency_us && !dma_fence_is_signaled(new_plane_state->fence)) {
++			cpu_dev = get_cpu_device(raw_smp_processor_id());
++			if (cpu_dev &&
++			    dev_pm_qos_add_request(cpu_dev, &qos, DEV_PM_QOS_RESUME_LATENCY,
++						   resume_latency_us) < 0)
++				cpu_dev = NULL;
++		}
++
+ 		/*
+ 		 * If waiting for fences pre-swap (ie: nonblock), userspace can
+ 		 * still interrupt the operation. Instead of blocking until the
+ 		 * timer expires, make the wait interruptible.
+ 		 */
+ 		ret = dma_fence_wait(new_plane_state->fence, pre_swap);
++		if (cpu_dev)
++			dev_pm_qos_remove_request(&qos);
+ 		if (ret)
+ 			return ret;
+ 
+diff --git a/include/drm/drm_mode_config.h b/include/drm/drm_mode_config.h
+index 084517beb924..a235625d1bbb 100644
+--- a/include/drm/drm_mode_config.h
++++ b/include/drm/drm_mode_config.h
+@@ -958,6 +958,16 @@ struct drm_mode_config {
+ 	 */
+ 	bool normalize_zpos;
+ 
++	/**
++	 * @fence_wait_resume_latency_us:
++	 *
++	 * If nonzero, drm_atomic_helper_wait_for_fences() limits the CPU's
++	 * resume latency to this many microseconds while it waits for a plane
++	 * fence, so that the wakeup when the fence signals doesn't also pay
++	 * for leaving a deep idle state.
++	 */
++	unsigned int fence_wait_resume_latency_us;
++
+ 	/**
+ 	 * @modifiers_property: Plane property to list support modifier/format
+ 	 * combination.
