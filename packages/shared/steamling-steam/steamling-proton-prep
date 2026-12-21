@@ -1,7 +1,7 @@
 #!/bin/bash
 # ORDER: system tools must be mirrored in before the client STARTS
-# (steamling-steam runs this synchronously). --watch picks up tools installed mid-session. Per-game
-# tweaks live in steamling-game-launch.
+# (steamling-steam runs this synchronously). steamling-proton-prep.path runs it again when pacman
+# installs or removes a tool mid-session. Per-game tweaks live in steamling-game-launch.
 set -u
 
 STEAM="${HOME}/.local/share/Steam"
@@ -67,29 +67,4 @@ apply() {
   mirror_tools
 }
 
-case "${1:-}" in
-  --watch)
-    # A pipe this shell holds both ends of never reaches EOF: a timed read on it is a sleep
-    # that starts no process. If it cannot be opened, /dev/null ends every read at once and
-    # sleep does the waiting.
-    { exec {TICK}<> <(:); } 2>/dev/null || exec {TICK}</dev/null
-    tick() { read -r -t "$1" -u "${TICK}" && return; [ $? -gt 128 ] || sleep "$1"; }
-    # One full pass, then only what a mid-session install or removal of a system tool changes,
-    # and only when it changed: the tool dir's mtime moves when pacman adds or removes a tool,
-    # and test's -nt compares it with a stamp file without starting a process. The SLR and
-    # legacy-dir undo is for an older release and needs no second pass.
-    apply
-    stamp="${XDG_RUNTIME_DIR:-/tmp}/steamling-proton-prep.stamp"
-    : > "${stamp}"
-    while :; do
-      tick 20
-      [ /usr/share/steam/compatibilitytools.d -nt "${stamp}" ] || continue
-      : > "${stamp}"
-      prune_legacy_tools
-      mirror_tools
-    done
-    ;;
-  *)
-    apply
-    ;;
-esac
+apply

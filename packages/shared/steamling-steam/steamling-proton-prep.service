@@ -1,13 +1,12 @@
 [Unit]
-Description=steamling: link Proton tools installed or removed by pacman into Steam mid-session
-# Must stay a USER service: it reads/writes ~/.local/share/Steam. It covers mid-session downloads
-# and desktop mode only; steamling-steam runs prep synchronously before the game session's Steam.
+Description=steamling: link Proton tools installed or removed by pacman into Steam
+# Must stay a USER service: it reads/writes ~/.local/share/Steam. It runs once at login (desktop
+# mode included) and again whenever steamling-proton-prep.path sees the system tool folder change;
+# steamling-steam also runs prep synchronously before game mode's Steam starts.
 
 [Service]
-Type=simple
-ExecStart=/usr/bin/steamling-proton-prep --watch
-Restart=on-failure
-RestartSec=10
+Type=oneshot
+ExecStart=/usr/bin/steamling-proton-prep
 
 [Install]
 WantedBy=default.target

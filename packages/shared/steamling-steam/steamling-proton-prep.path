@@ -1,0 +1,10 @@
+[Unit]
+Description=steamling: watch for Proton tools pacman adds or removes
+
+[Path]
+# pacman adds or removes a whole tool folder here; steamling-proton-prep.service links it into
+# Steam. A path unit waits in systemd itself, so nothing runs between installs.
+PathChanged=/usr/share/steam/compatibilitytools.d
+
+[Install]
+WantedBy=default.target
