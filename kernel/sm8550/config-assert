@@ -1,6 +1,8 @@
-# Symbols the RP6 display path (the reference board) needs built in, on top of kernel/common/config-assert:
-# build-kernel.sh fails the build if one did not resolve to =y.
+# Symbols the display path of this family's boards needs built in, on top of
+# kernel/common/config-assert: build-kernel.sh fails the build if one did not resolve to =y.
 DRM_MSM_DSI_7NM_PHY
 DRM_MSM_DP
-DRM_PANEL_VISIONOX_VTDR6130_COG
 BACKLIGHT_PWM
+# Each board's panel: the RP6's Visionox VTDR6130 and the Nova's Ilitek IL97680A.
+DRM_PANEL_VISIONOX_VTDR6130_COG
+DRM_PANEL_ILITEK_IL97680A
