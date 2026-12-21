@@ -17,3 +17,14 @@ DEFAULT_BBR
 DMABUF_HEAPS_SYSTEM
 # RCU priority boosting, from config-delta (it needs RCU_EXPERT, which a resync can drop).
 RCU_BOOST
+# What x86 and Windows games stand on: Wine's NT synchronisation driver (/dev/ntsync, which
+# Proton uses by itself when it's there), binfmt_misc for FEX's x86 handlers, FUSE for FEXServer's
+# rootfs mount, and squashfs with zstd and per-CPU decompressors for the guest-OS mount of that
+# rootfs (config-delta). A resync dropping any of them would only show up as games failing or
+# slowing down.
+NTSYNC
+BINFMT_MISC
+FUSE_FS
+SQUASHFS
+SQUASHFS_ZSTD
+SQUASHFS_DECOMP_MULTI_PERCPU
