@@ -1,0 +1,92 @@
+From: Steamling
+Subject: [PATCH] phy: qcom: qmp-combo: leave the USB PCS alone in DP-only mode
+
+In DP-only mode (DisplayPort pin assignments C and E) all four lanes belong to
+the DisplayPort PHY and the USB3 PCS is held in reset. The USB controller can
+still exit and init its PHY in that state: dwc3 does it across every system
+suspend without wakeup. qmp_combo_usb_init() then programs the USB serdes,
+lane and PCS tables and times out waiting for PHYSTATUS, so the controller's
+resume fails with -110 and USB stays dead until the cable is replugged.
+
+On 7.4 the mux keeps counting the USB user in DP-only mode, so init and exit
+only skip powering the USB PCS on and off there and keep the count, and
+qmp_combo_reconfigure_phy() powers it up when the port leaves DP-only mode.
+An orientation change and the mode switch itself no longer power off or on a
+USB PCS that DP-only mode already holds in reset.
+
+This is the idea of Joonhoe Kim's "phy: qcom: qmp-combo: Leave the USB PCS
+alone in DP-only mode" (v3, for phy-next, where the mux counts the USB user
+too), as armada-os/armada carries a 7.2 variant of it as 0627 (Mingyang Li);
+written here against 7.4's qmp-combo, which gained USB4 handling since.
+---
+diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+index dc861a5c31..c227a2ad74 100644
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+@@ -4454,10 +4454,18 @@ static int qmp_combo_usb_init(struct phy *phy)
+ 	if (ret)
+ 		return ret;
+ 
+-	ret = qmp_combo_usb_power_on(phy);
+-	if (ret) {
+-		qmp_combo_com_exit(qmp, false);
+-		return ret;
++	/*
++	 * In DP-only mode the USB PCS is held in reset and its PHYSTATUS
++	 * never clears. Only take the common reference and count the USB
++	 * user: qmp_combo_reconfigure_phy() powers the USB PCS up when the
++	 * port leaves DP-only mode.
++	 */
++	if (qmp->qmpphy_mode != QMPPHY_MODE_DP_ONLY) {
++		ret = qmp_combo_usb_power_on(phy);
++		if (ret) {
++			qmp_combo_com_exit(qmp, false);
++			return ret;
++		}
+ 	}
+ 
+ 	qmp->usb_init_count++;
+@@ -4479,9 +4487,12 @@ static int qmp_combo_usb_exit(struct phy *phy)
+ 		return 0;
+ 	}
+ 
+-	ret = qmp_combo_usb_power_off(phy);
+-	if (ret)
+-		return ret;
++	/* In DP-only mode the USB PCS was never powered up (see qmp_combo_usb_init()) */
++	if (qmp->qmpphy_mode != QMPPHY_MODE_DP_ONLY) {
++		ret = qmp_combo_usb_power_off(phy);
++		if (ret)
++			return ret;
++	}
+ 
+ 	ret = qmp_combo_com_exit(qmp, false);
+ 	if (ret)
+@@ -4506,7 +4517,8 @@ static int qmp_combo_reconfigure_phy(struct qmp_combo *qmp, enum qmpphy_mode new
+ 	dev_dbg(qmp->dev, "qmp_combo_reconfigure_phy: switching from qmpphy mode %d to %d\n",
+ 		qmp->qmpphy_mode, new_mode);
+ 
+-	if (qmp->usb_init_count || qmp->usb4_init_count)
++	if ((qmp->usb_init_count || qmp->usb4_init_count) &&
++	    qmp->qmpphy_mode != QMPPHY_MODE_DP_ONLY)
+ 		qmp_combo_usb_power_off(qmp->usb_phy);
+ 
+ 	if (qmp->dp_init_count)
+@@ -5081,12 +5093,15 @@ static int qmp_combo_typec_switch_set(struct typec_switch_dev *sw,
+ 	qmp->orientation = orientation;
+ 
+ 	if (qmp->init_count) {
+-		if (qmp->usb_init_count || qmp->usb4_init_count)
++		bool usb_pcs = (qmp->usb_init_count || qmp->usb4_init_count) &&
++			       qmp->qmpphy_mode != QMPPHY_MODE_DP_ONLY;
++
++		if (usb_pcs)
+ 			qmp_combo_usb_power_off(qmp->usb_phy);
+ 		qmp_combo_com_exit(qmp, true);
+ 
+ 		qmp_combo_com_init(qmp, true);
+-		if (qmp->usb_init_count || qmp->usb4_init_count)
++		if (usb_pcs)
+ 			qmp_combo_usb_power_on(qmp->usb_phy);
+ 		if (qmp->dp_init_count)
+ 			cfg->dp_aux_init(qmp);
