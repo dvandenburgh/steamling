@@ -51,6 +51,7 @@ Especially welcome:
 | Path | What lives there |
 |---|---|
 | `packages/shared/<pkg>/` | SoC-neutral packages, built once for every device. Most contributions land here. |
+| `packages/shared/steamlingd/` | Steamling's always-running helpers (the power log, the motion server, the volume rocker, the power profiles daemon) as one Rust program with a subcommand each. Their systemd units ship in `steamling-bsp-common`. A new helper that runs all the time goes here as another subcommand, not as a separate script. |
 | `packages/soc/<pkg>/` | Packages built per SoC family (GPU stack, emulators, kernels); a `socs` file names the families or says `all`. |
 | `devices/<soc>/` | Per-SoC-family and per-board facts: `profile.conf`, compiler tuning, the device metapackage, BSP package, InputPlumber configs. `devices/README.md` says where a new file goes. |
 | `kernel/<soc>/` | Committed kernel inputs: pinned version, patch series, config, dts. See `kernel/README.md`. |
