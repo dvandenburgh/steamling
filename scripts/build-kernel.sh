@@ -15,6 +15,11 @@
 # cmdline uses a standard root= spec (KERNEL_CMDLINE), not a
 # boot=/disk=LABEL= convention, and the ramdisk stays an empty cpio.
 #
+# The build is incremental. The tarball is unpacked once into linux-<ver>.orig; each run patches a
+# hardlinked copy of it (linux-stage) and syncs that into linux-src by content, so only files whose
+# text changed get a new timestamp, and make, building into linux-obj, recompiles only what those
+# files reach. A patch to one driver rebuilds that driver, not the 4,000 objects around it.
+#
 # Outputs (per SoC):
 #   build/kernel/<soc>/out/{Image,dtbs/,modroot/lib/modules/<ver>/,kernelrelease,soc}
 #   build/image/<soc>/KERNEL   (the boot image, deployed to /flash/KERNEL)
@@ -26,7 +31,10 @@ need_linux
 for t in curl tar xz gzip make gcc bc flex bison python3 git rsync patch pahole; do need_tool "$t"; done
 
 KBUILD="${KERNEL_BUILD_DIR}"   # per-SoC: build/kernel/${SOC} (set in lib.sh)
-KSRC="${KBUILD}/linux-${KERNEL_VERSION}"
+KORIG="${KBUILD}/linux-${KERNEL_VERSION}.orig"   # the tarball, unpacked once per version
+KSTAGE="${KBUILD}/linux-stage"                   # KORIG hardlinked, then patched
+KSRC="${KBUILD}/linux-src"                       # what make reads; rewritten only where it changed
+KOBJ="${KBUILD}/linux-obj"                       # what make writes (O=)
 JOBS="${JOBS:-$(nproc)}"
 MKBOOTIMG=""
 
@@ -38,10 +46,11 @@ else
   have "${CROSS}gcc" || die "cross-building on $(uname -m): need ${CROSS}gcc (or set CROSS_COMPILE)"
   log "cross-compiling with ${CROSS}"
 fi
-KMAKE_ARGS=(ARCH=arm64)
+KMAKE_ARGS=(ARCH=arm64 O="${KOBJ}")
 [ -z "${CROSS}" ] || KMAKE_ARGS+=("CROSS_COMPILE=${CROSS}")
-# The source is re-extracted for every build, so ccache is what keeps unchanged objects. Its cache
-# lives in build/cache for sudo and user runs alike; 10G holds both SoCs' debug-info objects.
+# linux-obj keeps a build's objects for the next one; ccache keeps them past what that can't: a
+# version bump, a config change that comes and goes again, make trim. Its cache lives in build/cache
+# for sudo and user runs alike; 10G holds both SoCs' debug-info objects.
 if have ccache; then
   [ -n "${CCACHE_DIR:-}" ] || export CCACHE_DIR="${CACHE_DIR}/ccache" CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-10G}"
   KMAKE_ARGS+=("CC=ccache ${CROSS}gcc")
@@ -89,22 +98,55 @@ fetch_source() {
   else
     log "using cached kernel source: ${tb}"
   fi
+  local sum; sum="$(sha256sum "${tb}" | cut -d' ' -f1)"
   if [ -n "${KERNEL_SOURCE_SHA256}" ]; then
-    echo "${KERNEL_SOURCE_SHA256}  ${tb}" | sha256sum -c - \
+    [ "${sum}" = "${KERNEL_SOURCE_SHA256}" ] \
       || { rm -f "${tb}"; die "kernel source sha256 mismatch: removed the cached ${tb##*/}, run again to download it afresh (if it fails again, check KERNEL_SOURCE_SHA256)"; }
     ok "kernel source checksum verified"
   else
     warn "KERNEL_SOURCE_SHA256 unset — build is NOT reproducible (pin it for releases)"
   fi
-  log "extracting source -> ${KSRC}"
-  rm -rf "${KSRC}"
-  tar -C "${KBUILD}" -xf "${tb}"
+  # Unpacked once per version and never written to again: every run patches a hardlinked copy, and
+  # patch writes a new file instead of editing through the link. The marker holds the tarball's
+  # hash, so a re-downloaded tarball is unpacked afresh.
+  if [ "$(cat "${KORIG}/.steamling-tarball" 2>/dev/null)" != "${sum}" ]; then
+    log "extracting source -> ${KORIG}"
+    rm -rf "${KORIG}" "${KORIG}.part"
+    mkdir -p "${KORIG}.part"
+    tar -C "${KORIG}.part" --strip-components=1 -xf "${tb}"
+    printf '%s\n' "${sum}" > "${KORIG}.part/.steamling-tarball"
+    mv "${KORIG}.part" "${KORIG}"
+  fi
+  # Other versions' trees, and the single in-place tree older builds made (linux-<ver>, sources and
+  # objects together), are only disk space now.
+  local d
+  for d in "${KBUILD}"/linux-*; do
+    case "${d}" in "${KORIG}"|"${KSTAGE}"|"${KSRC}"|"${KOBJ}") continue ;; esac
+    [ -d "${d}" ] && { log "removing old kernel tree ${d##*/}"; rm -rf "${d}"; }
+  done
+}
+
+# Bring linux-src up to the patched tree by content. Without -t, a file whose text didn't change
+# keeps its old timestamp, so make leaves everything built from it alone; a changed file is written
+# and so is newer than its objects. -c compares contents rather than size and time, which differ
+# between runs for every patched file even when its text is the same.
+sync_source() {
+  log "syncing the patched tree -> ${KSRC##*/} (changed files only)"
+  mkdir -p "${KSRC}" "${KOBJ}"
+  local changed
+  changed="$(rsync -rlpc --delete --out-format='%n' "${KSTAGE}/" "${KSRC}/" | grep -cv '/$' || true)"
+  log "  ${changed} files changed since the last build"
+  rm -rf "${KSTAGE}"
 }
 
 # kernel/common goes last: its patches sit on top of SoC-dir prerequisites
 # (1062 needs the SoC dir's 0504).
 apply_patches() {
   local d p n stray
+  log "patching a copy of the pristine tree"
+  rm -rf "${KSTAGE}"
+  cp -al "${KORIG}" "${KSTAGE}"
+  rm -f "${KSTAGE}/.steamling-tarball"
   # Every file under patches/ is applied, so files git does not track there (an old
   # STEAMLING_SYNC_SCOPE=all sync, a half-done edit) are the usual reason a patch stops applying.
   stray="$(git -c safe.directory='*' -C "${STEAMLING_ROOT}" status --porcelain -- \
@@ -114,7 +156,7 @@ apply_patches() {
     n=0
     for p in "${d}"*.patch; do
       [ -f "${p}" ] || continue
-      patch -p1 -d "${KSRC}" < "${p}" >/dev/null || die "patch failed to apply: ${p}${stray:+
+      patch -p1 -d "${KSTAGE}" < "${p}" >/dev/null || die "patch failed to apply: ${p}${stray:+
   kernel/${SOC}/patches or kernel/common/patches differs from what git has committed:
 ${stray}
   if those changes are not yours: git checkout -- kernel/${SOC} kernel/common && git clean -fd kernel/${SOC} kernel/common}"
@@ -127,11 +169,14 @@ ${stray}
 
 install_dts() {
   log "installing ${SOC} device trees + ensuring Makefile entries"
-  rsync -a "${KERNEL_DIR}/dts/" "${KSRC}/arch/arm64/boot/dts/"
+  rsync -a "${KERNEL_DIR}/dts/" "${KSTAGE}/arch/arm64/boot/dts/"
   # Register exactly the dts files the SoC tree ships (whatever their prefix —
   # the boot image carries ALL of them; the qcom ABL selects by board id, which
   # is what lets one SoC kernel package serve every device on that SoC).
-  local mk="${KSRC}/arch/arm64/boot/dts/qcom/Makefile" dts name
+  local mk="${KSTAGE}/arch/arm64/boot/dts/qcom/Makefile" dts name
+  # The Makefile is still a hardlink into the pristine tree, and >> writes through a link: give
+  # the copy a file of its own first.
+  cp "${mk}" "${mk}.new" && mv -f "${mk}.new" "${mk}"
   for dts in "${KERNEL_DIR}"/dts/qcom/*.dts; do
     [ -f "${dts}" ] || continue
     name="$(basename "${dts}" .dts)"
@@ -146,11 +191,11 @@ configure() {
   log "configuring kernel (.config from linux.aarch64.conf; no embedded initramfs)"
   # Without a usable toolchain olddefconfig drops RUST, and binder with it, without a word.
   kmake rustavailable >/dev/null \
-    || die "the kernel can't use this Rust toolchain (${RUSTC_BIN}, ${BINDGEN_BIN}): see the output of make -C ${KSRC} ARCH=arm64 rustavailable, or run make host-setup"
+    || die "the kernel can't use this Rust toolchain (${RUSTC_BIN}, ${BINDGEN_BIN}): see the output of make -C ${KSRC} O=${KOBJ} ARCH=arm64 rustavailable, or run make host-setup"
   sed -e "s|@DEVICENAME@|${DEVICE_HOSTNAME}|g" \
       -e "s|^CONFIG_DEFAULT_HOSTNAME=.*|CONFIG_DEFAULT_HOSTNAME=\"${DEVICE_HOSTNAME}\"|" \
       -e 's|@INITRAMFS_SOURCE@||g' \
-      "${KERNEL_DIR}/config/linux.aarch64.conf" > "${KSRC}/.config"
+      "${KERNEL_DIR}/config/linux.aarch64.conf" > "${KOBJ}/.config"
 
   # steamling kernel config deltas (applied on top of the synced ROCKNIX config, so
   # they survive `make sync`):
@@ -202,7 +247,7 @@ configure() {
   #  - PM_DEBUG + PM_SLEEP_DEBUG: /sys/power/pm_wakeup_irq (which irq woke us) and
   #    /sys/power/pm_test (staged suspend entry that auto-resumes per stage) for
   #    suspend triage on a device with no serial console.
-  "${KSRC}/scripts/config" --file "${KSRC}/.config" \
+  "${KSRC}/scripts/config" --file "${KOBJ}/.config" \
     --module QCOM_Q6V5_PAS \
     --enable PM_DEBUG \
     --enable PM_SLEEP_DEBUG \
@@ -248,7 +293,7 @@ configure() {
       read -r -a words <<< "${line%%#*}"
       [ "${#words[@]}" -eq 0 ] || dargs+=("${words[@]}")
     done < "${delta}"
-    [ "${#dargs[@]}" -eq 0 ] || "${KSRC}/scripts/config" --file "${KSRC}/.config" "${dargs[@]}"
+    [ "${#dargs[@]}" -eq 0 ] || "${KSRC}/scripts/config" --file "${KOBJ}/.config" "${dargs[@]}"
   done
 
   # olddefconfig auto-accepts defaults for any new symbols (no prompts, no stdin).
@@ -264,19 +309,19 @@ configure() {
   local sym
   for sym in FUNCTION_TRACER DYNAMIC_FTRACE DYNAMIC_FTRACE_WITH_DIRECT_CALLS \
              DEBUG_INFO_BTF SCHED_CLASS_EXT KALLSYMS_ALL HZ_1000 RUST ANDROID_BINDER_IPC_RUST; do
-    grep -q "^CONFIG_${sym}=y" "${KSRC}/.config" \
+    grep -q "^CONFIG_${sym}=y" "${KOBJ}/.config" \
       || die "kernel config: CONFIG_${sym} did not resolve to =y (scx_lavd or Waydroid's binder would not work — check the dependency olddefconfig dropped it for)"
   done
 
   # btrfs must be BUILT-IN: there is no initramfs, so =m means the kernel cannot
   # mount its own root on snapshot-capable (btrfs) images.
-  grep -q "^CONFIG_BTRFS_FS=y" "${KSRC}/.config" \
+  grep -q "^CONFIG_BTRFS_FS=y" "${KOBJ}/.config" \
     || die "kernel config: CONFIG_BTRFS_FS did not resolve to =y (btrfs root would be unmountable — no initramfs)"
 
   for assert in "${STEAMLING_ROOT}/kernel/common/config-assert" "${KERNEL_DIR}/config-assert"; do
     [ -f "${assert}" ] || continue
     for sym in $(sed 's/#.*//' "${assert}"); do
-      grep -q "^CONFIG_${sym}=y" "${KSRC}/.config" \
+      grep -q "^CONFIG_${sym}=y" "${KOBJ}/.config" \
         || die "kernel config: CONFIG_${sym} did not resolve to =y (listed in ${assert#"${STEAMLING_ROOT}/"})"
     done
   done
@@ -301,7 +346,7 @@ stage_dtbs() {
   for dts in "${KERNEL_DIR}"/dts/*/*.dts; do
     [ -f "${dts}" ] || continue
     name="$(basename "${dts}" .dts)"
-    src="$(find "${KSRC}/arch/arm64/boot/dts" -name "${name}.dtb" -print -quit)"
+    src="$(find "${KOBJ}/arch/arm64/boot/dts" -name "${name}.dtb" -print -quit)"
     [ -n "${src}" ] || die "dtb not built for shipped board ${name}.dts — is it registered in the qcom Makefile? (install_dts)"
     cp "${src}" "${KBUILD}/out/dtbs/"
     n=$((n+1))
@@ -313,7 +358,7 @@ stage() {
   log "staging artifacts -> ${KBUILD}/out"
   rm -rf "${KBUILD}/out"
   mkdir -p "${KBUILD}/out/dtbs"
-  cp "${KSRC}/arch/arm64/boot/Image" "${KBUILD}/out/Image"
+  cp "${KOBJ}/arch/arm64/boot/Image" "${KBUILD}/out/Image"
   stage_dtbs
   # INSTALL_MOD_STRIP=1 is strip --strip-debug, as Arch's own kernel installs them: the DWARF that
   # DEBUG_INFO (needed for BTF) puts in every module is most of /usr/lib/modules otherwise. The
@@ -366,6 +411,7 @@ main() {
   fetch_source
   apply_patches
   install_dts
+  sync_source
   configure
   progress_detail "compiling linux ${KERNEL_VERSION}"
   build_kernel

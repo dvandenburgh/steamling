@@ -38,6 +38,11 @@ config deltas, and packages the result as an Android boot image for the ABL (`qc
 order (mainline, then the version dir, then the device dir): device patches can depend on
 version-dir context.
 
+The build is incremental. The tarball is unpacked once into `build/kernel/<soc>/linux-<ver>.orig`;
+each build patches a hardlinked copy of it and syncs that into `linux-src` by content, and make
+writes its objects to `linux-obj`. Only files whose text changed get a new timestamp, so a patch to
+one driver recompiles that driver. `make trim` drops all three trees to free space.
+
 The `linux-steamling-<soc>` package ships only that output (plus `mkbootimg` on qcom-abl). One
 recipe, `packages/soc/linux-steamling/`, builds it for every SoC: `kernel.conf` sets its version
 (`KERNEL_VERSION`), its release (`KERNEL_PKGREL`) and any names the SoC's kernel shipped under
