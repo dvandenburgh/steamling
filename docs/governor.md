@@ -139,14 +139,25 @@ only helps games that have DLSS. This is [NeuralScale](https://github.com/Steaml
 made for Winlator by michaelisomer-cyber. The tab shows when the NeuralScale package is
 installed.
 
-Its settings belong to one game at a time. The **Game** dropdown, which reads **Pick a game**
+Apart from Automatic, its settings belong to one game at a time. The **Game** dropdown, which reads **Pick a game**
 until you do, is the same pick as on the This Game tab (switching one switches the other), and
 the game needs **Use Per-Game Settings** on. The
 same settings are in the game's **Manage → Governor Settings** too.
 
+### Games with DLSS
+
+**Automatic**, in the **Games With DLSS** section, turns the upscaler on by itself in every game
+that ships DLSS. Pick the upscaler those games get, or **Off**, which is where it starts. A game
+follows it until you pick an **Upscaler** for that game, **Off** included; **Automatic** at the
+top of the game's Upscaler list hands the game back to it. Whether a game ships DLSS is checked
+when it starts, by looking through its files for NVIDIA's DLSS library, and the answer is kept
+until Steam updates the game. The game's settings show what the check found. You still pick DLSS
+in the game's own graphics settings.
+
 ### Upscaler
 
-- **Upscaler**: which upscaler the game's DLSS runs, or **Off**. FSR 4 Lite is the one to try
+- **Upscaler**: which upscaler the game's DLSS runs, **Off**, or **Automatic** when the Games
+  With DLSS setting is on. FSR 4 Lite is the one to try
   first; the full FSR 4 costs more, and its author has seen ghosting with it.
 - **Sharpness**: how much the upscaled picture is sharpened, from **Off** to **100%**.
 - **NPU Power** (only for the NPU choice): **Balanced**, **Turbo** or **Maximum**. Higher keeps
