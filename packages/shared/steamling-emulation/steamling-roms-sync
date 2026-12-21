@@ -75,8 +75,16 @@ if [ -r "${AWAY}" ]; then
     [ -n "${key}" ] && card_out "${target}" && away["${key}"]="${target}"
   done < "${AWAY}"
 fi
+# Every system's folder in one mkdir, and every link already there with its target from one find:
+# this runs before each ES-DE start, so no process per system or game.
+sysdirs=("${!systems[@]}")
+mkdir -p "${sysdirs[@]/#/${LIB}/}" 2>/dev/null
+declare -A have=() wanted=()
+while IFS=$'\t' read -r -d '' key target; do
+  have["${key}"]="${target}"
+done < <(find "${LIB}" -mindepth 2 -maxdepth 2 -type l -printf '%P\t%l\0')
 for s in "${!systems[@]}"; do
-  mkdir -p "${LIB}/${s}" 2>/dev/null || continue
+  [ -d "${LIB}/${s}" ] || { unset 'systems[${s}]'; continue; }
   declare -A want=()
   for src in "${sources[@]}"; do
     for f in "${src}/${s}"/*; do
@@ -86,26 +94,34 @@ for s in "${!systems[@]}"; do
       want["${n}"]="${f}"
     done
   done
-  # Drop links that point nowhere we want any more (a removed card, a deleted game). One find
-  # per system lists every link with its target: this runs before each ES-DE start, so no
-  # process per game.
-  while IFS=$'\t' read -r -d '' n target; do
-    [ "${want[${n}]-}" = "${target}" ] && continue
-    rm -f -- "${LIB}/${s}/${n}"
-    card_out "${target}" && away["${s}/${n}"]="${target}"
-  done < <(find "${LIB}/${s}" -mindepth 1 -maxdepth 1 -type l -printf '%f\t%l\0')
-  # A link is named after its game, so a whole system's new links are one ln call.
-  new=()
+  # A link is named after its game, so a whole system's new links are one ln call. A link that
+  # points at another copy now (the card's, before the handheld had one) is replaced.
+  new=() old=()
   for n in "${!want[@]}"; do
-    t="${LIB}/${s}/${n}"
-    [ -L "${t}" ] && continue
-    [ -e "${t}" ] && continue                      # a real file of the user's, left alone
+    key="${s}/${n}"
+    wanted["${key}"]=1
+    if [ -n "${have[${key}]+x}" ]; then
+      [ "${have[${key}]}" = "${want[${n}]}" ] && continue
+      old+=("${LIB}/${key}")
+      card_out "${have[${key}]}" && away["${key}"]="${have[${key}]}"
+    elif [ -e "${LIB}/${key}" ] || [ -L "${LIB}/${key}" ]; then
+      continue                                     # a real file of the user's, left alone
+    fi
     new+=("${want[${n}]}")
   done
+  [ "${#old[@]}" -eq 0 ] || rm -f -- "${old[@]}"
   # Another sync (a card event while ES-DE starts) may have just made some of them.
   [ "${#new[@]}" -eq 0 ] || ln -s -t "${LIB}/${s}" -- "${new[@]}" 2>/dev/null || true
   unset want
 done
+# Links to games no source has any more (a removed card, a deleted game) go, in one rm.
+gone=()
+for key in "${!have[@]}"; do
+  [ -n "${systems[${key%%/*}]+x}" ] && [ -z "${wanted[${key}]+x}" ] || continue
+  gone+=("${LIB}/${key}")
+  card_out "${have[${key}]}" && away["${key}"]="${have[${key}]}"
+done
+[ "${#gone[@]}" -eq 0 ] || rm -f -- "${gone[@]}"
 
 for key in "${!away[@]}"; do
   [ -e "${LIB}/${key}" ] || printf '%s\t%s\n' "${key}" "${away[${key}]}"   # back, or on the handheld now
