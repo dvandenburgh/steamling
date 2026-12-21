@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sergey Senozhatsky <senozhatsky@chromium.org>
+Date: Sun, 25 Oct 2026 11:18:21 +0900
+Subject: [PATCH] zram: remove stale WARN_ON() from zram_read_page()
+
+The zram_read_page() WARN_ON() is not accurate anymore, because, in
+theory, async read from bdev can return -EIO or -ENOMEM.  We report
+errors to upper layers via bi_status, so upper layers printk errors.
+
+Link: https://patch.msgid.link/20261025021839.1542805-6-senozhatsky@chromium.org
+Signed-off-by: Sergey Senozhatsky <senozhatsky@chromium.org>
+Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+Cc: Brian Geffon <bgeffon@google.com>
+Cc: Barry Song <baohua@kernel.org>
+Cc: Minchan Kim <minchan@kernel.org>
+Cc: Richard Chang <richardycc@google.com>
+Cc: Bo Zhang <zhangbo56@xiaomi.com>
+Cc: Hillf Danton <hdanton@sina.com>
+
+ drivers/block/zram/zram_drv.c |    4 ----
+ 1 file changed, 4 deletions(-)
+
+(cherry picked from commit 7bf5ed4513f93ac7c05fb08cd3c08dae41931681)
+---
+ drivers/block/zram/zram_drv.c | 4 ----
+ 1 file changed, 4 deletions(-)
+
+diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
+index 0290fef7062d..9593c14a1f81 100644
+--- a/drivers/block/zram/zram_drv.c
++++ b/drivers/block/zram/zram_drv.c
+@@ -2208,10 +2208,6 @@ static int zram_read_page(struct zram *zram, struct page *page,
+ 		ret = read_from_bdev(zram, page, index, blk_idx, parent);
+ 	}
+ 
+-	/* Should NEVER happen. Return bio error if it does. */
+-	if (WARN_ON(ret < 0))
+-		pr_err("Decompression failed! err=%d, page=%lu\n", ret, index);
+-
+ 	return ret;
+ }
+ 
