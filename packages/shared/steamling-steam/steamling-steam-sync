@@ -11,7 +11,6 @@ import struct
 import sys
 import zlib
 import glob
-import xml.etree.ElementTree as ET
 
 HOME = os.path.expanduser("~")
 GAMELISTS = os.path.join(HOME, "ES-DE", "gamelists")
@@ -69,16 +68,17 @@ def parse_map(data: bytes, pos: int):
 
 
 def dump_map(d: dict) -> bytes:
-    out = b""
+    out = []
     for k, v in d.items():
         kb = k.encode() + b"\x00"
         if isinstance(v, dict):
-            out += bytes([TYPE_MAP]) + kb + dump_map(v)
+            out += [bytes([TYPE_MAP]), kb, dump_map(v)]
         elif isinstance(v, int):
-            out += bytes([TYPE_INT]) + kb + struct.pack("<i", v)
+            out += [bytes([TYPE_INT]), kb, struct.pack("<i", v)]
         else:
-            out += bytes([TYPE_STR]) + kb + str(v).encode() + b"\x00"
-    return out + bytes([END])
+            out += [bytes([TYPE_STR]), kb, str(v).encode(), b"\x00"]
+    out.append(bytes([END]))
+    return b"".join(out)
 
 
 def make_entry(appname: str, exe: str, launch_options: str = "") -> dict:
@@ -119,8 +119,18 @@ def favorites() -> list[dict]:
     away = away_games()
     for gl in sorted(glob.glob(os.path.join(GAMELISTS, "*", "gamelist.xml"))):
         system = os.path.basename(os.path.dirname(gl))
+        # This runs on game mode's black screen, and a scraped gamelist can run to megabytes:
+        # only one with a favorite in it is worth parsing.
         try:
-            root = ET.parse(gl).getroot()
+            with open(gl, "rb") as f:
+                data = f.read()
+        except OSError:
+            continue
+        if b"<favorite" not in data:
+            continue
+        import xml.etree.ElementTree as ET
+        try:
+            root = ET.fromstring(data)
         except ET.ParseError as e:
             print(f"[steamling-steam-sync] {gl}: bad XML ({e}) — skipped", file=sys.stderr)
             continue
@@ -187,12 +197,15 @@ def sync(cfgdir: str, desired: list[dict]) -> None:
         + dump_map({str(i): e for i, e in enumerate(merged)})
         + bytes([END])
     )
+    account = os.path.basename(os.path.dirname(cfgdir))
+    if shortcuts and blob == data:
+        print(f"[steamling-steam-sync] {account}: up to date")
+        return
     tmp = path + ".steamling-tmp"
     with open(tmp, "wb") as f:
         f.write(blob)
     os.replace(tmp, path)
-    print(f"[steamling-steam-sync] {os.path.basename(os.path.dirname(cfgdir))}: "
-          f"{len(desired)} steamling entries + {len(kept)} untouched")
+    print(f"[steamling-steam-sync] {account}: {len(desired)} steamling entries + {len(kept)} untouched")
 
 
 HEROIC = "/usr/bin/heroic"
