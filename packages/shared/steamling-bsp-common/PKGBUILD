@@ -3,14 +3,14 @@
 # live in devices/<name>/packages/steamling-bsp-<name>, which depends on this package.
 pkgname=steamling-bsp-common
 pkgver=0.2.1
-pkgrel=7
+pkgrel=8
 pkgdesc="steamling shared board support: sleep.d dispatcher, suspend hooks, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # steamling-core rides along so a plain -Syu delivers the mandatory layer to devices that
 # predate it: a new package name only reaches installed devices via a dep edge.
-depends=('bash' 'sudo' 'steamling-core' 'steamlingd' 'steamling-base' 'diffutils' 'wireplumber' 'python' 'python-gobject' 'cpio' 'zram-generator')
+depends=('bash' 'sudo' 'steamling-core' 'steamlingd>=0.1.0-4' 'steamling-base' 'diffutils' 'wireplumber' 'python' 'python-gobject' 'cpio' 'zram-generator')
 # Older kernels own the /flash deploy files: the versioned conflict makes pacman upgrade the
 # kernel in the same transaction instead of failing on file conflicts.
 conflicts=('linux-steamling-sm8550<7.2.10-3')
@@ -27,7 +27,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         '20-steamling-powerkey.conf'
         '90-steamling-backlight.rules' '60-steamling-controllers.rules' '61-steamling-dock-pads.rules'
         '10-steamling-wheel'
-        'steamling-fancontrol' 'steamling-fan-mode' 'steamling-lavd-mode'
+        'steamling-fan-mode' 'steamling-lavd-mode'
         'steamling-fancontrol.service' 'steamling-lavd.service' 'steamling-game-mode.conf'
         'steamling-update-abl' '52-steamling-abl.rules'
         'steamling-refresh-abl-kit'
@@ -56,7 +56,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -111,7 +111,6 @@ package() {
   install -Dm440 "${srcdir}/10-steamling-wheel" \
     "${pkgdir}/etc/sudoers.d/10-steamling-wheel"
 
-  install -Dm755 "${srcdir}/steamling-fancontrol" "${pkgdir}/usr/bin/steamling-fancontrol"
   install -Dm755 "${srcdir}/steamling-fan-mode"   "${pkgdir}/usr/bin/steamling-fan-mode"
   install -Dm755 "${srcdir}/steamling-lavd-mode"  "${pkgdir}/usr/bin/steamling-lavd-mode"
   install -Dm644 "${srcdir}/steamling-fancontrol.service" \

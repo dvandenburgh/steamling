@@ -4,7 +4,7 @@ After=multi-user.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/steamling-fancontrol
+ExecStart=/usr/lib/steamling/steamlingd fancontrol
 Restart=on-failure
 RestartSec=5
 Nice=10
