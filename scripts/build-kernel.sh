@@ -52,9 +52,10 @@ fi
 # new enough versions only under versioned names (rustc-1.NN in /usr/lib/rust-1.NN, bindgen-0.NN)
 # next to older unversioned ones, so the newest versioned copy wins over a plain one. The kernel's
 # own `make rustavailable` judges what was found, in configure().
-RUSTC_BIN="$(printf '%s\n' /usr/lib/rust-1.*/bin/rustc | grep -v '\*' | sort -V | tail -n 1)"
+# Each lookup may find nothing, which must reach the die below, not end the script under errexit.
+RUSTC_BIN="$( { printf '%s\n' /usr/lib/rust-1.*/bin/rustc | grep -v '\*' || true; } | sort -V | tail -n 1)"
 [ -n "${RUSTC_BIN}" ] || RUSTC_BIN="$(command -v rustc || true)"
-BINDGEN_BIN="$(compgen -c bindgen-0. | sort -uV | tail -n 1)"
+BINDGEN_BIN="$( { compgen -c bindgen-0. || true; } | sort -uV | tail -n 1)"
 [ -n "${BINDGEN_BIN}" ] || BINDGEN_BIN="$(command -v bindgen || true)"
 [ -n "${RUSTC_BIN}" ] && [ -n "${BINDGEN_BIN}" ] \
   || die "no Rust toolchain for the kernel (rustc ${RUSTC_BIN:-missing}, bindgen ${BINDGEN_BIN:-missing}): run make host-setup"
