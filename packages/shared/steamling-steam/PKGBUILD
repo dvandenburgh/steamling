@@ -10,8 +10,8 @@ license=('GPL-2.0-or-later')
 # wget/unzip/curl/tar/xorg-server-xvfb serve steamling-steam-install, which runs in the image bake
 # and again at first launch if the client is missing, so they stay depends. The rest are dlopen
 # deps the ARM client needs and nothing on a from-scratch ALARM base pulls in.
-# ffmpeg (ffplay) + xorg-xprop: steamling-steam-splash. python: steamling-powerbuttond and
-# steamling-x-window-size (which loads libX11, a dependency of libxrandr).
+# ffmpeg (ffplay) + xorg-xprop: steamling-steam-splash. python: steamling-x-window-size (which
+# loads libX11, a dependency of libxrandr). steamlingd: the power button helper in game mode.
 # Depends on steamling-steam-full (a cycle pacman accepts): devices fielded before the metas
 # have this package but not the meta, and -Syu only installs a new name something requires.
 # Build with ./nodeps so makepkg -s does not drag the layer into the chroot.
@@ -22,14 +22,13 @@ depends=('steamling-base' 'steamling-steam-full' 'steamling-bsp-common>=0.1.0-24
          'xcb-util-cursor'  # Qt's xcb platform: KDE's file picker portal in game mode
          # Game mode's on-screen keyboard for Qt and GTK apps, its desktop portals and notifications.
          'steam-im-modules' 'xdg-desktop-portal' 'xdg-desktop-portal-holo' 'xdg-desktop-portal-gamescope'
-         'steam_notif_daemon')
+         'steam_notif_daemon' 'steamlingd>=0.1.0-3')
 install=steamling-steam.install
 source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash' 'steamling-x-window-size' 'steamling-steam-sync' 'steam' 'steam.desktop'
         'steam-256.png' 'steam-512.png'
         'steamling-proton-prep' 'steamling-proton-prep.service'
         'steamling-game-launch' 'steamling-steam-env' 'steamling-steam-channel' 'steamling-proton-wrapper' 'fex-profiles.json'
         'steamling-guestos-mount' 'steamling-guestos.service' 'graphics_provider.json'
-        'steamling-powerbuttond'
         'steamling-fex-binfmt' 'steamling-fex-binfmt.service' '90-steamling-fex-binfmt.hook'
         'steamling-oobe-marker' 'steamling-oobe-marker.service'
         'steamling-steam-overlay.conf'
@@ -37,7 +36,7 @@ source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash' 'st
         'gamescope-session.service')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-steam-install" "${pkgdir}/usr/bin/steamling-steam-install"
@@ -64,7 +63,6 @@ package() {
   install -Dm755 "${srcdir}/steamling-guestos-mount"         "${pkgdir}/usr/lib/steamling/steamling-guestos-mount"
   install -Dm644 "${srcdir}/steamling-guestos.service"       "${pkgdir}/usr/lib/systemd/system/steamling-guestos.service"
   install -Dm644 "${srcdir}/graphics_provider.json"        "${pkgdir}/usr/share/steamling-steam/graphics_provider.json"
-  install -Dm755 "${srcdir}/steamling-powerbuttond"          "${pkgdir}/usr/lib/steamling/steamling-powerbuttond"
   # FEX's x86 binfmt switch: the boot unit and the pacman hook both re-assert the persisted choice.
   install -Dm755 "${srcdir}/steamling-fex-binfmt"            "${pkgdir}/usr/bin/steamling-fex-binfmt"
   install -Dm644 "${srcdir}/steamling-fex-binfmt.service"    "${pkgdir}/usr/lib/systemd/system/steamling-fex-binfmt.service"

@@ -1,13 +1,14 @@
 # steamlingd — Steamling's resident helpers in one small Rust binary, where each used to be a
 # Python daemon. Each part still runs as its own service (steamling-bsp-common ships the units)
-# under a subcommand: `steamlingd power-log`, and so on. The crate is this folder: Cargo.toml,
+# under a subcommand: `steamlingd power-log`, and so on. The power button helper is the exception:
+# steamling-steam starts it with game mode, as the deck user. The crate is this folder: Cargo.toml,
 # Cargo.lock and crate/ (makepkg owns src/). A change to the source needs a pkgrel bump like any
 # other package.
 pkgname=steamlingd
 pkgver=0.1.0
 pkgrel=3
 _rustver=1.99.0
-pkgdesc="Steamling's resident helpers: the power log, the motion server for emulators, the volume rocker and the power profiles daemon"
+pkgdesc="Steamling's resident helpers: the power log, the motion server for emulators, the volume rocker, the power profiles daemon and the power button in game mode"
 arch=('aarch64')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')

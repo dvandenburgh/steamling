@@ -189,7 +189,7 @@ ulimit -n 524288 2>/dev/null || mark "open-file limit stays at $(ulimit -n): a b
 # the key straight back. Desktop mode never starts it.
 systemd-inhibit --what=handle-power-key --mode=block --who=steamling-powerbuttond \
   --why="Steam handles the power button in game mode" \
-  /usr/lib/steamling/steamling-powerbuttond >>"${HOME}/steamling-powerbuttond.log" 2>&1 &
+  /usr/lib/steamling/steamlingd powerbuttond >>"${HOME}/steamling-powerbuttond.log" 2>&1 &
 PBD=$!
 # systemd-inhibit does not pass a TERM on to its child, so stop the helper itself first.
 trap 'pkill -TERM -P "${PBD}" 2>/dev/null; kill "${PBD}" 2>/dev/null
