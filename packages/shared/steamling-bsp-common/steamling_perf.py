@@ -1,7 +1,9 @@
-"""Power-profile data for steamling-perfd: parse, layer, validate, resolve.
+"""Power-profile data: parse, layer, validate, resolve. The reference for steamlingd's perfd.
 
-Pure (no D-Bus, no sysfs writes) so scripts/check-power-profiles.py runs the exact code the
-daemon runs.
+The device runs the Rust code in packages/shared/steamlingd. Its cargo test runs this module and
+the Rust side by side on the shipped files and fails on any difference, and
+scripts/check-power-profiles.py runs this one on every check, so a change here needs the same
+change there, and the reverse. Not installed on the device.
 """
 import configparser
 

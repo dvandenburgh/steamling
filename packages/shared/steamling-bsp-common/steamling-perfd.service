@@ -4,9 +4,9 @@ Description=steamling power profiles (Steam's QAM performance controls)
 [Service]
 Type=dbus
 BusName=org.steamling.Perf
-ExecStart=/usr/lib/steamling/steamling-perfd
+ExecStart=/usr/lib/steamling/steamlingd perfd
 # Runs on every stop, crash included, so caps never outlive the daemon.
-ExecStopPost=/usr/lib/steamling/steamling-perfd --reset-stock
+ExecStopPost=/usr/lib/steamling/steamlingd perfd --reset-stock
 Restart=on-failure
 RestartSec=2
 

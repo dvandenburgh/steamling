@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Build-time gate for steamling-perfd's profiles: a broken factory file or BSP drop-in must fail
-# here, never on a device. Runs the daemon's own parser against each family's recorded
-# frequency list.
+# Build-time gate for the power profiles perfd serves: a broken factory file or BSP drop-in must
+# fail here, never on a device. Runs steamling_perf.py, the reference steamlingd's perfd is tested
+# against, over each family's recorded frequency list.
 import copy
 import os
 import sys
