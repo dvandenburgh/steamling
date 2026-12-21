@@ -11,6 +11,8 @@ INPUTPLUMBER = Path("/usr/bin/inputplumber")
 GAMEPAD_TARGET = Path("/usr/bin/steamling-gamepad-target")
 NEURALSCALE = Path("/usr/share/neuralscale/VERSION")
 CDSPRPC = Path("/usr/lib/libcdsprpc.so.1")
+# The compute DSP's fastrpc node: it appears once the cDSP has booted its firmware.
+CDSP_NODE = Path("/dev/fastrpc-cdsp")
 QNN_RUNTIME = Path("/home/deck/.local/share/neuralscale/qnn/libQnnHtp.so")
 
 
@@ -35,12 +37,13 @@ def has_upscaler(data=NEURALSCALE):
     return data.exists()
 
 
-def has_npu_upscaler(data=NEURALSCALE, fastrpc=CDSPRPC, runtime=QNN_RUNTIME):
-    # The NPU backends also need fastrpc and a Qualcomm QNN runtime, which only the owner can
-    # supply: the libraries, and in adsp/ the v73 skel that runs on the SM8550's compute DSP.
-    # Without the skel the layer never tries the NPU and the game quietly gets FSR 3.
+def has_npu_upscaler(data=NEURALSCALE, fastrpc=CDSPRPC, runtime=QNN_RUNTIME, node=CDSP_NODE):
+    # The NPU backends also need fastrpc, a compute DSP that is up, and a Qualcomm QNN runtime,
+    # which only the owner can supply: the libraries, and in adsp/ the v73 skel that runs on the
+    # SM8550's compute DSP. Without any of them the layer never reaches the NPU and the game
+    # quietly gets FSR 3.
     skel = runtime.parent / "adsp" / "libQnnHtpV73Skel.so"
-    return data.exists() and fastrpc.exists() and runtime.exists() and skel.exists()
+    return data.exists() and fastrpc.exists() and node.exists() and runtime.exists() and skel.exists()
 
 
 def hardware():

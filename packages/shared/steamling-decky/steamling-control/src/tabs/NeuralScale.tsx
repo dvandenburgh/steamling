@@ -74,7 +74,7 @@ export function NeuralScale({ config, setConfig }: {
           label={t("FSR 4 Lite on the NPU")}
           description={hw(config).npuUpscaler
             ? t("Ready. It's in the Upscaler list for games that run on an ARM Proton; other games use FSR 3 instead.")
-            : t("Not set up. It needs Qualcomm's NPU runtime, copied onto the handheld over SSH: the NPU guide in Steamling's docs shows how.")}
+            : t("Not set up. It needs Qualcomm's NPU runtime, copied onto the handheld over SSH, and the compute DSP running: the NPU guide in Steamling's docs shows how.")}
         />
       </PanelSection>
       {editing ? (

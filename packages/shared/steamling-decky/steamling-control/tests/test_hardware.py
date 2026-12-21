@@ -19,21 +19,26 @@ class HardwareTest(TempDirCase):
         sched_ext.mkdir()
         self.assertTrue(hardware.has_scheduler(binary, sched_ext, helper))
 
-    def test_npu_upscaler_needs_the_package_fastrpc_and_a_runtime(self):
+    def test_npu_upscaler_needs_the_package_fastrpc_the_dsp_and_a_runtime(self):
         data, fastrpc, runtime = self.tmp / "VERSION", self.tmp / "libcdsprpc.so.1", self.tmp / "libQnnHtp.so"
+        node = self.tmp / "fastrpc-cdsp"
         skel = self.tmp / "adsp" / "libQnnHtpV73Skel.so"
         fastrpc.write_text("")
         runtime.write_text("")
+        node.write_text("")
         self.assertFalse(hardware.has_upscaler(data))
-        self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime))
+        self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
         data.write_text("20261207-1")
         self.assertTrue(hardware.has_upscaler(data))
-        self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime))
+        self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
         skel.parent.mkdir()
         skel.write_text("")
-        self.assertTrue(hardware.has_npu_upscaler(data, fastrpc, runtime))
+        self.assertTrue(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
+        node.unlink()
+        self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
+        node.write_text("")
         runtime.unlink()
-        self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime))
+        self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
 
     def test_pad_switch_needs_inputplumber_and_the_helper(self):
         daemon, tool = self.tmp / "inputplumber", self.tmp / "steamling-gamepad-target"
