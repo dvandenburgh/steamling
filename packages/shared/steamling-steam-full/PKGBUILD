@@ -21,6 +21,8 @@ depends=('steamling-steam'
          'steamling-turnip-x86'
          'heroic-games-launcher-bin'    # Epic, GOG and Amazon games, a tile in Steam
          'moonlight-qt')                # streaming games from your own PC, a tile in Steam
+# chiaki-ng pulls in Qt WebEngine for its PlayStation sign-in, too big to give every handheld.
+optdepends=('chiaki-ng: PlayStation Remote Play from a PS5 or PS4, a tile in Steam')
 
 package() {
   :   # pure metapackage

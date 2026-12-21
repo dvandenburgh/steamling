@@ -1,0 +1,72 @@
+# chiaki-ng — PlayStation Remote Play: plays a PS5 or PS4 on the handheld, over the home network
+# or the internet. Built here so it links against the base's FFmpeg; on the SM8550 it decodes
+# through VA-API (qcom-va-driver) and draws through libplacebo, since Turnip has no Vulkan video.
+# Its curl, nanopb and jerasure come from its own submodules, as upstream builds them: the base's
+# curl isn't built the way chiaki-ng's CMake looks for it.
+# nanopb's generator needs Python's protobuf module, which the base doesn't carry, so the
+# pure-Python release matching the base's protoc rides along as a source and only the build sees
+# it. Bump protobuf with the base's protobuf, so the two versions keep matching.
+# Bump = pkgver; the tag pins the submodules.
+pkgname=chiaki-ng
+pkgver=1.10.1
+pkgrel=1
+_pyprotobuf=7.36.2
+pkgdesc="PlayStation Remote Play client, for playing a PS5 or PS4 on the handheld"
+arch=('aarch64')
+url="https://streetpea.github.io/chiaki-ng/"
+license=('AGPL-3.0-only')
+depends=('gcc-libs' 'glibc' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-webengine'
+         'sdl2-compat' 'ffmpeg' 'libplacebo' 'opus' 'openssl' 'curl' 'json-c' 'miniupnpc'
+         'libevent' 'speexdsp' 'hidapi' 'fftw' 'libevdev' 'systemd-libs')
+makedepends=('git' 'cmake' 'ninja' 'python' 'protobuf' 'vulkan-headers')
+source=("chiaki-ng::git+https://github.com/streetpea/chiaki-ng.git#tag=v${pkgver}"
+        'nanopb::git+https://github.com/nanopb/nanopb.git'
+        'jerasure::git+https://github.com/streetpea/jerasure.git'
+        'gf-complete::git+https://github.com/streetpea/gf-complete.git'
+        'curl::git+https://github.com/curl/curl.git'
+        'cpp-steam-tools::git+https://github.com/streetpea/cpp-steam-tools.git'
+        "https://files.pythonhosted.org/packages/source/p/protobuf/protobuf-${_pyprotobuf}.tar.gz")
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+            '497d0463ff3316681da6c0b9e8d06cb465d61abce00b613ab42226175644d1bb')
+
+prepare() {
+  cd chiaki-ng
+  # Only the submodules a Linux build reads: not the tests', Android's or the Switch's.
+  local m
+  for m in nanopb jerasure gf-complete curl cpp-steam-tools; do
+    git submodule init "third-party/${m}"
+    git config "submodule.third-party/${m}.url" "${srcdir}/${m}"
+  done
+  git -c protocol.file.allow=always submodule update \
+    third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl \
+    third-party/cpp-steam-tools
+}
+
+build() {
+  export PYTHONPATH="${srcdir}/protobuf-${_pyprotobuf}"
+  export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+  cmake -B build -S chiaki-ng -G Ninja \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCHIAKI_ENABLE_TESTS=OFF \
+    -DCHIAKI_ENABLE_CLI=OFF \
+    -DCHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER=ON \
+    -DCHIAKI_USE_SYSTEM_CURL=OFF \
+    -DCHIAKI_USE_SYSTEM_NANOPB=OFF \
+    -DCHIAKI_USE_SYSTEM_JERASURE=OFF
+  cmake --build build
+}
+
+package() {
+  # nanopb and cpp-steam-tools bring their own install rules (generator scripts, headers, static
+  # libraries), so everything lands in a scratch tree and only chiaki-ng's own files are taken.
+  rm -rf staged
+  DESTDIR="${srcdir}/staged" cmake --install build
+  install -Dm755 staged/usr/bin/chiaki "${pkgdir}/usr/bin/chiaki"
+  install -Dm644 staged/usr/share/applications/chiaking.desktop \
+    "${pkgdir}/usr/share/applications/chiaking.desktop"
+  install -Dm644 staged/usr/share/icons/hicolor/512x512/apps/chiaking.png \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/chiaking.png"
+  install -Dm644 staged/usr/share/metainfo/io.github.streetpea.Chiaki4deck.appdata.xml \
+    "${pkgdir}/usr/share/metainfo/io.github.streetpea.Chiaki4deck.appdata.xml"
+}
