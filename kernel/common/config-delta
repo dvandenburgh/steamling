@@ -105,3 +105,7 @@
 --disable ACPI
 --disable KVM
 --disable MTD
+
+# Split BTF for every module: pahole once per module at build time. scx_lavd reads only the
+# kernel's own BTF (/sys/kernel/btf/vmlinux), which this leaves on.
+--disable DEBUG_INFO_BTF_MODULES
