@@ -9,6 +9,7 @@ Port the integration points to Linux 7.2.3 after the compat-input patch.
 
 ---
 diff --git a/arch/arm64/include/asm/exception.h b/arch/arm64/include/asm/exception.h
+index a2da3cb21c..f6dd1b9afe 100644
 --- a/arch/arm64/include/asm/exception.h
 +++ b/arch/arm64/include/asm/exception.h
 @@ -82,6 +82,7 @@ void do_sp_pc_abort(unsigned long addr, unsigned long esr, struct pt_regs *regs)
@@ -20,9 +21,10 @@ diff --git a/arch/arm64/include/asm/exception.h b/arch/arm64/include/asm/excepti
  void do_el0_svc_compat(struct pt_regs *regs);
  void do_el0_fpac(struct pt_regs *regs, unsigned long esr);
 diff --git a/arch/arm64/include/asm/processor.h b/arch/arm64/include/asm/processor.h
+index 481f1999f7..65d9a29df5 100644
 --- a/arch/arm64/include/asm/processor.h
 +++ b/arch/arm64/include/asm/processor.h
-@@ -445,5 +445,8 @@ int set_tsc_mode(unsigned int val);
+@@ -443,5 +443,8 @@ int set_tsc_mode(unsigned int val);
  #define GET_TSC_CTL(adr)        get_tsc_mode((adr))
  #define SET_TSC_CTL(val)        set_tsc_mode((val))
  
@@ -32,9 +34,10 @@ diff --git a/arch/arm64/include/asm/processor.h b/arch/arm64/include/asm/process
  #endif /* __ASSEMBLER__ */
  #endif /* __ASM_PROCESSOR_H */
 diff --git a/arch/arm64/include/asm/thread_info.h b/arch/arm64/include/asm/thread_info.h
+index 6cb976c1c6..c710e0ed20 100644
 --- a/arch/arm64/include/asm/thread_info.h
 +++ b/arch/arm64/include/asm/thread_info.h
-@@ -89,6 +89,10 @@ void arch_setup_new_exec(void);
+@@ -85,6 +85,10 @@ void arch_setup_new_exec(void);
  #define TIF_TSC_SIGSEGV		30	/* SIGSEGV on counter-timer access */
  #define TIF_LAZY_MMU_PENDING	31	/* Ops pending for lazy mmu mode exit */
  
@@ -46,18 +49,20 @@ diff --git a/arch/arm64/include/asm/thread_info.h b/arch/arm64/include/asm/threa
  #define _TIF_NEED_RESCHED	(1 << TIF_NEED_RESCHED)
  #define _TIF_NEED_RESCHED_LAZY	(1 << TIF_NEED_RESCHED_LAZY)
 diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
+index fc5d1a0c38..580de27f90 100644
 --- a/arch/arm64/kernel/Makefile
 +++ b/arch/arm64/kernel/Makefile
 @@ -37,7 +37,7 @@ obj-y			:= debug-monitors.o entry.o irq.o fpsimd.o		\
  			   cpufeature.o alternative.o cacheinfo.o		\
  			   smp.o smp_spin_table.o topology.o smccc-call.o	\
  			   syscall.o proton-pack.o idle.o patching.o pi/	\
--			   rsi.o jump_label.o
-+			   rsi.o jump_label.o unaligned_atomic.o
+-			   jump_label.o
++			   jump_label.o unaligned_atomic.o
  
  obj-$(CONFIG_COMPAT)			+= sys32.o signal32.o			\
  					   sys_compat.o
 diff --git a/arch/arm64/kernel/process.c b/arch/arm64/kernel/process.c
+index 42b15b0c06..243d9e3b66 100644
 --- a/arch/arm64/kernel/process.c
 +++ b/arch/arm64/kernel/process.c
 @@ -1020,3 +1020,15 @@ int set_tsc_mode(unsigned int val)
@@ -78,6 +83,7 @@ diff --git a/arch/arm64/kernel/process.c b/arch/arm64/kernel/process.c
 +}
 diff --git a/arch/arm64/kernel/unaligned_atomic.c b/arch/arm64/kernel/unaligned_atomic.c
 new file mode 100644
+index 0000000000..28868ad0a3
 --- /dev/null
 +++ b/arch/arm64/kernel/unaligned_atomic.c
 @@ -0,0 +1,2056 @@
@@ -2138,9 +2144,10 @@ new file mode 100644
 +  return 0;
 +}
 diff --git a/arch/arm64/mm/fault.c b/arch/arm64/mm/fault.c
+index b22736853f..9eaa15d820 100644
 --- a/arch/arm64/mm/fault.c
 +++ b/arch/arm64/mm/fault.c
-@@ -859,6 +859,15 @@ static int do_alignment_fault(unsigned long far, unsigned long esr,
+@@ -865,6 +865,15 @@ static int do_alignment_fault(unsigned long far, unsigned long esr,
  	if (IS_ENABLED(CONFIG_COMPAT_ALIGNMENT_FIXUPS) &&
  	    compat_user_mode(regs))
  		return do_compat_alignment_fixup(far, regs);
@@ -2157,6 +2164,7 @@ diff --git a/arch/arm64/mm/fault.c b/arch/arm64/mm/fault.c
  	return 0;
  }
 diff --git a/include/uapi/linux/prctl.h b/include/uapi/linux/prctl.h
+index 55ca31b522..21171af687 100644
 --- a/include/uapi/linux/prctl.h
 +++ b/include/uapi/linux/prctl.h
 @@ -421,4 +421,9 @@ struct prctl_mm_map {
@@ -2170,6 +2178,7 @@ diff --git a/include/uapi/linux/prctl.h b/include/uapi/linux/prctl.h
 +
  #endif /* _LINUX_PRCTL_H */
 diff --git a/kernel/sys.c b/kernel/sys.c
+index 5d93dda608..f2cf8f7728 100644
 --- a/kernel/sys.c
 +++ b/kernel/sys.c
 @@ -158,7 +158,9 @@

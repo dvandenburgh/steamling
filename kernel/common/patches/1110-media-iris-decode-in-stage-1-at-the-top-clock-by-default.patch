@@ -15,9 +15,10 @@ computed clock unless they ask for decode order. qcom_iris.low_latency=0
 restores the previous behaviour.
 ---
 diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.c b/drivers/media/platform/qcom/iris/iris_ctrls.c
+index 6c6ab96197..2976ab3ab9 100644
 --- a/drivers/media/platform/qcom/iris/iris_ctrls.c
 +++ b/drivers/media/platform/qcom/iris/iris_ctrls.c
-@@ -14,6 +14,11 @@
+@@ -15,6 +15,11 @@
  #define CABAC_MAX_BITRATE 160000000
  #define CAVLC_MAX_BITRATE 220000000
  
@@ -29,7 +30,7 @@ diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.c b/drivers/media/platf
  static inline bool iris_valid_cap_id(enum platform_inst_fw_cap_type cap_id)
  {
  	return cap_id >= 1 && cap_id < INST_FW_CAP_MAX;
-@@ -519,13 +524,26 @@ int iris_set_u32(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id)
+@@ -532,13 +537,26 @@ int iris_set_u32(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id)
  					     &hfi_value, sizeof(u32));
  }
  
@@ -57,16 +58,17 @@ diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.c b/drivers/media/platf
  int iris_set_decode_order(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id)
  {
  	const struct iris_hfi_session_ops *hfi_ops = inst->hfi_session_ops;
-@@ -553,7 +571,7 @@ int iris_set_stage(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id
+@@ -566,7 +584,7 @@ int iris_set_stage(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id
  
  	if (inst->domain == DECODER) {
  		if (iris_res_is_less_than(width, height, 1280, 720) ||
 -		    iris_dec_decode_order(inst))
 +		    iris_dec_low_latency(inst))
  			work_mode = STAGE_1;
- 	}
- 
+ 	} else if (inst->domain == ENCODER) {
+ 		if (inst->fw_caps[BITRATE_MODE].value == V4L2_MPEG_VIDEO_BITRATE_MODE_CBR)
 diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.h b/drivers/media/platform/qcom/iris/iris_ctrls.h
+index 7802bbdb26..a4e2e5ec2f 100644
 --- a/drivers/media/platform/qcom/iris/iris_ctrls.h
 +++ b/drivers/media/platform/qcom/iris/iris_ctrls.h
 @@ -15,7 +15,7 @@ int iris_ctrls_init(struct iris_inst *inst);
@@ -79,6 +81,7 @@ diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.h b/drivers/media/platf
  int iris_set_pipe(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id);
  int iris_set_u32(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id);
 diff --git a/drivers/media/platform/qcom/iris/iris_power.c b/drivers/media/platform/qcom/iris/iris_power.c
+index c6c048b30f..31e8a78e48 100644
 --- a/drivers/media/platform/qcom/iris/iris_power.c
 +++ b/drivers/media/platform/qcom/iris/iris_power.c
 @@ -115,7 +115,7 @@ static int iris_scale_clocks(struct iris_inst *inst)

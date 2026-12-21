@@ -27,6 +27,11 @@
 --disable CLK_NORD_DISPCC --disable CLK_NORD_GCC --disable CLK_NORD_GPUCC
 --disable CLK_SHIKRA_AUDIOCORECC --disable CLK_SHIKRA_GCC
 --disable INTERCONNECT_QCOM_MAILI --disable PINCTRL_MAILI
+# 7.4 adds more of them (Eliza's clocks, Hawi's and Nord's camera, GPU and video clocks, which
+# select the global clocks switched off above, and the MSM8952's clocks and pins, built in).
+--disable CLK_ELIZA_CAMCC --disable CLK_ELIZA_GCC --disable CLK_ELIZA_GPUCC --disable CLK_ELIZA_VIDEOCC
+--disable CLK_HAWI_CAMCC --disable CLK_HAWI_GPUCC --disable CLK_NORD_CAMCC --disable CLK_NORD_VIDEOCC
+--disable MSM_GCC_8952 --disable PINCTRL_MSM8952
 
 # The preemption model picked at boot instead of build time, so it can be measured without a
 # rebuild: preempt=lazy (or full, voluntary, none) on the kernel command line, or at runtime

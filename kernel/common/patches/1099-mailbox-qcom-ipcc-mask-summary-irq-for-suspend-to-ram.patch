@@ -25,6 +25,7 @@ unlazy, matching the hard mask the interrupt core applies through
 IRQCHIP_MASK_ON_SUSPEND on the previous approach.
 
 diff --git a/drivers/mailbox/qcom-ipcc.c b/drivers/mailbox/qcom-ipcc.c
+index d986d45000..5aebb3ff59 100644
 --- a/drivers/mailbox/qcom-ipcc.c
 +++ b/drivers/mailbox/qcom-ipcc.c
 @@ -9,8 +9,10 @@
@@ -54,7 +55,7 @@ diff --git a/drivers/mailbox/qcom-ipcc.c b/drivers/mailbox/qcom-ipcc.c
  };
  
  static inline struct qcom_ipcc *to_qcom_ipcc(struct mbox_controller *mbox)
-@@ -266,6 +270,31 @@ static int qcom_ipcc_setup_mbox(struct qcom_ipcc *ipcc,
+@@ -265,6 +269,31 @@ static int qcom_ipcc_setup_mbox(struct qcom_ipcc *ipcc,
  	return devm_mbox_controller_register(dev, mbox);
  }
  
@@ -86,7 +87,7 @@ diff --git a/drivers/mailbox/qcom-ipcc.c b/drivers/mailbox/qcom-ipcc.c
  static int qcom_ipcc_pm_resume(struct device *dev)
  {
  	struct qcom_ipcc *ipcc = dev_get_drvdata(dev);
-@@ -331,6 +360,17 @@ static int qcom_ipcc_probe(struct platform_device *pdev)
+@@ -324,6 +353,17 @@ static int qcom_ipcc_probe(struct platform_device *pdev)
  	if (ret)
  		goto err_mbox;
  
@@ -103,8 +104,8 @@ diff --git a/drivers/mailbox/qcom-ipcc.c b/drivers/mailbox/qcom-ipcc.c
 +
  	ret = devm_request_irq(&pdev->dev, ipcc->irq, qcom_ipcc_irq_fn,
  			       IRQF_TRIGGER_HIGH | IRQF_NO_SUSPEND |
- 			       IRQF_NO_THREAD, name, ipcc);
-@@ -361,6 +401,7 @@ static const struct of_device_id qcom_ipcc_of_match[] = {
+ 			       IRQF_NO_THREAD, dev_name(&pdev->dev), ipcc);
+@@ -354,6 +394,7 @@ static const struct of_device_id qcom_ipcc_of_match[] = {
  MODULE_DEVICE_TABLE(of, qcom_ipcc_of_match);
  
  static const struct dev_pm_ops qcom_ipcc_dev_pm_ops = {

@@ -15,9 +15,10 @@ handshake, skip them in prepare and de-prepare, and set it for this
 port when the Qualcomm controller enumerates it.
 ---
 diff --git a/drivers/soundwire/bus.c b/drivers/soundwire/bus.c
+index aeaae5a57c..08cb209d24 100644
 --- a/drivers/soundwire/bus.c
 +++ b/drivers/soundwire/bus.c
-@@ -1089,7 +1089,8 @@ int sdw_bus_prep_clk_stop(struct sdw_bus *bus)
+@@ -1111,7 +1111,8 @@ int sdw_bus_prep_clk_stop(struct sdw_bus *bus)
  		}
  
  		/* Only prepare a Slave device if needed */
@@ -26,8 +27,8 @@ diff --git a/drivers/soundwire/bus.c b/drivers/soundwire/bus.c
 +		    !(slave->prop.quirks & SDW_SLAVE_QUIRKS_NO_CLK_STOP_PREP)) {
  			simple_clk_stop = false;
  
- 			ret = sdw_slave_clk_stop_prepare(slave,
-@@ -1212,7 +1213,8 @@ int sdw_bus_exit_clk_stop(struct sdw_bus *bus)
+ 			ret = sdw_slave_clk_stop_prepare(slave, true);
+@@ -1229,7 +1230,8 @@ int sdw_bus_exit_clk_stop(struct sdw_bus *bus)
  			dev_warn(&slave->dev, "clock stop pre-deprepare cb failed:%d\n", ret);
  
  		/* Only de-prepare a Slave device if needed */
@@ -36,11 +37,12 @@ diff --git a/drivers/soundwire/bus.c b/drivers/soundwire/bus.c
 +		    !(slave->prop.quirks & SDW_SLAVE_QUIRKS_NO_CLK_STOP_PREP)) {
  			simple_clk_stop = false;
  
- 			ret = sdw_slave_clk_stop_prepare(slave, SDW_CLK_STOP_MODE0,
+ 			ret = sdw_slave_clk_stop_prepare(slave, false);
 diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
+index 3521106812..0bcc898929 100644
 --- a/drivers/soundwire/qcom.c
 +++ b/drivers/soundwire/qcom.c
-@@ -684,6 +684,16 @@ static int qcom_swrm_enumerate(struct sdw_bus *bus)
+@@ -743,6 +743,16 @@ static int qcom_swrm_enumerate(struct sdw_bus *bus)
  		}
  	}
  
@@ -58,6 +60,7 @@ diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
  	return 0;
  }
 diff --git a/include/linux/soundwire/sdw.h b/include/linux/soundwire/sdw.h
+index f710e5932b..c92a560804 100644
 --- a/include/linux/soundwire/sdw.h
 +++ b/include/linux/soundwire/sdw.h
 @@ -406,6 +406,8 @@ struct sdw_slave_prop {

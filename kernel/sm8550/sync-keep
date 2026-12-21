@@ -29,7 +29,6 @@ dts/qcom/qcs8550-retroidpocket-rpnova.dts
 # Linux 7.3 (ROCKNIX is still on 7.2): ROCKNIX patches rebased onto it, and the ones 7.3 carries.
 patches/20-version/9998-silence-initramfs-unpack-warn.patch
 -patches/20-version/0016-drm-msm-dp-return-0-from-audio_prepare-when-cable-is-disconnected.patch
-patches/30-sm8550/0001-pcie-update-sm8550-dtsi.patch
 # The stable xHCI handoff checks for an all-ones read inside the wait 0071 removes.
 patches/30-sm8550/0071-HACK-fix-usb-boot-hang.patch
 # 7.3 handles MI2S clocks in the DAI; the board DT gives it the bit clock instead of 0036's card clock.
@@ -66,3 +65,10 @@ patches/30-sm8550/0508-ROCKNIX-rp6-panel-frame-length-calibration.patch
 -patches/30-sm8550/0064-gpu-drm-panel-add-ar16-4inch-panel.patch
 -patches/30-sm8550/0065-input-touchscreen-add-hynitron-cst66xx.patch
 -patches/30-sm8550/0509-ROCKNIX-thor-panel-frame-length-calibration.patch
+# Linux 7.4 (ROCKNIX is still on 7.2): ROCKNIX patches rebased onto it, and the ones 7.4 carries.
+-patches/30-sm8550/0001-pcie-update-sm8550-dtsi.patch
+-patches/30-sm8550/20260424_neil_armstrong_arm64_dts_qcom_sm8_456_50_add_missing_cx_power_domain_to_gcc.patch
+patches/30-sm8550/0004-drm-msm-a6xx-Enable-IFPC-on-Adreno-740.patch
+patches/30-sm8550/0015-touchscreen-edt-ft5x06-allow-to-override-input-name.patch
+patches/30-sm8550/0033_leds--Add-driver-for-HEROIC-HTR3212.patch
+patches/30-sm8550/0501-ROCKNIX-fix-wifi-and-bt-mac.patch

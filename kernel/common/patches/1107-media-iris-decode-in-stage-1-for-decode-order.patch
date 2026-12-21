@@ -6,9 +6,10 @@ each frame is returned later. Use stage 1 for sessions that ask for
 decode order output.
 ---
 diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.c b/drivers/media/platform/qcom/iris/iris_ctrls.c
+index c0e2d6868c..3ca8e1b1d7 100644
 --- a/drivers/media/platform/qcom/iris/iris_ctrls.c
 +++ b/drivers/media/platform/qcom/iris/iris_ctrls.c
-@@ -552,7 +552,8 @@ int iris_set_stage(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id
+@@ -565,7 +565,8 @@ int iris_set_stage(struct iris_inst *inst, enum platform_inst_fw_cap_type cap_id
  	u32 work_mode = STAGE_2;
  
  	if (inst->domain == DECODER) {
@@ -16,5 +17,5 @@ diff --git a/drivers/media/platform/qcom/iris/iris_ctrls.c b/drivers/media/platf
 +		if (iris_res_is_less_than(width, height, 1280, 720) ||
 +		    iris_dec_decode_order(inst))
  			work_mode = STAGE_1;
- 	}
- 
+ 	} else if (inst->domain == ENCODER) {
+ 		if (inst->fw_caps[BITRATE_MODE].value == V4L2_MPEG_VIDEO_BITRATE_MODE_CBR)

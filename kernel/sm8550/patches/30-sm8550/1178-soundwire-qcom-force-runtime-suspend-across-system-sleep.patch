@@ -13,21 +13,19 @@ Only do this on buses with clock stop. Without it (the WSA881x speaker
 bus on SM8250), the runtime resume resets the controller and loses the
 ports of any stream still open, so leave those buses as they were.
 ---
- drivers/soundwire/qcom.c | 23 +++++++++++++++++++++++
- 1 file changed, 23 insertions(+)
-
 diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
+index a4cb628971..234ffc9021 100644
 --- a/drivers/soundwire/qcom.c
 +++ b/drivers/soundwire/qcom.c
-@@ -221,6 +221,7 @@ struct qcom_swrm_ctrl {
- 	u32 slave_status;
- 	u32 wr_fifo_depth;
- 	bool clock_stop_not_supported;
+@@ -229,6 +229,7 @@ struct qcom_swrm_ctrl {
+ 	s16 page1_cache[SDW_MAX_DEVICES + 1];
+ 	s16 page2_cache[SDW_MAX_DEVICES + 1];
+ 	unsigned int reg_layout_local[SWRM_OFFSET_DP_SAMPLECTRL2_BANK + 1];
 +	bool sleep_suspended;
  };
  
  struct qcom_swrm_data {
-@@ -1827,7 +1828,29 @@ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
+@@ -1901,7 +1902,29 @@ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
  	return 0;
  }
  

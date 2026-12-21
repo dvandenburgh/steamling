@@ -20,13 +20,11 @@ added here with only the SoundWire part. Armada tested the change with a
 stream open across s2idle on an AYN Odin 2 Portal (WCD9385), one of this
 tree's boards.
 ---
- sound/soc/qcom/sc8280xp.c | 63 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 63 insertions(+)
-
 diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
+index 874b4a19c7..7b9a3f8292 100644
 --- a/sound/soc/qcom/sc8280xp.c
 +++ b/sound/soc/qcom/sc8280xp.c
-@@ -76,6 +76,7 @@ struct qcom_snd_soc_common {
+@@ -103,6 +103,7 @@ struct qcom_snd_soc_common {
  
  struct sc8280xp_snd_data {
  	bool stream_prepared[AFE_PORT_MAX];
@@ -34,10 +32,10 @@ diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
  	struct snd_soc_card *card;
  	struct snd_soc_jack jack;
  	struct snd_soc_jack dp_jack[8];
-@@ -390,6 +391,65 @@ static void sc8280xp_add_be_ops(struct snd_soc_card *card)
- 	}
- }
+@@ -525,6 +526,64 @@ static void sc8280xp_add_be_ops(struct snd_soc_card *card)
  
+ static const struct qcom_snd_soc_common monza_priv_data;
+ static const struct qcom_snd_soc_common qcs8275_priv_data;
 +/*
 + * qcom_snd_sdw_prepare() skips a SoundWire stream still marked prepared, so a
 + * stream open across system suspend would never be enabled again once the bus
@@ -96,11 +94,10 @@ diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
 +
 +	return 0;
 +}
-+
+ 
  static int sc8280xp_platform_probe(struct platform_device *pdev)
  {
- 	struct snd_soc_card *card;
-@@ -425,6 +485,9 @@ static int sc8280xp_platform_probe(struct platform_device *pdev)
+@@ -570,6 +629,9 @@ static int sc8280xp_platform_probe(struct platform_device *pdev)
  	if (ret)
  		return ret;
  

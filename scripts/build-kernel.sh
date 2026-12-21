@@ -47,6 +47,18 @@ if have ccache; then
   KMAKE_ARGS+=("CC=ccache ${CROSS}gcc")
   log "compiling through ccache (${CCACHE_DIR})"
 fi
+# Rust: the kernel's only binder driver (Waydroid's) is written in Rust now, so it needs
+# rustc, its library source and bindgen (plus libclang, which bindgen loads). Ubuntu 24.04 ships
+# new enough versions only under versioned names (rustc-1.NN in /usr/lib/rust-1.NN, bindgen-0.NN)
+# next to older unversioned ones, so the newest versioned copy wins over a plain one. The kernel's
+# own `make rustavailable` judges what was found, in configure().
+RUSTC_BIN="$(printf '%s\n' /usr/lib/rust-1.*/bin/rustc | grep -v '\*' | sort -V | tail -n 1)"
+[ -n "${RUSTC_BIN}" ] || RUSTC_BIN="$(command -v rustc || true)"
+BINDGEN_BIN="$(compgen -c bindgen-0. | sort -uV | tail -n 1)"
+[ -n "${BINDGEN_BIN}" ] || BINDGEN_BIN="$(command -v bindgen || true)"
+[ -n "${RUSTC_BIN}" ] && [ -n "${BINDGEN_BIN}" ] \
+  || die "no Rust toolchain for the kernel (rustc ${RUSTC_BIN:-missing}, bindgen ${BINDGEN_BIN:-missing}): run make host-setup"
+KMAKE_ARGS+=("RUSTC=${RUSTC_BIN}" "BINDGEN=${BINDGEN_BIN}")
 kmake() { make -C "${KSRC}" "${KMAKE_ARGS[@]}" "$@"; }
 
 # Everything the boot image is built from: kernel/<soc>/, this script, the profile values it bakes
@@ -54,7 +66,8 @@ kmake() { make -C "${KSRC}" "${KMAKE_ARGS[@]}" "$@"; }
 inputs_hash() {
   {
     printf '%s\n' "${KERNEL_VERSION}" "${KERNEL_SOURCE_SHA256}" "${KERNEL_CMDLINE}" \
-      "${DEVICE_HOSTNAME}" "${BOOTLOADER}" "${MKBOOTIMG_COMMIT}" "$("${CROSS}gcc" --version | head -n 1)"
+      "${DEVICE_HOSTNAME}" "${BOOTLOADER}" "${MKBOOTIMG_COMMIT}" "$("${CROSS}gcc" --version | head -n 1)" \
+      "$("${RUSTC_BIN}" --version)" "$("${BINDGEN_BIN}" --version)"
     # kernel.conf also carries the package's release and legacy names, which only repackage the
     # same kernel (build-packages.sh): a bump there must not recompile it.
     cd "${STEAMLING_ROOT}" && grep -vE '^: "\$\{KERNEL_(PKGREL|LEGACY_NAMES):=' "kernel/${SOC}/kernel.conf"
@@ -130,6 +143,9 @@ install_dts() {
 
 configure() {
   log "configuring kernel (.config from linux.aarch64.conf; no embedded initramfs)"
+  # Without a usable toolchain olddefconfig drops RUST, and binder with it, without a word.
+  kmake rustavailable >/dev/null \
+    || die "the kernel can't use this Rust toolchain (${RUSTC_BIN}, ${BINDGEN_BIN}): see the output of make -C ${KSRC} ARCH=arm64 rustavailable, or run make host-setup"
   sed -e "s|@DEVICENAME@|${DEVICE_HOSTNAME}|g" \
       -e "s|^CONFIG_DEFAULT_HOSTNAME=.*|CONFIG_DEFAULT_HOSTNAME=\"${DEVICE_HOSTNAME}\"|" \
       -e 's|@INITRAMFS_SOURCE@||g' \
@@ -138,9 +154,9 @@ configure() {
   # steamling kernel config deltas (applied on top of the synced ROCKNIX config, so
   # they survive `make sync`):
   #  - zstd-compressed firmware loading (Arch ships firmware as .zst)
-  #  - Android binder + binderfs for Waydroid: the synced config has ANDROID_BINDER_IPC
-  #    off, so the container can't start. binderfs creates the binder/hwbinder/vndbinder
-  #    devices dynamically.
+  #  - Android binder for Waydroid: the synced config has it off, so the container can't start.
+  #    The kernel's only binder is the Rust one now, which needs RUST and carries binderfs itself;
+  #    binderfs creates the binder/hwbinder/vndbinder devices dynamically.
   #  - USB/IP vhci-hcd =m: InputPlumber's "Valve Steam Deck Controller" target is a
   #    virtual USB device on vhci-hcd; without it the physical gamepad is hidden and no
   #    virtual one appears, so Steam sees no controller.
@@ -193,8 +209,8 @@ configure() {
     --enable BTRFS_FS \
     --enable FW_LOADER_COMPRESS \
     --enable FW_LOADER_COMPRESS_ZSTD \
-    --enable ANDROID_BINDER_IPC \
-    --enable ANDROID_BINDERFS \
+    --enable RUST \
+    --enable ANDROID_BINDER_IPC_RUST \
     --set-str ANDROID_BINDER_DEVICES "binder,hwbinder,vndbinder" \
     --module USBIP_CORE \
     --module USBIP_VHCI_HCD \
@@ -246,9 +262,9 @@ configure() {
   # shows up on-device as steamling-lavd's ConditionPathExists quietly skipping.
   local sym
   for sym in FUNCTION_TRACER DYNAMIC_FTRACE DYNAMIC_FTRACE_WITH_DIRECT_CALLS \
-             DEBUG_INFO_BTF SCHED_CLASS_EXT KALLSYMS_ALL HZ_1000; do
+             DEBUG_INFO_BTF SCHED_CLASS_EXT KALLSYMS_ALL HZ_1000 RUST ANDROID_BINDER_IPC_RUST; do
     grep -q "^CONFIG_${sym}=y" "${KSRC}/.config" \
-      || die "kernel config: CONFIG_${sym} did not resolve to =y (scx_lavd would not run — check the dependency olddefconfig dropped it for)"
+      || die "kernel config: CONFIG_${sym} did not resolve to =y (scx_lavd or Waydroid's binder would not work — check the dependency olddefconfig dropped it for)"
   done
 
   # btrfs must be BUILT-IN: there is no initramfs, so =m means the kernel cannot
