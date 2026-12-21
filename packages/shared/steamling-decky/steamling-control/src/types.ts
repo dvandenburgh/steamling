@@ -84,6 +84,8 @@ export interface Config {
     padSwitch: boolean;
     upscaler?: boolean;
     npuUpscaler?: boolean;
+    /** The RAM the system sees, in MB; 0 when unknown. */
+    memoryMb?: number;
   };
   game?: GameRef | null;
   selectedGame?: GameRef | null;

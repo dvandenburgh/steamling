@@ -14,6 +14,7 @@ CDSPRPC = Path("/usr/lib/libcdsprpc.so.1")
 # The compute DSP's fastrpc node: it appears once the cDSP has booted its firmware.
 CDSP_NODE = Path("/dev/fastrpc-cdsp")
 QNN_RUNTIME = Path("/home/deck/.local/share/neuralscale/qnn/libQnnHtp.so")
+MEMINFO = Path("/proc/meminfo")
 
 
 def has_fan(hwmon=HWMON):
@@ -46,6 +47,18 @@ def has_npu_upscaler(data=NEURALSCALE, fastrpc=CDSPRPC, runtime=QNN_RUNTIME, nod
     return data.exists() and fastrpc.exists() and node.exists() and runtime.exists() and skel.exists()
 
 
+def memory_mb(meminfo=MEMINFO):
+    # The RAM the system sees, which the GPU shares: NeuralScale's Reported Video Memory offers
+    # only sizes below it. 0 when it can't be read.
+    try:
+        for line in meminfo.read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
+
+
 def hardware():
     return {
         "fan": has_fan(),
@@ -54,4 +67,5 @@ def hardware():
         "padSwitch": has_pad_switch(),
         "upscaler": has_upscaler(),
         "npuUpscaler": has_npu_upscaler(),
+        "memoryMb": memory_mb(),
     }

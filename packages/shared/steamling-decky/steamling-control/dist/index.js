@@ -1856,6 +1856,11 @@ const vramOptions = [
     { data: "6144", label: "6 GB" },
     { data: "8192", label: "8 GB" },
 ];
+/** The sizes this handheld can back: the GPU shares its RAM, so only those below it, plus one
+ * already saved, so the list shows what the game gets. All of them when the RAM isn't known. */
+function vramOptionsFor(memoryMb, stored) {
+    return vramOptions.filter((option) => !option.data || !memoryMb || Number(option.data) < memoryMb || option.data === String(stored ?? ""));
+}
 /** Red Dead Redemption 2 on Steam; the layer only patches a process it knows is RDR2. */
 const RDR2_APPID = "1174180";
 const isNpuBackend = (backend) => backend.endsWith("_npu");
@@ -1976,11 +1981,12 @@ function Toggle({ label, description, checked, onChange }) {
 }
 /** For a game that looks or behaves wrong upscaled. The layer reads these when the game starts. */
 function FixFields(props) {
-    const { appid, values, patch } = props;
+    const { config, appid, values, patch } = props;
+    const vram = vramOptionsFor(hw(config).memoryMb, values.upscalerVramMb);
     if (!values.upscaler && !automaticFor(props)) {
         return SP_JSX.jsx("div", { className: "steamling-note", children: t("These show once the Upscaler is on.") });
     }
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Only for a game that looks wrong upscaled. These apply the next time the game starts.") }), SP_JSX.jsx(SelectEdit, { label: t("Color Fix"), value: pick(colorOptions, values.upscalerColor), options: colorOptions, onChange: (id) => patch({ upscalerColor: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("When colors come out washed out, too dark or too bright: Standard for most games, HDR for a game running in HDR.") }), SP_JSX.jsx(Toggle, { label: t("Force Auto Exposure"), description: t("When the picture flickers or jumps between too bright and too dark"), checked: values.upscalerAutoExposure === true, onChange: (on) => patch({ upscalerAutoExposure: on }) }), SP_JSX.jsx(Toggle, { label: t("Low-Res Motion Data"), description: t("When moving things smear or leave trails"), checked: values.upscalerNoDisplayMv === true, onChange: (on) => patch({ upscalerNoDisplayMv: on }) }), SP_JSX.jsx(SelectEdit, { label: t("Reported Video Memory"), value: pick(vramOptions, values.upscalerVramMb), options: vramOptions, onChange: (id) => patch({ upscalerVramMb: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("For a game that won't start, or keeps its textures low, because it thinks the graphics card is too small. The GPU shares the handheld's memory, so stay under what yours has.") }), appid === RDR2_APPID ? (SP_JSX.jsx(Toggle, { label: t("Unlock DLSS in Red Dead Redemption 2"), description: t("Patches the game in memory so its menu offers DLSS. Only works on versions without Arxan anti-tamper."), checked: values.upscalerRdr2 === true, onChange: (on) => patch({ upscalerRdr2: on }) })) : null] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Only for a game that looks wrong upscaled. These apply the next time the game starts.") }), SP_JSX.jsx(SelectEdit, { label: t("Color Fix"), value: pick(colorOptions, values.upscalerColor), options: colorOptions, onChange: (id) => patch({ upscalerColor: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("When colors come out washed out, too dark or too bright: Standard for most games, HDR for a game running in HDR.") }), SP_JSX.jsx(Toggle, { label: t("Force Auto Exposure"), description: t("When the picture flickers or jumps between too bright and too dark"), checked: values.upscalerAutoExposure === true, onChange: (on) => patch({ upscalerAutoExposure: on }) }), SP_JSX.jsx(Toggle, { label: t("Low-Res Motion Data"), description: t("When moving things smear or leave trails"), checked: values.upscalerNoDisplayMv === true, onChange: (on) => patch({ upscalerNoDisplayMv: on }) }), SP_JSX.jsx(SelectEdit, { label: t("Reported Video Memory"), value: pick(vram, values.upscalerVramMb), options: vram, onChange: (id) => patch({ upscalerVramMb: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("For a game that won't start, or keeps its textures low, because it thinks the graphics card is too small. The GPU shares the handheld's memory, so stay under what yours has.") }), appid === RDR2_APPID ? (SP_JSX.jsx(Toggle, { label: t("Unlock DLSS in Red Dead Redemption 2"), description: t("Patches the game in memory so its menu offers DLSS. Only works on versions without Arxan anti-tamper."), checked: values.upscalerRdr2 === true, onChange: (on) => patch({ upscalerRdr2: on }) })) : null] }));
 }
 function LogField({ values, patch }) {
     return (SP_JSX.jsx(Toggle, { label: t("Detailed Log"), description: t("Saves NeuralScale's step-by-step messages, with Proton's log, to ~/.cache/steamling-neuralscale/logs for a bug report. From the next launch."), checked: values.upscalerLog === true, onChange: (on) => patch({ upscalerLog: on }) }));

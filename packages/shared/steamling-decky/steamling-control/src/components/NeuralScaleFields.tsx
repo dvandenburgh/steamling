@@ -14,7 +14,7 @@ import {
   powerOptions,
   sharpnessOptions,
   upscalerOptions,
-  vramOptions,
+  vramOptionsFor,
 } from "../lib/neuralscale";
 import type { Config, UpscalerStatus } from "../types";
 import { hw } from "./GameFields";
@@ -164,7 +164,8 @@ function Toggle({ label, description, checked, onChange }: {
 
 /** For a game that looks or behaves wrong upscaled. The layer reads these when the game starts. */
 export function FixFields(props: Props) {
-  const { appid, values, patch } = props;
+  const { config, appid, values, patch } = props;
+  const vram = vramOptionsFor(hw(config).memoryMb, values.upscalerVramMb);
   if (!values.upscaler && !automaticFor(props)) {
     return <div className="steamling-note">{t("These show once the Upscaler is on.")}</div>;
   }
@@ -194,8 +195,8 @@ export function FixFields(props: Props) {
       />
       <SelectEdit
         label={t("Reported Video Memory")}
-        value={pick(vramOptions, values.upscalerVramMb)}
-        options={vramOptions}
+        value={pick(vram, values.upscalerVramMb)}
+        options={vram}
         onChange={(id) => patch({ upscalerVramMb: id })}
       />
       <div className="steamling-note">

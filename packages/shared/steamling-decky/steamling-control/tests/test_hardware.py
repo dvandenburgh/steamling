@@ -19,6 +19,11 @@ class HardwareTest(TempDirCase):
         sched_ext.mkdir()
         self.assertTrue(hardware.has_scheduler(binary, sched_ext, helper))
 
+    def test_memory_from_meminfo(self):
+        meminfo = self.write("meminfo", "MemTotal:       11714512 kB\nMemFree:          802344 kB\n")
+        self.assertEqual(hardware.memory_mb(meminfo), 11439)
+        self.assertEqual(hardware.memory_mb(self.tmp / "missing"), 0)
+
     def test_npu_upscaler_needs_the_package_fastrpc_the_dsp_and_a_runtime(self):
         data, fastrpc, runtime = self.tmp / "VERSION", self.tmp / "libcdsprpc.so.1", self.tmp / "libQnnHtp.so"
         node = self.tmp / "fastrpc-cdsp"

@@ -63,6 +63,13 @@ export const vramOptions = [
   { data: "8192", label: "8 GB" },
 ];
 
+/** The sizes this handheld can back: the GPU shares its RAM, so only those below it, plus one
+ * already saved, so the list shows what the game gets. All of them when the RAM isn't known. */
+export function vramOptionsFor(memoryMb: number | undefined, stored: any) {
+  return vramOptions.filter((option) =>
+    !option.data || !memoryMb || Number(option.data) < memoryMb || option.data === String(stored ?? ""));
+}
+
 /** Red Dead Redemption 2 on Steam; the layer only patches a process it knows is RDR2. */
 export const RDR2_APPID = "1174180";
 
