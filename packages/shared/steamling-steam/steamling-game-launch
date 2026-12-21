@@ -66,6 +66,8 @@ NS_LAUNCH_OPTIONS = (("NEURALSCALE", "upscaler"), ("NEURALSCALE_SHARPNESS", "ups
 # The last line of a control file the launch options wrote, so Governor leaves it alone; the
 # layer skips lines it doesn't know.
 NS_FROM_LAUNCH_OPTIONS = "source=launch-options\n"
+# What lives in the cache folder besides one folder per package version.
+NS_CACHE_KEEP = ("status", "ctrl", "logs")
 
 
 def log(msg):
@@ -477,9 +479,9 @@ def ns_stage_assets(base):
             shutil.rmtree(tmp, ignore_errors=True)
     os.utime(target)
     # An older version goes once no game has started on it for a day, so a game still running
-    # on it keeps its files.
+    # on it keeps its files. The folders beside the versions stay, the Detailed Log's among them.
     for old in base.iterdir():
-        if old.is_dir() and old.name not in (version, "status", "ctrl") \
+        if old.is_dir() and old.name not in (version, *NS_CACHE_KEEP) \
                 and old.stat().st_mtime < time.time() - 86400:
             shutil.rmtree(old, ignore_errors=True)
     return target
