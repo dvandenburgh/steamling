@@ -95,3 +95,13 @@
 --enable RCU_EXPERT
 --enable RCU_BOOST
 --disable TASKS_TRACE_RCU_NO_MB
+
+# Whole subsystems none of these handhelds can use. Each boots from a device tree through
+# Qualcomm's ABL, so there are no ACPI tables to read; the kernel starts at EL1 under the
+# hypervisor, so KVM never gets the EL2 it needs and only prints that it's unavailable; and storage
+# is UFS and SD, with no raw NOR or NAND flash for MTD. Together about 380 objects not compiled.
+# KVM also selected SCHED_INFO (the run-delay figures in /proc/<pid>/schedstat), which nothing here
+# reads; without it the scheduler keeps one less set of counts per task switch.
+--disable ACPI
+--disable KVM
+--disable MTD
