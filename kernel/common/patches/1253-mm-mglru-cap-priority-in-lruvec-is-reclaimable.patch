@@ -1,0 +1,151 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xiang Liu <liuxiang.277@bytedance.com>
+Date: Wed, 16 Dec 2026 03:48:11 -0500
+Subject: [PATCH] mm/mglru: cap priority in lruvec_is_reclaimable()
+
+lruvec_is_reclaimable() currently evaluates lruvec_is_sizable() using
+total >> sc->priority.  On the first pass, sc->priority is DEF_PRIORITY
+(12), which requires a single memcg to hold at least 4,096 evictable
+pages (16 MiB with 4 KiB pages) to be considered sizable.  Although
+commit 30d77b7eef01 ("mm/mglru: fix ineffective protection calculation")
+added set_initial_priority(pgdat, sc) to lru_gen_age_node() to lower
+sc->priority on the first pass, balance_pgdat() calls kswapd_age_node()
+before kswapd_shrink_node() initializes sc->nr_to_reclaim, so
+sc->nr_to_reclaim is still 0 (< MIN_LRU_BATCH) and
+set_initial_priority() returns early as a no-op on pass 1.
+
+While per-memcg (total >> sc->priority) works progressively in
+shrink_one() -- skipping small memcgs first and scanning them later as
+balance_pgdat() lowers sc->priority -- reusing it at DEF_PRIORITY in
+lru_gen_age_node() turns it into an irreversible first-pass OOM gate.
+On a system with many small memcgs (for example, 100 memcgs each
+holding fewer than 16 MiB of expired cold page cache), every memcg
+fails lruvec_is_sizable() on the first pass and kswapd triggers a
+premature OOM even though hundreds of megabytes of expired cache are
+available to reclaim.
+
+Pass an explicit priority parameter to lruvec_is_sizable(), and cap it
+in lruvec_is_reclaimable() at DEF_PRIORITY / 2 (6, matching the lower
+bound of set_initial_priority()).  Also drop the now-redundant
+set_initial_priority() call from lru_gen_age_node() -- since
+set_initial_priority() clamps sc->priority to
+[DEF_PRIORITY / 2, DEF_PRIORITY], capping at DEF_PRIORITY / 2 makes it
+unnecessary on every pass, and lru_gen_shrink_node() still calls it
+before shrinking.
+
+This provides three benefits while preserving the existing loose
+min_ttl semantics:
+
+- For sc->priority in [DEF_PRIORITY / 2, DEF_PRIORITY], each memcg only
+  needs at least 64 evictable pages (256 KiB) to defer OOM, avoiding
+  premature OOM across many small memcgs without being affected by
+  set_initial_priority().
+- Empty memcgs (whose timestamps are never aged) and tiny idle system
+  cgroups (< 256 KiB) still evaluate to 0 and cannot aggregate to
+  suppress min_ttl OOM while shrink_one() does not enforce per-memcg
+  min_ttl.
+- Below DEF_PRIORITY / 2, it continues to track balance_pgdat()'s
+  priority decay down to sc->priority == 1, where 1-page residual
+  memcgs still evaluate to 1 >> 1 == 0 and cannot permanently suppress
+  OOM.
+
+Verified in a 512 MiB QEMU VM with MGLRU enabled:
+- Many small memcgs (72 prefilled + up to 176 total memcgs, <= 4 MiB
+  clean ext4 file cache each, min_ttl_ms=1000): baseline OOM-killed the
+  reader at group 110 (oom_kill=1), while patched completed all 176
+  groups and reclaimed 62,150 pages via kswapd (oom_kill=0).
+- Protected memcg (one memcg holding 160 MiB of expired file cache below
+  memory.min=220M, alongside an unprotected young pressure memcg,
+  min_ttl_ms=20000): kswapd OOM-killed the unprotected memcg while
+  keeping the 160 MiB protected cache completely intact.
+- 70 x 1-page expired memcgs (70 expired memcgs holding 1 file page
+  each -- 70 pages total >= MIN_LRU_BATCH, each below the 64-page
+  per-memcg floor -- alongside a young pressure memcg allocating anon
+  memory, min_ttl_ms=10000): kswapd still triggered OOM on the young
+  pressure memcg, confirming 1-page and sub-256 KiB expired memcgs
+  cannot aggregate to suppress min_ttl OOM.
+- Empty/tiny expired memcgs (20 expired memcgs totaling 11 file pages,
+  or 20 empty expired memcgs, alongside a young pressure memcg,
+  min_ttl_ms=10000): kswapd triggered OOM as expected.
+
+Fixes: 7348cc91821b ("mm: multi-gen LRU: remove aging fairness safeguard")
+Reported-by: Barry Song <baohua@kernel.org>
+Closes: https://patch.msgid.link/20261114200803.23129-13-baohua@kernel.org
+Reported-by: Sashiko <sashiko-bot@kernel.org>
+Closes: https://sashiko.dev/#/bug/linux-bb7f3c07-5870-4b5b-b75a-4316b8d441a0
+Suggested-by: Barry Song <baohua@kernel.org>
+Link: https://lore.kernel.org/linux-mm/20261203160122.1562883-1-liuxiang.277@bytedance.com/
+Acked-by: Barry Song <baohua@kernel.org>
+Signed-off-by: Xiang Liu <liuxiang.277@bytedance.com>
+Link: https://lore.kernel.org/all/20261216084713.3037720-3-liuxiang.277@bytedance.com/
+
+[Backport to 7.4: keep the existing all-zone size calculation and
+offline memcg handling. Pass the capped priority only for the TTL check.]
+
+(cherry picked from commit 38bc3863359f6bd6f3cd2a5a5e9d707e99a5d043)
+---
+ mm/vmscan.c | 18 +++++++++++-------
+ 1 file changed, 11 insertions(+), 7 deletions(-)
+
+diff --git a/mm/vmscan.c b/mm/vmscan.c
+index 066c53a25971..354ae5ba80b8 100644
+--- a/mm/vmscan.c
++++ b/mm/vmscan.c
+@@ -4352,7 +4352,8 @@ static unsigned long lruvec_evictable_size(struct lruvec *lruvec, int swappiness
+ 	return total;
+ }
+ 
+-static bool lruvec_is_sizable(struct lruvec *lruvec, struct scan_control *sc)
++static bool lruvec_is_sizable(struct lruvec *lruvec, struct scan_control *sc,
++			      int priority)
+ {
+ 	unsigned long total;
+ 	int swappiness = get_swappiness(lruvec, sc);
+@@ -4361,13 +4362,13 @@ static bool lruvec_is_sizable(struct lruvec *lruvec, struct scan_control *sc)
+ 	total = lruvec_evictable_size(lruvec, swappiness);
+ 
+ 	/* whether the size is big enough to be helpful */
+-	return mem_cgroup_online(memcg) ? (total >> sc->priority) : total;
++	return mem_cgroup_online(memcg) ? (total >> priority) : total;
+ }
+ 
+ static bool lruvec_is_reclaimable(struct lruvec *lruvec, struct scan_control *sc,
+ 				  unsigned long min_ttl)
+ {
+-	int gen;
++	int gen, priority;
+ 	unsigned long birth;
+ 	int swappiness = get_swappiness(lruvec, sc);
+ 	struct mem_cgroup *memcg = lruvec_memcg(lruvec);
+@@ -4376,7 +4377,12 @@ static bool lruvec_is_reclaimable(struct lruvec *lruvec, struct scan_control *sc
+ 	if (mem_cgroup_below_min(NULL, memcg))
+ 		return false;
+ 
+-	if (!lruvec_is_sizable(lruvec, sc))
++	/*
++	 * Cap the priority to avoid premature OOM when small memcgs have
++	 * a zero scan budget at high priorities.
++	 */
++	priority = min(sc->priority, DEF_PRIORITY / 2);
++	if (!lruvec_is_sizable(lruvec, sc, priority))
+ 		return false;
+ 
+ 	gen = lru_gen_from_seq(evictable_min_seq(min_seq, swappiness));
+@@ -4403,8 +4409,6 @@ static void lru_gen_age_node(struct pglist_data *pgdat, struct scan_control *sc)
+ 	if (!sc->may_writepage || !sc->may_unmap)
+ 		return;
+ 
+-	set_initial_priority(pgdat, sc);
+-
+ 	memcg = mem_cgroup_iter(NULL, NULL, NULL);
+ 	do {
+ 		struct lruvec *lruvec = mem_cgroup_lruvec(memcg, pgdat);
+@@ -5342,7 +5346,7 @@ static int shrink_one(struct lruvec *lruvec, struct scan_control *sc)
+ 	if (need_rotate && mem_cgroup_online(memcg))
+ 		return MEMCG_LRU_YOUNG;
+ 
+-	if (!need_rotate && lruvec_is_sizable(lruvec, sc))
++	if (!need_rotate && lruvec_is_sizable(lruvec, sc, sc->priority))
+ 		return 0;
+ 
+ 	/* one retry if offlined or too small */

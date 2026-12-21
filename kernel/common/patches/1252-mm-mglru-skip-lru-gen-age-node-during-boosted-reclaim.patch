@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xiang Liu <liuxiang.277@bytedance.com>
+Date: Wed, 16 Dec 2026 03:47:55 -0500
+Subject: [PATCH] mm/mglru: skip lru_gen_age_node() during boosted reclaim
+
+Before commit 30d77b7eef01 ("mm/mglru: fix ineffective protection
+calculation"), lru_gen_age_node() returned early when
+sc->priority == DEF_PRIORITY.  Because boosted reclaim exits after the
+first pass (at DEF_PRIORITY) when no pages are reclaimed,
+lru_gen_age_node() never ran its min_ttl OOM check during boosted
+reclaim.  That commit removed the early return so that protection is
+always calculated on the first pass, inadvertently exposing boosted
+reclaim to the min_ttl OOM check.
+
+In balance_pgdat(), boosted reclaim (nr_boost_reclaim > 0) stays active
+only when pgdat_balanced() is already true (if the node is actually
+imbalanced, balance_pgdat() clears nr_boost_reclaim and restarts normal
+reclaim).  For boosted reclaim, balance_pgdat() clears both
+sc->may_writepage and sc->may_swap before calling kswapd_age_node().
+Immediately afterward, lru_gen_shrink_node() bails out via:
+
+	if (!sc->may_writepage || !sc->may_unmap)
+		goto done;
+
+without scanning any memcg, and balance_pgdat() breaks out of the loop
+because no pages were reclaimed for the boost.
+
+However, because lru_gen_age_node() still runs with sc->may_swap == 0,
+get_swappiness() returns 0 and all anonymous folios are ignored.  As
+also described in the Sashiko bug report:
+
+  "Furthermore, during watermark-boosted reclaim (nr_boost_reclaim > 0)
+  on an already-balanced node, balance_pgdat() clears sc.may_writepage
+  and sc.may_swap.  Unlike lru_gen_shrink_node(), which skips reclaim
+  when !sc->may_writepage || !sc->may_unmap, lru_gen_age_node() still
+  runs with sc->may_swap == 0 (forcing swappiness to 0 and ignoring
+  anonymous pages) and sc->priority == DEF_PRIORITY."
+
+When min_ttl_ms is enabled on an anon-heavy workload with very few
+evictable file folios, kswapd can trigger a false OOM even though the
+node is already above WMARK_HIGH, swap space is available, and no
+shrinking will take place.  Note that capping priority at
+DEF_PRIORITY / 2 (64 pages per memcg) alone does not prevent this when
+evictable file folios are below 64 pages.
+
+In a 512 MiB QEMU VM with 512 MiB swap, ~270 MiB of expired anon pages,
+< 64 file pages, ~172 MiB free (well above the ~10 MiB high watermark),
+and a ~6 MiB watermark boost, kswapd invoked the OOM killer during
+boosted reclaim even with patch 2 applied.  With this patch, 11 boosted
+rounds returned early without walking memcgs or invoking OOM.
+
+Mirror lru_gen_shrink_node() by returning early from lru_gen_age_node()
+when !sc->may_writepage || !sc->may_unmap.  This prevents the false OOM
+and avoids a wasted cgroup traversal.  Skipping
+mem_cgroup_calculate_protection() here is safe because
+lru_gen_age_node() is kswapd-only, lru_gen_shrink_node() will not call
+shrink_one() under these flags, and non-kswapd reclaimers calculate
+protection themselves in shrink_one().
+
+Fixes: 30d77b7eef01 ("mm/mglru: fix ineffective protection calculation")
+Reported-by: Sashiko <sashiko-bot@kernel.org>
+Closes: https://sashiko.dev/#/bug/linux-bb7f3c07-5870-4b5b-b75a-4316b8d441a0
+Cc: <stable@vger.kernel.org>
+Reviewed-by: Barry Song <baohua@kernel.org>
+Signed-off-by: Xiang Liu <liuxiang.277@bytedance.com>
+Link: https://lore.kernel.org/all/20261216084713.3037720-2-liuxiang.277@bytedance.com/
+(cherry picked from commit 7a623259501a26a85e84b425918c16eff485009b)
+---
+ mm/vmscan.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/mm/vmscan.c b/mm/vmscan.c
+index a44cdbb30569..066c53a25971 100644
+--- a/mm/vmscan.c
++++ b/mm/vmscan.c
+@@ -4396,6 +4396,13 @@ static void lru_gen_age_node(struct pglist_data *pgdat, struct scan_control *sc)
+ 
+ 	VM_WARN_ON_ONCE(!current_is_kswapd());
+ 
++	/*
++	 * lru_gen_shrink_node() bails out immediately in this case, so skip
++	 * both the cgroup walk and the min_ttl OOM check.
++	 */
++	if (!sc->may_writepage || !sc->may_unmap)
++		return;
++
+ 	set_initial_priority(pgdat, sc);
+ 
+ 	memcg = mem_cgroup_iter(NULL, NULL, NULL);
