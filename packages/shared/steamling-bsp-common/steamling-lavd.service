@@ -15,9 +15,9 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
-# The mode is not hardcoded: `steamling-lavd-mode run` supervises scx_lavd on the persisted or
-# per-game mode. Needs the schedutil governor for LAVD's scx_bpf_cpuperf_set to take effect.
-ExecStart=/usr/bin/steamling-lavd-mode run
+# The mode is not hardcoded: `steamlingd lavd` supervises scx_lavd on the persisted or per-game
+# mode. Needs the schedutil governor for LAVD's scx_bpf_cpuperf_set to take effect.
+ExecStart=/usr/lib/steamling/steamlingd lavd
 Restart=on-failure
 RestartSec=5
 

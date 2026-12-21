@@ -7,11 +7,13 @@
 //   steamlingd perfd --reset-stock
 //   steamlingd powerbuttond    the power button in game mode, handed to Steam
 //   steamlingd fancontrol      the fan curve
+//   steamlingd lavd            keeps scx_lavd running in the picked power mode
 // They were Python daemons, the first four about 65 MB between them; the shared binary's pages
 // count once.
 mod dsu;
 mod evdev;
 mod fan;
+mod lavd;
 mod perf;
 mod powerbutton;
 mod powerlog;
@@ -20,7 +22,7 @@ mod volumed;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol";
+const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -33,6 +35,7 @@ fn main() -> ExitCode {
         ["perfd", "--reset-stock"] => perf::daemon::reset_stock(),
         ["powerbuttond"] => powerbutton::run(),
         ["fancontrol"] => fan::run(),
+        ["lavd"] => lavd::run(),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);

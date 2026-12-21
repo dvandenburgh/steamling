@@ -3,10 +3,8 @@
 # /var/lib/steamling/lavd-mode. Switching mid-game is safe: sched_ext swaps schedulers live and
 # tasks fall back to EEVDF for the moment scx_lavd is down. Setting a mode needs root.
 MODE_FILE=/var/lib/steamling/lavd-mode
-GAME_MODE_FILE=/run/steamling/game-mode
 DEFAULT=autopilot
 
-# read_mode and effective run every tick of `run`, so they set m with builtins, never forking.
 read_mode() {  # -> m
   m=""
   IFS= read -r m 2>/dev/null < "${MODE_FILE}"
@@ -19,54 +17,13 @@ current() {
   printf '%s\n' "${m}"
 }
 
-# Per-game override record; format and lifetime documented in steamling-fancontrol.
-effective() {  # -> m
-  local pid _ lavd
-  if read -r pid _ lavd 2>/dev/null < "${GAME_MODE_FILE}"; then
-    case "${lavd}" in
-      autopilot|performance|balanced|powersave)
-        if [ -n "${pid}" ] && [ -d "/proc/${pid}" ]; then
-          m="${lavd}"
-          return
-        fi
-        ;;
-    esac
-  fi
-  read_mode
-}
-
 case "${1:-}" in
   "")
     current
     ;;
   run)
-    child=""
-    trap 'kill "${child}" 2>/dev/null; exit 0' INT TERM
-    # Timed read on a pipe held open at both ends: the 3 s tick without forking sleep. If it
-    # cannot be opened, /dev/null ends every read at once and sleep does the waiting.
-    { exec {TICK}<> <(:); } 2>/dev/null || exec {TICK}</dev/null
-    tick() { read -r -t "$1" -u "${TICK}" && return; [ $? -gt 128 ] || sleep "$1"; }
-    running=""
-    while :; do
-      effective
-      want="${m}"
-      # scx_lavd ending on its own (a BPF load that fails on this kernel, or the kernel ejecting it)
-      # ends the unit too, so systemd's restart limit applies instead of a reload every 3 s forever.
-      if [ -n "${child}" ] && [ "${want}" = "${running}" ] && ! kill -0 "${child}" 2>/dev/null; then
-        wait "${child}" 2>/dev/null
-        echo "steamling-lavd-mode: scx_lavd --${running} exited ($?)" >&2
-        exit 1
-      fi
-      if [ "${want}" != "${running}" ]; then
-        [ -n "${child}" ] && { kill "${child}" 2>/dev/null; wait "${child}" 2>/dev/null; }
-        # 0.5 ms slices while a pinned task waits (every game is pinned); deadline order even on
-        # lightly loaded CPUs instead of FIFO.
-        /usr/bin/scx_lavd "--${want}" --pinned-slice-us 500 --lb-local-dsq-util-pct 0 {TICK}<&- &
-        child=$!
-        running="${want}"
-      fi
-      tick 3
-    done
+    # The supervisor itself is steamlingd's; this name still starts it.
+    exec /usr/lib/steamling/steamlingd lavd
     ;;
   toggle|autopilot|performance|balanced|powersave)
     m="${1}"
