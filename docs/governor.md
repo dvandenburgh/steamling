@@ -53,8 +53,8 @@ settings are also reachable from its library page: **Manage → Governor Setting
 - **FEX Preset**: **Default**, **Fast**, or **Compatible**. FEX is what lets the handheld run
   games made for PC chips, by translating them as they run. **Fast** cuts some corners for more
   frames per second; **Compatible** translates more carefully, so try it if a game misbehaves
-  (crashes, strange physics, odd audio). **Default** also follows any FEX settings Valve has set
-  for that game in Steam, the same way Proton does on its own.
+  (crashes, strange physics, odd audio). **Default** runs FEX the way Proton sets it up,
+  including any FEX settings Valve has made for that game in Steam.
 - **Audio Buffer**: **Game default**, **60**, **90**, or **120 ms**. Raising the buffer stops
   audio crackling in busy scenes, at the cost of the sound arriving a tiny bit later. 120 ms
   clears crackle and is inaudible in most games. Keep it low (or on Game default) for
