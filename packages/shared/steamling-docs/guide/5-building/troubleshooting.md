@@ -45,6 +45,13 @@ Install the host packages for your distro. The less obvious ones: `pahole` comes
 (`pahole` on Arch), `sgdisk` from `gdisk` (`gptfdisk` on Arch), and `bsdtar` from
 `libarchive-tools` on Debian/Ubuntu.
 
+**`no Rust toolchain for the kernel`** or **`the kernel can't use this Rust toolchain`**
+
+Since Linux 7.4, Waydroid's binder driver is written in Rust, so `make kernel` needs rustc, the
+Rust library source and bindgen. Run `make host-setup`, or install the Rust packages listed for
+your distro in [linux-host.md](linux-host.md#1-host-packages). To see exactly what the kernel
+objects to, run `make -C build/kernel/sm8550/linux-<version> ARCH=arm64 rustavailable`.
+
 **`checkout filesystem v9fs: build from a Linux filesystem instead`** (in `make check`; the name varies)
 
 The checkout is on a Windows drive (`/mnt/c/...`) or another filesystem without Unix permissions.

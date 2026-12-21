@@ -15,8 +15,14 @@ when it is needed. Or install them yourself:
 ```bash
 sudo apt install build-essential bc flex bison python3 git rsync patch dwarves libssl-dev libelf-dev \
   cpio zstd xz-utils curl libarchive-tools parted gdisk dosfstools btrfs-progs ccache \
-  gcc-aarch64-linux-gnu qemu-user-static
+  gcc-aarch64-linux-gnu qemu-user-static rustc-1.97 rust-1.97-src bindgen-0.71 libclang-dev
 ```
+
+The kernel needs Rust for Waydroid's binder driver. Ubuntu 24.04's plain `rustc` and `bindgen` are
+too old for it, so the command above takes the newer ones Ubuntu ships under version numbers. If
+apt can't find those exact versions, `apt search rustc-1.` and `apt search bindgen-0.` list what
+your release has: any rustc from 1.85 and bindgen from 0.71 will do. `make host-setup` picks the
+newest for you.
 
 On **Ubuntu 26.04** and later, apt answers `Package 'qemu-user-static' has no installation
 candidate`: it is only a placeholder name there. Put `qemu-user-binfmt` in its place, which installs
@@ -27,14 +33,15 @@ the same qemu and registers it. `make host-setup` picks the right one for you.
 ```bash
 sudo dnf install make gcc bc flex bison python3 git rsync patch dwarves openssl-devel elfutils-libelf-devel \
   cpio zstd xz curl bsdtar parted gdisk dosfstools btrfs-progs ccache \
-  gcc-aarch64-linux-gnu qemu-user-static-aarch64
+  gcc-aarch64-linux-gnu qemu-user-static-aarch64 rust rust-src bindgen-cli clang-devel
 ```
 
 **Arch Linux:**
 
 ```bash
 sudo pacman -S --needed base-devel bc python git rsync pahole cpio zstd xz curl libarchive \
-  parted gptfdisk dosfstools btrfs-progs ccache aarch64-linux-gnu-gcc qemu-user-static qemu-user-static-binfmt
+  parted gptfdisk dosfstools btrfs-progs ccache aarch64-linux-gnu-gcc qemu-user-static qemu-user-static-binfmt \
+  rust rust-src rust-bindgen clang
 ```
 
 On an **aarch64** host, leave out the cross compiler and qemu: everything runs natively. `ccache`

@@ -26,6 +26,12 @@ case "${family}" in
     pkgs=(build-essential bc flex bison python3 git rsync patch dwarves libssl-dev libelf-dev cpio zstd
           xz-utils curl libarchive-tools parted gdisk dosfstools btrfs-progs ccache)
     as_root apt-get update
+    # The kernel's Rust (Waydroid's binder): Ubuntu 24.04's plain rustc and bindgen are too old
+    # for it, and the new enough ones only come under versioned names, so take the newest of those.
+    rustv="$(apt-cache search --names-only '^rustc-1\.[0-9]+$' | cut -d' ' -f1 | sort -V | tail -n 1)"
+    bindgenv="$(apt-cache search --names-only '^bindgen-0\.[0-9]+$' | cut -d' ' -f1 | sort -V | tail -n 1)"
+    if [ -n "${rustv}" ]; then pkgs+=("${rustv}" "rust-${rustv#rustc-}-src"); else pkgs+=(rustc rust-src); fi
+    pkgs+=("${bindgenv:-bindgen}" libclang-dev)
     if [ "${native}" = 0 ]; then
       # Ubuntu 26.04 and newer Debian moved the static qemu into qemu-user and left qemu-user-static
       # a virtual package, which apt won't install by name. qemu-user-binfmt provides it there.
@@ -38,12 +44,13 @@ case "${family}" in
     as_root apt-get install -y "${pkgs[@]}" ;;
   fedora)
     pkgs=(make gcc bc flex bison python3 git rsync patch dwarves openssl-devel elfutils-libelf-devel
-          cpio zstd xz curl bsdtar parted gdisk dosfstools btrfs-progs ccache)
+          cpio zstd xz curl bsdtar parted gdisk dosfstools btrfs-progs ccache
+          rust rust-src bindgen-cli clang-devel)
     [ "${native}" = 1 ] || pkgs+=(gcc-aarch64-linux-gnu qemu-user-static-aarch64)
     as_root dnf install -y "${pkgs[@]}" ;;
   arch)
     pkgs=(base-devel bc python git rsync pahole cpio zstd xz curl libarchive parted gptfdisk dosfstools
-          btrfs-progs ccache)
+          btrfs-progs ccache rust rust-src rust-bindgen clang)
     [ "${native}" = 1 ] || pkgs+=(aarch64-linux-gnu-gcc qemu-user-static qemu-user-static-binfmt)
     as_root pacman -S --needed --noconfirm "${pkgs[@]}" ;;
   *)
