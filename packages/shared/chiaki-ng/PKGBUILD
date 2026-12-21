@@ -44,7 +44,17 @@ prepare() {
 build() {
   export PYTHONPATH="${srcdir}/protobuf-${_pyprotobuf}"
   export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
-  cmake -B build -S chiaki-ng -G Ninja \
+  # Under qemu, CMake's search through /usr/lib/cmake can come back empty in the full package
+  # build (plasma-mobile's PKGBUILD has the story), and Qt is found that way. Point every CMake
+  # package at its folder by name instead: pacman's file list names them, so nothing has to list
+  # the directory. Cache variables, not the environment: Qt looks its modules up with
+  # NO_DEFAULT_PATH, which ignores <Package>_DIR in the environment.
+  local d n pkg_dirs=()
+  while read -r d; do
+    d="${d%/}"; n="${d##*/}"
+    [ -f "${d}/${n}Config.cmake" ] && pkg_dirs+=("-D${n}_DIR=${d}")
+  done < <(pacman -Qlq | grep -x '/usr/lib/cmake/[A-Za-z0-9_]*/')
+  cmake -B build -S chiaki-ng -G Ninja "${pkg_dirs[@]}" \
     -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCHIAKI_ENABLE_TESTS=OFF \
