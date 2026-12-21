@@ -109,3 +109,11 @@
 # Split BTF for every module: pahole once per module at build time. scx_lavd reads only the
 # kernel's own BTF (/sys/kernel/btf/vmlinux), which this leaves on.
 --disable DEBUG_INFO_BTF_MODULES
+
+# Squashfs reads with one decompressor per CPU instead of one per filesystem. The x86 rootfs is
+# a squashfs image, loop-mounted where Steam's FEX compat tool reads x86 libraries from
+# (steamling-guestos-mount), so every thread of an x86 game loading its libraries queued behind
+# the one decompressor. It costs a decompressor's buffers per CPU per mount, about a megabyte or
+# two here, and Arch's own kernel makes the same choice.
+--disable SQUASHFS_COMPILE_DECOMP_SINGLE
+--enable SQUASHFS_COMPILE_DECOMP_MULTI_PERCPU
