@@ -6,6 +6,7 @@ committed (set-default) until the copy is made and any changed kernel is staged,
 before that leaves the system as it was.
 """
 import json
+import shutil
 import unittest
 
 from harness import Sandbox, needs_userns
@@ -34,6 +35,7 @@ exit 0
 
 
 @needs_userns
+@unittest.skipUnless(shutil.which("jq"), "needs jq, which steamling-rollback reads its snapshots with")
 class Rollback(unittest.TestCase):
     def setUp(self):
         sb = self.sb = Sandbox(self)

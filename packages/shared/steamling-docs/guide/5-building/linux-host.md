@@ -14,7 +14,7 @@ when it is needed. Or install them yourself:
 
 ```bash
 sudo apt install build-essential bc flex bison python3 git rsync patch dwarves libssl-dev libelf-dev \
-  cpio zstd xz-utils curl libarchive-tools parted gdisk dosfstools btrfs-progs ccache \
+  cpio zstd xz-utils curl libarchive-tools parted gdisk dosfstools btrfs-progs ccache jq shellcheck \
   gcc-aarch64-linux-gnu qemu-user-static rustc-1.97 rust-1.97-src bindgen-0.71 libclang-dev
 ```
 
@@ -32,7 +32,7 @@ the same qemu and registers it. `make host-setup` picks the right one for you.
 
 ```bash
 sudo dnf install make gcc bc flex bison python3 git rsync patch dwarves openssl-devel elfutils-libelf-devel \
-  cpio zstd xz curl bsdtar parted gdisk dosfstools btrfs-progs ccache \
+  cpio zstd xz curl bsdtar parted gdisk dosfstools btrfs-progs ccache jq ShellCheck \
   gcc-aarch64-linux-gnu qemu-user-static-aarch64 rust rust-src bindgen-cli clang-devel
 ```
 
@@ -40,12 +40,14 @@ sudo dnf install make gcc bc flex bison python3 git rsync patch dwarves openssl-
 
 ```bash
 sudo pacman -S --needed base-devel bc python git rsync pahole cpio zstd xz curl libarchive \
-  parted gptfdisk dosfstools btrfs-progs ccache aarch64-linux-gnu-gcc qemu-user-static qemu-user-static-binfmt \
+  parted gptfdisk dosfstools btrfs-progs ccache jq shellcheck aarch64-linux-gnu-gcc qemu-user-static qemu-user-static-binfmt \
   rust rust-src rust-bindgen clang
 ```
 
 On an **aarch64** host, leave out the cross compiler and qemu: everything runs natively. `ccache`
 is optional: with it, `make kernel` after a small kernel change recompiles only what changed.
+`jq` and `shellcheck` are only for `make check`, which skips the tests that need them when they're
+missing.
 
 ## 2. Check the host
 
