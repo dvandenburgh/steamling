@@ -110,9 +110,9 @@ du: ## Show build/ disk usage breakdown (find the space hogs)
 	@du -sh build/* 2>/dev/null | sort -h; \
 	 [ -d build/kernel ] && { echo '--- build/kernel ---'; du -sh build/kernel/* 2>/dev/null | sort -h; } || true
 
-trim: ## Reclaim space: drop the regenerable kernel SOURCE trees (keeps KERNEL+modules+rootfs+image)
+trim: ## Reclaim space: drop the kernel's source and object trees (keeps KERNEL+modules+rootfs+image)
 	@sudo rm -rf build/kernel/*/linux-* build/kernel/*/mkbootimg-src
-	@echo "trimmed kernel source tree (re-extracted when 'make kernel' next has something to build); kept out/, rootfs, image, cache"
+	@echo "trimmed the kernel source and object trees (the next kernel build compiles from scratch); kept out/, rootfs, image, cache"
 
 # rm -rf follows bind mounts, and an interrupted build can leave its chroots' mounts (the host's
 # /dev among them) in place, so a clean then deletes the host's device nodes. Refuse instead.

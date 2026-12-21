@@ -174,8 +174,11 @@ Plan on roughly **100 GB free** for a full build (build chroot, rootfs, kernel t
 caches, and the image). Rough times on a recent 8-core x86_64 PC: kernel 20-40 minutes the first
 time, `make build` one to three hours under qemu once every package is there (compiling them all,
 on a chip with nothing published, adds many hours on x86_64), `make sd-image` 10-20 minutes. An aarch64 host is faster for the package and rootfs steps.
-`make kernel` does nothing when `kernel/<soc>/` has not changed since its last build, and with
-ccache installed a small kernel change rebuilds in minutes. Packages use their own ccache inside
+`make kernel` does nothing when `kernel/<soc>/` has not changed since its last build. It keeps its
+compiled objects in `build/kernel/<soc>/linux-obj` between builds, so a small kernel change, like a
+patch to one driver, recompiles only the files that patch touches and takes a few minutes.
+`make trim` deletes those objects along with the source trees to free space, and the next kernel
+build then compiles everything again. Packages use their own ccache inside
 the build chroot, so after the first build a version bump or a small patch only recompiles the files
 that changed. It needs up to 20 GB in `build/cache/ccache-pkg`. ccache comes from the package
 base the build uses, and the current frozen base carries it; on an older base without it, the
