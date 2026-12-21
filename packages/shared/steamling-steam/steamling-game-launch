@@ -68,6 +68,15 @@ NS_LAUNCH_OPTIONS = (("NEURALSCALE", "upscaler"), ("NEURALSCALE_SHARPNESS", "ups
 NS_FROM_LAUNCH_OPTIONS = "source=launch-options\n"
 # What lives in the cache folder besides one folder per package version.
 NS_CACHE_KEEP = ("status", "ctrl", "logs")
+# Automatic: Governor's "Games with DLSS" pick (upscalerAuto) turns the upscaler on by itself in
+# a game that ships NVIDIA's DLSS library and has no Upscaler pick of its own. Only the GPU
+# upscalers: the NPU one needs a runtime the owner supplies and stays a pick per game.
+NS_AUTO_BACKENDS = ("fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2")
+NS_DLSS_FILE = "nvngx_dlss.dll"
+# How long a first look through a game's folder may take before the launch goes on without it.
+# A look cut short is tried again at the next launches, a few times, then not until an update.
+NS_DLSS_SECONDS = 1.5
+NS_DLSS_TRIES = 3
 
 
 def log(msg):
@@ -578,6 +587,81 @@ def ns_stage_npu(target):
     os.environ.setdefault("ADSP_LIBRARY_PATH", ";".join(paths))
 
 
+def ns_game_build(root, game_id):
+    # Steam's manifest beside steamapps/common names the installed build, so an answer holds until
+    # the game updates. None for a game Steam didn't install (a non-Steam shortcut), whose folder
+    # could be anything: those get no automatic upscaler.
+    manifest = root.parent.parent / f"appmanifest_{game_id}.acf"
+    try:
+        m = re.search(r'"buildid"\s+"(\d+)"', manifest.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return None
+    return m.group(1) if m else None
+
+
+def ns_find_dlss(root, deadline):
+    # True when NVIDIA's DLSS library is anywhere in the game's folder, False when it isn't, None
+    # when the look ran out of time. Linked folders aren't followed.
+    stack, seen = [str(root)], 0
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as entries:
+                for entry in entries:
+                    seen += 1
+                    if seen % 256 == 0 and time.monotonic() > deadline:
+                        return None
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                        elif entry.name.lower() == NS_DLSS_FILE:
+                            return True
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return False
+
+
+def ns_ships_dlss(game_id, base):
+    # Whether the game ships DLSS, from base/dlss.json (Governor reads it too) or a look through
+    # its folder, which Steam names in STEAM_COMPAT_INSTALL_PATH. None when it can't be told.
+    install = os.environ.get("STEAM_COMPAT_INSTALL_PATH", "").rstrip("/")
+    if not game_id or not install.startswith("/"):
+        return None
+    root = pathlib.Path(install)
+    build = ns_game_build(root, game_id)
+    if build is None:
+        return None
+    cache_file = base / "dlss.json"
+    try:
+        cache = json.loads(cache_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+    if not isinstance(cache, dict):
+        cache = {}
+    entry = cache.get(str(game_id))
+    same = isinstance(entry, dict) and entry.get("path") == install and entry.get("build") == build
+    if same and isinstance(entry.get("dlss"), bool):
+        return entry["dlss"]
+    tries = entry.get("tries", 0) if same and isinstance(entry.get("tries"), int) else 0
+    if tries >= NS_DLSS_TRIES:
+        return None
+    found = ns_find_dlss(root, time.monotonic() + NS_DLSS_SECONDS)
+    if found is None:
+        log("upscaler: the game's folder took too long to look through for DLSS; trying again next launch")
+        cache[str(game_id)] = {"path": install, "build": build, "dlss": None, "tries": tries + 1}
+    else:
+        cache[str(game_id)] = {"path": install, "build": build, "dlss": found}
+    base.mkdir(parents=True, exist_ok=True)
+    tmp = cache_file.with_name(f".dlss.json.{os.getpid()}")
+    try:
+        tmp.write_text(json.dumps(cache, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp, cache_file)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+    return found
+
+
 def ns_on(value):
     # A Governor switch saves true; a launch option says 1.
     return value is True or str(value).strip().lower() in ("1", "true", "on", "yes")
@@ -645,7 +729,14 @@ def apply_upscaler(settings, game_id, tool):
     settings, from_launch_options = ns_launch_options(settings)
     backend = str(settings.get("upscaler", "") or "").strip()
     layer = NS_LAYER_ARM if is_arm(tool) else NS_LAYER_X86
-    on = backend in NS_BACKENDS and tool is not None and layer.is_file() and (NS_DATA / "VERSION").is_file()
+    installed = tool is not None and layer.is_file() and (NS_DATA / "VERSION").is_file()
+    # A pick of the game's own, Off included, or one in its launch options, wins over Automatic.
+    auto = str(settings.get("upscalerAuto", "") or "").strip()
+    if "upscaler" not in settings and auto in NS_AUTO_BACKENDS and installed \
+            and ns_ships_dlss(game_id, ns_cache_dir()):
+        backend = auto
+        log(f"upscaler: {auto} on by itself, since the game ships DLSS")
+    on = backend in NS_BACKENDS and installed
     if backend in NS_BACKENDS and not on:
         if tool is None:
             log("upscaler: only games that run through Proton can use it")
