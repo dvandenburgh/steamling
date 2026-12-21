@@ -7,6 +7,13 @@ PartOf=graphical-session.target
 Type=oneshot
 ExecStart=/usr/bin/steamling-roms-init
 RemainAfterExit=yes
+# It runs at every login, while game mode's Steam is starting, and merges each emulator's seed in
+# a Python process of its own: it gets the CPU and disk Steam isn't using, without waiting forever
+# behind a game that loads right away.
+Nice=10
+CPUSchedulingPolicy=batch
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
 
 [Install]
 WantedBy=default.target
