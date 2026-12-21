@@ -21,10 +21,11 @@ sudo apt install build-essential bc flex bison python3 git rsync patch dwarves l
 ```
 
 The kernel needs Rust for Waydroid's binder driver. Ubuntu 24.04's plain `rustc` and `bindgen` are
-too old for it, so the command above takes the newer ones Ubuntu ships under version numbers. If
-apt can't find those exact versions, `apt search rustc-1.` and `apt search bindgen-0.` list what
-your release has: any rustc from 1.85 and bindgen from 0.71 will do. `make host-setup` picks the
-newest for you.
+too old for it, so the command above takes the newer ones Ubuntu ships under version numbers.
+Ubuntu 26.04 has no versioned bindgen, and its plain `bindgen` is new enough, so put `bindgen` in
+place of `bindgen-0.71` there. If apt can't find the other versions, `apt search rustc-1.` lists
+what your release has: any rustc from 1.85 and bindgen from 0.71 will do. `make host-setup` picks
+the newest for you.
 
 On **Ubuntu 26.04** and later, apt answers `Package 'qemu-user-static' has no installation
 candidate`: it is only a placeholder name there. Put `qemu-user-binfmt` in its place, which installs
