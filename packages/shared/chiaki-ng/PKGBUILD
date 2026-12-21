@@ -48,13 +48,14 @@ build() {
   # build (plasma-mobile's PKGBUILD has the story), and Qt is found that way. Point every CMake
   # package at its folder by name instead: pacman's file list names them, so nothing has to list
   # the directory. Cache variables, not the environment: Qt looks its modules up with
-  # NO_DEFAULT_PATH, which ignores <Package>_DIR in the environment.
+  # NO_DEFAULT_PATH, which ignores <Package>_DIR in the environment. Most of them go unused, which
+  # CMake would otherwise list one by one.
   local d n pkg_dirs=()
   while read -r d; do
     d="${d%/}"; n="${d##*/}"
     [ -f "${d}/${n}Config.cmake" ] && pkg_dirs+=("-D${n}_DIR=${d}")
   done < <(pacman -Qlq | grep -x '/usr/lib/cmake/[A-Za-z0-9_]*/')
-  cmake -B build -S chiaki-ng -G Ninja "${pkg_dirs[@]}" \
+  cmake -B build -S chiaki-ng -G Ninja --no-warn-unused-cli "${pkg_dirs[@]}" \
     -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCHIAKI_ENABLE_TESTS=OFF \
