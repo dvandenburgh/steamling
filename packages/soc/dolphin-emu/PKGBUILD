@@ -2,7 +2,7 @@
 # build and upstream's Linux binaries are x86_64-only.
 pkgname=dolphin-emu
 pkgver=2609b
-pkgrel=2
+pkgrel=3
 pkgdesc="GameCube / Wii emulator (native aarch64 build)"
 arch=('aarch64')
 url="https://dolphin-emu.org"
@@ -15,12 +15,15 @@ depends=('bluez-libs' 'bzip2' 'curl' 'enet' 'ffmpeg' 'glslang' 'hidapi' 'libspng
 makedepends=('alsa-lib' 'cmake' 'dbus' 'git' 'libevdev' 'libpulse' 'miniupnpc' 'ninja' 'pkgconf'
              'python' 'vulkan-headers')
 options=('!lto' '!emptydirs')   # !lto per Arch upstream (miscompiles)
-source=("dolphin::git+https://github.com/dolphin-emu/dolphin.git#tag=${pkgver}")
-sha256sums=('SKIP')
+source=("dolphin::git+https://github.com/dolphin-emu/dolphin.git#tag=${pkgver}"
+        '0001-BBA-validate-receive-ring-pages.patch')
+sha256sums=('SKIP'
+            'SKIP')
 
 prepare() {
   cd dolphin
   git submodule update --init --recursive
+  patch -p1 < "${srcdir}/0001-BBA-validate-receive-ring-pages.patch"
 }
 
 build() {
