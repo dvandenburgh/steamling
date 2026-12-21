@@ -225,9 +225,13 @@ How hard the handheld runs, and the numbers that show whether a change helped.
 ### On a charger
 
 Steam's power profile (Performance, Balanced or Powersave, in the Quick Access Menu) saves
-battery by holding the chip's speed down. While the handheld is on a charger or a powered dock,
-there's no battery to save, so it runs at full Performance speed instead. Unplug it and your
-profile's own speed comes back. Steam keeps showing the profile you picked the whole time.
+battery by holding the chip's speed down. While the handheld is on a fast charger (one that
+supports USB Power Delivery) or a powered dock, there's no battery to save, so it runs at full
+Performance speed instead. Unplug it and your profile's own speed comes back. Steam keeps showing
+the profile you picked the whole time.
+
+A basic USB charger, like an old phone brick or a PC's USB port, doesn't count. It can't keep up
+with a game, so the battery still drains on one, and your profile keeps applying there.
 
 To turn this off, or to step up only to Balanced, add a `[general]` section to
 `/etc/steamling/power-profiles.conf` in a terminal (create the file if it isn't there):
