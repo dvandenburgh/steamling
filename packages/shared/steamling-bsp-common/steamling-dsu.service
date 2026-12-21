@@ -1,11 +1,11 @@
-# The motion sensor for emulators over the cemuhook protocol (see steamling-dsu).
+# The motion sensor for emulators over the cemuhook protocol (`steamlingd dsu`).
 [Unit]
 Description=steamling: motion sensor for emulators (cemuhook/DSU server)
 After=inputplumber.service
 
 [Service]
 Type=simple
-ExecStart=/usr/lib/steamling/steamling-dsu
+ExecStart=/usr/lib/steamling/steamlingd dsu
 Restart=on-failure
 RestartSec=5
 # Root only for the hidraw node; everything else is shut off. It listens on 127.0.0.1 only.

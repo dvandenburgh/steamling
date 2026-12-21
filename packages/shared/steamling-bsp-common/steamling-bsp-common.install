@@ -76,7 +76,7 @@ _perfd() {
 _steamlingd() {
   [ -d /run/systemd/system ] || return 0
   systemctl daemon-reload
-  systemctl try-restart steamling-power-log.service 2>/dev/null || true
+  systemctl try-restart steamling-power-log.service steamling-dsu.service 2>/dev/null || true
 }
 
 # Applies the kernel-thread priorities now rather than at the next boot; reruns are harmless.
