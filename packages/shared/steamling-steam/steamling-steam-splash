@@ -92,6 +92,37 @@ if [ -r "${WATERMARK}" ] && command -v ffplay >/dev/null 2>&1 && command -v xpro
     graph+=":x=${SCALE}*trunc(W/${SCALE}*${THALIGN}-w/${SCALE}/2):y=${SCALE}*trunc(H/${SCALE}*${TVALIGN}-h/${SCALE}/2)"
   fi
 
+  # Steam's own start-up movie is made for the Steam Deck's screen and plays small inside its
+  # window on any other size, so Steam gets ours instead: the same picture as this splash, one
+  # 2 s loop of the throbber, at this screen's size. Steam reads it from its uioverrides folder
+  # (where start-up movie tools put theirs too) when it starts, so it is made in the background
+  # and a new one shows from the next start. A movie someone put there themselves is left alone,
+  # and so is the spot after they deleted ours: the marker says what we wrote.
+  startup_movie() {
+    local dir="${HOME}/.local/share/Steam/config/uioverrides/movies" movie marker key tmp
+    movie="${dir}/deck_startup.webm"; marker="${dir}/.steamling-startup-movie"
+    key="1 $(printf '%s' "${graph}" | sha256sum | cut -c1-16)"
+    if [ -e "${marker}" ]; then
+      [ -e "${movie}" ] || return 0
+      [ "$(sha256sum < "${movie}" | cut -c1-64)" = "$(sed -n 2p "${marker}")" ] || return 0
+      [ "$(sed -n 1p "${marker}")" != "${key}" ] || return 0
+    elif [ -e "${movie}" ]; then
+      return 0
+    fi
+    mkdir -p "${dir}" && tmp="$(mktemp "${dir}/.startup.XXXXXX.webm")" || return 0
+    if nice -n 10 ffmpeg -hide_banner -loglevel error -nostats -y -f lavfi -i "${graph}" -t 2 -an \
+         -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -row-mt 1 -crf 30 -b:v 0 \
+         -pix_fmt yuv420p "${tmp}" </dev/null && [ -s "${tmp}" ]; then
+      chmod 644 "${tmp}"; mv -f "${tmp}" "${movie}"
+      printf '%s\n%s\n' "${key}" "$(sha256sum < "${movie}" | cut -c1-64)" > "${marker}"
+      mark "made Steam's start-up movie (${SIZE}); it shows from the next start"
+    else
+      rm -f "${tmp}"
+      mark "couldn't make Steam's start-up movie"
+    fi
+  }
+  ( ( startup_movie ) & )
+
   # Double fork: Steam (exec'd below) never reaps inherited children, so orphan these to
   # gamescopereaper rather than leave zombies under Steam.
   ( (
