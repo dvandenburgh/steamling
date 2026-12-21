@@ -43,6 +43,8 @@ open a terminal.
   per-game settings, performance and fan modes, controller and screen calibration, stick lights,
   file sharing, emulator save syncing, remote access and more.
 - **Epic, GOG and Amazon games** through the Heroic Games Launcher, right in your Steam library.
+- **Game streaming** from your own PC with Moonlight, decoded by the handheld's video hardware,
+  and from a PlayStation or Xbox with chiaki-ng and Greenlight.
 - **Emulation** through ES-DE and a full set of emulators, if you want it.
 - **Gyro aiming** (tilt the handheld to aim), and **TV docking**: plug into a USB-C dock and
   Steam moves to the TV.
@@ -107,6 +109,7 @@ You don't need to build anything yourself. If you want to anyway, the
 - [Emulation](docs/emulation-setup.md): playing older consoles' games with ES-DE
 - [Heroic Games Launcher](docs/heroic.md): Epic, GOG and Amazon games
 - [Cloud gaming](docs/cloud-gaming.md): Xbox Cloud Gaming and GeForce NOW in a browser
+- [Game streaming](docs/game-streaming.md): playing games from your own PC, PlayStation or Xbox
 - [Android apps](docs/waydroid.md): running Android apps with Waydroid
 - [Desktop controls](docs/desktop-controls.md): using the controller in desktop mode
 - [Updating Steamling](docs/updating.md): system updates, and what they cover

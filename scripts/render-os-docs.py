@@ -22,9 +22,9 @@ GITHUB = "https://github.com/Steamling/steamling/blob/main/"
 SECTIONS = [
     ("1-getting-started", "Getting started", "Putting Steamling on a handheld, and which handhelds it runs on.",
      ["install.md", "install-to-internal.md", "devices.md"]),
-    ("2-playing", "Playing and everyday use", "Governor, emulation, other game stores, Android apps and the desktop.",
-     ["governor.md", "npu.md", "emulation-setup.md", "heroic.md", "cloud-gaming.md", "waydroid.md",
-      "desktop-controls.md"]),
+    ("2-playing", "Playing and everyday use", "Governor, emulation, other game stores, game streaming, Android apps and the desktop.",
+     ["governor.md", "npu.md", "emulation-setup.md", "heroic.md", "cloud-gaming.md", "game-streaming.md",
+      "waydroid.md", "desktop-controls.md"]),
     ("3-updates", "Updates and rollback", "Keeping the system current, and undoing an update that went wrong.",
      ["updating.md", "snapshots.md"]),
     ("4-when-something-is-wrong", "When something is wrong", "What doesn't work yet, and how to measure a change.",

@@ -76,3 +76,6 @@ It's now in your library. Start it like any game; to leave, press the **Steam** 
   Deck, and the handheld has an ARM chip. The website does the same job.
 - **Other Chrome-style browsers** from Flathub (Microsoft Edge, Google Chrome) are only made for
   x86 PCs, so Chromium is the one to use.
+- **There's an app for Xbox Cloud Gaming too.** Greenlight plays it without a browser, and
+  also streams from your own Xbox. [Game streaming](game-streaming.md) has the steps, along with
+  Moonlight for your PC and chiaki-ng for your PlayStation.
