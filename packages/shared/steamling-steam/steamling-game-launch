@@ -1,18 +1,17 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -IS
 # steamling-game-launch — launch-option prefix Governor writes into every Steam game. Steam
 # runs it OUTERMOST, before steam-launch-wrapper and every compat tool, so env set here reaches
 # pressure-vessel and Valve's FEX alike. Applies /etc/steamling/game-tweaks.json, then execs the
 # command; no tweak may stop the game launching.
-import ast
 import json
 import os
 import pathlib
 import re
 import shlex
-import shutil
-import subprocess
 import sys
 import time
+# ast, shutil and subprocess are imported where they're used: most launches need none of them,
+# and this runs before every game. -IS above skips site-packages, which nothing here needs.
 
 
 TWEAKS_CONFIG = pathlib.Path("/etc/steamling/game-tweaks.json")
@@ -188,8 +187,18 @@ def proton_fex_overrides(tool, steam_game_id):
         return {}
     script = tool / "proton"
     try:
-        tree = ast.parse(script.read_text(encoding="utf-8", errors="replace"))
-    except (OSError, SyntaxError, ValueError):
+        text = script.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}
+    # Nearly every game has no entry, and the table's keys are quoted ids, so the script is only
+    # parsed when the game's id appears in it at all.
+    sid = str(steam_game_id)
+    if f'"{sid}"' not in text and f"'{sid}'" not in text:
+        return {}
+    import ast
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
         return {}
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
@@ -251,6 +260,7 @@ def relocate_steam_caches(game_id):
         for entry in entries:
             try:
                 if entry != target and entry.is_dir() and entry.stat().st_mtime < cutoff:
+                    import shutil
                     shutil.rmtree(entry)
             except OSError:
                 pass
@@ -387,6 +397,7 @@ def apply_game_modes(settings):
 
 
 def pin_defaults():
+    import subprocess
     try:
         out = subprocess.run(["/bin/sh", "-c", PIN_ENV_SNIPPET], capture_output=True, text=True,
                              timeout=5, env={"PATH": "/usr/bin:/bin"}).stdout
@@ -431,6 +442,7 @@ def ns_cache_dir():
 
 
 def ns_copy(src, dst):
+    import shutil
     # The QNN runtime runs to ~100 MB, so a file already copied is left alone. Takes str or Path,
     # so copytree can use it too.
     src, dst = pathlib.Path(src), pathlib.Path(dst)
@@ -444,6 +456,7 @@ def ns_copy(src, dst):
 
 
 def ns_stage_assets(base):
+    import shutil
     # The layer writes its NPU graph cache and status next to the assets, and the game's
     # container can't see /usr/share, so it gets a copy under the cache dir (shared into the
     # container like $HOME), one per package version.
@@ -473,6 +486,7 @@ def ns_stage_assets(base):
 
 
 def ns_place_dlls(on):
+    import shutil
     # The NGX core bridge goes into the prefix's system32, where games look for DLSS. A marker
     # lists what we put there, so turning the upscaler off takes away only our files.
     compat = os.environ.get("STEAM_COMPAT_DATA_PATH", "").strip()
@@ -523,6 +537,7 @@ def ns_device_dsp_dir():
 
 
 def ns_stage_npu(target):
+    import shutil
     # Everything the NPU path needs inside the game's container, which has none of it: the QNN
     # runtime you supply (libraries in ~/.local/share/neuralscale/qnn, skels in its adsp/), the
     # host's libcdsprpc with the libraries it links, and this model's cDSP runtime.
@@ -547,6 +562,7 @@ def ns_stage_npu(target):
     if not link.is_symlink():
         link.unlink(missing_ok=True)
         link.symlink_to(NS_CDSPRPC.name)
+    import subprocess
     out = subprocess.run(["ldd", str(NS_CDSPRPC)], capture_output=True, text=True, timeout=5).stdout
     for m in re.finditer(r"^\s*(\S+) => (/\S+)", out, re.M):
         if not m.group(1).startswith(NS_GLIBC_LIBS):
