@@ -153,6 +153,20 @@ done
 if out="$(python3 "${STEAMLING_ROOT}/scripts/check-power-profiles.py" 2>&1)"; then note "power profiles" "ok"
 else note "power profiles" "BROKEN"; printf '%s\n' "${out}" | sed 's/^/    /'; fail=1; fi
 
+# --- steamlingd's tests, its perfd against steamling_perf.py among them ------------------------
+# Optional: needs cargo (Ubuntu's versioned cargo-1.NN lives in /usr/lib/rust-1.NN/bin). The crates
+# download on the first run.
+_cargo="$(command -v cargo || { ls -d /usr/lib/rust-*/bin/cargo 2>/dev/null || true; } | sort -V | tail -n 1)"
+if [ -z "${_cargo}" ]; then note "steamlingd tests" "skipped (no cargo)"
+else
+  _ct="${STEAMLING_ROOT}/build/cache/steamlingd-test"
+  mkdir -p "${_ct}" 2>/dev/null && [ -w "${_ct}" ] || _ct="${TMPDIR:-/tmp}/steamlingd-test-$(id -u)"
+  if out="$(PATH="$(dirname "${_cargo}"):${PATH}" CARGO_TARGET_DIR="${_ct}" "${_cargo}" test -q \
+            --manifest-path "${STEAMLING_ROOT}/packages/shared/steamlingd/Cargo.toml" 2>&1)"; then
+    note "steamlingd tests" "ok"
+  else note "steamlingd tests" "FAILED"; printf '%s\n' "${out}" | tail -n 30 | sed 's/^/    /'; fail=1; fi
+fi
+
 # --- versions between our own packages -------------------------------------
 # Renumbering a package (a pkgrel bump, a fork's .1) can strand a sibling's versioned depends= or
 # pull it into a conflicts= range; pacman only says so at the rootfs step.
