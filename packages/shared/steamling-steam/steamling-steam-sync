@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-# steamling-steam-sync — writes ES-DE, every starred ES-DE favorite and Heroic into Steam's
+# steamling-steam-sync — writes ES-DE, every starred ES-DE favorite, Heroic and the game streaming
+# apps (Moonlight, chiaki-ng, Greenlight) that are installed into Steam's
 # shortcuts.vdf, per logged-in account (favorites as `steamling-play <system> "<rom>"` entries).
 # MUST run while Steam is DOWN: Steam rewrites shortcuts.vdf wholesale on exit.
 # Entries carry DevkitGameID="steamling" and each run replaces exactly that owned subset,
@@ -195,6 +196,16 @@ def sync(cfgdir: str, desired: list[dict]) -> None:
 
 
 HEROIC = "/usr/bin/heroic"
+# Game streaming: Moonlight and chiaki-ng are packages, Greenlight is a flatpak the user installs
+# (system-wide or --user, as the cloud gaming guide has it), so it is looked for in both places.
+STREAMERS = [("Moonlight", "/usr/bin/moonlight"), ("chiaki-ng", "/usr/bin/chiaki")]
+GREENLIGHT = "io.github.unknownskl.greenlight"
+FLATPAK = "/usr/bin/flatpak"
+
+
+def flatpak_installed(app: str) -> bool:
+    return any(os.path.isdir(os.path.join(root, "app", app, "current"))
+               for root in ("/var/lib/flatpak", os.path.join(HOME, ".local/share/flatpak")))
 
 
 def main() -> None:
@@ -204,6 +215,11 @@ def main() -> None:
         desired = [make_entry("ES-DE", '"/usr/bin/es-de"', LAUNCH)] + favorites()
     if os.path.exists(HEROIC):
         desired.append(make_entry("Heroic Games Launcher", f'"{HEROIC}"'))
+    for name, exe in STREAMERS:
+        if os.path.exists(exe):
+            desired.append(make_entry(name, f'"{exe}"'))
+    if os.path.exists(FLATPAK) and flatpak_installed(GREENLIGHT):
+        desired.append(make_entry("Greenlight", f'"{FLATPAK}"', f"run {GREENLIGHT}"))
     for cfgdir in glob.glob(os.path.join(HOME, ".local/share/Steam/userdata/*/config")):
         if os.path.basename(os.path.dirname(cfgdir)) == "0":
             continue  # anonymous placeholder account
