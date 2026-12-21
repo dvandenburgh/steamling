@@ -8,6 +8,59 @@ note() { printf '  %-44s %s\n' "$1" "$2"; }
 
 log "steamling preflight"
 
+# The slowest checks need nothing from the others, so they start here in the background and each
+# reports in its usual place below: shellcheck over scripts/ and packages/, the device script
+# tests, the depends, comment and docs checks. Plain bash 3 (macOS): no associative arrays.
+_bg="$(mktemp -d)"
+trap 'rm -rf "${_bg}"' EXIT
+bg_start() {  # <name> <command...>: output and exit status kept under <name>
+  local name="$1"; shift
+  ( set +e; "$@" >"${_bg}/${name}.out" 2>&1; echo "$?" >"${_bg}/${name}.rc" ) &
+  printf -v "_bg_pid_${name}" '%s' "$!"
+}
+bg_result() {  # <name>: waits for it, puts its output in _out and returns its status
+  local pid="_bg_pid_$1"
+  [ -z "${!pid:-}" ] || wait "${!pid}" 2>/dev/null || true
+  _out="$(cat "${_bg}/$1.out" 2>/dev/null)"
+  return "$(cat "${_bg}/$1.rc" 2>/dev/null || echo 1)"
+}
+if have python3; then
+  bg_start deps python3 "${STEAMLING_ROOT}/scripts/check-base-deps.py"
+  bg_start comments python3 "${STEAMLING_ROOT}/scripts/check-comments.py"
+  bg_start device_tests sh -c 'cd "$1/tests/device" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .' sh "${STEAMLING_ROOT}"
+fi
+bg_start docs "${STEAMLING_ROOT}/scripts/check-docs.sh"
+# Package scripts too: a stray quote in a message once left a whole notice blank. Libraries
+# without a shebang are read as bash (their consumers are bash or plain sh), and a first comment
+# line in one is not a broken shebang. Left out: dynamic sources ShellCheck can't follow
+# (SC1090/SC1091), variables a library sets for whoever sources it (SC2034), ls | grep over
+# snapshot numbers (SC2010) and local x=$(...) (SC2155).
+if have shellcheck; then
+  bg_start sc_scripts sh -c 'cd "$1" && shellcheck -S warning scripts/*.sh' sh "${STEAMLING_ROOT}"
+  _sc_ex=SC1090,SC1091,SC2034,SC2010,SC2155
+  _sc_run=() _sc_lib=() _sc_ins=()
+  while IFS= read -r -d '' _f; do
+    case "${_f}" in
+      *.patch|*/dist/*|*.py|*.json|*.md|*/PKGBUILD) ;;
+      *.install) _sc_ins+=("${_f}") ;;
+      *) _first=""; IFS= read -r _first < "${STEAMLING_ROOT}/${_f}" || true
+         case "${_first}" in
+           '#!/bin/sh'*|'#!/bin/bash'*|'#!/usr/bin/env bash'*|'#!/usr/bin/bash'*) _sc_run+=("${_f}") ;;
+           *) case "${_f}" in *.sh) _sc_lib+=("${_f}") ;; esac ;;
+         esac ;;
+    esac
+  done < <(cd "${STEAMLING_ROOT}" && git ls-files -z -- packages)
+  sc_packages() {
+    local rc=0
+    cd "${STEAMLING_ROOT}" || return 1
+    shellcheck -S warning -e "${_sc_ex}" "${_sc_run[@]}" || rc=1
+    shellcheck -S warning -s bash -e "${_sc_ex}" "${_sc_ins[@]}" || rc=1
+    shellcheck -S warning -s bash -e "${_sc_ex},SC1113,SC2096" "${_sc_lib[@]}" || rc=1
+    return "${rc}"
+  }
+  bg_start sc_packages sc_packages
+fi
+
 # --- host tooling ----------------------------------------------------------
 for t in bash sed rsync curl tar; do
   if have "$t"; then note "host tool: $t" "ok"; else note "host tool: $t" "MISSING"; fail=1; fi
@@ -181,8 +234,8 @@ else note "x86 Turnip catalog vs fex-rootfs" "MISMATCH (_versions vs _vkvers)"; 
 
 # --- every depends/makedepends resolves against the pinned base or our own packages ---------
 # Without this a dependency the base lacks only shows up partway through a real build.
-if out="$(python3 "${STEAMLING_ROOT}/scripts/check-base-deps.py" 2>&1)"; then note "depends vs the base" "${out}"
-else note "depends vs the base" "MISSING"; printf '%s\n' "${out}" | sed 's/^/    /'; fail=1; fi
+if bg_result deps; then note "depends vs the base" "${_out}"
+else note "depends vs the base" "MISSING"; printf '%s\n' "${_out}" | sed 's/^/    /'; fail=1; fi
 
 # --- PATCHES.md's upstream table names patches that still exist ----------------------------
 # A patch upstream took is dropped; its row has to go with it, or the table lists work that's done.
@@ -253,8 +306,8 @@ if [ "${_nsv}" = "${_nsp}" ]; then note "fex-rootfs neuralscale pin" "ok (${_nsv
 else note "fex-rootfs neuralscale pin" "${_nsp:-none}, but neuralscale is ${_nsv}: bump fex-rootfs's _nsver and pkgrel"; fail=1; fi
 
 # --- code comments: no dead repo paths, provenance or ledger facts ------------
-if out="$(python3 "${STEAMLING_ROOT}/scripts/check-comments.py" 2>&1)"; then note "code comments" "ok"
-else note "code comments" "STALE"; printf '%s\n' "${out}" | sed 's/^/    /'; fail=1; fi
+if bg_result comments; then note "code comments" "ok"
+else note "code comments" "STALE"; printf '%s\n' "${_out}" | sed 's/^/    /'; fail=1; fi
 
 # --- branding: every image of the steamling is generated from steamling-figure.svg ----------
 if out="$(python3 "${STEAMLING_ROOT}/scripts/render-branding.py" --check 2>&1)"; then note "branding images" "ok"
@@ -593,7 +646,7 @@ fi
 # The handheld scripts that wipe, flash, switch roots or run the session (factory reset, install to
 # internal, bootloader update, rollback, session supervisor) run against a fake system: tests/device/.
 if command -v python3 >/dev/null; then
-  if _out="$(cd "${STEAMLING_ROOT}/tests/device" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s . 2>&1)"; then
+  if bg_result device_tests; then
     _n="$(grep -o 'Ran [0-9]* tests' <<< "${_out}" | grep -o '[0-9]*')"
     if grep -q 'skipped=' <<< "${_out}"; then note "device script tests" "skipped (no unprivileged user namespaces here)"
     else note "device script tests" "ok (${_n})"; fi
@@ -616,8 +669,8 @@ fi
 
 # The build scripts stay clean at ShellCheck's warning level, the same run GitHub's lint job
 # makes, so a warning shows up here before it shows up there.
-if command -v shellcheck >/dev/null; then
-  if _out="$(cd "${STEAMLING_ROOT}" && shellcheck -S warning scripts/*.sh 2>&1)"; then
+if have shellcheck; then
+  if bg_result sc_scripts; then
     note "shellcheck scripts/" "ok"
   else
     note "shellcheck scripts/" "WARNINGS"; printf '%s\n' "${_out}" | grep -E '^In |SC[0-9]{4}' | head -20 | sed 's/^/    /'; fail=1
@@ -627,29 +680,9 @@ else
 fi
 
 
-# Package scripts too: a stray quote in a message once left a whole notice blank. Libraries
-# without a shebang are read as bash (their consumers are bash or plain sh), and a first comment
-# line in one is not a broken shebang. Left out: dynamic sources ShellCheck can't follow
-# (SC1090/SC1091), variables a library sets for whoever sources it (SC2034), ls | grep over
-# snapshot numbers (SC2010) and local x=$(...) (SC2155).
-if command -v shellcheck >/dev/null; then
-  _sc_ex=SC1090,SC1091,SC2034,SC2010,SC2155
-  _sc_run=() _sc_lib=() _sc_ins=()
-  while IFS= read -r -d '' _f; do
-    case "${_f}" in
-      *.patch|*/dist/*|*.py|*.json|*.md|*/PKGBUILD) ;;
-      *.install) _sc_ins+=("${_f}") ;;
-      *) case "$(head -n1 "${STEAMLING_ROOT}/${_f}")" in
-           '#!/bin/sh'*|'#!/bin/bash'*|'#!/usr/bin/env bash'*|'#!/usr/bin/bash'*) _sc_run+=("${_f}") ;;
-           *) case "${_f}" in *.sh) _sc_lib+=("${_f}") ;; esac ;;
-         esac ;;
-    esac
-  done < <(cd "${STEAMLING_ROOT}" && git ls-files -z -- packages)
-  if _out="$(exec 2>&1; cd "${STEAMLING_ROOT}" || exit 1; _rc=0
-        shellcheck -S warning -e "${_sc_ex}" "${_sc_run[@]}" || _rc=1
-        shellcheck -S warning -s bash -e "${_sc_ex}" "${_sc_ins[@]}" || _rc=1
-        shellcheck -S warning -s bash -e "${_sc_ex},SC1113,SC2096" "${_sc_lib[@]}" || _rc=1
-        exit "${_rc}")"; then
+# Package scripts (started at the top).
+if have shellcheck; then
+  if bg_result sc_packages; then
     note "shellcheck packages/ (${#_sc_run[@]} scripts, ${#_sc_lib[@]} libraries, ${#_sc_ins[@]} hooks)" "ok"
   else
     note "shellcheck packages/" "WARNINGS"; printf '%s\n' "${_out}" | grep -E '^In |SC[0-9]{4}' | head -20 | sed 's/^/    /'; fail=1
@@ -669,8 +702,8 @@ if [ -z "${_mode}" ]; then note "device root/ modes" "ok"
 else note "device root/ modes" "shebang and exec bit disagree:${_mode}"; fail=1; fi
 
 # Docs name only what the tree has; structural READMEs follow their dirs and keep no versions.
-if "${STEAMLING_ROOT}/scripts/check-docs.sh"; then note "docs match the tree" "ok"
-else note "docs match the tree" "see the lines above"; fail=1; fi
+if bg_result docs; then [ -z "${_out}" ] || printf '%s\n' "${_out}"; note "docs match the tree" "ok"
+else printf '%s\n' "${_out}"; note "docs match the tree" "see the lines above"; fail=1; fi
 
 # --- kernel enablement present? (committed; refreshable via sync) -----------
 _npatch=$(find "${KERNEL_DIR}/patches" "${STEAMLING_ROOT}/kernel/common/patches" -name '*.patch' 2>/dev/null | wc -l | tr -d ' ')
