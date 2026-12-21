@@ -6,7 +6,7 @@ After=basic.target
 
 [Service]
 Type=simple
-ExecStart=/usr/lib/steamling/steamling-volumed
+ExecStart=/usr/lib/steamling/steamlingd volumed
 Restart=on-failure
 RestartSec=5
 
