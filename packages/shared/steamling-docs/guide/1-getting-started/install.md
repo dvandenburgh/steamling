@@ -150,7 +150,9 @@ came back: …**. The menu's **Log** entry has the details. Here's what each one
   [Governor → Files](../2-playing/governor.md#remote-access), then `ssh deck@steamling`
   (or `deck@steamling.local`). Root can't log in over SSH; use `sudo` as `deck`.
 - **Sleep.** A short press of the power button puts it to sleep and wakes it again; **Sleep** in
-  Steam's power menu works too. A paired Bluetooth controller wakes it as well: press its home
+  Steam's power menu works too. In game mode, holding the power button for a second opens Steam's
+  power menu, and holding it for 5 seconds switches the handheld off if Steam has stopped
+  responding. A paired Bluetooth controller wakes it as well: press its home
   button while the handheld sleeps and it wakes and reconnects. This is new and hasn't been tried
   on every unit yet; if a controller doesn't wake yours, use the power button.
 
