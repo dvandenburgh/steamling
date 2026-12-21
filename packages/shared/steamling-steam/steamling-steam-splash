@@ -49,13 +49,17 @@ mark() {
   logger -t "${TAG}" -- "${msg}" 2>/dev/null || true
 }
 
-# GAMESCOPE_FOCUSABLE_WINDOWS is [window, appid, pid] triplets: prints the Steam windows not owned
-# by pid $1 (the splash); 2 = the X connection is gone.
+# GAMESCOPE_FOCUSABLE_WINDOWS is [window, appid, pid] triplets: steam_ids prints the Steam windows
+# in the xprop lines on its input that pid $1 (the splash) doesn't own.
+steam_ids() {
+  awk -F'[=,]' -v app="${STEAM_APPID}" -v me="$1" \
+    '{ for (i = 3; i + 1 <= NF; i += 3) if ($i + 0 == app && $(i + 1) + 0 != me) print $(i - 1) + 0 }'
+}
+# The same for the list as it is now; 2 = the X connection is gone.
 steam_windows() {
   local list
   list="$(xprop -root -notype GAMESCOPE_FOCUSABLE_WINDOWS 2>/dev/null)" || return 2
-  printf '%s\n' "${list}" | awk -F'[=,]' -v app="${STEAM_APPID}" -v me="$1" \
-    '{ for (i = 3; i + 1 <= NF; i += 3) if ($i + 0 == app && $(i + 1) + 0 != me) print $(i - 1) + 0 }'
+  printf '%s\n' "${list}" | steam_ids "$1"
 }
 
 # Whether one of the given windows is as big as the X screen. Steam maps its window before it has
@@ -143,8 +147,22 @@ if [ -r "${WATERMARK}" ] && command -v ffplay >/dev/null 2>&1 && command -v xpro
     mark "splash up (pid ${splash_pid})"
 
     # No timeout until Steam has a window: a stuck Steam update should keep the splash, not go
-    # black. Once it has one, the splash stays until the window fills the screen and has had half a
-    # second to draw, or 8 s have passed, so a window that never matches can't hold it up.
+    # black. Steam takes a good while to map one, and the CPU is busiest then, so this waits on X
+    # rather than polling: xprop -spy prints the window list now and again each time it changes.
+    # The timed read still checks once a second that the splash is up.
+    coproc SPY { exec xprop -spy -root -notype GAMESCOPE_FOCUSABLE_WINDOWS 2>/dev/null; }
+    spy_pid="${SPY_PID}" spy_fd="${SPY[0]}"
+    while kill -0 "${splash_pid}" 2>/dev/null; do
+      if IFS= read -r -t 1 line <&"${spy_fd}"; then
+        [ -n "$(printf '%s\n' "${line}" | steam_ids "${splash_pid}")" ] && break
+      elif [ $? -le 128 ]; then
+        break  # xprop has gone, and with it the X connection
+      fi
+    done
+    kill "${spy_pid}" 2>/dev/null || true
+    wait "${spy_pid}" 2>/dev/null || true
+    # Once Steam has a window, the splash stays until the window fills the screen and has had half
+    # a second to draw, or 8 s have passed, so a window that never matches can't hold it up.
     seen=""
     while kill -0 "${splash_pid}" 2>/dev/null; do
       windows="$(steam_windows "${splash_pid}")" || break
