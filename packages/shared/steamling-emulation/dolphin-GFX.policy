@@ -1,0 +1,3 @@
+# read by steamling-seed-merge (verbs documented there)
+# Dolphin's own value, so a device that never changed it decodes textures on the GPU too.
+was Settings/EnableGPUTextureDecoding False

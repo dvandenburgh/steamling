@@ -185,7 +185,7 @@ dolphin_pad_device() {  # $1 file, $2 section
 seed_dolphin() {
   local cfg="${HOME}/.config/dolphin-emu" f sec
   seed_b ini Dolphin.ini "${cfg}/Dolphin.ini"
-  seed_b ini GFX.ini     "${cfg}/GFX.ini"
+  seed_b ini GFX.ini     "${cfg}/GFX.ini" dolphin-GFX
   # A pad file Dolphin wrote before we ever seeded it binds player 1 to the keyboard and mouse
   # (an XInput2 device), which game mode doesn't have. That file is set aside as .bak-<date> so
   # the seed goes in whole; a player 1 on any controller is left to the merge below.
