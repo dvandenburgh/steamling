@@ -5,7 +5,7 @@ handheld only has to show a video and send your button presses. **Xbox Cloud Gam
 **GeForce NOW** both work this way in a web browser. All you need is the browser, a good Wi-Fi
 connection and an account with the service.
 
-> [!NOTE]
+> **Note:**
 > This is new on Steamling and hasn't been tried on many setups yet. If a step doesn't work for
 > you, a bug report helps.
 

@@ -13,7 +13,7 @@ kind of machine:
 Steam's own **Remote Play** still works too, for games in your Steam library on a PC with Steam
 running.
 
-> [!NOTE]
+> **Note:**
 > These apps are new on Steamling and haven't been tried on many setups yet. If something
 > doesn't work for you, a bug report helps.
 

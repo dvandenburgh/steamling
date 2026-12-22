@@ -171,7 +171,7 @@ Once it is on, open one of these from the other computer:
   described above for firmware and keys
 - **sdcard** - whatever is in the SD card slot
 
-> [!WARNING]
+> **Warning:**
 > There is no password, so **anyone on the same network** can read and change everything in your
 > home folder: not just games and saves, but your Steam login too. Sharing only works on home
 > networks, so joining public Wi-Fi doesn't expose the handheld, but treat it as "on while I'm

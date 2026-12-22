@@ -72,12 +72,20 @@ def descriptions():
 
 IMAGE_LINE = re.compile(r"^\s*!\[[^\]]*\]\([^)]*\)\s*$")
 HTML_BLOCK = re.compile(r"^<p\b.*?</p>\s*$", re.M | re.S)
+# GitHub's alert boxes ("> [!NOTE]") become a bold label at the top of the quote.
+ALERT = re.compile(r"^> \[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*$", re.M)
+# Folded <details> sections are shown open, with their <summary> as a bold line.
+DETAILS = re.compile(r"^</?details>[ \t]*\n", re.M)
+SUMMARY = re.compile(r"^<summary>(.*?)</summary>[ \t]*$", re.M)
 LINK = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\s]+)\)")
 
 
 def convert(page, where):
     text = (DOCS / page).read_text(encoding="utf-8")
     text = HTML_BLOCK.sub("", text)
+    text = ALERT.sub(lambda m: f"> **{m.group(1).capitalize()}:**", text)
+    text = DETAILS.sub("", text)
+    text = SUMMARY.sub(r"**\1**", text)
     text = "\n".join(line for line in text.split("\n") if not IMAGE_LINE.match(line))
     here = posixpath.dirname(page)
     mine = posixpath.dirname(where[page])

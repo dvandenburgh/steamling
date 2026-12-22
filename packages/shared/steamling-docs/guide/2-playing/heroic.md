@@ -4,7 +4,7 @@
 comes with Steamling and shows up in your Steam library as **Heroic Games Launcher**, so you can
 start it from game mode like any game. It's also in the app list in desktop mode.
 
-> [!NOTE]
+> **Note:**
 > Heroic on Steamling is new and hasn't been tried with many games yet. If a game won't start,
 > the steps under [When a game won't start](#when-a-game-wont-start) are worth a go, and a bug
 > report with the game's name helps.
