@@ -1,93 +1,75 @@
 # Recovering the bootloader
 
-This page puts **OpenABL 1.2** back on a Retroid Pocket 6 or Nova that ended up on
-**OpenABL 1.3**. It's how a handheld that had stopped starting Steamling was brought back, step
-for step, and it needs no root, no fastboot and no PC tools: a microSD card and one folder.
+Put **OpenABL 1.2** back on a Retroid Pocket 6 or Nova that updated to **OpenABL 1.3** and stopped
+starting Steamling. You need a microSD card and one folder: no root, no fastboot, no PC tools.
 
 ## Is this you?
 
-OpenABL is the bootloader: the small program that starts first and picks Android or Steamling.
-OpenABL 1.3 dropped the way Steamling starts (the `KERNEL` file), so a handheld updated to 1.3
-can't find Steamling any more. You probably need this page if:
+OpenABL 1.3 dropped the way Steamling starts (the `KERNEL` file). This page is for you if:
 
-- the handheld stopped starting Steamling right after a bootloader update (from Steamling Tools,
-  or from Android), and comes back to the OpenABL menu instead, and
-- the menu's **Device info** entry says the bootloader version is **1.3** or higher.
+- the handheld stopped starting Steamling right after a bootloader update, and returns to the
+  OpenABL menu instead, **and**
+- the menu's **Device info** says version **1.3** or higher.
 
-If Device info says **1.2**, the bootloader is fine and this page won't help: see
-[Installing Steamling](../1-getting-started/install.md#3-start-steamling) for what the menu's messages mean.
+On **1.2**, the bootloader is fine; see [the install guide](../1-getting-started/install.md#if-it-doesnt-start) for
+what the menu's messages mean.
 
-## What you need
-
-- A microSD card with a FAT32 drive on it. A spare card is easiest; Windows formats any card up to
-  32 GB as FAT32. The boot drive on a Steamling card (the small `STEAMLING` drive) works too.
-- A PC to copy a folder onto the card.
-- The handheld charged to at least half. OpenABL won't write itself while the battery is low; it
-  just tries again at the next start.
+| Requirement | Details |
+|---|---|
+| **A microSD card** | With a FAT32 drive. A spare card is easiest (Windows formats cards up to 32 GB as FAT32); a Steamling card's small `STEAMLING` drive works too. |
+| **A PC** | To copy a folder onto the card |
+| **Battery** | At least 50%. OpenABL won't write itself on a low battery; it retries at the next start. |
 
 ## The recovery files
 
 Download **[openabl-1.2-sm8550.zip](https://github.com/Steamling/steamling/raw/main/recovery/openabl-1.2-sm8550.zip)**
-(about 360 KB) and unzip it. Inside are:
+(about 360 KB) and unzip it:
 
-- `openabl/update/abl_signed-SM8550.elf`: OpenABL 1.2 for the Snapdragon 8 Gen 2.
-- `openabl/update/abl_signed-SM8550.elf.sha256`: its checksum, which OpenABL checks before it
-  writes anything.
-- `README.txt` and `OpenABL-licenses/`: what the files are, and OpenABL's licence.
+| File | What it is |
+|---|---|
+| `openabl/update/abl_signed-SM8550.elf` | OpenABL 1.2 for the Snapdragon 8 Gen 2 |
+| `openabl/update/abl_signed-SM8550.elf.sha256` | Its checksum, checked before anything is written |
+| `README.txt`, `OpenABL-licenses/` | What the files are, and OpenABL's license |
 
-OpenABL 1.3 can update itself from a card, but only from an image that carries a small tag that
-1.2 was released without. The `.elf` here is the official 1.2 release with that tag written into
-40 bytes of empty space in the file. No checksum or signature inside the bootloader covers that
-space, so what runs is the 1.2 release, byte for byte. If you'd rather make the file yourself
-from OpenABL's own release, [scripts/make-openabl-restore.py](https://github.com/Steamling/steamling/blob/main/scripts/make-openabl-restore.py)
-does it and checks the result.
+**Why this file works on 1.3**
+
+OpenABL 1.3 only updates itself from an image carrying a small tag that 1.2 was released without.
+This `.elf` is the official 1.2 release with that tag written into 40 bytes of empty space. No
+checksum or signature inside the bootloader covers that space, so what runs is the 1.2 release,
+byte for byte. To make the file yourself from OpenABL's own release, use
+[scripts/make-openabl-restore.py](https://github.com/Steamling/steamling/blob/main/scripts/make-openabl-restore.py); it checks the result.
 
 ## Steps
 
-1. **Copy the folder to the card.** Put the card in your PC and copy the `openabl` folder from the
-   zip to the top of the card, so the card has `openabl\update\abl_signed-SM8550.elf` on it. If
-   the card already has an `openabl` folder (a Steamling card does), let your PC merge the two.
-2. **Put the card in the handheld** with the handheld off.
-3. **Open the OpenABL menu.** Hold **Volume −** while turning the handheld on. Volume + and −
-   move, Power selects.
-4. **Set Boot source to SD card**, so OpenABL looks at the card.
-5. **Start Android.** Turn the handheld off, then turn it on while holding **Volume +** (that
-   starts Android unless you changed the menu's **Volume up at boot**). On its
-   way to Android, OpenABL finds the update on the card, checks it, and shows that it's
-   installing 1.2. **Don't turn the handheld off while it says so.** It writes both bootloader
-   slots, checks each one, and restarts by itself.
-6. **Check the version.** Open the OpenABL menu again (step 3) and look at **Device info**: it
-   should say **1.2**.
-7. **Start Steamling again.** In the menu set **Boot mode** to **Linux**, **Boot source** to
-   wherever Steamling is (**Internal** if you [installed it to internal storage](../1-getting-started/install-to-internal.md),
-   **SD card** if it runs from the card), check **Device model** is your handheld, and pick
-   **Start**.
+1. **Copy the folder to the card.** Copy the `openabl` folder from the zip to the top of the card,
+   so it has `openabl\update\abl_signed-SM8550.elf`. If the card already has an `openabl` folder,
+   merge them.
+2. **Put the card in the handheld**, with the handheld off.
+3. **Open the OpenABL menu:** hold **Volume −** while powering on. Volume keys move, Power selects.
+4. **Set Boot source to SD card.**
+5. **Start Android:** power off, then power on holding **Volume +** (unless you changed **Volume up
+   at boot**). On the way, OpenABL finds the update, checks it and shows that it's installing 1.2.
+   **Don't turn the handheld off while it says so.** It writes and checks both bootloader slots,
+   then restarts by itself.
 
-OpenABL deletes the update files from the card once it has tried them, so the card can stay in.
-If the update was refused, the screen says why, and the files are gone from the card too: copy
-the folder again before another try.
+6. **Check the version:** open the menu again. **Device info** should say **1.2**.
+7. **Start Steamling:** set **Boot mode** to **Linux** and **Boot source** to where Steamling is
+   (**Internal** or **SD card**), check **Device model**, and pick **Start**.
+
+OpenABL deletes the update files from the card after trying them, so the card can stay in.
 
 ## Afterwards
 
-- Steamling Tools and Governor show the bootloader as **OpenABL 1.2, up to date**.
-- Don't update the bootloader to 1.3 or newer yet, from Steamling or anywhere else.
-  [Known issues](known-issues.md) says when that changes; Steamling's own bootloader update
-  refuses 1.3 on a handheld that isn't ready for it.
+- Steamling Tools and Governor show **OpenABL 1.2, up to date**.
+- Don't update to 1.3 or newer yet, from anywhere. [Known issues](known-issues.md) will say when
+  that changes. Steamling's own bootloader update refuses 1.3 on a handheld that isn't ready.
 
-## If it doesn't work
+## Troubleshooting
 
-- **Android started and nothing was installed:** check the card has
-  `openabl\update\abl_signed-SM8550.elf` and its `.sha256` at the very top, not inside another
-  folder, and that **Boot source** was set to **SD card**. Then copy the folder again (a refused
-  update deletes it) and repeat from step 5.
-- **The screen said the battery is too low:** charge the handheld and start Android again. The
-  files stay on the card for the next try.
-- **The screen said the update was refused:** the files were changed or cut short on the way to
-  the card. Download the zip again, copy the folder again and repeat from step 5.
-- **You have root on Android:** the `openabl` folder of a Steamling card also has
-  `flash_abl.sh`, which writes OpenABL 1.2 straight from Android with **Run Script as Root**, as
-  in [installing OpenABL](../1-getting-started/install.md). It only runs when it finds the backup of the handheld's
-  original bootloader (`abl_a.img` and `abl_b.img`) beside it, so copy those into the folder
-  first if you saved them elsewhere.
-- **Still stuck:** [open an issue](https://github.com/Steamling/steamling/issues) with what the
-  screen says and what Device info shows.
+| What happened | Fix |
+|---|---|
+| **Android started, nothing installed** | Check `openabl\update\abl_signed-SM8550.elf` and its `.sha256` are at the top of the card, not in another folder, and **Boot source** is **SD card**. Copy the folder again (a refused update deletes it) and repeat from step 5. |
+| **Battery too low** | Charge it and start Android again. The files stay on the card. |
+| **Update refused** | The files were damaged on the way to the card. Download the zip again, copy the folder, and repeat from step 5. |
+| **You have root on Android** | A Steamling card's `openabl` folder has `flash_abl.sh`, which writes OpenABL 1.2 from Android with **Run Script as Root** ([install guide](../1-getting-started/install.md)). It needs your stock bootloader backups (`abl_a.img`, `abl_b.img`) beside it. |
+| **Still stuck** | [Open an issue](https://github.com/Steamling/steamling/issues) with what the screen says and what **Device info** shows. |
