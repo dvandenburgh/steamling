@@ -1,5 +1,5 @@
 # /usr/lib/steamling/cores.sh: the one reading of a board's core split, sourced by the game pin
-# (steamling-steam-env), the emulator pin (emu-resolve.sh) and irq placement (steamling-rt-ladder).
+# (steamling-steam-env), the emulator pin (emu-resolve.sh) and irq placement (steamlingd rt-ladder).
 # POSIX sh; every function runs in a subshell, so sourcing leaks no variables.
 
 # STEAMLING_BIG_CORES as a comma list ("3-7" -> "3,4,5,6,7"); empty if unset or malformed, since

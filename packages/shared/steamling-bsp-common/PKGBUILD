@@ -36,7 +36,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         'steamling-perf' 'steamling-perfd.service'
         'org.steamling.Perf.service' 'org.steamling.Perf.conf' 'power-profiles.conf'
         '60-steamling-sdl-xb360.conf' 'steamling-sdl-xb360.sh'
-        'steamling-rt-ladder' 'steamling-rt-ladder.service' 'rtkit-limits.conf'
+        'steamling-rt-ladder.service' 'rtkit-limits.conf'
         '70-steamling-cache.conf' '10-steamling-stop-timeout.conf' 'steamling-coredump.conf'
         '60-steamling-gaming.conf' 'zram-generator.conf' 'steamling-mglru.conf' 'steamling-thp.conf'
         'steamling-zram-recompress' 'steamling-zram-recompress.service' 'steamling-zram-recompress.timer'
@@ -56,7 +56,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -163,7 +163,6 @@ package() {
   install -Dm644 "${srcdir}/cores.sh" "${pkgdir}/usr/lib/steamling/cores.sh"
   install -Dm755 "${srcdir}/steamling-core-split-generator" \
     "${pkgdir}/usr/lib/systemd/system-generators/steamling-core-split-generator"
-  install -Dm755 "${srcdir}/steamling-rt-ladder" "${pkgdir}/usr/lib/steamling/steamling-rt-ladder"
   install -Dm644 "${srcdir}/steamling-rt-ladder.service" "${pkgdir}/usr/lib/systemd/system/steamling-rt-ladder.service"
   ln -sf "../steamling-rt-ladder.service" "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-rt-ladder.service"
   install -Dm644 "${srcdir}/rtkit-limits.conf" \
