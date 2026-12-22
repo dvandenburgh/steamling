@@ -995,9 +995,9 @@ function errorText(error) {
     return String(error?.message ?? error).replace(/^(\w*Error|Exception): /, "");
 }
 
-function options(side, fallback) {
-    const choices = [
-        { data: "", label: side === "left" ? t("Back button L4") : t("Back button R4") },
+function options(side) {
+    return [
+        { data: "", label: side === "left" ? t("L4 (Steam)") : t("R4 (Steam)") },
         { data: "Confirm", label: t("Confirm") },
         { data: "Back", label: t("Back") },
         { data: "South", label: t("A") },
@@ -1006,14 +1006,14 @@ function options(side, fallback) {
         { data: "North", label: t("Y") },
         { data: "LeftBumper", label: t("L1 / LB") },
         { data: "RightBumper", label: t("R1 / RB") },
-        { data: "LeftStick", label: t("L3 (left stick click)") },
-        { data: "RightStick", label: t("R3 (right stick click)") },
+        { data: "LeftStick", label: t("L3") },
+        { data: "RightStick", label: t("R3") },
         { data: "Select", label: t("Select / View") },
         { data: "Start", label: t("Start / Menu") },
     ];
-    // The board's own pick for this paddle, what it does until someone changes it.
-    return choices.map((c) => (c.data === fallback ? { ...c, label: t("{label} (default)", { label: c.label }) } : c));
 }
+// Left as a back button, a paddle does nothing until a game's Steam Input layout uses it.
+const paddleNote = (pick) => (pick ? undefined : t("Set it per game in Steam Input."));
 function BackPaddles() {
     const [status, setStatus] = SP_REACT.useState(null);
     const [error, setError] = SP_REACT.useState("");
@@ -1038,8 +1038,9 @@ function BackPaddles() {
     };
     // Only worth offering where the print and Steam disagree, or to turn it back off.
     const showFace = status.letters === "nintendo" || status.unified;
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [showFace && (SP_JSX.jsxs(DFL.PanelSection, { title: t("FACE BUTTONS"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Menus Follow the Letters"), description: t("In Steam's menus the printed A confirms and B goes back. Games and emulators keep the layout they expect"), checked: status.unified, onChange: unify }) }), error && !status.available ? SP_JSX.jsx("div", { className: "steamling-note", children: error }) : null] })), status.available && (SP_JSX.jsxs(DFL.PanelSection, { title: t("BACK PADDLES"), children: [SP_JSX.jsx(SelectEdit, { label: t("Left Paddle"), value: status.left, options: options("left", status.defaults?.left ?? ""), onChange: (v) => save(String(v), status.right) }), SP_JSX.jsx(SelectEdit, { label: t("Right Paddle"), value: status.right, options: options("right", status.defaults?.right ?? ""), onChange: (v) => save(status.left, String(v)) }), SP_JSX.jsx("div", { className: "steamling-note", children: error ||
-                            t("Remaps the paddles for everything, desktop mode and emulators included. Confirm and Back are Steam's A and B everywhere, emulators included, so the paddles never swap sides. Leave them as back buttons to map them per game in Steam Input instead.") })] }))] }));
+    if (!showFace && !status.available)
+        return null;
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("BUTTONS"), children: [showFace ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Menus Follow the Letters"), description: t("In Steam's menus the printed A confirms and B goes back. Games keep the layout they expect."), checked: status.unified, onChange: unify }) })) : null, status.available ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Left Paddle"), description: paddleNote(status.left), value: status.left, options: options("left"), onChange: (v) => save(String(v), status.right) }), SP_JSX.jsx(SelectEdit, { label: t("Right Paddle"), description: paddleNote(status.right), value: status.right, options: options("right"), onChange: (v) => save(status.left, String(v)) })] })) : null, SP_JSX.jsx(Problem, { children: error })] }));
 }
 
 function instruction(s) {
@@ -1185,8 +1186,9 @@ function ColorControls({ hsv, brightness, onCommit }) {
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Color"), value: localH, min: 0, max: 359, step: 1, validValues: "range", onChange: setHue, ...painted(SPECTRUM) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Saturation"), value: localS, min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", onChange: setSaturation, ...painted(`linear-gradient(to right, hsl(0,0%,100%), hsl(${localH},100%,50%))`) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Brightness"), value: briToPercent(localBri), min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", onChange: (percent) => setBrightness(percentToBri(percent)), ...painted(`linear-gradient(to right, hsl(0,0%,0%), hsl(${localH},${localS}%,50%))`) }) })] }));
 }
 
-/** Off or on means restarting InputPlumber, so the controller drops out for a second. */
-function Gyro() {
+/** The gyro row, or null on a handheld without a switch for it. Off or on means restarting
+ * InputPlumber, so the controller drops out for a second. */
+function useGyro() {
     const [status, setStatus] = SP_REACT.useState(null);
     const [busy, setBusy] = SP_REACT.useState(false);
     const [error, setError] = SP_REACT.useState("");
@@ -1207,11 +1209,12 @@ function Gyro() {
         })
             .finally(() => setBusy(false));
     };
-    return (SP_JSX.jsx(DFL.PanelSection, { title: t("GYRO"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Gyro"), description: error || t("Tilt aiming, set up per game in Steam's controller settings. Switching it restarts the controller for a moment."), checked: status.enabled, disabled: busy, onChange: toggle }) }) }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Gyro"), description: t("Tilt aiming, set up per game in Steam's controller settings. Switching it restarts the controller for a moment."), checked: status.enabled, disabled: busy, onChange: toggle }) }), SP_JSX.jsx(Problem, { children: error })] }));
 }
 
 const STRENGTHS = [25, 50, 75, 100];
-function Rumble() {
+/** The rumble rows, or null on a handheld without any. */
+function useRumble() {
     const [rumble, setRumbleState] = SP_REACT.useState(null);
     const [error, setError] = SP_REACT.useState("");
     const timer = SP_REACT.useRef(undefined);
@@ -1241,7 +1244,7 @@ function Rumble() {
         }, 300);
     };
     const index = Math.max(0, STRENGTHS.indexOf(rumble.strength));
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("RUMBLE"), children: [rumble.canSwitch ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Enable Rumble"), checked: rumble.enabled, onChange: (on) => save(on, rumble.strength) }) })) : null, rumble.canScale ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Strength"), value: index, min: 0, max: STRENGTHS.length - 1, step: 1, notchCount: STRENGTHS.length, notchLabels: STRENGTHS.map((pct, i) => ({ notchIndex: i, label: `${pct}%` })), notchTicksVisible: true, disabled: rumble.canSwitch && !rumble.enabled, onChange: (i) => save(rumble.enabled, STRENGTHS[i] ?? 100) }) })) : null, error ? SP_JSX.jsx("div", { className: "steamling-note", children: error }) : null] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [rumble.canSwitch ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Rumble"), checked: rumble.enabled, onChange: (on) => save(on, rumble.strength) }) })) : null, rumble.canScale ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Rumble Strength"), value: index, min: 0, max: STRENGTHS.length - 1, step: 1, notchCount: STRENGTHS.length, notchLabels: STRENGTHS.map((pct, i) => ({ notchIndex: i, label: `${pct}%` })), notchTicksVisible: true, disabled: rumble.canSwitch && !rumble.enabled, onChange: (i) => save(rumble.enabled, STRENGTHS[i] ?? 100) }) })) : null, SP_JSX.jsx(Problem, { children: error })] }));
 }
 
 const deadzones = [50, 75, 100, 150, 200, 300];
@@ -1249,13 +1252,13 @@ const outers = [100, 95, 90, 85, 80];
 function Stick({ label, stick, value, save }) {
     const dzOptions = deadzones.map((pct) => ({
         data: pct,
-        label: pct === 100 ? t("Calibrated (100%)") : pct < 100 ? t("Smaller ({pct}%)", { pct }) : t("Bigger ({pct}%)", { pct }),
+        label: pct === 100 ? t("Calibrated") : `${pct}%`,
     }));
     const outerOptions = outers.map((pct) => ({
         data: pct,
-        label: pct === 100 ? t("At the edge") : t("At {pct}% of the way", { pct }),
+        label: `${pct}%`,
     }));
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("{stick}: Dead Zone", { stick: label }), value: value.deadzone, options: dzOptions, onChange: (pct) => save(stick, { ...value, deadzone: Number(pct) }) }), SP_JSX.jsx(SelectEdit, { label: t("{stick}: Full Tilt", { stick: label }), value: value.outer, options: outerOptions, onChange: (pct) => save(stick, { ...value, outer: Number(pct) }) })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("{stick} Dead Zone", { stick: label }), value: value.deadzone, options: dzOptions, onChange: (pct) => save(stick, { ...value, deadzone: Number(pct) }) }), SP_JSX.jsx(SelectEdit, { label: t("{stick} Full Tilt", { stick: label }), value: value.outer, options: outerOptions, onChange: (pct) => save(stick, { ...value, outer: Number(pct) }) })] }));
 }
 function StickResponse() {
     const [status, setStatus] = SP_REACT.useState(null);
@@ -1272,8 +1275,7 @@ function StickResponse() {
             .then(setStatus)
             .catch((err) => setError(errorText(err)));
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("STICK RESPONSE"), children: [SP_JSX.jsx(Stick, { label: t("Left Stick"), stick: "left", value: status.left, save: save }), SP_JSX.jsx(Stick, { label: t("Right Stick"), stick: "right", value: status.right, save: save }), SP_JSX.jsx("div", { className: "steamling-note", children: error ||
-                    t("Dead zone: how far a stick moves before it registers, relative to calibration. Full tilt: how far you push to reach 100%. Applies everywhere, kept across reboots. Steam Input adds per-game curves on top.") })] }));
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("STICK RESPONSE"), children: [SP_JSX.jsx(Note, { children: t("Dead zone is how far a stick moves before it counts. Full tilt is how far you push it to reach 100%. Both apply everywhere.") }), SP_JSX.jsx(Stick, { label: t("Left"), stick: "left", value: status.left, save: save }), SP_JSX.jsx(Stick, { label: t("Right"), stick: "right", value: status.right, save: save }), SP_JSX.jsx(Problem, { children: error })] }));
 }
 
 function hsvToRgb(h, s, v) {
@@ -1334,7 +1336,14 @@ function sideHsv(side) {
     return rgbToHsv(side.r, side.g, side.b);
 }
 function Controller(props) {
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Calibration, {}), SP_JSX.jsx(StickResponse, {}), SP_JSX.jsx(BackPaddles, {}), SP_JSX.jsx(Rumble, {}), SP_JSX.jsx(Gyro, {}), props.config.led.available && SP_JSX.jsx(StickLights, { ...props })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Calibration, {}), SP_JSX.jsx(StickResponse, {}), SP_JSX.jsx(BackPaddles, {}), SP_JSX.jsx(RumbleAndGyro, {}), props.config.led.available && SP_JSX.jsx(StickLights, { ...props })] }));
+}
+function RumbleAndGyro() {
+    const rumble = useRumble();
+    const gyro = useGyro();
+    if (!rumble && !gyro)
+        return null;
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: rumble && gyro ? t("RUMBLE AND GYRO") : rumble ? t("RUMBLE") : t("GYRO"), children: [rumble, gyro] }));
 }
 function StickLights({ config, setConfig, reload }) {
     const led = config.led;
@@ -1343,13 +1352,13 @@ function StickLights({ config, setConfig, reload }) {
     const commitLeft = (hsv, brightness) => commit("left", hsv, brightness, setConfig, reload);
     const commitRight = (hsv, brightness) => commit("right", hsv, brightness, setConfig, reload);
     const commitBoth = (hsv, brightness) => commit("both", hsv, brightness, setConfig, reload);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("STICK LIGHTS"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Enable"), checked: led.enabled, onChange: (value) => setLedEnabled(value)
-                                .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-                                .catch(() => reload()) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Show Battery Level"), description: t("Your colors while charged, then yellow, orange and red, blinking below 10%; amber while charging"), checked: led.battery, disabled: !led.enabled, onChange: (value) => setLedBattery(value)
-                                .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-                                .catch(() => reload()) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Link Left & Right"), description: t("Match both sticks to the same color"), checked: led.linked, disabled: !led.enabled, onChange: (value) => setLedLinked(value)
-                                .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-                                .catch(() => reload()) }) })] }), led.enabled && (led.linked ? (SP_JSX.jsx(DFL.PanelSection, { title: t("BOTH STICKS"), children: SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commitBoth }) })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("LEFT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commitLeft }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("RIGHT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: rightHsv, brightness: led.right.brightness, onCommit: commitRight }) })] })))] }));
+    const toggle = (setter) => (on) => {
+        setter(on)
+            .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
+            .catch(() => reload());
+    };
+    // Battery mode keeps these colours while the charge is healthy, so they stay on screen with it.
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("STICK LIGHTS"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Lights"), checked: led.enabled, onChange: toggle(setLedEnabled) }) }), led.enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Show Battery Level"), description: t("Yellow, orange and red as it runs low, amber while it charges, and your colors the rest of the time."), checked: led.battery, onChange: toggle(setLedBattery) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Link Left & Right"), description: t("One color for both sticks."), checked: led.linked, onChange: toggle(setLedLinked) }) }), led.linked ? SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commitBoth }) : null] })) : null] }), led.enabled && !led.linked ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("LEFT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commitLeft }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("RIGHT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: rightHsv, brightness: led.right.brightness, onCommit: commitRight }) })] })) : null] }));
 }
 
 // Replaces the stock "Add a Non-Steam Game" flow: Steam's file browser cannot open a new

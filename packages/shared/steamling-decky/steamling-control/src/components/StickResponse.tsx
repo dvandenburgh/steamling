@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { setTuning, tuningStatus } from "../backend";
 import { t } from "../i18n";
 import type { StickTuning, TuningStatus } from "../types";
-import { SelectEdit } from "./widgets";
+import { Note, Problem, SelectEdit } from "./widgets";
 import { errorText } from "../lib/util";
 
 const deadzones = [50, 75, 100, 150, 200, 300];
@@ -17,17 +17,17 @@ function Stick({ label, stick, value, save }: {
 }) {
   const dzOptions = deadzones.map((pct) => ({
     data: pct,
-    label: pct === 100 ? t("Calibrated (100%)") : pct < 100 ? t("Smaller ({pct}%)", { pct }) : t("Bigger ({pct}%)", { pct }),
+    label: pct === 100 ? t("Calibrated") : `${pct}%`,
   }));
   const outerOptions = outers.map((pct) => ({
     data: pct,
-    label: pct === 100 ? t("At the edge") : t("At {pct}% of the way", { pct }),
+    label: `${pct}%`,
   }));
   return (
     <>
-      <SelectEdit label={t("{stick}: Dead Zone", { stick: label })} value={value.deadzone} options={dzOptions as any}
+      <SelectEdit label={t("{stick} Dead Zone", { stick: label })} value={value.deadzone} options={dzOptions as any}
         onChange={(pct) => save(stick, { ...value, deadzone: Number(pct) })} />
-      <SelectEdit label={t("{stick}: Full Tilt", { stick: label })} value={value.outer} options={outerOptions as any}
+      <SelectEdit label={t("{stick} Full Tilt", { stick: label })} value={value.outer} options={outerOptions as any}
         onChange={(pct) => save(stick, { ...value, outer: Number(pct) })} />
     </>
   );
@@ -53,12 +53,12 @@ export function StickResponse() {
 
   return (
     <PanelSection title={t("STICK RESPONSE")}>
-      <Stick label={t("Left Stick")} stick="left" value={status.left} save={save} />
-      <Stick label={t("Right Stick")} stick="right" value={status.right} save={save} />
-      <div className="steamling-note">
-        {error ||
-          t("Dead zone: how far a stick moves before it registers, relative to calibration. Full tilt: how far you push to reach 100%. Applies everywhere, kept across reboots. Steam Input adds per-game curves on top.")}
-      </div>
+      <Note>
+        {t("Dead zone is how far a stick moves before it counts. Full tilt is how far you push it to reach 100%. Both apply everywhere.")}
+      </Note>
+      <Stick label={t("Left")} stick="left" value={status.left} save={save} />
+      <Stick label={t("Right")} stick="right" value={status.right} save={save} />
+      <Problem>{error}</Problem>
     </PanelSection>
   );
 }

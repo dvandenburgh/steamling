@@ -1,12 +1,15 @@
-import { PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
+import { PanelSectionRow, ToggleField } from "@decky/ui";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { gyroStatus, setGyro } from "../backend";
 import { t } from "../i18n";
 import type { GyroStatus } from "../types";
 import { errorText } from "../lib/util";
+import { Problem } from "./widgets";
 
-/** Off or on means restarting InputPlumber, so the controller drops out for a second. */
-export function Gyro() {
+/** The gyro row, or null on a handheld without a switch for it. Off or on means restarting
+ * InputPlumber, so the controller drops out for a second. */
+export function useGyro(): ReactNode {
   const [status, setStatus] = useState<GyroStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,16 +34,17 @@ export function Gyro() {
   };
 
   return (
-    <PanelSection title={t("GYRO")}>
+    <>
       <PanelSectionRow>
         <ToggleField
           label={t("Gyro")}
-          description={error || t("Tilt aiming, set up per game in Steam's controller settings. Switching it restarts the controller for a moment.")}
+          description={t("Tilt aiming, set up per game in Steam's controller settings. Switching it restarts the controller for a moment.")}
           checked={status.enabled}
           disabled={busy}
           onChange={toggle}
         />
       </PanelSectionRow>
-    </PanelSection>
+      <Problem>{error}</Problem>
+    </>
   );
 }

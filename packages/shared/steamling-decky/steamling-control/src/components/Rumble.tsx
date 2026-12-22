@@ -1,13 +1,16 @@
-import { PanelSection, PanelSectionRow, SliderField, ToggleField } from "@decky/ui";
+import { PanelSectionRow, SliderField, ToggleField } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { rumbleStatus, setRumble } from "../backend";
 import { t } from "../i18n";
 import type { RumbleStatus } from "../types";
 import { errorText } from "../lib/util";
+import { Problem } from "./widgets";
 
 const STRENGTHS = [25, 50, 75, 100];
 
-export function Rumble() {
+/** The rumble rows, or null on a handheld without any. */
+export function useRumble(): ReactNode {
   const [rumble, setRumbleState] = useState<RumbleStatus | null>(null);
   const [error, setError] = useState("");
   const timer = useRef<number | undefined>(undefined);
@@ -40,11 +43,11 @@ export function Rumble() {
 
   const index = Math.max(0, STRENGTHS.indexOf(rumble.strength));
   return (
-    <PanelSection title={t("RUMBLE")}>
+    <>
       {rumble.canSwitch ? (
         <PanelSectionRow>
           <ToggleField
-            label={t("Enable Rumble")}
+            label={t("Rumble")}
             checked={rumble.enabled}
             onChange={(on: boolean) => save(on, rumble.strength)}
           />
@@ -53,7 +56,7 @@ export function Rumble() {
       {rumble.canScale ? (
         <PanelSectionRow>
           <SliderField
-            label={t("Strength")}
+            label={t("Rumble Strength")}
             value={index}
             min={0}
             max={STRENGTHS.length - 1}
@@ -66,7 +69,7 @@ export function Rumble() {
           />
         </PanelSectionRow>
       ) : null}
-      {error ? <div className="steamling-note">{error}</div> : null}
-    </PanelSection>
+      <Problem>{error}</Problem>
+    </>
   );
 }

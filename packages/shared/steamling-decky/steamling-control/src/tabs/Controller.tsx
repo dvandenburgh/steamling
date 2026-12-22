@@ -4,8 +4,8 @@ import { setLed, setLedBattery, setLedEnabled, setLedLinked } from "../backend";
 import { BackPaddles } from "../components/BackPaddles";
 import { Calibration } from "../components/Calibration";
 import { ColorControls } from "../components/ColorControls";
-import { Gyro } from "../components/Gyro";
-import { Rumble } from "../components/Rumble";
+import { useGyro } from "../components/Gyro";
+import { useRumble } from "../components/Rumble";
 import { StickResponse } from "../components/StickResponse";
 import { hsvToRgb, rgbToHsv } from "../lib/rgb";
 import type { Config, LedSide, LedSideKey } from "../types";
@@ -36,10 +36,21 @@ export function Controller(props: TabProps) {
       <Calibration />
       <StickResponse />
       <BackPaddles />
-      <Rumble />
-      <Gyro />
+      <RumbleAndGyro />
       {props.config.led.available && <StickLights {...props} />}
     </>
+  );
+}
+
+function RumbleAndGyro() {
+  const rumble = useRumble();
+  const gyro = useGyro();
+  if (!rumble && !gyro) return null;
+  return (
+    <PanelSection title={rumble && gyro ? t("RUMBLE AND GYRO") : rumble ? t("RUMBLE") : t("GYRO")}>
+      {rumble}
+      {gyro}
+    </PanelSection>
   );
 }
 
@@ -52,65 +63,51 @@ function StickLights({ config, setConfig, reload }: TabProps) {
   const commitRight = (hsv: [number, number, number], brightness: number) => commit("right", hsv, brightness, setConfig, reload);
   const commitBoth = (hsv: [number, number, number], brightness: number) => commit("both", hsv, brightness, setConfig, reload);
 
+  const toggle = (setter: (on: boolean) => Promise<Config["led"]>) => (on: boolean) => {
+    setter(on)
+      .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
+      .catch(() => reload());
+  };
+
+  // Battery mode keeps these colours while the charge is healthy, so they stay on screen with it.
   return (
     <>
       <PanelSection title={t("STICK LIGHTS")}>
         <PanelSectionRow>
-          <ToggleField
-            label={t("Enable")}
-            checked={led.enabled}
-            onChange={(value) =>
-              setLedEnabled(value)
-                .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-                .catch(() => reload())
-            }
-          />
+          <ToggleField label={t("Lights")} checked={led.enabled} onChange={toggle(setLedEnabled)} />
         </PanelSectionRow>
-        <PanelSectionRow>
-          <ToggleField
-            label={t("Show Battery Level")}
-            description={t("Your colors while charged, then yellow, orange and red, blinking below 10%; amber while charging")}
-            checked={led.battery}
-            disabled={!led.enabled}
-            onChange={(value) =>
-              setLedBattery(value)
-                .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-                .catch(() => reload())
-            }
-          />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ToggleField
-            label={t("Link Left & Right")}
-            description={t("Match both sticks to the same color")}
-            checked={led.linked}
-            disabled={!led.enabled}
-            onChange={(value) =>
-              setLedLinked(value)
-                .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-                .catch(() => reload())
-            }
-          />
-        </PanelSectionRow>
-      </PanelSection>
-
-      {/* Battery mode keeps these colours while the charge is healthy, so they stay on screen. */}
-      {led.enabled && (
-        led.linked ? (
-          <PanelSection title={t("BOTH STICKS")}>
-            <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commitBoth} />
-          </PanelSection>
-        ) : (
+        {led.enabled ? (
           <>
-            <PanelSection title={t("LEFT STICK")}>
-              <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commitLeft} />
-            </PanelSection>
-            <PanelSection title={t("RIGHT STICK")}>
-              <ColorControls hsv={rightHsv} brightness={led.right.brightness} onCommit={commitRight} />
-            </PanelSection>
+            <PanelSectionRow>
+              <ToggleField
+                label={t("Show Battery Level")}
+                description={t("Yellow, orange and red as it runs low, amber while it charges, and your colors the rest of the time.")}
+                checked={led.battery}
+                onChange={toggle(setLedBattery)}
+              />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <ToggleField
+                label={t("Link Left & Right")}
+                description={t("One color for both sticks.")}
+                checked={led.linked}
+                onChange={toggle(setLedLinked)}
+              />
+            </PanelSectionRow>
+            {led.linked ? <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commitBoth} /> : null}
           </>
-        )
-      )}
+        ) : null}
+      </PanelSection>
+      {led.enabled && !led.linked ? (
+        <>
+          <PanelSection title={t("LEFT STICK")}>
+            <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commitLeft} />
+          </PanelSection>
+          <PanelSection title={t("RIGHT STICK")}>
+            <ColorControls hsv={rightHsv} brightness={led.right.brightness} onCommit={commitRight} />
+          </PanelSection>
+        </>
+      ) : null}
     </>
   );
 }
