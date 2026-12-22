@@ -6,3 +6,5 @@ never ~^video_(window|fullscreen_x|fullscreen_y)
 was core_updater_buildbot_cores_url ""
 was libretro_info_path "~/.config/retroarch/cores"
 was libretro_info_path ":/info"
+# RetroArch's own autosave interval: saves only on exit.
+was autosave_interval "0"
