@@ -10,7 +10,7 @@ from .tweaks import load_tweaks
 # with the upscaler layer, and the layer re-reads it ten times a second, so a pick saved here
 # reaches the running game straight away. The layer writes status/<appid>.txt while it works.
 BASE = Path("/home/deck/.cache/steamling-neuralscale")
-BACKENDS = ("auto", "fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu", "fsr4_1_full_npu")
+BACKENDS = ("auto", "fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu")
 # Automatic (upscalerAuto, for every game): the upscaler a game gets by itself when it ships DLSS
 # and has no pick of its own. steamling-game-launch finds out at launch and notes the answer in
 # dlss.json, which this reads.

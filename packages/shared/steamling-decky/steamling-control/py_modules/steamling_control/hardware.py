@@ -39,10 +39,10 @@ def has_upscaler(data=NEURALSCALE):
 
 
 def has_npu_upscaler(data=NEURALSCALE, fastrpc=CDSPRPC, runtime=QNN_RUNTIME, node=CDSP_NODE):
-    # The NPU backends also need fastrpc, a compute DSP that is up, and a Qualcomm QNN runtime,
+    # The NPU upscaler also needs fastrpc, a compute DSP that is up, and a Qualcomm QNN runtime,
     # which only the owner can supply: the libraries, and in adsp/ the v73 skel that runs on the
-    # SM8550's compute DSP. Without any of them the layer never reaches the NPU and the game
-    # quietly gets FSR 3.
+    # SM8550's compute DSP. Without any of them the layer never reaches the NPU and runs the same
+    # upscaler on the GPU.
     skel = runtime.parent / "adsp" / "libQnnHtpV73Skel.so"
     return data.exists() and fastrpc.exists() and node.exists() and runtime.exists() and skel.exists()
 

@@ -35,20 +35,21 @@ const OLD_FEX_CACHE_DIR: &str = "steamling-fex-cache";
 const STEAM_CACHE_KEEP_DAYS: f64 = 60.0;
 const PIN_ENV_SNIPPET: &str = ". /usr/lib/steamling/steamling-steam-env; env";
 // NeuralScale (the neuralscale package): per-game "upscaler" backend for the Vulkan layer. The
-// ids are the layer's own backend names; "_npu" ones need a QNN runtime the user supplies.
+// ids are the layer's own backend names; the "_npu" one needs a QNN runtime the user supplies.
 // Governor's upscaler.py reads NS_BACKENDS, NS_AUTO_BACKENDS and NS_FROM_LAUNCH_OPTIONS from
 // this file in its tests, so keep each on one line.
-const NS_LAYER: &str = "VK_LAYER_WINLATOR_fsr4_npu";
-const NS_BACKENDS: [&str; 7] = ["auto", "fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu", "fsr4_1_full_npu"];
+const NS_LAYER: &str = "VK_LAYER_STEAMLING_neuralscale";
+const NS_BACKENDS: [&str; 6] = ["auto", "fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu"];
 // Games find DLSS through the NGX core in system32; Proton's registry points NGX there.
 const NS_PREFIX_DLLS: [&str; 2] = ["nvngx.dll", "_nvngx.dll"];
 const NS_PREFIX_MARKER: &str = ".steamling-neuralscale";
 const NS_GLIBC_LIBS: [&str; 6] = ["libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so", "ld-linux"];
-// The NPU's power profiles past the layer's own "balanced", and the color fixes it knows.
+// The NPU's power profiles, besides the layer's own way of finding one, and the color fixes.
 const NS_POWER: [&str; 2] = ["turbo", "burst"];
-const NS_COLOR: [(&str, &str); 2] = [("srgb", "1"), ("pq", "pq")];
+const NS_COLOR: [&str; 2] = ["srgb", "pq"];
 // Steam launch options can carry NeuralScale picks of their own (Governor's NeuralScale tab
 // writes them for you), and like any launch option they win over Governor's per-game settings.
+// The layer reads the same names, so what comes out of the two is written back to them.
 const NS_LAUNCH_OPTIONS: [(&str, &str); 8] = [
     ("NEURALSCALE", "upscaler"),
     ("NEURALSCALE_SHARPNESS", "upscalerSharpness"),
@@ -894,9 +895,9 @@ impl Launch {
     }
 
     fn ns_stage_assets(&mut self, base: &str) -> Result<String, String> {
-        // The layer writes its NPU graph cache and status next to the assets, and the game's
-        // container can't see /usr/share, so it gets a copy under the cache dir (shared into the
-        // container like $HOME), one per package version.
+        // The layer saves its network for the NPU next to the assets, and the game's container
+        // can't see /usr/share, so it gets a copy under the cache dir (shared into the container
+        // like $HOME), one per package version.
         let vfile = py::pjoin(&self.sys.ns_data, "VERSION");
         let version = py::strip(&fs::read_to_string(&vfile).at(&vfile).map_err(|e| e.to_string())?).to_string();
         let target = py::pjoin(base, &version);
@@ -997,45 +998,49 @@ impl Launch {
         // Everything the NPU path needs inside the game's container, which has none of it: the
         // QNN runtime you supply (libraries in ~/.local/share/neuralscale/qnn, skels in its
         // adsp/), the host's libcdsprpc with the libraries it links, and this model's cDSP
-        // runtime. The v73 skel is the part that runs on the compute DSP; the layer never tries
-        // the NPU without it (Governor checks the same files before it offers the NPU).
+        // runtime. The layer looks for the first in npu/ and for the second in npu/host/. The
+        // v73 skel is the part that runs on the compute DSP, and nothing works without it
+        // (Governor checks the same files before it offers the NPU).
         let qnn = py::pjoin(&self.home(), ".local/share/neuralscale/qnn");
         let cdsprpc = self.sys.ns_cdsprpc.clone();
         if !is_file(&cdsprpc) || !is_file(&py::join(&qnn, "libQnnHtp.so")) || !is_file(&py::join(&qnn, "adsp/libQnnHtpV73Skel.so")) {
-            self.log("upscaler: an NPU backend needs fastrpc, and a QNN runtime with its adsp/libQnnHtpV73Skel.so in ~/.local/share/neuralscale/qnn");
+            self.log("upscaler: the NPU needs fastrpc, and a QNN runtime with its adsp/libQnnHtpV73Skel.so in ~/.local/share/neuralscale/qnn");
             return Ok(());
         }
         let err = |e: io::Error| e.to_string();
-        for src in glob(&qnn, ".so") {
-            Self::ns_copy(&src, &py::join(target, name_of(&src))).map_err(err)?;
-        }
-        py::mkdir(&py::join(target, "adsp"), 0o777, false, true).map_err(err)?;
-        for src in glob(&py::join(&qnn, "adsp"), ".so") {
-            Self::ns_copy(&src, &py::join(target, &format!("adsp/{}", name_of(&src)))).map_err(err)?;
-        }
         // Refreshed in place rather than wiped every launch: a game already running loads from
-        // here, and the copies only change when fastrpc or what it links is updated.
-        let preload = py::join(target, "native/preload");
-        py::mkdir(&preload, 0o777, true, true).map_err(err)?;
-        Self::ns_copy(&cdsprpc, &py::join(&preload, name_of(&cdsprpc))).map_err(err)?;
-        let link = py::join(&preload, "libcdsprpc.so");
+        // here, and the copies only change when the runtime, fastrpc or what it links is updated.
+        let npu = py::join(target, "npu");
+        let (skels, host) = (py::join(&npu, "adsp"), py::join(&npu, "host"));
+        for dir in [&skels, &host] {
+            py::mkdir(dir, 0o777, true, true).map_err(err)?;
+        }
+        for src in glob(&qnn, ".so") {
+            Self::ns_copy(&src, &py::join(&npu, name_of(&src))).map_err(err)?;
+        }
+        for src in glob(&py::join(&qnn, "adsp"), ".so") {
+            Self::ns_copy(&src, &py::join(&skels, name_of(&src))).map_err(err)?;
+        }
+        Self::ns_copy(&cdsprpc, &py::join(&host, name_of(&cdsprpc))).map_err(err)?;
+        // the runtime's stub looks for it beside itself, under this name
+        let link = py::join(&npu, "libcdsprpc.so");
         if !is_symlink(&link) {
             py::unlink_missing_ok(&link).map_err(err)?;
-            std::os::unix::fs::symlink(name_of(&cdsprpc), &link).at(&link).map_err(err)?;
+            std::os::unix::fs::symlink(format!("host/{}", name_of(&cdsprpc)), &link).at(&link).map_err(err)?;
         }
-        let out = text(run_capture(&["ldd", &cdsprpc], &self.env.0, Duration::from_secs(5))?)?;
+        let out = text(run_capture(&["ldd", &cdsprpc, &py::join(&qnn, "libQnnSystem.so")], &self.env.0, Duration::from_secs(5))?)?;
         for line in out.split('\n') {
             if let Some((name, path)) = ldd_line(line) {
                 if !NS_GLIBC_LIBS.iter().any(|g| name.starts_with(g)) {
-                    Self::ns_copy(path, &py::join(&preload, name)).map_err(err)?;
+                    Self::ns_copy(path, &py::join(&host, name)).map_err(err)?;
                 }
             }
         }
-        self.env.set("WINLATOR_FSR4_NATIVELIB_DIR", py::join(target, "native"))?;
-        let mut paths = vec![py::join(target, "adsp")];
+        let mut paths = vec![skels];
         if let Some(dsp) = self.ns_device_dsp_dir()?.filter(|d| is_dir(d)) {
-            py::copytree(&dsp, &py::join(target, "dsp"), &[], Self::ns_copy, true).map_err(err)?;
-            paths.push(py::join(target, "dsp"));
+            let copy = py::join(&npu, "dsp");
+            py::copytree(&dsp, &copy, &[], Self::ns_copy, true).map_err(err)?;
+            paths.push(copy);
         }
         self.env.setdefault("ADSP_LIBRARY_PATH", paths.join(";"))
     }
@@ -1117,25 +1122,24 @@ impl Launch {
         // looks wrong upscaled. Governor's NeuralScale tab sets them.
         let power = text_of(settings, "upscalerPower");
         if NS_POWER.contains(&power.as_str()) {
-            self.env.setdefault("WINLATOR_FSR4_POWER", &power)?;
+            self.env.set("NEURALSCALE_POWER", &power)?;
         }
         let color = text_of(settings, "upscalerColor");
-        if let Some((_, c)) = NS_COLOR.iter().find(|(k, _)| *k == color) {
-            self.env.setdefault("WINLATOR_FSR4_NONLINEAR_COLOR", c)?;
+        if NS_COLOR.contains(&color.as_str()) {
+            self.env.set("NEURALSCALE_COLOR", &color)?;
         }
         if ns_on(settings.get("upscalerAutoExposure")) {
-            self.env.setdefault("WINLATOR_FSR4_FORCE_AUTO_EXPOSURE", "1")?;
+            self.env.set("NEURALSCALE_AUTO_EXPOSURE", "1")?;
         }
         if ns_on(settings.get("upscalerNoDisplayMv")) {
-            self.env.setdefault("WINLATOR_FSR4_DISABLE_DISPLAY_RES_MV", "1")?;
+            self.env.set("NEURALSCALE_NO_DISPLAY_MV", "1")?;
         }
         let vram = text_of(settings, "upscalerVramMb");
         if small_int(&vram).is_some_and(|n| (512..=65536).contains(&n)) {
-            self.env.setdefault("WINLATOR_FSR4_VRAM_OVERRIDE", "1")?;
-            self.env.setdefault("WINLATOR_FSR4_VRAM_MB", &vram)?;
+            self.env.set("NEURALSCALE_VRAM_MB", &vram)?;
         }
         if ns_on(settings.get("upscalerRdr2")) {
-            self.env.setdefault("WINLATOR_FSR4_RDR2_PATCH", "1")?;
+            self.env.set("NEURALSCALE_RDR2", "1")?;
         }
         // Governor's Detailed Log switch, or the launch option it writes for it (NEURALSCALE_LOG=2).
         let level = |env: &Env| small_int(&env.get_or("NEURALSCALE_LOG")).is_some_and(|n| n >= 2);
@@ -1150,9 +1154,6 @@ impl Launch {
             self.env.setdefault("PROTON_LOG", "1")?;
             self.env.setdefault("PROTON_LOG_DIR", &logs)?;
             self.env.setdefault("WINEDEBUG", "+loaddll")?;
-        }
-        if level(&self.env) {
-            self.env.setdefault("WINLATOR_FSR4_LOG", "2")?;
         }
         Ok(())
     }
@@ -1214,15 +1215,15 @@ impl Launch {
         let target = self.ns_stage_assets(&base)?;
         if backend.ends_with("_npu") {
             if is_arm(tool) {
-                // A failed copy (a full disk, ldd missing) must cost only the NPU: the layer
-                // falls back to FSR 3 when it finds no NPU runtime, so the rest of the setup still
-                // goes on.
+                // A failed copy (a full disk, ldd missing) must cost only the NPU: the layer runs
+                // the same upscaler on the GPU when it finds no NPU runtime, so the rest of the
+                // setup still goes on.
                 if let Err(e) = self.ns_stage_npu(&target) {
-                    self.log(&format!("upscaler: couldn't set up the NPU, so the game gets FSR 3 instead: {e}"));
+                    self.log(&format!("upscaler: couldn't set up the NPU, so FSR 4 Lite runs on the GPU instead: {e}"));
                 }
             } else {
-                // An x86 Proton runs the layer under FEX, which can't reach the DSP: it uses FSR 3.
-                self.log("upscaler: the NPU needs an ARM Proton; this game gets FSR 3 instead");
+                // An x86 Proton runs the layer under FEX, which can't reach the DSP.
+                self.log("upscaler: the NPU needs an ARM Proton, so FSR 4 Lite runs on the GPU instead");
             }
         }
         let status = py::join(&base, "status");
@@ -1241,12 +1242,12 @@ impl Launch {
             layers.push(NS_LAYER.into());
             self.env.set("VK_INSTANCE_LAYERS", layers.join(":"))?;
         }
-        self.env.setdefault("WINLATOR_FSR4_DIR", &target)?;
-        self.env.setdefault("WINLATOR_FSR4_BACKEND", &backend)?;
-        self.env.setdefault("WINLATOR_FSR4_STATUS_FILE", py::join(&status, &format!("{id}.txt")))?;
-        self.env.setdefault("WINLATOR_FSR4_CTRL_FILE", &ctrl_file)?;
-        if let Some(n) = small_int(&sharpness).filter(|&n| n <= 100) {
-            self.env.setdefault("WINLATOR_FSR4_SHARPNESS", format!("{:.2}", n as f64 / 100.0))?;
+        self.env.set("NEURALSCALE", &backend)?;
+        self.env.setdefault("NEURALSCALE_DIR", &target)?;
+        self.env.setdefault("NEURALSCALE_STATUS_FILE", py::join(&status, &format!("{id}.txt")))?;
+        self.env.setdefault("NEURALSCALE_CTRL_FILE", &ctrl_file)?;
+        if small_int(&sharpness).is_some_and(|n| n <= 100) {
+            self.env.set("NEURALSCALE_SHARPNESS", &sharpness)?;
         }
         // Proton has no NGXCore registry path for a non-NVIDIA host, so the NGX loader in a game
         // falls back to NVIDIA_WINE_DLL_DIR, besides system32. Proton only sets it on an NVIDIA host.
@@ -1260,7 +1261,7 @@ impl Launch {
         }
         self.env.setdefault("NVIDIA_WINE_DLL_DIR", &ngx)?;
         self.ns_game_fixes(&settings)?;
-        for (key, value) in [("WINLATOR_FSR4_GPU_SPOOF", "rtx"), ("WINLATOR_FSR4_SPOOF_DLSS", "1"), ("PROTON_ENABLE_NVAPI", "1"), ("DXVK_ENABLE_NVAPI", "1"), ("WINE_HIDE_NVIDIA_GPU", "0")] {
+        for (key, value) in [("PROTON_ENABLE_NVAPI", "1"), ("DXVK_ENABLE_NVAPI", "1"), ("WINE_HIDE_NVIDIA_GPU", "0")] {
             self.env.setdefault(key, value)?;
         }
         Ok(())
@@ -1892,35 +1893,57 @@ mod tests {
         let x = ns();
         x.ship_dlss("nvngx_dlss.dll");
         let l = x.run(json!({"upscalerAuto": "fsr4_1_lite_gpu"}), &[]);
-        assert_eq!(env_of(&l, "WINLATOR_FSR4_BACKEND").as_deref(), Some("fsr4_1_lite_gpu"));
+        assert_eq!(env_of(&l, "NEURALSCALE").as_deref(), Some("fsr4_1_lite_gpu"));
         assert!(env_of(&l, "VK_INSTANCE_LAYERS").unwrap().contains(NS_LAYER));
         assert!(fs::read_to_string(format!("{}/ctrl/1091500.txt", x.cache)).unwrap().contains("backend=fsr4_1_lite_gpu"));
-        assert_eq!(env_of(&l, "WINLATOR_FSR4_DIR").unwrap(), format!("{}/20261207-1", x.cache));
+        assert_eq!(env_of(&l, "NEURALSCALE_DIR").unwrap(), format!("{}/20261207-1", x.cache));
         assert!(is_file(&format!("{}/20261207-1/.complete", x.cache)) && is_file(&format!("{}/20261207-1/VERSION", x.cache)));
         // not in a game without DLSS
         let y = ns();
         let l = y.run(json!({"upscalerAuto": "fsr4_1_lite_gpu"}), &[]);
-        assert!(env_of(&l, "WINLATOR_FSR4_BACKEND").is_none() && env_of(&l, "VK_INSTANCE_LAYERS").is_none());
+        assert!(env_of(&l, "NEURALSCALE").is_none() && env_of(&l, "VK_INSTANCE_LAYERS").is_none());
     }
 
     #[test]
     fn the_games_own_pick_and_launch_options_win_over_automatic() {
         let x = ns();
         x.ship_dlss("nvngx_dlss.dll");
-        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr3", "upscaler": ""}), &[]), "WINLATOR_FSR4_BACKEND").is_none());
-        assert_eq!(env_of(&x.run(json!({"upscalerAuto": "fsr3", "upscaler": "sgsr2"}), &[]), "WINLATOR_FSR4_BACKEND").as_deref(), Some("sgsr2"));
-        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr3"}), &[("NEURALSCALE", "off")]), "WINLATOR_FSR4_BACKEND").is_none());
+        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr3", "upscaler": ""}), &[]), "NEURALSCALE").is_none());
+        assert_eq!(env_of(&x.run(json!({"upscalerAuto": "fsr3", "upscaler": "sgsr2"}), &[]), "NEURALSCALE").as_deref(), Some("sgsr2"));
+        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr3"}), &[("NEURALSCALE", "off")]), "VK_INSTANCE_LAYERS").is_none());
     }
 
     #[test]
     fn automatic_is_only_the_gpu_upscalers_and_only_with_proton() {
         let x = ns();
         x.ship_dlss("nvngx_dlss.dll");
-        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr4_1_lite_npu"}), &[]), "WINLATOR_FSR4_BACKEND").is_none());
+        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr4_1_lite_npu"}), &[]), "NEURALSCALE").is_none());
         let mut l = x.launch(&[]);
         l.apply_upscaler(&settings(json!({"upscalerAuto": "fsr3"})), Some("1091500"), None).unwrap();
-        assert!(env_of(&l, "WINLATOR_FSR4_BACKEND").is_none());
+        assert!(env_of(&l, "NEURALSCALE").is_none());
         assert!(!Path::new(&format!("{}/dlss.json", x.cache)).exists());
+    }
+
+    #[test]
+    fn the_npu_gets_everything_it_needs_in_one_folder() {
+        let x = ns();
+        let mut l = x.launch(&[]);
+        let target = x.t.p("staged");
+        // nothing without the part that runs on the NPU
+        x.t.write("home/.local/share/neuralscale/qnn/libQnnHtp.so", "htp");
+        fs::create_dir_all(x.t.p("lib")).unwrap();
+        fs::copy("/proc/self/exe", x.t.p("lib/libcdsprpc.so.1")).unwrap();
+        l.ns_stage_npu(&target).unwrap();
+        assert!(!Path::new(&target).exists() && env_of(&l, "ADSP_LIBRARY_PATH").is_none());
+        x.t.write("home/.local/share/neuralscale/qnn/adsp/libQnnHtpV73Skel.so", "skel");
+        l.ns_stage_npu(&target).unwrap();
+        for file in ["libQnnHtp.so", "libcdsprpc.so", "adsp/libQnnHtpV73Skel.so", "host/libcdsprpc.so.1"] {
+            assert!(is_file(&format!("{target}/npu/{file}")), "{file}");
+        }
+        // what the library links comes along, but the C library has to be the container's own
+        let host: Vec<String> = fs::read_dir(format!("{target}/npu/host")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        assert!(!host.iter().any(|n| NS_GLIBC_LIBS.iter().any(|g| n.starts_with(g))), "{host:?}");
+        assert_eq!(env_of(&l, "ADSP_LIBRARY_PATH").unwrap(), format!("{target}/npu/adsp"));
     }
 
     // What Governor's upscaler.py writes into the control file mid-game has to match.
@@ -1955,7 +1978,7 @@ mod tests {
             l.ns_game_fixes(&settings(s)).unwrap();
             assert_eq!(env_of(&l, "PROTON_LOG").as_deref(), Some("1"));
             assert_eq!(env_of(&l, "PROTON_LOG_DIR").unwrap(), format!("{xdg}/steamling-neuralscale/logs"));
-            assert_eq!(env_of(&l, "WINLATOR_FSR4_LOG").as_deref(), Some("2"));
+            assert_eq!(env_of(&l, "NEURALSCALE_LOG").as_deref(), Some("2"));
             assert!(is_dir(&format!("{xdg}/steamling-neuralscale/logs")));
         }
     }
