@@ -1,67 +1,62 @@
 # Building Steamling: the details
 
-Everything about the build, for when the [step-by-step guide](building.md) isn't enough: how it
-works, every option, and building single packages. It works on an ARM machine **or an ordinary
-x86_64 Linux PC, including Windows through WSL2**.
+How the build works, every option, and building single packages. For a first build, start with the
+[step-by-step guide](building.md).
 
-- [linux-host.md](linux-host.md) - setting up an x86_64 or aarch64 Linux machine (Ubuntu/Debian,
-  Fedora, Arch)
-- [wsl.md](wsl.md) - building on Windows with WSL2, flashing the result, and previewing the boot
-  splash on your desktop
-- [troubleshooting.md](troubleshooting.md) - the errors you are likely to meet, and what each means
+| Guide | Covers |
+|---|---|
+| [linux-host.md](linux-host.md) | Setting up an x86_64 or aarch64 Linux host (Ubuntu/Debian, Fedora, Arch) |
+| [wsl.md](wsl.md) | Building on Windows with WSL2, and flashing the result |
+| [troubleshooting.md](troubleshooting.md) | Common errors and their fixes |
 
-## The aarch64 question
+## x86_64 or aarch64
 
-Steamling is an **aarch64** (64-bit ARM) operating system, so everything in the image is ARM code.
-That does **not** mean you need an ARM computer to build it:
+Steamling is an aarch64 (64-bit ARM) system, but you don't need an ARM computer to build it:
 
-| Step | On an aarch64 host | On an x86_64 host (PC, WSL2) |
+| Step | aarch64 host | x86_64 host (PC, WSL2) |
 |---|---|---|
-| Kernel (`make kernel`) | compiled natively | **cross-compiled**: native speed, needs `aarch64-linux-gnu-gcc` |
-| Packages and rootfs (`make packages`, `make build`) | run natively in an ARM chroot | the same ARM chroot, run through **qemu-user** (emulation, several times slower) |
-| SD image (`make sd-image`) | native | native: just partitioning and copying files |
+| Kernel (`make kernel`) | Native | Cross-compiled at native speed; needs `aarch64-linux-gnu-gcc` |
+| Packages and rootfs (`make packages`, `make build`) | Native ARM chroot | The same chroot through qemu-user: several times slower |
+| SD image (`make sd-image`) | Native | Native: partitioning and copying |
 
-The emulated steps are the slow part on x86_64. Most of that cost is compiling the big packages
-(mesa, gamescope, FEX, the emulators). The build skips that wherever it can: it downloads every
-package already published for your chip at the version your checkout builds, and only compiles
-the rest. For the Snapdragon 8 Gen 2 handhelds that leaves little to compile; for a chip with
-nothing published yet, the first build compiles them all. After that, a build only recompiles the
-packages whose recipe changed.
+The slow part on x86_64 is compiling big packages under qemu (Mesa, gamescope, FEX, emulators).
+The build avoids it where it can: it downloads every package already published for your chip at
+your checkout's version and compiles only the rest. For the Snapdragon 8 Gen 2 that leaves little;
+for a chip with nothing published, the first build compiles everything. After that, only packages
+whose recipe changed are rebuilt.
 
-An aarch64 host (an Arch/Fedora VM on Apple Silicon, an ARM cloud server) needs no emulation at all
-and is still the fastest way to build everything from source.
+An aarch64 host (an Arch or Fedora VM on Apple Silicon, an ARM cloud server) needs no emulation and
+is the fastest way to build everything from source.
 
 ## What a build does
 
-1. **Published packages** - `make seed` downloads the packages the package repo already has at
-   exactly the version this checkout builds into `build/localrepo/` (`--no-seed` skips it).
-2. **Kernel** - `make kernel` builds the committed kernel (`kernel/<soc>/`) into a boot image.
-3. **Packages** - `make build` first builds every Steamling package that is not already in
-   `build/localrepo/` at its current version, so only real changes compile.
-4. **Root filesystem** - `make build` then installs the Arch Linux ARM base and the packages into
-   `build/rootfs/`, and pre-installs the ARM Steam client so first boot works offline.
-5. **Image** - `make sd-image` turns that into a flashable `build/image/<soc>/steamling-<soc>-sd.img`.
+| Step | Target | What happens |
+|---|---|---|
+| 1. Published packages | `make seed` | Downloads the packages the repo already has at this checkout's versions into `build/localrepo/` (`--no-seed` skips it) |
+| 2. Kernel | `make kernel` | Builds the committed kernel (`kernel/<soc>/`) into a boot image |
+| 3. Packages | `make build` | Builds every package not already in `build/localrepo/` at its current version |
+| 4. Root filesystem | `make build` | Installs the Arch Linux ARM base and the packages into `build/rootfs/`, with the ARM Steam client preinstalled so the first start works offline |
+| 5. Image | `make sd-image` | Makes the flashable `build/image/<soc>/steamling-<soc>-sd.img` |
 
-`make help` lists every target; `make check` is a preflight that also reports what this host is
-missing for an image build.
+`make help` lists every target. `make check` validates the tree and reports what the host is
+missing.
 
 ## Quick start
 
-`./build.sh` builds the SM8550 image, the one the Retroid Pocket 6 and Nova use.
+`./build.sh` builds the SM8550 image used by the Retroid Pocket 6 and Nova:
 
-```bash
+```sh
 git clone https://github.com/Steamling/steamling && cd steamling
 ./build.sh                                   # -> build/image/sm8550/steamling-sm8550-sd.img
 ```
 
-`./build.sh` is the whole build in one command (`make image` is the same thing). Run it as
-yourself: it asks `sudo` once, for the steps that need root. On a fresh host it first runs
-`make host-setup` to install the build packages (`--no-host-setup` stops and lists them instead).
-The kernel and every package skip themselves when already current, so after an
-interruption (or a change) the same command redoes only what it must; the rootfs and the image are
-always rebuilt.
+- `./build.sh` (or `make image`) is the whole build. Run it as yourself; it asks for `sudo` once.
+- On a fresh host it runs `make host-setup` first (`--no-host-setup` lists the packages and stops
+  instead).
+- The kernel and packages skip themselves when current, so after an interruption or a change it
+  redoes only what it must. The rootfs and image are always rebuilt.
 
-```bash
+```sh
 ./build.sh --ssh                             # SSH on in the image (make image SSH=1)
 ./build.sh --ssh --wifi MyNet --wifi-psk secret --wifi-country US
 ./build.sh --no-sd-image                     # stop at the finished rootfs (make rootfs)
@@ -69,9 +64,9 @@ always rebuilt.
 ./build.sh --help                            # every option
 ```
 
-These are the steps it runs, and each is a target of its own:
+The same steps, one target at a time:
 
-```bash
+```sh
 make check                                   # host lines must say ok (make host-setup fixes most)
 sudo make seed                               # download what's already published
 sudo make kernel
@@ -80,111 +75,116 @@ sudo make build
 sudo make sd-image                           # -> build/image/sm8550/steamling-sm8550-sd.img
 ```
 
-Flash the image with balenaEtcher, Rufus, or `dd`, then follow the
-[install guide](../1-getting-started/install.md).
+Flash the image with balenaEtcher, Rufus or `dd`, then follow the [install guide](../1-getting-started/install.md).
 
-Device firmware is a package like any other (`steamling-firmware-sm8550`, fetched at a pinned
-commit and checked by sha256), so no step puts it in
-place by hand. `make sync` only refreshes ROCKNIX
-reference material in `vendor/`, which no build reads.
+**Firmware** is a package like any other (`steamling-firmware-sm8550`, fetched at a pinned commit
+and checked by sha256). `make sync` only refreshes ROCKNIX reference material in `vendor/`, which
+no build reads.
 
-If you keep a ROCKNIX checkout of your own at `../distribution` (or point `DISTRIBUTION_DIR` at
-one), `make sync` reads it instead of the pinned commit. With `STEAMLING_SYNC_SCOPE=all` it also
-refreshes the committed kernel inputs in `kernel/<soc>/` from it: that is how the kernel moves to a
-newer ROCKNIX.
+**Your own ROCKNIX checkout** at `../distribution` (or in `DISTRIBUTION_DIR`) is read by
+`make sync` instead of the pinned commit. With `STEAMLING_SYNC_SCOPE=all` it also refreshes the
+committed kernel inputs in `kernel/<soc>/`: that's how the kernel moves to a newer ROCKNIX.
 
-### Before `make build`: read `make pending`
+### Check `make pending` before `make build`
 
-`make pending` lists every package `make build` would compile: on a first build everything that
-wasn't published at your version, after that only the ones whose recipe changed since you last
-built them, plus the kernel
-package (`linux-steamling-<soc>`, which is just repackaged from your `make kernel` output). If it
-lists something big like `mesa`, `gamescope` or `dolphin-emu` you didn't expect, a `git pull`
-moved that package's version. Compiling it under qemu takes hours, so plan for it.
+`make pending` lists what `make build` would compile: on a first build, everything not published at
+your version; after that, packages whose recipe changed since your last build, plus the kernel
+package (`linux-steamling-<soc>`, repackaged from `make kernel`'s output). An unexpected `mesa`,
+`gamescope` or `dolphin-emu` means a `git pull` moved its version. Under qemu that takes hours.
 
-### Useful build options
+### Build options
 
-Give them to `./build.sh` as flags, or set the variable on the `make` command line or in your
-environment (for example `make image SSH=1`, `export SSH=1` to make it the default, or
-`sudo SSH=1 make sd-image` for a single step). The on/off switches take `on`/`off`, `1`/`0`,
-`yes`/`no` or `true`/`false`.
+Pass them to `./build.sh` as flags, or set the variable on the `make` command line or in your
+environment (`make image SSH=1`, `export SSH=1`, or `sudo SSH=1 make sd-image`). Switches take
+`on`/`off`, `1`/`0`, `yes`/`no` or `true`/`false`.
 
-| `./build.sh` flag | Variable | Effect |
+**Image contents**
+
+| Flag | Variable | Effect |
 |---|---|---|
-| `--ssh` / `--no-ssh` | `SSH=1` (or `SD_SSH=on`) | SSH in the image (the root and `deck` password is `root` unless you set one - test images only) |
-| `--password PW` | `SD_ROOT_PASSWORD=PW` | the root and `deck` password baked into the image |
-| `--wifi SSID --wifi-psk PSK --wifi-country US` | `SD_WIFI_SSID= SD_WIFI_PSK= SD_WIFI_COUNTRY=` | pre-configure Wi-Fi in the image |
-| `--emulation` | `STEAMLING_EMULATION=1` | bake the emulation layer (ES-DE and emulators) into the image |
-| `--cores` | `STEAMLING_CORES=1` | build the NES (FCEUmm), SNES (Snes9x), Game Boy / Game Boy Color (Gambatte), Game Boy Advance (mGBA), Genesis / Master System / Game Gear / Sega CD (Genesis Plus GX), 32X (PicoDrive), Saturn (YabaSanshiro), TurboGrafx-16 (Beetle PCE FAST), Neo Geo Pocket (Beetle NeoPop) and Arcade / Neo Geo (FBNeo) RetroArch cores from source, tuned for your handheld's chip, instead of using the prebuilt ones. Works with `--update`: the handheld swaps them in on its next update |
-| (none) | `STEAMLING_IMAGE_PKG_CACHE=1` | keep a copy of every installed package in the image's `/var/cache/pacman/pkg` (several GB; handy on test devices for rolling a package back offline) |
-| (none) | `STEAMLING_NOEXTRACT=` | keep package documentation in the image (left out by default; the value is pacman's `NoExtract` list) |
-| (none) | `STEAMLING_FIRMWARE_SKIP=` | keep every Qualcomm platform's firmware in the image (by default the folders for platforms no Steamling board uses, about 430 MB, are left out, now and on updates) |
-| (none) | `STEAMLING_FIRMWARE_SKIP_OTHER=` | keep the firmware a Snapdragon handheld can't load in the image: desktop GPUs (NVIDIA, AMD, Intel), Intel's Wi-Fi, cameras, NPU and network cards, and Qualcomm's PCIe and router Wi-Fi other than the WCN7850 (left out by default, around 400 MB, now and on updates) |
-| `--jobs N` | `JOBS=N` | parallel jobs for the kernel build (default: all cores) |
-| (none) | `STEAMLING_CCACHE=off` | compile packages from scratch instead of reusing the ccache in `build/cache/ccache-pkg` (`STEAMLING_CCACHE_SIZE` sets its limit, 20G by default) |
-| `--no-sd-image` | `SD_IMAGE=off` | stop at the finished rootfs (`make rootfs`) |
-| `--update` | `STEAMLING_UPDATE=1` | build only the kernel and the packages that changed, with no rootfs or SD image (`make update`): what [updating a handheld from your own build](updating-from-your-pc.md) needs |
-| `--publish` | `STEAMLING_PUBLISH=1` | after the build, publish every package that's newer than the package repo, both trees (`make publish-changed`; [publishing.md](publishing.md#every-release-after-that)). Run it as yourself, usually with `--update` |
-| `--clean` | (none) | delete the SM8550 build and stop, without building: `./build.sh --clean` removes its packages, kernel, SD image and build chroot. The shared packages and the download cache stay; `make clean` removes all build output at once |
-| `--no-seed` | `STEAMLING_SEED=off` | compile every package instead of downloading the published ones first |
-| `--no-host-setup` | `STEAMLING_HOST_SETUP=off` | stop when host packages are missing instead of installing them |
-| `--no-status-bar` | `STEAMLING_STATUS_BAR=off` | plain output, without the status line at the bottom |
-| (none) | `STEAMLING_BASE_SNAPSHOT=live` | build straight from Arch Linux ARM's own repos and latest tarball instead of the frozen base: nothing to host or upload, but every build gets whatever ALARM has that day (put it in `config/local.conf` to keep it) | <!-- docs-check: allow -->
-| `--build-base` | (none) | cut your own frozen base first, upload it, then build against it ([own-base.md](own-base.md)); without it, builds use the base already pinned |
+| `--ssh` / `--no-ssh` | `SSH=1` (or `SD_SSH=on`) | SSH in the image. The root and `deck` password is `root` unless you set one; test images only. |
+| `--password PW` | `SD_ROOT_PASSWORD=PW` | The root and `deck` password |
+| `--wifi SSID --wifi-psk PSK --wifi-country US` | `SD_WIFI_SSID= SD_WIFI_PSK= SD_WIFI_COUNTRY=` | Wi-Fi set up in the image |
+| `--emulation` | `STEAMLING_EMULATION=1` | Bake in the emulation layer (ES-DE and emulators) |
+| `--cores` | `STEAMLING_CORES=1` | Build the NES, SNES, Game Boy/Color, GBA, Genesis family, 32X, Saturn, TurboGrafx-16, Neo Geo Pocket and Arcade cores from source, tuned for the chip, instead of using prebuilt ones. Works with `--update`. |
+| | `STEAMLING_IMAGE_PKG_CACHE=1` | Keep every installed package in `/var/cache/pacman/pkg` (several GB; for rolling packages back offline on test devices) |
+| | `STEAMLING_NOEXTRACT=` | Keep package documentation (left out by default; the value is pacman's `NoExtract` list) |
+| | `STEAMLING_FIRMWARE_SKIP=` | Keep firmware for every Qualcomm platform (by default, about 430 MB for platforms no Steamling board uses is left out, now and on updates) |
+| | `STEAMLING_FIRMWARE_SKIP_OTHER=` | Keep firmware a Snapdragon handheld can't load: desktop GPUs, Intel Wi-Fi, cameras, NPU and network cards, and Qualcomm PCIe and router Wi-Fi other than the WCN7850 (about 400 MB, left out by default, now and on updates) |
+
+**Build behavior**
+
+| Flag | Variable | Effect |
+|---|---|---|
+| `--jobs N` | `JOBS=N` | Parallel jobs for the kernel build (default: all cores) |
+| | `STEAMLING_CCACHE=off` | Compile packages without the ccache in `build/cache/ccache-pkg` (`STEAMLING_CCACHE_SIZE` sets its limit, 20G by default) |
+| `--no-sd-image` | `SD_IMAGE=off` | Stop at the finished rootfs (`make rootfs`) |
+| `--update` | `STEAMLING_UPDATE=1` | Build only the kernel and changed packages, no rootfs or image (`make update`); see [updating a handheld from your own build](updating-from-your-pc.md) |
+| `--publish` | `STEAMLING_PUBLISH=1` | Afterwards, publish every package newer than the repo, both trees (`make publish-changed`; see [publishing.md](publishing.md#every-release-after-that)). Run as yourself, usually with `--update`. |
+| `--clean` | | Delete the SM8550 build (packages, kernel, image, build chroot) and stop. Shared packages and the download cache stay; `make clean` removes all build output. |
+| `--no-seed` | `STEAMLING_SEED=off` | Compile every package instead of downloading published ones first |
+| `--no-host-setup` | `STEAMLING_HOST_SETUP=off` | Stop when host packages are missing instead of installing them |
+| `--no-status-bar` | `STEAMLING_STATUS_BAR=off` | Plain output, without the status line |
+
+**Base**
+
+| Flag | Variable | Effect |
+|---|---|---|
+| | `STEAMLING_BASE_SNAPSHOT=live` | Build from Arch Linux ARM's live repos and latest tarball instead of the frozen base. Nothing to host, but every build gets whatever ALARM has that day. Put it in `config/local.conf` to keep it. | <!-- docs-check: allow -->
+| `--build-base` | | Cut your own frozen base, upload it, then build against it ([own-base.md](own-base.md)). Without it, builds use the pinned base. |
 
 ### Watching a build
 
-While `./build.sh` runs, the bottom row of the terminal is a status bar: the step it is on, what
-that step is doing (which package is compiling, for example), the time so far, and an estimate of
-the time left with the clock time it should finish. The terminal's title shows the same in short,
-so you can see it from another tab. From any other shell in the checkout:
+The bottom row of the terminal shows the step, what it's doing (which package is compiling), the
+time so far, and an estimate of time left and finish time. The terminal title shows the same, for
+other tabs. From another shell in the checkout:
 
-```bash
+```sh
 make status                                  # every step: its time, or its estimate
 make watch                                   # the same, redrawn every 2 s until the build ends
 ```
 
-The estimate comes from how long each step, and each package, took on this machine the last time
-(kept in `build/progress/`), and from the same checks the steps use to skip work: a current kernel
-or package counts as seconds, not hours. The first build on a machine has nothing to go on, so its
-estimate is a rough guess and says so; from the second build on it is close.
+Estimates come from how long each step and package took last time on this machine (kept in
+`build/progress/`), and from the same checks steps use to skip work. The first build's estimate is
+a rough guess, and says so; from the second build on it's close.
 
 ## Building just a package
 
-You do not need a full image to test a change. Build the package, copy it over, and install it on a
-running device:
+Test a change without a full image: build the package, copy it over, install it.
 
-```bash
+```sh
 sudo make packages PKG="steamling-branding"                  # -> build/localrepo/<soc|shared>/
 scp build/localrepo/shared/steamling-branding-*.pkg.tar.* deck@steamling:/tmp/
 ssh -t deck@steamling 'sudo pacman -U /tmp/steamling-branding-*.pkg.tar.*'
 ```
 
-(Log in as `deck`: root can't log in over SSH.) A package whose build needs packages Steamling
-builds itself (for example `steamling-steam` needs `gamescope`) finds them in `build/localrepo/`,
-so build those first; after one full build they are all there. To send everything you rebuilt in
-one go instead of package by package, see [Updating a handheld from your own build](updating-from-your-pc.md). See
-[CONTRIBUTING.md](https://github.com/Steamling/steamling/blob/main/CONTRIBUTING.md) for how to test and submit a change.
+- Log in as `deck`; root can't log in over SSH.
+- A package that needs other Steamling packages to build (`steamling-steam` needs `gamescope`)
+  finds them in `build/localrepo/`, so build those first. After one full build they're all there.
+- To send everything you rebuilt at once, see
+  [Updating a handheld from your own build](updating-from-your-pc.md).
+- [CONTRIBUTING.md](https://github.com/Steamling/steamling/blob/main/CONTRIBUTING.md) covers testing and submitting a change.
 
 ## Space and time
 
-Plan on roughly **100 GB free** for a full build (build chroot, rootfs, kernel tree with debug info,
-caches, and the image). Rough times on a recent 8-core x86_64 PC: kernel 20-40 minutes the first
-time, `make build` one to three hours under qemu once every package is there (compiling them all,
-on a chip with nothing published, adds many hours on x86_64), `make sd-image` 10-20 minutes. An aarch64 host is faster for the package and rootfs steps.
-`make kernel` does nothing when `kernel/<soc>/` has not changed since its last build. It keeps its
-compiled objects in `build/kernel/<soc>/linux-obj` between builds, so a small kernel change, like a
-patch to one driver, recompiles only the files that patch touches and takes a few minutes.
-`make trim` deletes those objects along with the source trees to free space, and the next kernel
-build then compiles everything again. Packages use their own ccache inside
-the build chroot, so after the first build a version bump or a small patch only recompiles the files
-that changed. It needs up to 20 GB in `build/cache/ccache-pkg`. ccache comes from the package
-base the build uses, and the current frozen base carries it; on an older base without it, the
-build says so and compiles without it.
+Rough times on a recent 8-core x86_64 PC, with about **100 GB free**:
+
+| Step | First time | After that |
+|---|---|---|
+| `make kernel` | 20–40 minutes | Nothing if `kernel/<soc>/` is unchanged; a few minutes for a small patch |
+| `make build` | 1–3 hours under qemu with packages published (many more hours compiling everything for a new chip) | Only changed packages, using ccache |
+| `make sd-image` | 10–20 minutes | The same |
+
+An aarch64 host is faster for the package and rootfs steps.
+
+| Cache | Where | Notes |
+|---|---|---|
+| Kernel objects | `build/kernel/<soc>/linux-obj` | Kept between builds. `make trim` deletes them and the source trees to free space; the next kernel build compiles everything. |
+| Package ccache | `build/cache/ccache-pkg` | Up to 20 GB. Comes from the base, which carries ccache; on an older base without it, the build says so and compiles without it. |
 
 ## Upstream mirrors (optional)
 
-`make mirrors` keeps bare clones of the upstreams this tree patches or tracks (mesa, gamescope,
-the kernel, ROCKNIX and the rest of `config/mirrors.list`) under `build/mirrors/`, and fetches
-them again on every run. No build step reads them: they are for rebasing patches and seeing what
-upstream changed. On a Windows checkout run `scripts/mirrors.ps1` instead.
+`make mirrors` keeps bare clones of the upstreams this tree patches or tracks (Mesa, gamescope, the
+kernel, ROCKNIX and the rest of `config/mirrors.list`) in `build/mirrors/`, refreshed on every run.
+No build reads them; they're for rebasing patches and seeing what upstream changed. On a Windows
+checkout, run `scripts/mirrors.ps1` instead.
