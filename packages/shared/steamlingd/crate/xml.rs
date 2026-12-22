@@ -64,9 +64,14 @@ fn entity(name: &str) -> Option<String> {
             } else {
                 name.strip_prefix('#')?.parse().ok()?
             };
-            char::from_u32(code)?.to_string()
+            char::from_u32(code).filter(|&c| is_xml_char(c))?.to_string()
         }
     })
+}
+
+/// XML's Char production: no control characters but tab and line ends, no U+FFFE or U+FFFF.
+fn is_xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..)
 }
 
 /// Text with its references resolved.
@@ -76,7 +81,10 @@ fn unescape(s: &str) -> Result<String, String> {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         let end = rest[i..].find(';').ok_or("undefined entity")?;
-        out.push_str(&entity(&rest[i + 1..i + end]).ok_or_else(|| format!("undefined entity &{};", &rest[i + 1..i + end]))?);
+        let name = &rest[i + 1..i + end];
+        out.push_str(&entity(name).ok_or_else(|| {
+            if name.starts_with('#') { "reference to invalid character number".to_string() } else { format!("undefined entity &{name};") }
+        })?);
         rest = &rest[i + end + 1..];
     }
     out.push_str(rest);
@@ -243,6 +251,11 @@ fn flush(el: &mut Element, buf: &mut String) {
 pub fn parse(data: &str) -> Result<Element, String> {
     let norm = data.replace("\r\n", "\n").replace('\r', "\n");
     let mut p = Parser { s: norm.trim_start_matches('\u{feff}'), pos: 0 };
+    // expat refuses a character XML doesn't allow anywhere in the document
+    if let Some((at, _)) = p.s.char_indices().find(|&(_, c)| !is_xml_char(c)) {
+        p.pos = at;
+        return p.err("not well-formed (invalid token)");
+    }
     loop {
         p.skip_ws();
         if !p.skip_misc()? {
@@ -374,6 +387,8 @@ mod tests {
         assert!(parse("<a><b></a>").is_err());
         assert!(parse("<a>&nope;</a>").is_err());
         assert!(parse("").is_err());
+        assert!(parse("<a>\u{1c}</a>").is_err() && parse("<a b=\"\u{1}\"/>").is_err() && parse("<a>&#1;</a>").is_err());
+        assert!(parse("<a>\t&#x10FFFF;\u{e000}</a>").is_ok());
     }
 
     #[test]
