@@ -3,3 +3,6 @@
 # still on either takes the per-panel multiple roms-init works out; one someone picked stays.
 was Graphics/InternalResolution 0
 was Graphics/InternalResolution 2
+# PPSSPP's own vsync and duplicate frames, as it ships them.
+was Graphics/VSync True
+was Graphics/RenderDuplicateFrames False

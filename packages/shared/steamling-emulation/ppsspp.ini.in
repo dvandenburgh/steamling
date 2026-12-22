@@ -2,3 +2,8 @@
 # inconsistently on rotated panels, so roms-init pins InternalResolution per panel.
 [Graphics]
 InternalResolution = 4
+# Gamescope already shows every frame in step with the display, so PPSSPP's own vsync only stacked
+# a second queue on top, the setup that made RetroArch stutter; PPSSPP keeps time by itself.
+VSync = False
+# A game running at 30 fps still hands over a frame every 60 Hz tick, so it paces evenly.
+RenderDuplicateFrames = True
