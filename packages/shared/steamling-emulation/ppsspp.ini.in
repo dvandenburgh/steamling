@@ -1,4 +1,4 @@
 # steamling PPSSPP seed (partial). PPSSPP's "auto" scales with the window and lands
-# inconsistently on rotated panels, so roms-init pins iInternalResolution per panel.
+# inconsistently on rotated panels, so roms-init pins InternalResolution per panel.
 [Graphics]
-iInternalResolution = 4
+InternalResolution = 4

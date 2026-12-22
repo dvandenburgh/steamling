@@ -1,0 +1,5 @@
+# read by steamling-seed-merge (verbs documented there)
+# PPSSPP's own resolution: auto (0) on desktop builds, 2x on SDL builds with a big screen. A device
+# still on either takes the per-panel multiple roms-init works out; one someone picked stays.
+was Graphics/InternalResolution 0
+was Graphics/InternalResolution 2

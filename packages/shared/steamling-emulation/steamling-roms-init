@@ -107,7 +107,7 @@ render_all() {  # $1 template dir, $2 out dir
   [ -f "${src}/cemu-settings.xml.in" ] && sed "s|__ROMS__|${ROMS}|g" "${src}/cemu-settings.xml.in" > "${out}/settings.xml"
   # the largest 272-row multiple that fits the panel, +8 rows slack (4x on 1080 crops 8)
   local res=$(( (LOGICAL_H + 8) / 272 )); [ "${res}" -lt 1 ] && res=1
-  [ -f "${src}/ppsspp.ini.in" ] && sed "s/^iInternalResolution = .*/iInternalResolution = ${res}/" "${src}/ppsspp.ini.in" > "${out}/ppsspp.ini"
+  [ -f "${src}/ppsspp.ini.in" ] && sed "s/^InternalResolution = .*/InternalResolution = ${res}/" "${src}/ppsspp.ini.in" > "${out}/ppsspp.ini"
   return 0
 }
 render_all "${SHARE}" "${TMP}/new"
@@ -216,7 +216,7 @@ seed_cemu() {
   seed_b xml settings.xml "${HOME}/.config/Cemu/settings.xml" cemu-settings
 }
 
-seed_ppsspp() { seed_b ini ppsspp.ini "${HOME}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini"; }
+seed_ppsspp() { seed_b ini ppsspp.ini "${HOME}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini" ppsspp; }
 
 # Azahar's own defaults are keyboard keys; the policy turns them into the pad binding.
 seed_azahar() { seed_b ini azahar-qt-config.ini "${HOME}/.config/azahar-emu/qt-config.ini" azahar-qt-config; }
