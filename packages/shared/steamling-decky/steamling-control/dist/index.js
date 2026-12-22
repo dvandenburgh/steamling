@@ -2203,6 +2203,15 @@ function NeuralScale({ config, setConfig }) {
                             : t("Rather use Steam's launch options? Build these settings into a line to copy. Pick a game first and Governor can add it to the game for you.") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: openLaunchOptions, children: t("Launch Options…") }) })] })] }));
 }
 
+/** What each level puts on the screen, said under the list so the list itself stays short. */
+const shows = {
+    off: t("Nothing over the game. What you pick stays from game to game."),
+    fps: t("The frame rate."),
+    compact: t("One line with FPS, CPU, GPU, memory and battery."),
+    detailed: t("The same readings, with clocks, temperatures and power."),
+    full: t("Every reading there is."),
+    custom: t("Steam's own Performance Overlay setting, until the next game starts."),
+};
 function PerformanceOverlay() {
     const [overlay, setOverlayState] = SP_REACT.useState(null);
     const [error, setError] = SP_REACT.useState("");
@@ -2228,12 +2237,12 @@ function PerformanceOverlay() {
     const options = [
         { data: "off", label: t("Off") },
         { data: "fps", label: t("FPS only") },
-        { data: "compact", label: t("Compact bar: FPS, CPU, GPU, RAM, battery") },
-        { data: "detailed", label: t("Detailed: adds clocks, temperatures, power") },
+        { data: "compact", label: t("Compact") },
+        { data: "detailed", label: t("Detailed") },
         { data: "full", label: t("Everything") },
     ];
     if (overlay.level === "custom")
-        options.push({ data: "custom", label: t("Set from Steam") });
+        options.push({ data: "custom", label: t("Set in Steam") });
     const change = async (level) => {
         if (busy.current || level === "custom")
             return;
@@ -2249,7 +2258,7 @@ function PerformanceOverlay() {
             busy.current = false;
         }
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("PERFORMANCE OVERLAY"), children: [SP_JSX.jsx(SelectEdit, { label: t("Show on Screen"), value: overlay.level, options: options, onChange: change }), SP_JSX.jsx("div", { className: "steamling-note", children: error || t("Stays from game to game. Steam's own Performance Overlay setting changes it too, until the next game starts.") })] }));
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("PERFORMANCE OVERLAY"), children: [SP_JSX.jsx(SelectEdit, { label: t("Show on Screen"), description: shows[overlay.level], value: overlay.level, options: options, onChange: change }), SP_JSX.jsx(Problem, { children: error })] }));
 }
 
 const REFRESH_MS = 2000;
@@ -2273,7 +2282,7 @@ const dash = "–";
 function cpuText(stats) {
     const clocks = stats.cpu.clusters.map((c) => `${(c.mhz / 1000).toFixed(1)}`).join(" / ");
     const load = stats.cpu.load === null ? dash : `${stats.cpu.load}%`;
-    return t("{load} busy · {clocks} GHz", { load, clocks: clocks || dash });
+    return t("{load} · {clocks} GHz", { load, clocks: clocks || dash });
 }
 function tempText(stats) {
     const parts = [];
@@ -2281,8 +2290,6 @@ function tempText(stats) {
         parts.push(t("CPU {n}°C", { n: stats.temps.cpu }));
     if (stats.temps.gpu !== undefined)
         parts.push(t("GPU {n}°C", { n: stats.temps.gpu }));
-    if (stats.battery?.tempC != null)
-        parts.push(t("Battery {n}°C", { n: stats.battery.tempC }));
     return parts.join(" · ") || dash;
 }
 function batteryText(stats) {
@@ -2296,20 +2303,23 @@ function batteryText(stats) {
         return `${pct} · ${t("on external power")}`;
     if (b.watts === null)
         return pct;
-    const flow = b.status === "Charging" ? t("charging at {w} W", { w: b.watts }) : t("drawing {w} W", { w: b.watts });
+    const flow = b.status === "Charging" ? t("charging at {w} W", { w: b.watts }) : t("using {w} W", { w: b.watts });
     return `${pct} · ${flow}`;
 }
-// What the battery holds now against when new, and its charge cycles; either can be missing.
+// What the battery holds now against when new, its charge cycles and its temperature; any of them
+// can be missing.
 function healthText(stats) {
     const b = stats.battery;
-    if (!b || (b.healthPct === null && b.cycles === null))
-        return null;
+    if (!b)
+        return undefined;
     const parts = [];
     if (b.healthPct !== null)
-        parts.push(t("holds {n}% of its original charge", { n: b.healthPct }));
+        parts.push(t("{n}% health", { n: b.healthPct }));
     if (b.cycles !== null)
         parts.push(t("{n} charge cycles", { n: b.cycles }));
-    return parts.join(" · ");
+    if (b.tempC !== null)
+        parts.push(t("{n}°C", { n: b.tempC }));
+    return parts.join(", ") || undefined;
 }
 function SystemMonitor() {
     const [show, setShow] = SP_REACT.useState(remembered);
@@ -2333,15 +2343,15 @@ function SystemMonitor() {
             window.clearInterval(timer);
         };
     }, [show, visible]);
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SYSTEM MONITOR"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Show Live Readings"), description: t("Updates every 2 seconds while this menu is open"), checked: show, onChange: (on) => {
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SYSTEM MONITOR"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Show Live Readings"), description: t("Every 2 seconds while this menu is open."), checked: show, onChange: (on) => {
                         setShow(on);
                         remember(on);
-                    } }) }), show && stats ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: t("CPU"), description: cpuText(stats) }), SP_JSX.jsx(Info, { label: t("GPU"), description: stats.gpu ? t("{mhz} of {max} MHz", { mhz: stats.gpu.mhz, max: stats.gpu.maxMhz }) : dash }), SP_JSX.jsx(Info, { label: t("Temperature"), description: tempText(stats) }), SP_JSX.jsx(Info, { label: t("Battery"), description: batteryText(stats) }), healthText(stats) !== null ? SP_JSX.jsx(Info, { label: t("Battery Health"), description: healthText(stats) }) : null, SP_JSX.jsx(Info, { label: t("Memory"), description: stats.memory
+                    } }) }), show && stats ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: t("CPU"), value: cpuText(stats) }), SP_JSX.jsx(Info, { label: t("GPU"), value: stats.gpu ? t("{mhz} of {max} MHz", { mhz: stats.gpu.mhz, max: stats.gpu.maxMhz }) : dash }), SP_JSX.jsx(Info, { label: t("Temperature"), value: tempText(stats) }), SP_JSX.jsx(Info, { label: t("Memory"), value: stats.memory
                             ? t("{used} of {total} GB", {
                                 used: (stats.memory.usedMb / 1024).toFixed(1),
                                 total: (stats.memory.totalMb / 1024).toFixed(1),
                             })
-                            : dash }), stats.fan ? (SP_JSX.jsx(Info, { label: t("Fan"), description: stats.fan.rpm !== null ? t("{rpm} RPM", { rpm: stats.fan.rpm }) : t("{n}% speed", { n: stats.fan.percent ?? 0 }) })) : null] })) : null] }));
+                            : dash }), stats.fan ? (SP_JSX.jsx(Info, { label: t("Fan"), value: stats.fan.rpm !== null ? t("{rpm} RPM", { rpm: stats.fan.rpm }) : t("{n}% speed", { n: stats.fan.percent ?? 0 }) })) : null, SP_JSX.jsx(Info, { label: t("Battery"), value: batteryText(stats), description: healthText(stats) })] })) : null] }));
 }
 
 // How hard the handheld runs, and the numbers that show whether a change helped: the overlay
@@ -2358,7 +2368,7 @@ function Performance({ config, setConfig, reload }) {
             reload();
         }
     };
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(PerformanceOverlay, {}), has.scheduler || has.fan ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("CPU AND FAN"), children: [has.scheduler ? SP_JSX.jsx(SelectEdit, { label: t("CPU Scheduler"), value: config.lavdMode, options: lavdOptions, onChange: (mode) => applyMode(setLavdMode, mode) }) : null, has.fan ? SP_JSX.jsx(SelectEdit, { label: t("Fan Curve"), value: config.fanMode, options: fanOptions, onChange: (mode) => applyMode(setFanMode, mode) }) : null, SP_JSX.jsx("div", { className: "steamling-note", children: t("A game with its own settings on the This Game tab uses those while it runs.") })] })) : null, SP_JSX.jsx(SystemMonitor, {})] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(PerformanceOverlay, {}), has.scheduler || has.fan ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("CPU AND FAN"), children: [SP_JSX.jsx(Note, { children: t("For every game. A game with its own settings uses those while it runs.") }), has.scheduler ? SP_JSX.jsx(SelectEdit, { label: t("CPU Scheduler"), value: config.lavdMode, options: lavdOptions, onChange: (mode) => applyMode(setLavdMode, mode) }) : null, has.fan ? SP_JSX.jsx(SelectEdit, { label: t("Fan Curve"), value: config.fanMode, options: fanOptions, onChange: (mode) => applyMode(setFanMode, mode) }) : null] })) : null, SP_JSX.jsx(SystemMonitor, {})] }));
 }
 
 function About() {
