@@ -1,0 +1,33 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] nvmem: qcom-spmi-sdam: register the whole memory
+
+The driver takes offsets from the start of the SDAM peripheral, and its
+memory begins at 0x40. The nvmem device was registered with the size of
+the memory alone, so the last 0x40 bytes lie past the end nvmem knows.
+
+That was harmless for cells until the nvmem core began to refuse any
+access past the device size. Since then a cell in the upper half of a
+128-byte SDAM can't be read: on the SM8550 handhelds the RTC keeps its
+offset at 0xbc, so rtc-pm8xxx fails to probe with -ERANGE and there is
+no hardware clock and no wakeup alarm.
+
+Register the device up to the end of the memory. sdam_is_valid() still
+refuses everything outside of it.
+
+Bryson Faggart made the same change for the Surface Duo 2 (OpenDuo).
+
+Fixes: e88f516ea417 ("nvmem: qcom-spmi-sdam: Set size in struct nvmem_config")
+---
+diff --git a/drivers/nvmem/qcom-spmi-sdam.c b/drivers/nvmem/qcom-spmi-sdam.c
+--- a/drivers/nvmem/qcom-spmi-sdam.c
++++ b/drivers/nvmem/qcom-spmi-sdam.c
+@@ -160,7 +160,8 @@
+ 	sdam->sdam_config.owner = THIS_MODULE;
+ 	sdam->sdam_config.add_legacy_fixed_of_cells = true;
+ 	sdam->sdam_config.stride = 1;
+-	sdam->sdam_config.size = sdam->size;
++	/* offsets count from the start of the peripheral, not of its memory */
++	sdam->sdam_config.size = SDAM_MEM_START + sdam->size;
+ 	sdam->sdam_config.word_size = 1;
+ 	sdam->sdam_config.reg_read = sdam_read;
+ 	sdam->sdam_config.reg_write = sdam_write;
