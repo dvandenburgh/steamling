@@ -54,3 +54,7 @@ was Controls/profiles\1\motion_device\default true
 # stutter, so the seed turns it off (with its \default flag) and Azahar keeps time by itself.
 was Renderer/use_vsync true
 was Renderer/use_vsync\default true
+# Shaders build on worker threads, so a first-seen effect costs a frame of missing geometry rather
+# than a stall.
+was Renderer/async_shader_compilation false
+was Renderer/async_shader_compilation\default true
