@@ -31,7 +31,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         'steamling-fancontrol.service' 'steamling-lavd.service' 'steamling-game-mode.conf'
         'steamling-update-abl' '52-steamling-abl.rules'
         'steamling-refresh-abl-kit'
-        'steamling-gamepad-target' 'steamling-gamepad-target.service' 'steamling-dock-pads.service'
+        'steamling-gamepad-target.service' 'steamling-dock-pads.service'
         'iwd-wait-wlan0.conf'
         'steamling-perf' 'steamling-perfd.service'
         'org.steamling.Perf.service' 'org.steamling.Perf.conf' 'power-profiles.conf'
@@ -56,7 +56,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -126,7 +126,9 @@ package() {
     "${pkgdir}/usr/share/polkit-1/rules.d/52-steamling-abl.rules"
 
   # Enabled by a wants symlink rather than an enable hook: it is pulled in by InputPlumber itself.
-  install -Dm755 "${srcdir}/steamling-gamepad-target" "${pkgdir}/usr/bin/steamling-gamepad-target"
+  # steamlingd answers to this name: the switch is its gamepad-target command.
+  install -d "${pkgdir}/usr/bin"
+  ln -sf ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-gamepad-target"
   install -Dm644 "${srcdir}/steamling-gamepad-target.service" \
     "${pkgdir}/usr/lib/systemd/system/steamling-gamepad-target.service"
   install -Dm644 "${srcdir}/steamling-dock-pads.service" \

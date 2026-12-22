@@ -9,12 +9,15 @@
 //   steamlingd fancontrol      the fan curve
 //   steamlingd lavd            keeps scx_lavd running in the picked power mode
 //   steamlingd rt-ladder       realtime priorities for the GPU, display and audio kernel threads
+// and, under the names of the scripts they replaced (symlinks to this binary):
+//   steamling-gamepad-target   which virtual pad InputPlumber publishes
 // They were Python daemons, the first four about 65 MB between them; the shared binary's pages
 // count once.
 mod dsu;
 mod evdev;
 mod fan;
 mod lavd;
+mod padtarget;
 mod perf;
 mod powerbutton;
 mod powerlog;
@@ -24,12 +27,20 @@ mod volumed;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder";
+const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | gamepad-target <kind>|--apply|--dock";
+
+/// Names this binary answers to besides its own, and the subcommand each runs.
+const APPLETS: [(&str, &str); 1] = [("steamling-gamepad-target", "gamepad-target")];
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let argv: Vec<String> = std::env::args().collect();
+    let name = argv.first().map(|a| a.rsplit('/').next().unwrap_or(a)).unwrap_or("");
+    let mut args: Vec<&str> = argv.iter().skip(1).map(String::as_str).collect();
+    if let Some((_, sub)) = APPLETS.iter().find(|(n, _)| *n == name) {
+        args.insert(0, sub);
+    }
     let result = match args.as_slice() {
+        ["gamepad-target", rest @ ..] => return ExitCode::from(padtarget::run(rest) as u8),
         ["rt-ladder"] => rt::run(),
         ["power-log"] => powerlog::run(),
         ["dsu"] => dsu::run(),
