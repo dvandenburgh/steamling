@@ -1,0 +1,227 @@
+From 38c71656bed4e00b3383df8f7bfb204ca61c00f2 Mon Sep 17 00:00:00 2001
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Date: Thu, 26 Nov 2026 19:39:41 +0100
+Subject: [PATCH] tu,freedreno: Speed up 3D image writes in CS by disabling
+ Z-first
+
+SP_CS_WGE_CNTL.WORKGROUPRASTORDERZFIRSTEN launches all workgroups along
+z of one (x, y) back to back. This keeps data shared across z in the
+cache. But when the shader writes a UBWC 3D or array image, neighbouring
+texels of a slice are then written far apart in time, which is slow.
+
+The slice size depends on the number of workgroups, so on A7XX+
+SP_CS_WGE_CNTL is emitted at dispatch time.
+
+A830: Borderlands 3  59.4 ms -> 49.2 ms.
+A740: Borderlands 3  2.9% faster
+      Metro Exodus   2.3% faster.
+A750: Skyrim         15.57 ms -> 15.01 ms
+      Planet Coaster 227.75 ms -> 226.33 ms
+
+Credits to Artem Peshkov for finding the perf improvement.
+
+Assisted-by: LLM
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46796>
+---
+diff --git a/src/freedreno/ir3/ir3_compiler_nir.c b/src/freedreno/ir3/ir3_compiler_nir.c
+index caefb003b5721c7f57d40f68cb62950b37dec491..c9a86211e49c2c0d1b48ca1772f038f1d7b9bc5a 100644
+--- a/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -5842,6 +5842,37 @@ apply_QCTDD13523866(struct ir3_context *ctx)
+    }
+ }
+ 
++static bool
++writes_3d_image(nir_shader *nir)
++{
++   nir_foreach_function_impl (impl, nir) {
++      nir_foreach_block (block, impl) {
++         nir_foreach_instr (instr, block) {
++            if (instr->type != nir_instr_type_intrinsic)
++               continue;
++
++            nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
++            switch (intr->intrinsic) {
++            case nir_intrinsic_image_store:
++            case nir_intrinsic_bindless_image_store:
++            case nir_intrinsic_image_atomic:
++            case nir_intrinsic_bindless_image_atomic:
++            case nir_intrinsic_image_atomic_swap:
++            case nir_intrinsic_bindless_image_atomic_swap:
++               if (nir_intrinsic_image_dim(intr) == GLSL_SAMPLER_DIM_3D ||
++                   nir_intrinsic_image_array(intr))
++                  return true;
++               break;
++            default:
++               break;
++            }
++         }
++      }
++   }
++
++   return false;
++}
++
+ int
+ ir3_compile_shader_nir(struct ir3_compiler *compiler,
+                        struct ir3_shader *shader,
+@@ -6321,6 +6352,7 @@ ir3_compile_shader_nir(struct ir3_compiler *compiler,
+          ir3_find_sysval_regid(so, SYSTEM_VALUE_LOCAL_INVOCATION_ID);
+       so->cs.work_group_id =
+          ir3_find_sysval_regid(so, SYSTEM_VALUE_WORKGROUP_ID);
++      so->cs.writes_3d_image = writes_3d_image(ctx->s);
+    } else {
+       so->vtxid_base = ir3_find_sysval_regid(so, SYSTEM_VALUE_VERTEX_ID_ZERO_BASE);
+    }
+diff --git a/src/freedreno/ir3/ir3_shader.h b/src/freedreno/ir3/ir3_shader.h
+index 1389481949cd7811d5f8237605a8535620c27c71..2e6981f8bcca20de94badbb3d373fd8501ce7338 100644
+--- a/src/freedreno/ir3/ir3_shader.h
++++ b/src/freedreno/ir3/ir3_shader.h
+@@ -988,6 +988,7 @@ struct ir3_shader_variant {
+          unsigned req_local_mem;
+          bool force_linear_dispatch;
+          bool round_robin_mode;
++         bool writes_3d_image;
+          uint32_t local_invocation_id;
+          uint32_t work_group_id;
+       } cs;
+@@ -1515,6 +1516,32 @@ ir3_shader_branchstack_hw(const struct ir3_shader_variant *v)
+    return align(MIN2(v->branchstack, v->compiler->max_branchstack), 2);
+ }
+ 
++/* Z column order (SP_CS_WGE_CNTL.WORKGROUPRASTORDERZFIRSTEN) launches all
++ * workgroups along z of one (x, y) back to back, which keeps data shared by
++ * neighbouring slices in the cache. When writing a 3D image, launching slice by
++ * slice gives better cache locality if a workgroup spans several slices, or if
++ * a slice is small. num_groups is NULL when it is not known.
++ */
++static inline bool
++ir3_cs_z_column_order(const struct ir3_shader_variant *v,
++                      const uint16_t *local_size, const uint32_t *num_groups)
++{
++   if (!v->cs.writes_3d_image)
++      return true;
++   if (local_size[2] > 1)
++      return false;
++   if (!num_groups)
++      return true;
++
++   /* Assuming the CS reads some data per invocation shared across z, a larger
++    * slice reads more than the cache holds, and z column order keeps that data
++    * cached.
++    */
++   uint64_t slice_size =
++      (uint64_t)num_groups[0] * local_size[0] * num_groups[1] * local_size[1];
++   return slice_size > 16384;
++}
++
+ /* The GPU launches workgroups in tiles of WGTILEWIDTH x WGTILEHEIGHT
+  * workgroups.
+  */
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index 3ebc5ac3175242e8c713057fec8ead2134a6a57f..85c4770e2615042ee02eaab4d6d5e155c9d4f2d4 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -9855,6 +9855,19 @@ tu_emit_compute_driver_params(struct tu_cmd_buffer *cmd,
+    }
+ }
+ 
++/* num_groups is NULL when it is not known. */
++template <chip CHIP>
++static struct tu_reg_value
++tu_cs_wge_cntl(const struct tu_device *dev, const struct ir3_shader_variant *v, const uint32_t *num_groups)
++{
++   enum a6xx_threadsize thrsz = v->info.double_threadsize ? THREAD128 : THREAD64;
++   enum a6xx_threadsize thrsz_cs = dev->physical_device->info->props.supports_double_threadsize ? thrsz : THREAD128;
++   bool z_column_order = ir3_cs_z_column_order(v, v->local_size, num_groups);
++   unsigned tile_height = ir3_cs_wg_tile_height(v->local_size[1]);
++   return SP_CS_WGE_CNTL(CHIP, .linearlocalidregid = regid(63, 0), .threadsize = thrsz_cs,
++                         .workgrouprastorderzfirsten = z_column_order, .wgtilewidth = 4, .wgtileheight = tile_height);
++}
++
+ template <chip CHIP>
+ static void
+ tu_dispatch(struct tu_cmd_buffer *cmd,
+@@ -9923,6 +9936,11 @@ tu_dispatch(struct tu_cmd_buffer *cmd,
+    const uint16_t *local_size = shader->variant->local_size;
+    const uint32_t *num_groups = info->blocks;
+ 
++   if (CHIP >= A7XX) {
++      bool num_groups_known = !info->indirect && !info->unaligned;
++      tu_cs_emit_regs(cs, tu_cs_wge_cntl<CHIP>(cmd->device, shader->variant, num_groups_known ? num_groups : NULL));
++   }
++
+    if (info->unaligned) {
+       assert(CHIP >= A7XX);
+ 
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 363fd89c8c5d09644370187b3ee5a45e5ba2063f..8c85b7fa4789aa01fae9cd1a7009176e558f17f9 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -2538,12 +2538,6 @@ tu6_emit_cs_config(struct tu_cs *cs,
+                                   .threadsize = thrsz));
+       }
+    } else {
+-      unsigned tile_height = ir3_cs_wg_tile_height(v->local_size[1]);
+-      crb.add(SP_CS_WGE_CNTL(CHIP, .linearlocalidregid = regid(63, 0),
+-                             .threadsize = thrsz_cs,
+-                             .workgrouprastorderzfirsten = true,
+-                             .wgtilewidth = 4, .wgtileheight = tile_height));
+-
+       crb.add(SP_PS_WAVE_CNTL(CHIP, .threadsize = THREAD64));
+ 
+       crb.add(A6XX_SP_CS_WIE_CNTL_0(.wgidconstid = work_group_id,
+diff --git a/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc b/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc
+index b4e42be76145e432e16db471a249fa02853ca71a..62752d181aa3105e24986e48677e8fca29e6bde7 100644
+--- a/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc
++++ b/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc
+@@ -27,7 +27,8 @@
+ template <chip CHIP>
+ static void
+ cs_program_emit_local_size(struct fd_screen *screen, fd_crb &crb,
+-                           struct ir3_shader_variant *v, uint16_t local_size[3])
++                           struct ir3_shader_variant *v, uint16_t local_size[3],
++                           const uint32_t *num_groups)
+ {
+    /*
+     * Devices that do not support double threadsize take the threadsize from
+@@ -39,12 +40,13 @@ cs_program_emit_local_size(struct fd_screen *screen, fd_crb &crb,
+       .supports_double_threadsize ? thrsz : THREAD128;
+ 
+    if (CHIP >= A7XX) {
++      bool z_column_order = ir3_cs_z_column_order(v, local_size, num_groups);
+       unsigned tile_height = ir3_cs_wg_tile_height(local_size[1]);
+ 
+       crb.add(SP_CS_WGE_CNTL(CHIP,
+          .linearlocalidregid = INVALID_REG,
+          .threadsize = thrsz_cs,
+-         .workgrouprastorderzfirsten = true,
++         .workgrouprastorderzfirsten = z_column_order,
+          .wgtilewidth = 4,
+          .wgtileheight = tile_height,
+       ));
+@@ -143,9 +145,6 @@ cs_program_emit(struct fd_screen *screen, fd_crb &crb, struct ir3_shader_variant
+       ));
+       crb.add(SP_CS_HYSTERESIS(CHIP, 0)); // Sometimes is 0x08000000
+    }
+-
+-   if (!v->local_size_variable)
+-      cs_program_emit_local_size<CHIP>(screen, crb, v, v->local_size);
+ }
+ 
+ template <chip CHIP>
+@@ -252,10 +251,9 @@ fd6_launch_grid(struct fd_context *ctx, const struct pipe_grid_info *info) in_dt
+          ));
+       }
+ 
+-      if (cp->v->local_size_variable) {
+-         uint16_t wg[] = {local_size[0], local_size[1], local_size[2]};
+-         cs_program_emit_local_size<CHIP>(ctx->screen, crb, cp->v, wg);
+-      }
++      uint16_t wg[] = {local_size[0], local_size[1], local_size[2]};
++      cs_program_emit_local_size<CHIP>(ctx->screen, crb, cp->v, wg,
++                                       info->indirect ? NULL : num_groups);
+ 
+       crb.add(SP_CS_NDRANGE_0(CHIP,
+          .kerneldim = work_dim,

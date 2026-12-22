@@ -1,0 +1,84 @@
+From 9f2578975879590ad17b051265ba633bb2a461e6 Mon Sep 17 00:00:00 2001
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Date: Mon, 30 Nov 2026 18:16:59 +0100
+Subject: [PATCH] tu,freedreno: Move CS workgroup tile height to an ir3 helper
+
+Turnip, freedreno and computerator compute the same tile height. Move it
+to ir3_cs_wg_tile_height() so that later changes are made in one place.
+No functional change.
+
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46796>
+---
+diff --git a/src/freedreno/computerator/a6xx.cc b/src/freedreno/computerator/a6xx.cc
+index ec187abd109fa37e00d8d55d33dca0fab0c7c4a8..871c97e3d2a6b82005a051434f0e36501e55a404 100644
+--- a/src/freedreno/computerator/a6xx.cc
++++ b/src/freedreno/computerator/a6xx.cc
+@@ -216,10 +216,7 @@ cs_program_emit_regs(fd_cs &cs, struct kernel *kernel)
+          .threadsize = thrsz,
+       ));
+    } else {
+-      unsigned tile_height = (local_size[1] % 8 == 0)   ? 3
+-                             : (local_size[1] % 4 == 0) ? 5
+-                             : (local_size[1] % 2 == 0) ? 9
+-                                                        : 17;
++      unsigned tile_height = ir3_cs_wg_tile_height(local_size[1]);
+ 
+       crb.add(SP_CS_WGE_CNTL(CHIP,
+          .linearlocalidregid = INVALID_REG,
+diff --git a/src/freedreno/ir3/ir3_shader.h b/src/freedreno/ir3/ir3_shader.h
+index 70bdda3309043f45f60f99b94cdd72b067e3f76d..1389481949cd7811d5f8237605a8535620c27c71 100644
+--- a/src/freedreno/ir3/ir3_shader.h
++++ b/src/freedreno/ir3/ir3_shader.h
+@@ -1515,6 +1515,19 @@ ir3_shader_branchstack_hw(const struct ir3_shader_variant *v)
+    return align(MIN2(v->branchstack, v->compiler->max_branchstack), 2);
+ }
+ 
++/* The GPU launches workgroups in tiles of WGTILEWIDTH x WGTILEHEIGHT
++ * workgroups.
++ */
++static inline unsigned
++ir3_cs_wg_tile_height(unsigned local_size_y)
++{
++   assert(local_size_y > 0);
++   return (local_size_y % 8 == 0)   ? 3
++          : (local_size_y % 4 == 0) ? 5
++          : (local_size_y % 2 == 0) ? 9
++                                    : 17;
++}
++
+ ENDC;
+ 
+ #endif /* IR3_SHADER_H_ */
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 0e09ec49f80a4fb1d2d2490a7820d01b14e733a4..363fd89c8c5d09644370187b3ee5a45e5ba2063f 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -2538,10 +2538,7 @@ tu6_emit_cs_config(struct tu_cs *cs,
+                                   .threadsize = thrsz));
+       }
+    } else {
+-      unsigned tile_height = (v->local_size[1] % 8 == 0)   ? 3
+-                             : (v->local_size[1] % 4 == 0) ? 5
+-                             : (v->local_size[1] % 2 == 0) ? 9
+-                                                           : 17;
++      unsigned tile_height = ir3_cs_wg_tile_height(v->local_size[1]);
+       crb.add(SP_CS_WGE_CNTL(CHIP, .linearlocalidregid = regid(63, 0),
+                              .threadsize = thrsz_cs,
+                              .workgrouprastorderzfirsten = true,
+diff --git a/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc b/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc
+index 59d7b9cecc109a7787f0a6d046984d372afaf4fd..b4e42be76145e432e16db471a249fa02853ca71a 100644
+--- a/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc
++++ b/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc
+@@ -39,10 +39,7 @@ cs_program_emit_local_size(struct fd_screen *screen, fd_crb &crb,
+       .supports_double_threadsize ? thrsz : THREAD128;
+ 
+    if (CHIP >= A7XX) {
+-      unsigned tile_height = (local_size[1] % 8 == 0)   ? 3
+-                             : (local_size[1] % 4 == 0) ? 5
+-                             : (local_size[1] % 2 == 0) ? 9
+-                                                           : 17;
++      unsigned tile_height = ir3_cs_wg_tile_height(local_size[1]);
+ 
+       crb.add(SP_CS_WGE_CNTL(CHIP,
+          .linearlocalidregid = INVALID_REG,

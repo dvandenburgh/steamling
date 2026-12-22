@@ -1,0 +1,89 @@
+From be1c90639d6b4df6cb4a131fa41a26818ad682f5 Mon Sep 17 00:00:00 2001
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Date: Thu, 26 Nov 2026 19:53:38 +0100
+Subject: [PATCH] tu,freedreno: Align compute workgroup tiles to UBWC
+ macrotiles
+
+The GPU launches workgroups in tiles of WGTILEWIDTH x WGTILEHEIGHT
+workgroups. Pick the smallest tile height that makes a tile a multiple
+of 16 invocations tall. When invocations map to texels, tiles then
+line up with UBWC macrotiles, which are 16 texels tall for most formats.
+The old heights (3, 5, 9, 17) often split a macrotile between two tiles.
+
+Assisted-by: LLM
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46796>
+---
+diff --git a/src/freedreno/computerator/a6xx.cc b/src/freedreno/computerator/a6xx.cc
+index 871c97e3d2a6b82005a051434f0e36501e55a404..cd7b5221f46002a6a63881c07a73fb5f7b8ddeef 100644
+--- a/src/freedreno/computerator/a6xx.cc
++++ b/src/freedreno/computerator/a6xx.cc
+@@ -216,7 +216,7 @@ cs_program_emit_regs(fd_cs &cs, struct kernel *kernel)
+          .threadsize = thrsz,
+       ));
+    } else {
+-      unsigned tile_height = ir3_cs_wg_tile_height(local_size[1]);
++      unsigned tile_height = ir3_cs_wg_tile_height(local_size[1], true);
+ 
+       crb.add(SP_CS_WGE_CNTL(CHIP,
+          .linearlocalidregid = INVALID_REG,
+diff --git a/src/freedreno/ir3/ir3_shader.h b/src/freedreno/ir3/ir3_shader.h
+index 2e6981f8bcca20de94badbb3d373fd8501ce7338..84acff4804ef5062fc56cca405b58444c7550e10 100644
+--- a/src/freedreno/ir3/ir3_shader.h
++++ b/src/freedreno/ir3/ir3_shader.h
+@@ -1543,16 +1543,22 @@ ir3_cs_z_column_order(const struct ir3_shader_variant *v,
+ }
+ 
+ /* The GPU launches workgroups in tiles of WGTILEWIDTH x WGTILEHEIGHT
+- * workgroups.
++ * workgroups. Without z column order, pick the smallest tile height that
++ * makes a tile a multiple of 16 invocations tall, i.e. 16 / gcd(local_size_y, 16).
++ * When invocations map to texels, tiles then line up with UBWC macrotiles,
++ * which are 16 texels tall for most formats. The blob does the same.
+  */
+ static inline unsigned
+-ir3_cs_wg_tile_height(unsigned local_size_y)
++ir3_cs_wg_tile_height(unsigned local_size_y, bool z_column_order)
+ {
+    assert(local_size_y > 0);
+-   return (local_size_y % 8 == 0)   ? 3
+-          : (local_size_y % 4 == 0) ? 5
+-          : (local_size_y % 2 == 0) ? 9
+-                                    : 17;
++   if (z_column_order) {
++      return (local_size_y % 8 == 0)   ? 3
++             : (local_size_y % 4 == 0) ? 5
++             : (local_size_y % 2 == 0) ? 9
++                                       : 17;
++   }
++   return 16 >> MIN2(ffs(local_size_y) - 1, 4);
+ }
+ 
+ ENDC;
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index 85c4770e2615042ee02eaab4d6d5e155c9d4f2d4..28688e8d5bae80600da0344c07c4cc04b510bc0f 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -9863,7 +9863,7 @@ tu_cs_wge_cntl(const struct tu_device *dev, const struct ir3_shader_variant *v,
+    enum a6xx_threadsize thrsz = v->info.double_threadsize ? THREAD128 : THREAD64;
+    enum a6xx_threadsize thrsz_cs = dev->physical_device->info->props.supports_double_threadsize ? thrsz : THREAD128;
+    bool z_column_order = ir3_cs_z_column_order(v, v->local_size, num_groups);
+-   unsigned tile_height = ir3_cs_wg_tile_height(v->local_size[1]);
++   unsigned tile_height = ir3_cs_wg_tile_height(v->local_size[1], z_column_order);
+    return SP_CS_WGE_CNTL(CHIP, .linearlocalidregid = regid(63, 0), .threadsize = thrsz_cs,
+                          .workgrouprastorderzfirsten = z_column_order, .wgtilewidth = 4, .wgtileheight = tile_height);
+ }
+diff --git a/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc b/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc
+index 62752d181aa3105e24986e48677e8fca29e6bde7..b09dfd6964ae2a66e68a991d43b140d806b183bb 100644
+--- a/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc
++++ b/src/gallium/drivers/freedreno/a6xx/fd6_compute.cc
+@@ -41,7 +41,8 @@ cs_program_emit_local_size(struct fd_screen *screen, fd_crb &crb,
+ 
+    if (CHIP >= A7XX) {
+       bool z_column_order = ir3_cs_z_column_order(v, local_size, num_groups);
+-      unsigned tile_height = ir3_cs_wg_tile_height(local_size[1]);
++      unsigned tile_height =
++         ir3_cs_wg_tile_height(local_size[1], z_column_order);
+ 
+       crb.add(SP_CS_WGE_CNTL(CHIP,
+          .linearlocalidregid = INVALID_REG,

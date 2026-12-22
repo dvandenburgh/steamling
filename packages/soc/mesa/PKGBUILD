@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.2
 _srcver=${pkgver}
-pkgrel=6
+pkgrel=7
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -104,6 +104,10 @@ options=(!lto)
 # 0082: The Last of Us Part II Remastered gets SSBO emulation in Turnip's game profiles, as
 # Uncharted 4 already does (0050): with the A7xx's native 128 MiB storage buffer limit it lost
 # level geometry (main).
+# 0083-0085: Turnip and freedreno launch compute work in an order that suits the image it writes:
+# slice by slice for 3D and array images instead of depth first, in tiles that line up with the
+# image's compressed (UBWC) blocks. Upstream measured Borderlands 3 2.9% and Metro Exodus 2.3%
+# faster on the A740 (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -154,7 +158,10 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0079-nir-opt_shrink_vectors-keep-phi-components-read-by-if-conditions.patch'
         '0080-tu-apply-the-ubwc-coherency-quirk-to-a7xx-gen2.patch'
         '0081-tu-lrz-Disable-LRZ-write-when-FS-reads-input-attachments.patch'
-        '0082-tu-Enable-SSBO-emulation-for-The-Last-of-Us-Part-II-Remastered.patch')
+        '0082-tu-Enable-SSBO-emulation-for-The-Last-of-Us-Part-II-Remastered.patch'
+        '0083-tu-freedreno-Move-CS-workgroup-tile-height-to-an-ir3-helper.patch'
+        '0084-tu-freedreno-Speed-up-3D-image-writes-in-CS-by-disabling-Z-first.patch'
+        '0085-tu-freedreno-Align-compute-workgroup-tiles-to-UBWC-macrotiles.patch')
 sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -205,7 +212,10 @@ sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             'c3af73530a0244cc31f39078961b0ecfab5f9c0284968887f88adf23b5320249'
             'ffec5d460cccb307b3fbef1a60fd5f05c146c41b045ed6f708edaae248d152d7'
             'a07f755f7c63ecb19ef4caa3ca365b8e2671c4b127434a94e0b40ad08d9276bb'
-            '78ed5c4fe3848b78bc4b367b495e2c0858d526a2fb1d3324cc1bb73adab98da5')
+            '78ed5c4fe3848b78bc4b367b495e2c0858d526a2fb1d3324cc1bb73adab98da5'
+            '517f532bc9ae28d7c440bff661236b6b2e58ccae44feeb99e640107eb097ec3d'
+            'be78c2b7b22629343deaf406d0f808f0a1272393bc20c246763d009d74585a6d'
+            '4f0c0375a604fbcfa6af8dfa3bc76689d8c12b41bb42f3afa3b3bb0bc248805a')
 
 prepare() {
   cd "mesa-${_srcver}"
