@@ -2,58 +2,61 @@
 
 # Using the controller in desktop mode
 
-In game mode, Steam handles the controller. In desktop mode, the desktop turns it into a keyboard
-and mouse pointer, so you can get around without touching the screen. As soon as a game or
-emulator starts, it gets a normal controller instead; when it closes, the desktop controls come
-back.
+In desktop mode, the controller works as a keyboard and mouse, so you can get around without
+touching the screen. When a game or emulator starts, it gets a normal controller; when it closes,
+the desktop controls come back.
 
-To get to desktop mode, press the **Steam** button, then **Power → Switch to Desktop**. To go
-back, open the **Return to Game Mode** app.
+**Desktop mode:** press **Steam** → **Power** → **Switch to Desktop**. **Back to game mode:** open
+the **Return to Game Mode** app.
 
-## The controls
+## Controls
 
-Face buttons are listed by position, because the printed letters differ between devices.
+Face buttons are listed by position, since the printed letters differ between devices.
 
-| Control | In desktop mode |
+| Control | Does |
 |---|---|
-| D-pad | arrow keys: move between home screen icons, list items, and keys on the on-screen keyboard |
+| D-pad | Arrow keys: move between icons, list items and on-screen keyboard keys |
 | Bottom face button | Enter: open the highlighted app, press the highlighted key |
 | Right face button | Escape: close a dialog or menu |
-| Left face button | hide the on-screen keyboard (see [Typing](#typing)) |
+| Left face button | Hide the on-screen keyboard |
 | Top face button | Space |
-| Left or right stick | move the pointer |
-| R2 / L2 | left click / right click (press fully) |
+| Left or right stick | Move the pointer |
+| R2 / L2 | Left click / right click (press fully) |
 | L1 / R1 | Ctrl / Alt (hold, then press another button) |
-| Start | the Windows key (opens the app menu) |
+| Start | Windows key: opens the app menu |
 
-## Moving around the home screen
+## Home screen
 
-Press the D-pad and a highlight appears on the apps; keep pressing to move it between them, and
-press the bottom button to open the highlighted one. On a fresh install the apps are on the dock
-along the bottom, so press down to reach them. On desktop Plasma (the regular PC-style desktop you
-can add from Steamling Tools) the same works on desktop icons, once you've clicked an empty spot on
-the desktop.
+Press the D-pad to highlight an app, keep pressing to move, and press the bottom button to open
+it. On a fresh install the apps are on the dock along the bottom, so press down to reach them.
+
+On desktop Plasma (the PC-style desktop you can add from Steamling Tools) this works on desktop
+icons too, after you click an empty spot on the desktop.
 
 ## Typing
 
-Tap a text field to bring up the on-screen keyboard. While it is up:
+Tap a text field to bring up the on-screen keyboard. Then:
 
-- the **D-pad** moves a highlight over the keys
-- the **bottom button** presses the highlighted key, once a key is highlighted
-- the **left face button** hides it
+| Control | Does |
+|---|---|
+| D-pad | Moves a highlight over the keys |
+| Bottom face button | Presses the highlighted key |
+| Left face button | Hides the keyboard |
 
-To bring it back, tap the field again. The keyboard only pops up when you tap with a finger, so
-clicking a field with the pointer leaves it hidden.
+Tap the field again to bring it back. It only appears when you tap with a finger, not when you
+click with the pointer.
 
 ## Turning it off
 
-On desktop Plasma: **System Settings > Game Controller**, and switch off **Allow using as
-pointer and keyboard**. On either desktop, in the Konsole app:
+- **Desktop Plasma:** **System Settings → Game Controller**, switch off **Allow using as pointer
+  and keyboard**.
+- **Either desktop:** run this in Konsole, then switch to game mode and back:
 
-```bash
-kwriteconfig6 --file kwinrc --group Plugins --key gamecontrollerEnabled false
-```
+  ```sh
+  kwriteconfig6 --file kwinrc --group Plugins --key gamecontrollerEnabled false
+  ```
 
-then switch to game mode and back. Set it to `true` (or delete the line from `~/.config/kwinrc`)
-to turn it on again. The on-screen keyboard's D-pad navigation is a separate switch,
-**Keyboard navigation** in the virtual keyboard's settings.
+  Set it to `true` (or delete the line from `~/.config/kwinrc`) to turn it back on.
+
+The on-screen keyboard's D-pad navigation is a separate switch: **Keyboard navigation** in the
+virtual keyboard's settings.
