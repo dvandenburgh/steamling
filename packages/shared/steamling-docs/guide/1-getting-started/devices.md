@@ -1,147 +1,161 @@
 # Supported devices
 
-Steamling is made for the Retroid Pocket 6, which runs Qualcomm's Snapdragon 8 Gen 2 (SM8550).
-It's the device Steamling is built and tested on every day. Game mode and desktop mode both work
-on it, but it's still early (see [Known issues](../4-when-something-is-wrong/known-issues.md)).
+Steamling is made for Retroid's Snapdragon 8 Gen 2 (SM8550) handhelds. One image covers both, and
+each picks up its own settings on the first start.
 
-The Retroid Pocket Nova, Retroid's other handheld on the same chip, gets its own settings
-automatically the first time it boots. It's a **test build**: nobody has reported back on Steamling on it
-yet, so expect things like controls that need remapping or audio that needs a fix. Steamling runs
-from the SD card, so Android stays as it is if you'd like to try it (see
-[Help test the Nova](#help-test-the-nova) below).
+| Handheld | Chip | Support | Notes |
+|---|---|---|---|
+| **Retroid Pocket 6** (and TOP-DPAD) | Snapdragon 8 Gen 2 (SM8550) | **Supported** | Reference device. Built and tested on daily. |
+| **Retroid Pocket Nova** | Snapdragon 8 Gen 2 (SM8550) | **Testing** | Should start, but nobody has reported on it yet. |
 
-| Handheld | Status |
-|---|---|
-| Retroid Pocket 6 (and TOP-DPAD) | Reference device: game mode and desktop mode both work |
-| Retroid Pocket Nova | Test build |
+**Supported** means tested every day. **Testing** means an image is ready, but expect things like
+controls that need remapping or sound that needs a fix. Steamling runs from the SD card, so
+Android stays as it is if you try it.
 
-The downloads for both are in the [README](https://github.com/Steamling/steamling/blob/main/README.md#supported-devices) and on the
-[latest release](https://github.com/Steamling/steamling/releases/latest).
+Downloads are in the [README](https://github.com/Steamling/steamling/blob/main/README.md#download). See also [Known issues](../4-when-something-is-wrong/known-issues.md).
+
+## Hardware status
+
+| Feature | Retroid Pocket 6 | Retroid Pocket Nova |
+|---|---|---|
+| Game mode and desktop mode | Works | Untested |
+| Wi-Fi and Bluetooth | Works | Untested |
+| Built-in controls | Works | Untested |
+| Gyro | Works ([details](#gyro)) | Not working yet |
+| Sound | Works | Untested |
+| Screen | Works, with HDR | Settings are first guesses |
+| TV out over USB-C | Works; new, few docks tried | Untested |
+| HDR on a TV | Not supported | Not supported |
+| Video decoding in hardware | Works | Untested |
+| Video encoding in hardware | Not yet; recording uses the CPU | Not yet |
+| NPU | Works, with [Qualcomm's runtime](../2-playing/npu.md) | Untested |
+| Battery charge limit | Not supported by the battery firmware | Untested |
+| USB file transfer | USB 2 speed | Untested |
 
 ## Docking
 
-The Retroid Pocket 6 can show its picture on a TV or monitor over USB-C, through a dock or a USB-C
-to HDMI adapter. The adapter has to support video (look for "DisplayPort Alt Mode" on the box;
-most USB-C to HDMI adapters do). The Nova works the same way.
-Plug it in while game mode is running and
-Steam moves to the big screen, with sound following it. Unplug it and Steam comes back to the
-handheld's own screen. A headset plugged into the handheld still gets the sound while docked.
+The handheld can drive a TV or monitor over USB-C, through a dock or a USB-C to HDMI adapter. The
+adapter must carry video ("DisplayPort Alt Mode"; most USB-C to HDMI adapters do).
 
-Steam remembers the resolution and refresh rate you pick for each TV in its display settings.
-Its **Display** page names the TV you're on, with that screen's scaling settings under it.
-HDR works on the handheld's own screen only: a TV gets a normal (non-HDR) picture, even when it
-supports HDR and Steam shows its HDR switch. Steamling can't tell a TV to turn its HDR mode on
-over USB-C yet.
+- **Plug in** while game mode runs, and Steam and the sound move to the TV.
+- **Unplug**, and Steam returns to the handheld's screen.
+- **A headset** plugged into the handheld keeps the sound while docked.
+- **A charging dock** runs the handheld at full speed while connected (see
+  [Governor](../2-playing/governor.md#on-a-charger)).
 
-If the dock also charges the handheld, it runs at full speed while it's connected, since battery
-life doesn't matter then (see [Governor](../2-playing/governor.md#on-a-charger)).
+Steam remembers the resolution and refresh rate for each TV. Its **Display** page names the TV
+you're on, with that screen's scaling settings.
 
-### Playing with a controller while docked
+> **Note:**
+> HDR works on the handheld's own screen only. A TV gets a normal picture, even if Steam shows its
+> HDR switch. Steamling can't turn on a TV's HDR mode over USB-C yet.
 
-Plug in or pair a controller while the handheld is driving a TV, and it becomes player 1. The
-built-in controller steps aside for as long as you're docked with that controller connected, so
-games and emulators answer to the controller in your hands rather than the one sitting by the
-TV. Unplug the TV, or turn the controller off, and the built-in controls come straight back.
-The volume buttons keep working the whole time. To open the Quick Access Menu (and Governor)
-from the controller, hold its Home button and press A; Home on its own opens the Steam menu.
+### Controllers while docked
 
-If you'd rather keep the built-in controller as a second player while docked, switch to desktop
-mode, open the **Konsole** app and run `sudo touch /etc/steamling/keep-builtin-pad-docked` (it
-creates an empty file that turns this on). Steam's **Reorder Controllers**, in the controller
-settings while a game runs, then picks who is player 1.
+Connect a controller while docked and it becomes player 1. The built-in controls step aside until
+you undock or turn the controller off. The volume buttons keep working.
 
-Controllers that work as soon as they're connected include Xbox, PlayStation, Switch Pro and
-8BitDo pads. The 8BitDo Ultimate 2C Wireless, for example, works all three ways:
+| On the controller | Opens |
+|---|---|
+| **Home** | The Steam menu |
+| Hold **Home**, press **A** | The Quick Access Menu (and Governor) |
 
-- **Wireless adapter (2.4G):** plug the adapter into the dock or the handheld and turn the controller on.
-  If the controller feels laggy or sluggish this way, move the adapter away from the dock: a
-  dock's USB 3 ports and its HDMI cable give off radio noise on the same 2.4 GHz band the adapter
-  uses. A short USB extension cable is the easy fix. To check the link, run
-  `sudo steamling-bench input 10 8BitDo` while moving the sticks: a good one reports hundreds of
-  times a second.
-- **Cable:** connect it with a USB-C cable.
-- **Bluetooth:** pair it from Steam's Bluetooth settings like any other controller.
+To keep the built-in controls as a second player instead, run this in **Konsole** (desktop mode):
+
+```sh
+sudo touch /etc/steamling/keep-builtin-pad-docked
+```
+
+Then use Steam's **Reorder Controllers** (controller settings, while a game runs) to pick
+player 1.
+
+Xbox, PlayStation, Switch Pro and 8BitDo controllers work as soon as they connect. The 8BitDo
+Ultimate 2C Wireless, for example, works all three ways:
+
+| Connection | How |
+|---|---|
+| **2.4 GHz adapter** | Plug the adapter into the dock or handheld and turn the controller on. |
+| **USB cable** | Connect it with a USB-C cable. |
+| **Bluetooth** | Pair it in Steam's Bluetooth settings. |
+
+> **Tip:**
+> Laggy over the 2.4 GHz adapter? Move the adapter away from the dock with a short USB extension
+> cable. A dock's USB 3 ports and HDMI cable put out radio noise on the same band. To check the
+> link, run `sudo steamling-bench input 10 8BitDo` while moving the sticks; a good link reports
+> hundreds of times a second.
 
 ## Gyro
 
-A gyro lets you aim by tilting the handheld. On the Retroid Pocket 6, the gyro shows up in Steam
-as part of the built-in controller, so you can set up gyro aiming in a game's controller settings like on a
-Steam Deck. The gyro calibrates itself whenever the handheld sits still for a moment.
+Tilt the handheld to aim. On the Retroid Pocket 6 the gyro is part of the built-in controller in
+Steam, so you set up gyro aiming in a game's controller settings, as on a Steam Deck. It
+recalibrates itself whenever the handheld sits still for a moment.
 
-To check it, open any game's controller settings in Steam, pick a gyro option such as **Gyro
-To Joystick Camera**, and tilt the handheld.
+**To test it:** open a game's controller settings, pick a gyro option such as **Gyro To Joystick
+Camera**, and tilt the handheld.
 
-Two settings live in `/etc/steamling/gyro.conf`, a file you create yourself. You type these in a
-terminal: switch to desktop mode and open the **Konsole** app (or use
-[SSH](../2-playing/governor.md#remote-access) from a PC).
+**To turn it off:** use the **Gyro** switch in [Governor's Controller tab](../2-playing/governor.md#controller).
 
-- **Turning the gyro off.** The easy way is the **Gyro** switch in
-  [Governor's Controller tab](../2-playing/governor.md#controller). The same thing by hand: run these three lines:
+**If the axes are wrong** (the camera turns the wrong way, or on the wrong axis), your unit may have
+its sensor mounted differently. Please [open an issue](https://github.com/Steamling/steamling/issues)
+with what you see: if every unit of your model does it, the fix belongs in Steamling.
 
-  ```bash
-  sudo mkdir -p /etc/steamling
-  echo 'STEAMLING_GYRO=0' | sudo tee /etc/steamling/gyro.conf
-  sudo systemctl restart inputplumber
-  ```
+**Setting it by hand in /etc/steamling/gyro.conf**
 
-  To turn it back on, delete the file (`sudo rm /etc/steamling/gyro.conf`) and restart
-  InputPlumber the same way.
-- **Axes the wrong way round.** If tilting the handheld moves the camera the wrong way, or turns
-  it when you tilt the other axis, your unit may have its sensor mounted differently.
-  `STEAMLING_GYRO_CORRECTION` in the same file rotates the axes before Steam sees them, written as
-  three rows of three numbers, for example
-  `STEAMLING_GYRO_CORRECTION="0, 1, 0; -1, 0, 0; 0, 0, 1"`. Working out the right rows is fiddly,
-  so please [open an issue](https://github.com/Steamling/steamling/issues) with what you see
-  instead: if every unit of your model does it, the fix belongs in Steamling.
+Run these in **Konsole** (desktop mode) or over [SSH](../2-playing/governor.md#remote-access).
 
-## The NPU
+Turn the gyro off:
 
-The Snapdragon 8 Gen 2 has an NPU, a Hexagon processor built for machine-learning work, beside
-its CPU and GPU. Steamling sets it up (the `fastrpc` package and the RP6's DSP firmware), and
-the one thing that uses it today is Governor's experimental **FSR 4 Lite on the NPU** upscaler
-(see [Governor's NeuralScale tab](../2-playing/governor.md#neuralscale)). It needs Qualcomm's QNN runtime,
-which Steamling can't ship, so you fetch it once yourself:
-[Qualcomm's NPU runtime](../2-playing/npu.md) walks through it over SSH.
+```sh
+sudo mkdir -p /etc/steamling
+echo 'STEAMLING_GYRO=0' | sudo tee /etc/steamling/gyro.conf
+sudo systemctl restart inputplumber
+```
 
-## Getting an image
+To turn it back on, delete the file (`sudo rm /etc/steamling/gyro.conf`) and restart InputPlumber
+the same way.
 
-Download the `sm8550` image from the
-[latest release](https://github.com/Steamling/steamling/releases/latest). Its file name starts
-with the chip, like `steamling-sm8550-...-sd.img.xz`. The [install guide](install.md) walks
-through putting it on an SD card.
+Correct the axes with `STEAMLING_GYRO_CORRECTION` in the same file: three rows of three numbers
+that rotate the axes before Steam sees them, for example
+`STEAMLING_GYRO_CORRECTION="0, 1, 0; -1, 0, 0; 0, 0, 1"`.
 
-If you'd rather build it yourself, follow the [build guide](../5-building/building.md). The image ends
-up in `build/image/sm8550/`.
+## NPU
+
+The Snapdragon 8 Gen 2 has an NPU, a Hexagon processor for machine-learning work. Steamling sets
+it up, and Governor's experimental **FSR 4 Lite on the NPU** upscaler uses it (see
+[NeuralScale](../2-playing/governor.md#neuralscale)). It needs Qualcomm's QNN runtime, which Steamling can't
+ship. [Qualcomm's NPU runtime](../2-playing/npu.md) shows how to fetch it once.
 
 ## Installing on the Nova
 
-The [install guide](install.md) is written around the Retroid Pocket 6, and the Nova installs
-the same way: install the bootloader (OpenABL) once from Android, then start Steamling from the
-SD card. Pick the Nova in the OpenABL menu where the guide picks the RP6.
-[armada's install guide](https://armadaos.dev/getting-started/flashing-to-an-sd-card/) covers it
-too.
+The Nova installs like the RP6: follow the [install guide](install.md) and pick the Nova in the
+OpenABL menu where the guide picks the RP6. [armada's install
+guide](https://armadaos.dev/getting-started/flashing-to-an-sd-card/) covers it too.
 
-Back up the bootloader your handheld came with (the guide shows how) before you install
-anything. It's your way back.
+> **Important:**
+> Back up the stock bootloader before you install anything (the install guide shows how). It's
+> your way back.
 
 ## Help test the Nova
 
-If you try Steamling on a Nova, please
-[open an issue](https://github.com/Steamling/steamling/issues) with:
+Tried Steamling on a Nova? Please [open an issue](https://github.com/Steamling/steamling/issues)
+with:
 
-- whether it started and reached Steam, and how far it got if it didn't
-- what works and what doesn't: screen and touch, controls, sound, Wi-Fi, sleep, fan
-- the file `steamling-diag.txt`, if it's there. About a minute after every start, Steamling
-  writes this report to the SD card, on the small drive with the `KERNEL` file. Put the card in
-  your PC and it's there, even if the handheld's screen stayed black. It says which settings
-  Steamling picked, and how the controls, sound, Wi-Fi, battery and screen look to the system.
-- if you can get to a terminal (Konsole in desktop mode, or SSH), the system log: run
-  `journalctl -b > log.txt` and attach the `log.txt` file it makes in your home folder
+- **How far it got:** did it start and reach Steam?
+- **What works and what doesn't:** screen and touch, controls, sound, Wi-Fi, sleep, fan.
+- **`steamling-diag.txt`**, if it's there. About a minute after every start, Steamling writes this
+  report to the small drive on the SD card (the one with the `KERNEL` file). Put the card in your
+  PC to get it, even if the screen stayed black.
+- **The system log**, if you can reach a terminal (Konsole or SSH): run `journalctl -b > log.txt`
+  and attach `log.txt` from your home folder.
 
-A short "it started, controls work, no sound" report is already useful. Fixes are even better:
-the Nova's settings live in one small file,
+A short "it starts, controls work, no sound" already helps. Fixes are even better: the Nova's
+settings live in one small file,
 `devices/sm8550/packages/steamling-bsp-sm8550/boards/rpnova.conf`, and
 [CONTRIBUTING.md](https://github.com/Steamling/steamling/blob/main/CONTRIBUTING.md) explains how to test a change on a running device.
 
-When the Nova has been tried and works well, its status here changes from "test build" to
-supported.
+Once the Nova has been tried and works well, it moves from **Testing** to **Supported**.
+
+## Building an image
+
+The [build guide](../5-building/building.md) walks through it. The image ends up in
+`build/image/sm8550/`.
