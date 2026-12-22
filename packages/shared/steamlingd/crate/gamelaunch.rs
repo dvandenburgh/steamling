@@ -728,6 +728,23 @@ impl Launch {
         self.env.set("FEX_APP_CONFIG", &target)
     }
 
+    fn apply_x86_code_cache(&mut self, tool: Option<&str>) -> Result<(), String> {
+        // An x86 Proton runs under the system's FEX, whose code cache is off, so each launch
+        // translated the whole game and Wine again and hitched wherever new code came up. Valve's
+        // FEX, for ARM Proton and native x86 games, keeps its translations; this does the same,
+        // with one cache per game among Steam's others: FEX reads a cache's index whenever a
+        // process starts, so one for everything would slow every small x86 program down. FEX
+        // deletes folders it doesn't know beside its own, so the cache has a folder to itself,
+        // and the path has to end in a slash. FEX_DISKCACHE=0 in a game's launch options wins.
+        let shaders = self.env.get_or("STEAM_COMPAT_SHADER_PATH");
+        let shaders = py::strip(&shaders).trim_end_matches('/').to_string();
+        if tool.is_none() || is_arm(tool) || !shaders.starts_with('/') {
+            return Ok(());
+        }
+        self.env.setdefault("FEX_DISKCACHE", "1")?;
+        self.env.setdefault("FEX_DISKCACHEPATH", format!("{shaders}/fex-x86/"))
+    }
+
     fn apply_audio_latency(&mut self, settings: &Map<String, Value>) -> Result<(), String> {
         // winepulse honors PULSE_LATENCY_MSEC: a bigger buffer absorbs FEX-translated mixer
         // overruns at the cost of latency, hence per-game rather than global.
@@ -1371,7 +1388,7 @@ impl Launch {
                 self.log(&format!("failed to apply FEX config: {e}"));
             }
         }
-        let steps: [&dyn Fn(&mut Launch) -> Result<(), String>; 9] = [
+        let steps: [&dyn Fn(&mut Launch) -> Result<(), String>; 10] = [
             &|l| l.apply_audio_latency(&settings),
             &|l| l.apply_mesa_version(&settings, tool),
             &|l| l.apply_env_vars(&settings),
@@ -1379,6 +1396,7 @@ impl Launch {
             &|l| l.apply_game_modes(&settings),
             &|l| l.apply_upscaler(&settings, game_id, tool),
             &|l| l.relocate_steam_caches(game_id),
+            &|l| l.apply_x86_code_cache(tool),
             &|l| l.drop_foreign_builtin_links(tool),
             &|l| l.heal_arm_prefix(tool),
         ];
@@ -1620,6 +1638,29 @@ mod tests {
         let other = t.p("sdcard/steamapps/shadercache/6138300");
         let l = relocate(&t, true, &[("OTHER_CACHE", &other)]);
         assert_eq!(env_of(&l, "OTHER_CACHE").unwrap(), other);
+    }
+
+    #[test]
+    fn x86_protons_keep_their_translated_code() {
+        let t = Tmp::new("x86cache");
+        let (x86, arm) = (t.mkdir("Proton 11.0"), arm_proton(&t));
+        let shader = t.p("shadercache/613830");
+        let run = |tool: Option<&str>, env: &[(&str, &str)]| {
+            let mut l = launch(&t, env);
+            l.apply_x86_code_cache(tool).unwrap();
+            (env_of(&l, "FEX_DISKCACHE"), env_of(&l, "FEX_DISKCACHEPATH"))
+        };
+        let steam = [("STEAM_COMPAT_SHADER_PATH", shader.as_str())];
+        assert_eq!(run(Some(&x86), &steam), (Some("1".into()), Some(format!("{shader}/fex-x86/"))));
+        // ARM Proton and Valve's FEX tool look after their own, and without Steam there's no place for one
+        assert_eq!(run(Some(&arm), &steam), (None, None));
+        assert_eq!(run(None, &steam), (None, None));
+        assert_eq!(run(Some(&x86), &[]), (None, None));
+        assert_eq!(run(Some(&x86), &[steam[0], ("FEX_DISKCACHE", "0")]).0.unwrap(), "0");
+        // on another drive than home, it follows the rest of Steam's caches to internal storage
+        let mut l = relocate(&t, true, &[]);
+        l.apply_x86_code_cache(Some(&x86)).unwrap();
+        assert_eq!(env_of(&l, "FEX_DISKCACHEPATH").unwrap(), t.p("home/.cache/steamling-steam-cache/613830/fex-x86/"));
     }
 
     #[test]
