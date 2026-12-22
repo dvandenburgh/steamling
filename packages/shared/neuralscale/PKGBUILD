@@ -1,6 +1,6 @@
 # neuralscale — Steamling's in-game upscaler (github.com/Steamling/neuralscale), in Rust. When a
 # game asks for DLSS, the nvngx.dll bridge hands its frame, depth and motion vectors to a Vulkan
-# layer, which runs FSR 4, FSR 3 or SGSR 2 on the GPU, or FSR 4 partly on the NPU.
+# layer, which runs FSR 4 Lite, FSR 3 or SGSR 2 on the GPU, or FSR 4 Lite partly on the NPU.
 # steamling-game-launch switches it on per game (Governor's Upscaler setting).
 #
 # Three builds come out of one source:
@@ -17,10 +17,10 @@
 # fails until the two match.
 pkgname=neuralscale
 pkgver=20261222
-pkgrel=2
-_commit=14a2b8a7179f7a81c9ea7c35e1d8059b28027793
+pkgrel=3
+_commit=c40d735196f07fcf246f9e71177f9cec3ca352fa
 _rustver=1.99.0
-pkgdesc="DLSS/FSR/XeSS-to-FSR 4, FSR 3 and SGSR 2 upscaling layer for Proton games"
+pkgdesc="DLSS/FSR/XeSS-to-FSR 4 Lite, FSR 3 and SGSR 2 upscaling layer for Proton games"
 arch=('aarch64')
 url="https://github.com/Steamling/neuralscale"
 license=('GPL-3.0-or-later' 'MIT' 'BSD-3-Clause')
