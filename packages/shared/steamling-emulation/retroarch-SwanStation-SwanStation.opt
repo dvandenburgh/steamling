@@ -1,1 +1,8 @@
 swanstation_GPU_Renderer = "Vulkan"
+# PlayStation games at 5x, 1600x1200, the core's own pick for a 1080-line panel.
+swanstation_GPU_ResolutionScale = "5"
+# PGXP keeps vertex positions at full precision, so polygons no longer wobble and textures no
+# longer warp as the camera moves (its texture correction and culling are on by default).
+swanstation_GPU_PGXPEnable = "true"
+# 24-bit color in place of the PlayStation's dithered 15-bit, so gradients no longer band.
+swanstation_GPU_TrueColor = "true"

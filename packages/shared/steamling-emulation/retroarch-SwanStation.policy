@@ -1,0 +1,5 @@
+# read by steamling-seed-merge (verbs documented there)
+# SwanStation's own values, so a device that never changed them takes the seed's once.
+was swanstation_GPU_ResolutionScale "1"
+was swanstation_GPU_PGXPEnable "false"
+was swanstation_GPU_TrueColor "false"
