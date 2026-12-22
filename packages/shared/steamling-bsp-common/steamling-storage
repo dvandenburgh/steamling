@@ -1,12 +1,13 @@
 #!/bin/bash
-# steamling-storage — the I/O scheduler and readahead for the handheld's own storage (UFS and the
-# microSD card; USB drives are left alone). The defaults live in /usr/share/steamling/storage.conf,
-# your choices in /etc/steamling/storage.conf, and 60-steamling-storage.rules applies them to each
-# disk as it appears.
+# steamling-storage — the I/O scheduler, readahead and DMA flushing for the handheld's own storage
+# (UFS and the microSD card; USB drives are left alone). The defaults live in
+# /usr/share/steamling/storage.conf, your choices in /etc/steamling/storage.conf, and
+# 60-steamling-storage.rules applies them to each disk as it appears.
 #
 #   steamling-storage                     what each disk uses now, and what's set
 #   sudo steamling-storage scheduler X    mq-deadline, adios, kyber, bfq or none
 #   sudo steamling-storage readahead N    in KB, e.g. 128 (the kernel's own) or 256
+#   sudo steamling-storage dma X          lazy, or strict (from the next boot)
 #   sudo steamling-storage reset          back to Steamling's defaults
 #   steamling-storage apply <disk>        what the udev rule runs
 set -euo pipefail
@@ -16,7 +17,7 @@ DEFAULTS=/usr/share/steamling/storage.conf
 LOCAL=/etc/steamling/storage.conf
 
 load() {
-  SCHEDULER="" READAHEAD_KB=""
+  SCHEDULER="" READAHEAD_KB="" DMA_FLUSH=""
   # shellcheck source=/dev/null
   . "${DEFAULTS}"
   # shellcheck source=/dev/null
@@ -35,6 +36,15 @@ disks() {
   done
 }
 
+# How the disk's controller flushes the IOMMU, as the kernel's own file: "DMA" (strict) or
+# "DMA-FQ" (lazy). The controller is a parent of the disk, so this walks up to it.
+dma_file() {  # $1 disk name
+  local d
+  d="$(readlink -f "/sys/block/$1/device")" || return 1
+  while [ -n "${d}" ] && [ ! -e "${d}/iommu_group/type" ]; do d="${d%/*}"; done
+  [ -n "${d}" ] && printf '%s\n' "${d}/iommu_group/type"
+}
+
 apply() {  # $1 disk name (sda, mmcblk0)
   local q="/sys/block/$1/queue"
   [ -d "${q}" ] || return 0
@@ -44,6 +54,12 @@ apply() {  # $1 disk name (sda, mmcblk0)
     try write "${q}/scheduler" "${SCHEDULER}"
   fi
   [ -z "${READAHEAD_KB}" ] || try write "${q}/read_ahead_kb" "${READAHEAD_KB}"
+  # The kernel lets a controller in use go from strict to lazy, not back. The UFS's disks share
+  # one controller, so all but the first find it done.
+  local dma
+  if [ "${DMA_FLUSH}" = lazy ] && dma="$(dma_file "$1")" && [ "$(cat "${dma}")" = DMA ]; then
+    try write "${dma}" DMA-FQ
+  fi
 }
 
 set_key() {  # $1 key, $2 value
@@ -57,11 +73,14 @@ set_key() {  # $1 key, $2 value
 
 status() {
   load
-  echo "set: scheduler ${SCHEDULER:-kernel default}, readahead ${READAHEAD_KB:-kernel default} KB$([ -f "${LOCAL}" ] && echo " (your choices in ${LOCAL})")"
-  local d
+  echo "set: scheduler ${SCHEDULER:-kernel default}, readahead ${READAHEAD_KB:-kernel default} KB, DMA flushing ${DMA_FLUSH:-kernel default}$([ -f "${LOCAL}" ] && echo " (your choices in ${LOCAL})")"
+  local d dma
   while read -r d; do
-    printf '%-10s scheduler %-40s readahead %s KB\n' "${d}" \
-      "$(cat "/sys/block/${d}/queue/scheduler")" "$(cat "/sys/block/${d}/queue/read_ahead_kb")"
+    case "$(cat "$(dma_file "${d}")" 2>/dev/null)" in
+      DMA) dma=strict ;; DMA-FQ) dma=lazy ;; *) dma=- ;;
+    esac
+    printf '%-10s scheduler %-40s readahead %s KB  DMA flushing %s\n' "${d}" \
+      "$(cat "/sys/block/${d}/queue/scheduler")" "$(cat "/sys/block/${d}/queue/read_ahead_kb")" "${dma}"
   done < <(disks)
 }
 
@@ -74,11 +93,16 @@ case "${1:-status}" in
   readahead)
     [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "usage: steamling-storage readahead <KB>" >&2; exit 2; }
     set_key READAHEAD_KB "$2"; status ;;
+  dma)
+    case "${2:-}" in lazy|strict) set_key DMA_FLUSH "$2" ;;
+      *) echo "usage: steamling-storage dma lazy|strict" >&2; exit 2 ;; esac
+    status
+    [ "$2" = lazy ] || echo "strict takes effect at the next boot" ;;
   reset)
     [ "$(id -u)" -eq 0 ] || { echo "steamling-storage: run it with sudo" >&2; exit 1; }
     rm -f "${LOCAL}"
     while read -r d; do apply "${d}"; done < <(disks)
     status ;;
   apply) apply "${2:?disk name}" ;;
-  *) sed -n '7,11p' "$0" >&2; exit 2 ;;
+  *) sed -n '7,12p' "$0" >&2; exit 2 ;;
 esac
