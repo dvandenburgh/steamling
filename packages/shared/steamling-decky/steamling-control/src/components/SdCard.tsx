@@ -1,24 +1,26 @@
-import { ButtonItem, ConfirmModal, Field, PanelSection, PanelSectionRow, TextField, showModal } from "@decky/ui";
+import { ButtonItem, ConfirmModal, PanelSection, PanelSectionRow, TextField, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { detectSdcard, formatSdcard } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { SdcardInfo } from "../types";
 import { t } from "../i18n";
-import { Info } from "./widgets";
+import { Info, Problem } from "./widgets";
 import { errorText } from "../lib/util";
 
-function cardSummary(card: SdcardInfo | null) {
-  if (!card) return t("Checking…");
-  if (!card.present) return t("No SD card detected");
-  if (card.bootDisk) return t("Running from this card, so it can't be formatted");
-  const size = card.sizeBytes ? `${(card.sizeBytes / 1e9).toFixed(1)} GB` : "";
-  const state = card.fstype === "ext4" ? (card.mountpoint ? t("mounted") : "") : t("not formatted for Steam");
-  return [card.label || t("unlabeled"), size, card.fstype || t("no filesystem"), state].filter(Boolean).join(" · ");
+const cardSize = (card: SdcardInfo) => (card.sizeBytes ? `${(card.sizeBytes / 1e9).toFixed(0)} GB` : "");
+
+function cardState(card: SdcardInfo) {
+  if (card.fstype === "ext4") return card.mountpoint ? t("Ready for Steam games.") : t("Formatted for Steam, but not in use.");
+  return card.fstype ? t("Formatted as {fstype}, which Steam can't use.", { fstype: card.fstype }) : t("Not formatted yet.");
 }
+
+const cardSummary = (card: SdcardInfo) =>
+  [card.label || t("no name"), cardSize(card), card.fstype].filter(Boolean).join(", ");
 
 // closeModal must not be forwarded to ConfirmModal: its OK handler would close the dialog
 // at once, and it has to stay open until the format finishes.
-function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: string; onConfirm: () => Promise<void>; closeModal?: () => void }) {
+function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: string; onConfirm: (label: string) => Promise<void>; closeModal?: () => void }) {
+  const [label, setLabel] = useState("SDCARD");
   const [text, setText] = useState("");
   const [running, setRunning] = useState(false);
   const armedRef = useRef(false);
@@ -28,7 +30,7 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: strin
   const start = async () => {
     if (!armedRef.current || runningRef.current) return;
     setRunning(true);
-    await onConfirm();
+    await onConfirm(label);
     closeModal?.();
   };
   return (
@@ -37,7 +39,7 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: strin
       strDescription={
         running
           ? t("Formatting. This can take a minute; don't remove the card.")
-          : t("This erases ALL data on the card ({summary}) and formats it for Steam. Type \"format\" and press Enter to confirm.", { summary })
+          : t("This erases everything on the card ({summary}) and formats it for Steam.", { summary })
       }
       strOKButtonText={running ? t("Formatting…") : t("Erase and Format")}
       bDestructiveWarning={true}
@@ -51,14 +53,22 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: strin
       onOK={start}
     >
       {!running ? (
-        <TextField
-          value={text}
-          focusOnMount={true}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") start();
-          }}
-        />
+        <>
+          <TextField
+            label={t("Name")}
+            value={label}
+            onChange={(event) => setLabel(event.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16))}
+          />
+          <TextField
+            label={t("Type \"format\" to confirm")}
+            value={text}
+            focusOnMount={true}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") start();
+            }}
+          />
+        </>
       ) : null}
     </ConfirmModal>
   );
@@ -66,7 +76,6 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: strin
 
 export function SdCard() {
   const [card, setCard] = useState<SdcardInfo | null>(null);
-  const [label, setLabel] = useState("SDCARD");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [readError, setReadError] = useState("");
@@ -97,7 +106,7 @@ export function SdCard() {
     };
   }, [visible]);
 
-  const runFormat = async () => {
+  const runFormat = async (label: string) => {
     if (busyRef.current) return;
     setBusy(true);
     setStatus("");
@@ -110,25 +119,31 @@ export function SdCard() {
       setBusy(false);
     }
   };
-  const confirmFormat = () => showModal(<FormatConfirmModal summary={cardSummary(card)} onConfirm={runFormat} />);
+  const confirmFormat = () => card && showModal(<FormatConfirmModal summary={cardSummary(card)} onConfirm={runFormat} />);
 
+  // Nothing to name or format without a card, or on the one Steamling is running from.
+  const formattable = !!card?.present && !card.bootDisk;
   return (
     <PanelSection title={t("SD CARD")}>
-      <Field label={t("Card")} description={card ? cardSummary(card) : readError || cardSummary(card)} />
-      <PanelSectionRow>
-        <TextField
-          label={t("Label")}
-          value={label}
-          disabled={busy || !card?.present || !!card?.bootDisk}
-          onChange={(event) => setLabel(event.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16))}
+      {formattable ? (
+        <>
+          <Info label={card.label || t("No name")} value={cardSize(card)} description={cardState(card)} />
+          <PanelSectionRow>
+            <ButtonItem layout="below" description={t("Erases everything on it.")} disabled={busy} onClick={confirmFormat}>
+              {busy ? t("Formatting…") : t("Format SD Card")}
+            </ButtonItem>
+          </PanelSectionRow>
+        </>
+      ) : (
+        <Info
+          label={!card
+            ? readError || t("Checking…")
+            : card.present
+              ? t("Steamling runs from this card, so it can't be formatted here.")
+              : t("No SD card in the slot")}
         />
-      </PanelSectionRow>
-      <PanelSectionRow>
-        <ButtonItem layout="below" disabled={!card?.present || busy || !!card?.bootDisk} onClick={confirmFormat}>
-          {busy ? t("Formatting…") : t("Format SD Card")}
-        </ButtonItem>
-      </PanelSectionRow>
-      {status ? <Info label={t("Error")} description={status} /> : null}
+      )}
+      <Problem>{status}</Problem>
     </PanelSection>
   );
 }

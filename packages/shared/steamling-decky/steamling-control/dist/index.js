@@ -1431,7 +1431,7 @@ function AddGameSection() {
             // Picker closed without a selection.
         }
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("LIBRARY"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: pick, children: t("Add Non-Steam Game") }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Pick an executable to add it to your Steam library.") })] }));
+    return (SP_JSX.jsx(DFL.PanelSection, { title: t("LIBRARY"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("A Windows .exe, or a Linux program or script."), onClick: pick, children: t("Add Non-Steam Game") }) }) }));
 }
 
 // The share is guest-writable and covers the whole home folder, so the trade is spelled out
@@ -1454,6 +1454,7 @@ function ShareConfirmModal({ onConfirm, closeModal }) {
                 closeModal?.();
         }, onOK: start }));
 }
+/** The network half of the FILE TRANSFER section. */
 function FileSharing() {
     const [share, setShareState] = SP_REACT.useState(null);
     const [busy, setBusy] = SP_REACT.useState(false);
@@ -1504,25 +1505,19 @@ function FileSharing() {
             setBusy(false);
         }
     };
-    const summary = () => {
-        if (status)
-            return status;
-        if (!share)
-            return readError || t("Checking…");
-        if (!share.installed)
-            return t("Samba isn't installed (a 7.4 MB download)");
-        if (share.on)
-            return t("On: open smb://steamling.local and connect as Guest");
-        return t("Off: your home folder isn't shared");
-    };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("FILE SHARING"), children: [SP_JSX.jsx(DFL.Field, { label: t("Network Share"), description: summary() }), share && !share.installed ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: () => run(installSamba), children: busy ? t("Installing…") : t("Install Samba") }) })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Share My Home Folder"), description: t("Drag files straight onto the device from another computer"), checked: !!share?.on, disabled: busy || !share?.installed, onChange: (on) => {
+    const checking = readError || t("Checking…");
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [share && !share.installed ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Samba, a 7.4 MB download. It opens your home folder to other computers on your network."), disabled: busy, onClick: () => run(installSamba), children: busy ? t("Installing…") : t("Install File Sharing") }) })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Share My Home Folder"), description: !share
+                        ? checking
+                        : share.on
+                            ? t("Open smb://steamling.local on another computer and connect as Guest.")
+                            : t("Copy files from another computer on your network."), checked: !!share?.on, disabled: busy || !share, onChange: (on) => {
                         if (busyRef.current)
                             return;
                         if (on)
                             DFL.showModal(SP_JSX.jsx(ShareConfirmModal, { onConfirm: () => run(() => setShare(true)) }));
                         else
                             run(() => setShare(false));
-                    } }) }))] }));
+                    } }) })), SP_JSX.jsx(Problem, { children: status })] }));
 }
 
 // Same warning the Steamling Tools menu shows: every image ships the same default password.
@@ -1589,25 +1584,23 @@ function RemoteAccess() {
     };
     if (ssh && !ssh.available)
         return null;
-    const summary = () => {
-        if (status)
-            return status;
+    const description = () => {
         if (!ssh)
             return readError || t("Checking…");
         if (!ssh.on)
-            return t("Off: the device doesn't accept SSH logins");
+            return t("Log in from another computer's terminal.");
         if (ssh.addresses.length === 0)
-            return t("On: connect to Wi-Fi to reach it");
-        return t("On: {commands}", { commands: ssh.addresses.map((a) => `ssh deck@${a}`).join(t(" or ")) });
+            return t("Connect to Wi-Fi to reach it.");
+        return ssh.addresses.map((address) => `ssh deck@${address}`).join(t(" or "));
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("REMOTE ACCESS"), children: [SP_JSX.jsx(DFL.Field, { label: t("SSH"), description: summary() }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Allow SSH Logins"), description: t("Log in from another computer's terminal"), checked: !!ssh?.on, disabled: busy || !ssh, onChange: (on) => {
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("REMOTE ACCESS"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Allow SSH Logins"), description: description(), checked: !!ssh?.on, disabled: busy || !ssh, onChange: (on) => {
                         if (busyRef.current)
                             return;
                         if (on)
                             DFL.showModal(SP_JSX.jsx(SshConfirmModal, { onConfirm: () => run(true) }));
                         else
                             run(false);
-                    } }) })] }));
+                    } }) }), SP_JSX.jsx(Problem, { children: status })] }));
 }
 
 // Syncthing pairing from a handheld: typing a 63-character device id with a gamepad is no fun,
@@ -1665,38 +1658,33 @@ function SaveSync() {
     if (sync && !sync.installed)
         return null;
     const connected = sync?.devices.filter((d) => d.connected).length ?? 0;
-    const summary = () => {
-        if (status)
-            return status;
+    const description = () => {
         if (!sync)
             return readError || t("Checking…");
         if (!sync.on)
-            return t("Off: saves stay on this handheld");
+            return t("Keeps ~/Emulation/Saves and States the same here and on your PC, with Syncthing.");
         if (!sync.running)
             return t("Starting…");
         if (!sync.devices.length)
-            return t("On: in Syncthing on your PC, choose Add Remote Device. On the same network this handheld is listed there to pick; its ID is below. Then accept the PC here.");
+            return t("On your PC, open Syncthing, choose Add Remote Device and pick this handheld. Then accept the PC here.");
         if (sync.devices.length === 1)
-            return connected ? t("On: connected to your paired device") : t("On: your paired device isn't reachable right now");
-        return t("On: {n} of {total} paired devices connected", { n: connected, total: sync.devices.length });
+            return connected ? t("Connected to your paired device.") : t("Your paired device can't be reached right now.");
+        return t("{n} of {total} paired devices connected.", { n: connected, total: sync.devices.length });
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SAVE SYNC"), children: [SP_JSX.jsx(DFL.Field, { label: t("Syncthing"), description: summary() }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Sync Emulator Saves"), description: t("Keeps ~/Emulation/Saves and States in step with your PC"), checked: !!sync?.on, disabled: busy || !sync, onChange: (on) => run(() => setSync(on)) }) }), sync?.on && sync.deviceId ? (SP_JSX.jsx(DFL.Field, { label: t("This Handheld's Device ID"), description: sync.deviceId })) : null, sync?.pending.map((p) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busy, description: `${p.id.slice(0, 7)}… ${p.address}`, onClick: () => run(() => acceptDevice(p.id)), children: t("Accept {name}", { name: p.name }) }) }, p.id)))] }));
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SAVE SYNC"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Sync Emulator Saves"), description: description(), checked: !!sync?.on, disabled: busy || !sync, onChange: (on) => run(() => setSync(on)) }) }), sync?.pending.map((p) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busy, description: `${p.id.slice(0, 7)}… ${p.address}`, onClick: () => run(() => acceptDevice(p.id)), children: t("Accept {name}", { name: p.name }) }) }, p.id))), sync?.on && sync.deviceId ? SP_JSX.jsx(Info, { label: t("This Handheld's Device ID"), description: sync.deviceId }) : null, SP_JSX.jsx(Problem, { children: status })] }));
 }
 
-function cardSummary(card) {
-    if (!card)
-        return t("Checking…");
-    if (!card.present)
-        return t("No SD card detected");
-    if (card.bootDisk)
-        return t("Running from this card, so it can't be formatted");
-    const size = card.sizeBytes ? `${(card.sizeBytes / 1e9).toFixed(1)} GB` : "";
-    const state = card.fstype === "ext4" ? (card.mountpoint ? t("mounted") : "") : t("not formatted for Steam");
-    return [card.label || t("unlabeled"), size, card.fstype || t("no filesystem"), state].filter(Boolean).join(" · ");
+const cardSize = (card) => (card.sizeBytes ? `${(card.sizeBytes / 1e9).toFixed(0)} GB` : "");
+function cardState(card) {
+    if (card.fstype === "ext4")
+        return card.mountpoint ? t("Ready for Steam games.") : t("Formatted for Steam, but not in use.");
+    return card.fstype ? t("Formatted as {fstype}, which Steam can't use.", { fstype: card.fstype }) : t("Not formatted yet.");
 }
+const cardSummary = (card) => [card.label || t("no name"), cardSize(card), card.fstype].filter(Boolean).join(", ");
 // closeModal must not be forwarded to ConfirmModal: its OK handler would close the dialog
 // at once, and it has to stay open until the format finishes.
 function FormatConfirmModal({ summary, onConfirm, closeModal }) {
+    const [label, setLabel] = SP_REACT.useState("SDCARD");
     const [text, setText] = SP_REACT.useState("");
     const [running, setRunning] = SP_REACT.useState(false);
     const armedRef = SP_REACT.useRef(false);
@@ -1707,22 +1695,21 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }) {
         if (!armedRef.current || runningRef.current)
             return;
         setRunning(true);
-        await onConfirm();
+        await onConfirm(label);
         closeModal?.();
     };
     return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Format SD Card"), strDescription: running
             ? t("Formatting. This can take a minute; don't remove the card.")
-            : t("This erases ALL data on the card ({summary}) and formats it for Steam. Type \"format\" and press Enter to confirm.", { summary }), strOKButtonText: running ? t("Formatting…") : t("Erase and Format"), bDestructiveWarning: true, bOKDisabled: !armedRef.current || running, bCancelDisabled: running, bDisableBackgroundDismiss: true, bHideCloseIcon: true, onCancel: () => {
+            : t("This erases everything on the card ({summary}) and formats it for Steam.", { summary }), strOKButtonText: running ? t("Formatting…") : t("Erase and Format"), bDestructiveWarning: true, bOKDisabled: !armedRef.current || running, bCancelDisabled: running, bDisableBackgroundDismiss: true, bHideCloseIcon: true, onCancel: () => {
             if (!runningRef.current)
                 closeModal?.();
-        }, onOK: start, children: !running ? (SP_JSX.jsx(DFL.TextField, { value: text, focusOnMount: true, onChange: (event) => setText(event.target.value), onKeyDown: (event) => {
-                if (event.key === "Enter")
-                    start();
-            } })) : null }));
+        }, onOK: start, children: !running ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.TextField, { label: t("Name"), value: label, onChange: (event) => setLabel(event.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16)) }), SP_JSX.jsx(DFL.TextField, { label: t("Type \"format\" to confirm"), value: text, focusOnMount: true, onChange: (event) => setText(event.target.value), onKeyDown: (event) => {
+                        if (event.key === "Enter")
+                            start();
+                    } })] })) : null }));
 }
 function SdCard() {
     const [card, setCard] = SP_REACT.useState(null);
-    const [label, setLabel] = SP_REACT.useState("SDCARD");
     const [busy, setBusy] = SP_REACT.useState(false);
     const [status, setStatus] = SP_REACT.useState("");
     const [readError, setReadError] = SP_REACT.useState("");
@@ -1756,7 +1743,7 @@ function SdCard() {
             window.clearInterval(timer);
         };
     }, [visible]);
-    const runFormat = async () => {
+    const runFormat = async (label) => {
         if (busyRef.current)
             return;
         setBusy(true);
@@ -1772,10 +1759,17 @@ function SdCard() {
             setBusy(false);
         }
     };
-    const confirmFormat = () => DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), onConfirm: runFormat }));
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [SP_JSX.jsx(DFL.Field, { label: t("Card"), description: card ? cardSummary(card) : readError || cardSummary(card) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: t("Label"), value: label, disabled: busy || !card?.present || !!card?.bootDisk, onChange: (event) => setLabel(event.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16)) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: !card?.present || busy || !!card?.bootDisk, onClick: confirmFormat, children: busy ? t("Formatting…") : t("Format SD Card") }) }), status ? SP_JSX.jsx(Info, { label: t("Error"), description: status }) : null] }));
+    const confirmFormat = () => card && DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), onConfirm: runFormat }));
+    // Nothing to name or format without a card, or on the one Steamling is running from.
+    const formattable = !!card?.present && !card.bootDisk;
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [formattable ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: card.label || t("No name"), value: cardSize(card), description: cardState(card) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Erases everything on it."), disabled: busy, onClick: confirmFormat, children: busy ? t("Formatting…") : t("Format SD Card") }) })] })) : (SP_JSX.jsx(Info, { label: !card
+                    ? readError || t("Checking…")
+                    : card.present
+                        ? t("Steamling runs from this card, so it can't be formatted here.")
+                        : t("No SD card in the slot") })), SP_JSX.jsx(Problem, { children: status })] }));
 }
 
+/** The cable half of the FILE TRANSFER section. */
 function UsbTransfer() {
     const [usb, setUsb] = SP_REACT.useState(null);
     const [busy, setBusy] = SP_REACT.useState(false);
@@ -1820,23 +1814,17 @@ function UsbTransfer() {
     };
     if (usb && !usb.available)
         return null;
-    const summary = () => {
-        if (status)
-            return status;
-        if (!usb)
-            return readError || t("Checking…");
-        if (usb.on)
-            return t("On: plug into a computer with a USB-C cable and open \"Steamling\" like a phone. Controllers and hubs on the port stop working until you turn this off.");
-        return t("Off");
-    };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("USB FILE TRANSFER"), children: [SP_JSX.jsx(DFL.Field, { label: t("USB Transfer"), description: summary() }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Show Up on a Computer"), description: t("Copy files over a cable, no network needed. Stays on until you restart."), checked: !!usb?.on, disabled: busy || !usb, onChange: (on) => run(on) }) })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("USB File Transfer"), description: !usb
+                        ? readError || t("Checking…")
+                        : usb.on
+                            ? t("Plug into a computer and open \"Steamling\". Controllers and hubs on the port don't work until you turn this off or restart.")
+                            : t("Copy files over a cable, the way a phone does."), checked: !!usb?.on, disabled: busy || !usb, onChange: (on) => run(on) }) }), SP_JSX.jsx(Problem, { children: status })] }));
 }
 
-// Getting games and files onto the handheld, and reaching it from another computer: the network
-// ways first (both share the same at-home warning), then the cable, then the SD card, last
-// because formatting is the only destructive action here.
+// Getting games and files onto the handheld, and reaching it from another computer. The SD card is
+// last because formatting is the only destructive action here.
 function Files() {
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AddGameSection, {}), SP_JSX.jsx(FileSharing, {}), SP_JSX.jsx(RemoteAccess, {}), SP_JSX.jsx(SaveSync, {}), SP_JSX.jsx(UsbTransfer, {}), SP_JSX.jsx(SdCard, {})] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AddGameSection, {}), SP_JSX.jsxs(DFL.PanelSection, { title: t("FILE TRANSFER"), children: [SP_JSX.jsx(FileSharing, {}), SP_JSX.jsx(UsbTransfer, {})] }), SP_JSX.jsx(SaveSync, {}), SP_JSX.jsx(RemoteAccess, {}), SP_JSX.jsx(SdCard, {})] }));
 }
 
 /** Puts text on the clipboard. The quick access menu has no clipboard API of its own, so this

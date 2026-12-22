@@ -1,10 +1,11 @@
-import { ConfirmModal, Field, PanelSection, PanelSectionRow, ToggleField, showModal } from "@decky/ui";
+import { ConfirmModal, PanelSection, PanelSectionRow, ToggleField, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { setSsh, sshStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { SshStatus } from "../types";
 import { t } from "../i18n";
 import { errorText } from "../lib/util";
+import { Problem } from "./widgets";
 
 // Same warning the Steamling Tools menu shows: every image ships the same default password.
 function SshConfirmModal({ onConfirm, closeModal }: { onConfirm: () => Promise<void>; closeModal?: () => void }) {
@@ -80,21 +81,19 @@ export function RemoteAccess() {
 
   if (ssh && !ssh.available) return null;
 
-  const summary = () => {
-    if (status) return status;
+  const description = () => {
     if (!ssh) return readError || t("Checking…");
-    if (!ssh.on) return t("Off: the device doesn't accept SSH logins");
-    if (ssh.addresses.length === 0) return t("On: connect to Wi-Fi to reach it");
-    return t("On: {commands}", { commands: ssh.addresses.map((a) => `ssh deck@${a}`).join(t(" or ")) });
+    if (!ssh.on) return t("Log in from another computer's terminal.");
+    if (ssh.addresses.length === 0) return t("Connect to Wi-Fi to reach it.");
+    return ssh.addresses.map((address) => `ssh deck@${address}`).join(t(" or "));
   };
 
   return (
     <PanelSection title={t("REMOTE ACCESS")}>
-      <Field label={t("SSH")} description={summary()} />
       <PanelSectionRow>
         <ToggleField
           label={t("Allow SSH Logins")}
-          description={t("Log in from another computer's terminal")}
+          description={description()}
           checked={!!ssh?.on}
           disabled={busy || !ssh}
           onChange={(on: boolean) => {
@@ -104,6 +103,7 @@ export function RemoteAccess() {
           }}
         />
       </PanelSectionRow>
+      <Problem>{status}</Problem>
     </PanelSection>
   );
 }

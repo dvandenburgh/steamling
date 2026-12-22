@@ -1,10 +1,11 @@
-import { ButtonItem, ConfirmModal, Field, PanelSection, PanelSectionRow, ToggleField, showModal } from "@decky/ui";
+import { ButtonItem, ConfirmModal, PanelSectionRow, ToggleField, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { installSamba, setShare, shareStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { ShareStatus } from "../types";
 import { t } from "../i18n";
 import { errorText } from "../lib/util";
+import { Problem } from "./widgets";
 
 // The share is guest-writable and covers the whole home folder, so the trade is spelled out
 // rather than buried: same warning the Steamling Tools menu shows before it flips the switch.
@@ -39,6 +40,7 @@ function ShareConfirmModal({ onConfirm, closeModal }: { onConfirm: () => Promise
   );
 }
 
+/** The network half of the FILE TRANSFER section. */
 export function FileSharing() {
   const [share, setShareState] = useState<ShareStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,30 +86,31 @@ export function FileSharing() {
     }
   };
 
-  const summary = () => {
-    if (status) return status;
-    if (!share) return readError || t("Checking…");
-    if (!share.installed) return t("Samba isn't installed (a 7.4 MB download)");
-    if (share.on) return t("On: open smb://steamling.local and connect as Guest");
-    return t("Off: your home folder isn't shared");
-  };
-
+  const checking = readError || t("Checking…");
   return (
-    <PanelSection title={t("FILE SHARING")}>
-      <Field label={t("Network Share")} description={summary()} />
+    <>
       {share && !share.installed ? (
         <PanelSectionRow>
-          <ButtonItem layout="below" disabled={busy} onClick={() => run(installSamba)}>
-            {busy ? t("Installing…") : t("Install Samba")}
+          <ButtonItem
+            layout="below"
+            description={t("Samba, a 7.4 MB download. It opens your home folder to other computers on your network.")}
+            disabled={busy}
+            onClick={() => run(installSamba)}
+          >
+            {busy ? t("Installing…") : t("Install File Sharing")}
           </ButtonItem>
         </PanelSectionRow>
       ) : (
         <PanelSectionRow>
           <ToggleField
             label={t("Share My Home Folder")}
-            description={t("Drag files straight onto the device from another computer")}
+            description={!share
+              ? checking
+              : share.on
+                ? t("Open smb://steamling.local on another computer and connect as Guest.")
+                : t("Copy files from another computer on your network.")}
             checked={!!share?.on}
-            disabled={busy || !share?.installed}
+            disabled={busy || !share}
             onChange={(on: boolean) => {
               if (busyRef.current) return;
               if (on) showModal(<ShareConfirmModal onConfirm={() => run(() => setShare(true))} />);
@@ -116,6 +119,7 @@ export function FileSharing() {
           />
         </PanelSectionRow>
       )}
-    </PanelSection>
+      <Problem>{status}</Problem>
+    </>
   );
 }

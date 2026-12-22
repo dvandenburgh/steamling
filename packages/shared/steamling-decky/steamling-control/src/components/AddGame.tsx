@@ -55,9 +55,10 @@ export function AddGameSection() {
   return (
     <PanelSection title={t("LIBRARY")}>
       <PanelSectionRow>
-        <ButtonItem layout="below" onClick={pick}>{t("Add Non-Steam Game")}</ButtonItem>
+        <ButtonItem layout="below" description={t("A Windows .exe, or a Linux program or script.")} onClick={pick}>
+          {t("Add Non-Steam Game")}
+        </ButtonItem>
       </PanelSectionRow>
-      <div className="steamling-note">{t("Pick an executable to add it to your Steam library.")}</div>
     </PanelSection>
   );
 }
