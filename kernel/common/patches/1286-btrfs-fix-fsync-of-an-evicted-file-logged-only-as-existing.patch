@@ -1,0 +1,71 @@
+From cdf31e7ac2505fd5ee1341e76cabc512c20411e5 Mon Sep 17 00:00:00 2001
+From: Miroslav Cimerman <mc@raidlab.org>
+Date: Thu, 3 Dec 2026 00:17:43 +0000
+Subject: [PATCH] btrfs: fix fsync of an evicted file logged only as existing
+
+btrfs_inode_in_log() takes a file as logged if it was logged in the
+current transaction after its last change:
+
+  logged_trans == generation
+  last_sub_trans <= inode->last_log_commit
+  last_sub_trans <= root->last_log_commit
+
+A directory fsync logs its new files with LOG_INODE_EXISTS. This sets
+their logged_trans but not their last_log_commit, so that a later fsync
+of such a file still logs its data. However, an inode that was evicted
+and loaded again starts with last_sub_trans and last_log_commit both 0.
+The check then passes, and the fsync of the file returns 0 without
+logging its data:
+
+  mkdir /mnt/dir
+  sync
+
+  # Use direct IO, so that when we fsync the file below, it has no
+  # ordered extents and skip_inode_logging() returns true.
+  xfs_io -f -d -c "pwrite 0 64K" /mnt/dir/foo
+
+  # Keep an open fd on the directory.
+  exec 73< /mnt/dir
+
+  # Evict all inodes except the directory (it has an open fd).
+  echo 2 > /proc/sys/vm/drop_caches
+
+  # Fsync the directory before the file.
+  xfs_io -c fsync /mnt/dir
+
+  # Now fsync the file, it should persist the data.
+  xfs_io -c fsync /mnt/dir/foo
+
+  <power failure>
+
+After log replay foo has a size of 0.
+
+Start last_log_commit at -1, so that an inode counts as logged only
+after it was logged with LOG_INODE_ALL.
+
+Fixes: 46d8bc34248f ("Btrfs: fix a bug in checking whether a inode is already in log")
+CC: stable@vger.kernel.org
+Reviewed-by: Filipe Manana <fdmanana@suse.com>
+Signed-off-by: Miroslav Cimerman <mc@raidlab.org>
+Signed-off-by: Filipe Manana <fdmanana@suse.com>
+Signed-off-by: David Sterba <dsterba@suse.com>
+---
+ fs/btrfs/inode.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/fs/btrfs/inode.c b/fs/btrfs/inode.c
+index e0ac9e76902b..906b1cf38607 100644
+--- a/fs/btrfs/inode.c
++++ b/fs/btrfs/inode.c
+@@ -8057,7 +8057,7 @@ struct inode *btrfs_alloc_inode(struct super_block *sb)
+ 	ei->dir_index = 0;
+ 	ei->last_unlink_trans = 0;
+ 	ei->last_reflink_trans = 0;
+-	ei->last_log_commit = 0;
++	ei->last_log_commit = -1;
+ 
+ 	spin_lock_init(&ei->lock);
+ 	ei->outstanding_extents = 0;
+-- 
+2.34.1
+
