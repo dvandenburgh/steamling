@@ -65,10 +65,10 @@ function XaliaToggle({ values, patch }: {
   return (
     <PanelSectionRow>
       <ToggleField
-        label={t("Disable Xalia")}
-        description={t("Proton's controller-navigation helper; costs CPU in every game")}
-        checked={values.disableXalia !== false}
-        onChange={(checked) => patch({ disableXalia: checked })}
+        label={t("Xalia")}
+        description={t("Proton's controller navigation for launchers. It costs CPU, so leave it off unless a game needs it.")}
+        checked={values.disableXalia === false}
+        onChange={(on) => patch({ disableXalia: !on })}
       />
     </PanelSectionRow>
   );
@@ -79,10 +79,10 @@ function TouchField({ values, patch }: { values: Record<string, any>; patch: (pa
   return (
     <PanelSectionRow>
       <ToggleField
-        label={t("Disable Touchscreen")}
-        description={t("While the game is running, to stop stray touches")}
-        checked={values.touchDisabled === true}
-        onChange={(on) => patch({ touchDisabled: on })}
+        label={t("Touchscreen")}
+        description={t("Turn it off to stop stray touches while the game runs. Applies at once.")}
+        checked={values.touchDisabled !== true}
+        onChange={(on) => patch({ touchDisabled: !on })}
       />
     </PanelSectionRow>
   );

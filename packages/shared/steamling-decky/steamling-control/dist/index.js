@@ -647,11 +647,11 @@ function EnvVarsButton({ value, onSave }) {
     return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: value ? value : t("None set"), onClick: () => DFL.showModal(SP_JSX.jsx(EnvVarsModal, { initial: value, onSave: onSave })), children: t("Environment Variables") }) }));
 }
 function XaliaToggle({ values, patch }) {
-    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Disable Xalia"), description: t("Proton's controller-navigation helper; costs CPU in every game"), checked: values.disableXalia !== false, onChange: (checked) => patch({ disableXalia: checked }) }) }));
+    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Xalia"), description: t("Proton's controller navigation for launchers. It costs CPU, so leave it off unless a game needs it."), checked: values.disableXalia === false, onChange: (on) => patch({ disableXalia: !on }) }) }));
 }
 /** Applies live: the backend re-syncs the running game's touchscreen on every save. */
 function TouchField({ values, patch }) {
-    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Disable Touchscreen"), description: t("While the game is running, to stop stray touches"), checked: values.touchDisabled === true, onChange: (on) => patch({ touchDisabled: on }) }) }));
+    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Touchscreen"), description: t("Turn it off to stop stray touches while the game runs. Applies at once."), checked: values.touchDisabled !== true, onChange: (on) => patch({ touchDisabled: !on }) }) }));
 }
 /** What the handheld has; an older backend that doesn't say counts as having everything. */
 function hw(config) {
