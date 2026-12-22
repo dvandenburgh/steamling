@@ -111,6 +111,9 @@ options=(!lto)
 # 0086-0088 take work out of recording a draw: binding descriptor sets re-sends shader constants
 # only to shaders that use the sets' addresses, binding a pipeline points at its state where it
 # copied about 9 KB, and a bind with no dynamic offsets skips copying them (main).
+# 0089-0091 trim shader preambles, the part that runs once per draw: ir3 stops padding the
+# constants a preamble computes, prefetches as many descriptors per stage as the A7xx's cache
+# holds rather than 32 for each, and stores a value two branches both compute once (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -167,7 +170,10 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0085-tu-freedreno-Align-compute-workgroup-tiles-to-UBWC-macrotiles.patch'
         '0086-tu-Dirty-shader-consts-on-set-bind-only-if-shaders-use-set-base-addrs.patch'
         '0087-tu-Point-to-tu_program_state-instead-of-copying-it.patch'
-        '0088-tu-Skip-dynamic-descriptor-copies-on-purely-static-binds.patch')
+        '0088-tu-Skip-dynamic-descriptor-copies-on-purely-static-binds.patch'
+        '0089-ir3-dont-align-preamble-allocs-to-const_upload_unit.patch'
+        '0090-ir3-Set-the-descriptor-prefetch-limit-per-GPU-and-per-stage.patch'
+        '0091-nir-opt_preamble-Avoid-duplicate-stores-when-building-a-preamble.patch')
 sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -224,7 +230,10 @@ sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             '4f0c0375a604fbcfa6af8dfa3bc76689d8c12b41bb42f3afa3b3bb0bc248805a'
             '8daf28ee71feab397b5234efd8174dab00f20fd966ba0b21d36df45ec4a70e89'
             '4a2ecd58a677f85cce0526b284fa64574632c55cbd90de14596b934a9696e3c7'
-            '703496bb8ef60f20c3da8dfe44bf23465d55e09edd6602e0f3cec3c283ba36e9')
+            '703496bb8ef60f20c3da8dfe44bf23465d55e09edd6602e0f3cec3c283ba36e9'
+            '8b8a353190a10edb0bdb604dd9aec5db01838092c38c1df16e325f3a5eef68e7'
+            '958f55b04e3d81d52b292bf160cbe0ef28c268d101eba3f9e22cebeca05b85e5'
+            'db847f0963d47249d6b7e1a99dccc064ba846d01bbff8db39421a2a1cfb943ae')
 
 prepare() {
   cd "mesa-${_srcver}"

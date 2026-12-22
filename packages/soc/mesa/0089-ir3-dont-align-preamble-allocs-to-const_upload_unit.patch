@@ -1,0 +1,47 @@
+From 2860cb498672a6cf5c36202039f9cc3eeed26849 Mon Sep 17 00:00:00 2001
+From: Job Noorman <jnoorman@igalia.com>
+Date: Thu, 19 Nov 2026 13:53:07 +0100
+Subject: [PATCH] ir3: don't align preamble allocs to const_upload_unit
+
+Preamble consts are not uploaded via CP.
+
+Totals from 70483 (39.99% of 176258) affected shaders:
+MaxWaves: 1018440 -> 1018556 (+0.01%)
+Instrs: 21939390 -> 21938687 (-0.00%); split: -0.01%, +0.01%
+CodeSize: 44699906 -> 44687840 (-0.03%); split: -0.07%, +0.04%
+NOPs: 3585794 -> 3585123 (-0.02%); split: -0.07%, +0.05%
+MOVs: 653683 -> 653622 (-0.01%); split: -0.04%, +0.03%
+COVs: 343761 -> 343755 (-0.00%)
+Full: 787657 -> 787255 (-0.05%)
+(ss): 542589 -> 542593 (+0.00%); split: -0.01%, +0.01%
+(sy): 283580 -> 283578 (-0.00%); split: -0.01%, +0.01%
+(ss)-stall: 1971522 -> 1971391 (-0.01%); split: -0.02%, +0.01%
+(sy)-stall: 8917771 -> 8916980 (-0.01%); split: -0.01%, +0.00%
+Preamble Instrs: 4639501 -> 4626870 (-0.27%); split: -0.76%, +0.49%
+Early Preamble: 55378 -> 55441 (+0.11%); split: +0.35%, -0.23%
+Constlen: 2535852 -> 2262404 (-10.78%); split: -10.82%, +0.03%
+Last helper: 4499916 -> 4499637 (-0.01%); split: -0.02%, +0.02%
+Last baryf: 257153 -> 257079 (-0.03%); split: -0.10%, +0.07%
+Cat0: 3967678 -> 3966988 (-0.02%); split: -0.06%, +0.04%
+Cat1: 1001912 -> 1001849 (-0.01%); split: -0.03%, +0.02%
+Cat2: 8131137 -> 8131160 (+0.00%)
+Cat6: 244928 -> 244938 (+0.00%)
+Cat7: 608672 -> 608689 (+0.00%); split: -0.01%, +0.01%
+
+Signed-off-by: Job Noorman <jnoorman@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46495>
+---
+diff --git a/src/freedreno/ir3/ir3_nir_opt_preamble.c b/src/freedreno/ir3/ir3_nir_opt_preamble.c
+index 53bce135de50ddbc43af7d6583ff103b4931ae47..2b74b03daf5172519eb73c6540813b416f4faf5e 100644
+--- a/src/freedreno/ir3/ir3_nir_opt_preamble.c
++++ b/src/freedreno/ir3/ir3_nir_opt_preamble.c
+@@ -311,8 +311,7 @@ ir3_nir_opt_preamble(nir_shader *nir, struct ir3_shader_variant *v)
+    bool progress = nir_opt_preamble(nir, &options, &size);
+ 
+    if (!v->binning_pass) {
+-      uint32_t preamble_size_vec4 =
+-         align(DIV_ROUND_UP(size, 4), v->compiler->const_upload_unit);
++      uint32_t preamble_size_vec4 = DIV_ROUND_UP(size, 4);
+       ir3_const_alloc(&ir3_const_state_mut(v)->allocs, IR3_CONST_ALLOC_PREAMBLE,
+                       preamble_size_vec4, v->compiler->const_upload_unit);
+    }
