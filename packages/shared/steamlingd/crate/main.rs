@@ -15,6 +15,7 @@
 //   steamling-x-window-size    the X screen's size and some windows' (game mode's splash)
 //   steamling-steam-sync       ES-DE, its favorites and the streaming apps as Steam shortcuts
 //   steamling-seed-merge       emulator config seeds merged into the user's files
+//   steamling-steam-splash     game mode's splash, and Steam's parent under gamescope
 //   steamling-game-launch      the launch-option prefix Governor puts before every Steam game
 // They were Python daemons, the first four about 65 MB between them; the shared binary's pages
 // count once.
@@ -33,6 +34,7 @@ mod pylit;
 mod pyre;
 mod rt;
 mod seedmerge;
+mod steamsplash;
 mod steamsync;
 mod sys;
 mod xml;
@@ -54,13 +56,14 @@ const APPLETS: [(&str, &str); 5] = [
 
 fn main() -> ExitCode {
     let raw: Vec<std::ffi::OsString> = std::env::args_os().collect();
-    // A game's command line may hold any bytes, so the launcher gets them as they came.
+    // A command line to run may hold any bytes, so the launchers get theirs as it came.
     let argv0 = raw.first().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
-    if argv0.rsplit('/').next() == Some("steamling-game-launch") {
-        return ExitCode::from(gamelaunch::run(&raw[1..]) as u8);
-    }
-    if raw.get(1).is_some_and(|a| a == "game-launch") {
-        return ExitCode::from(gamelaunch::run(&raw[2..]) as u8);
+    match (argv0.rsplit('/').next(), raw.get(1).and_then(|a| a.to_str())) {
+        (Some("steamling-game-launch"), _) => return ExitCode::from(gamelaunch::run(&raw[1..]) as u8),
+        (Some("steamling-steam-splash"), _) => return ExitCode::from(steamsplash::run(&raw[1..]) as u8),
+        (_, Some("game-launch")) => return ExitCode::from(gamelaunch::run(&raw[2..]) as u8),
+        (_, Some("steam-splash")) => return ExitCode::from(steamsplash::run(&raw[2..]) as u8),
+        _ => {}
     }
     let argv: Vec<String> = raw.iter().map(|a| a.to_string_lossy().into_owned()).collect();
     let name = argv.first().map(|a| a.rsplit('/').next().unwrap_or(a)).unwrap_or("");

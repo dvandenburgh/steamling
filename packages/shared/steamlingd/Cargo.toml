@@ -16,6 +16,8 @@ path = "crate/main.rs"
 libc = "0.2"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 zbus = { version = "5.12", default-features = false, features = ["async-io"] }
+x11rb = { version = "0.13", default-features = false }
+png = "0.18"
 
 [profile.release]
 opt-level = "s"
@@ -23,3 +25,10 @@ lto = "thin"
 codegen-units = 16
 panic = "abort"
 strip = true
+
+# The splash decodes its frames while Steam starts: speed over size for these few.
+[profile.release.package]
+png = { opt-level = 3 }
+fdeflate = { opt-level = 3 }
+simd-adler32 = { opt-level = 3 }
+crc32fast = { opt-level = 3 }

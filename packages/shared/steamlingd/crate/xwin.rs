@@ -113,9 +113,28 @@ pub fn run(args: &[&str]) -> i32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
-    use std::process::{Command, Stdio};
+    use std::process::{Child, Command, Stdio};
+
+    /// An X server of our own and its display name, when Xvfb is installed.
+    pub fn xvfb() -> Option<(Child, String)> {
+        let mut fds = [0; 2];
+        // SAFETY: pipe fills the two descriptors.
+        unsafe { libc::pipe(fds.as_mut_ptr()) };
+        let child = Command::new("Xvfb")
+            .args(["-displayfd", &fds[1].to_string(), "-screen", "0", "1920x1080x24", "-nolisten", "tcp"])
+            .stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        // SAFETY: our ends of the pipe, each closed once.
+        let number = unsafe {
+            libc::close(fds[1]);
+            let mut buf = [0u8; 16];
+            let n = libc::read(fds[0], buf.as_mut_ptr().cast(), buf.len());
+            libc::close(fds[0]);
+            String::from_utf8_lossy(&buf[..n.max(0) as usize]).trim().to_string()
+        };
+        Some((child.ok()?, format!(":{number}")))
+    }
 
     #[test]
     fn ids() {
@@ -129,27 +148,8 @@ mod tests {
     #[test]
     fn under_xvfb() {
         let Some(x) = X11::load() else { return };
-        let (rfd, wfd) = {
-            let mut fds = [0; 2];
-            // SAFETY: pipe fills the two descriptors.
-            unsafe { libc::pipe(fds.as_mut_ptr()) };
-            (fds[0], fds[1])
-        };
-        let Ok(mut xvfb) = Command::new("Xvfb")
-            .args(["-displayfd", &wfd.to_string(), "-screen", "0", "1920x1080x24", "-nolisten", "tcp"])
-            .stdout(Stdio::null()).stderr(Stdio::null()).spawn()
-        else {
-            return;
-        };
-        // SAFETY: our end of the pipe, read once.
-        let number = unsafe {
-            libc::close(wfd);
-            let mut buf = [0u8; 16];
-            let n = libc::read(rfd, buf.as_mut_ptr().cast(), buf.len());
-            libc::close(rfd);
-            String::from_utf8_lossy(&buf[..n.max(0) as usize]).trim().to_string()
-        };
-        std::env::set_var("DISPLAY", format!(":{number}"));
+        let Some((mut xvfb, display)) = xvfb() else { return };
+        std::env::set_var("DISPLAY", display);
         // Two windows of our own, made through the same libX11.
         type Create = unsafe extern "C" fn(*mut Display, c_ulong, c_int, c_int, c_uint, c_uint, c_uint, c_ulong, c_ulong) -> c_ulong;
         type Root = unsafe extern "C" fn(*mut Display) -> c_ulong;

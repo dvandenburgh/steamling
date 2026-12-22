@@ -2,7 +2,7 @@
 # gamescope launcher, and the ARM-Proton compat-tool plumbing.
 pkgname=steamling-steam
 pkgver=0.2.1
-pkgrel=12
+pkgrel=13
 pkgdesc="Native ARM64 Steam Big Picture (gamescope) for the RP6 — installer + launcher"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -10,9 +10,9 @@ license=('GPL-2.0-or-later')
 # wget/unzip/curl/tar/xorg-server-xvfb serve steamling-steam-install, which runs in the image bake
 # and again at first launch if the client is missing, so they stay depends. The rest are dlopen
 # deps the ARM client needs and nothing on a from-scratch ALARM base pulls in.
-# ffmpeg (ffplay) + xorg-xprop: steamling-steam-splash, with steamlingd's x-window-size, which
-# loads libX11 (a dependency of libxrandr).
-# steamlingd: the power button helper in game mode, and steamling-game-launch.
+# steamlingd: game mode's splash, its power button helper, and steamling-game-launch.
+# ffmpeg: Steam's start-up movie, and with xorg-xprop and steamlingd's x-window-size (which loads
+# libX11, a dependency of libxrandr) the shell splash steamling-steam falls back to.
 # Depends on steamling-steam-full (a cycle pacman accepts): devices fielded before the metas
 # have this package but not the meta, and -Syu only installs a new name something requires.
 # Build with ./nodeps so makepkg -s does not drag the layer into the chroot.
@@ -23,9 +23,9 @@ depends=('steamling-base' 'steamling-steam-full' 'steamling-bsp-common>=0.1.0-24
          'xcb-util-cursor'  # Qt's xcb platform: KDE's file picker portal in game mode
          # Game mode's on-screen keyboard for Qt and GTK apps, its desktop portals and notifications.
          'steam-im-modules' 'xdg-desktop-portal' 'xdg-desktop-portal-holo' 'xdg-desktop-portal-gamescope'
-         'steam_notif_daemon' 'steamlingd>=0.1.0-4')
+         'steam_notif_daemon' 'steamlingd>=0.1.0-5')
 install=steamling-steam.install
-source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash' 'steam' 'steam.desktop'
+source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash.sh' 'steam' 'steam.desktop'
         'steam-256.png' 'steam-512.png'
         'steamling-proton-prep' 'steamling-proton-prep.service' 'steamling-proton-prep.path'
         'steamling-steam-env' 'steamling-steam-channel' 'steamling-proton-wrapper' 'fex-profiles.json'
@@ -42,8 +42,9 @@ sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP
 package() {
   install -Dm755 "${srcdir}/steamling-steam-install" "${pkgdir}/usr/bin/steamling-steam-install"
   install -Dm755 "${srcdir}/steamling-steam"         "${pkgdir}/usr/bin/steamling-steam"
-  install -Dm755 "${srcdir}/steamling-steam-splash"  "${pkgdir}/usr/lib/steamling/steamling-steam-splash"
-  # steamlingd answers to this name; it loads libX11 itself when the splash asks it.
+  install -Dm755 "${srcdir}/steamling-steam-splash.sh" "${pkgdir}/usr/lib/steamling/steamling-steam-splash.sh"
+  # steamlingd answers to these names; the shell splash asks x-window-size for Steam's window's size.
+  ln -sf steamlingd "${pkgdir}/usr/lib/steamling/steamling-steam-splash"
   ln -sf steamlingd "${pkgdir}/usr/lib/steamling/steamling-x-window-size"
   # lives here, not in steamling-emulation: it must still run (and prune) after the layer is removed
   ln -sf ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-steam-sync"

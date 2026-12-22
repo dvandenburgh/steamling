@@ -232,6 +232,21 @@ systemctl --user start steamling-gamemode.target 2>/dev/null \
 STEAM_PRELOAD=""
 [ -f /usr/lib/libXrandr.so.2 ] && STEAM_PRELOAD="/usr/lib/libXrandr.so.2${LD_PRELOAD:+:${LD_PRELOAD}}"
 
+# The splash is Steam's parent, so one that breaks is a game mode that doesn't start. It removes this
+# file once Steam has run for 10 s: finding it here means the last start never got that far, and this
+# one uses the shell version, which needs nothing the other does.
+SPLASH=/usr/lib/steamling/steamling-steam-splash
+SPLASH_TRY="${XDG_STATE_HOME:-${HOME}/.local/state}/steamling/splash-try"
+if [ -e "${SPLASH_TRY}" ]; then
+  try rm -f "${SPLASH_TRY}"
+  SPLASH="${SPLASH}.sh"
+  mark "the last start never got Steam running: using the shell splash this time"
+else
+  try mkdir -p "${SPLASH_TRY%/*}"
+  try touch "${SPLASH_TRY}"
+fi
+GS_ENV+=(STEAMLING_SPLASH_TRY="${SPLASH_TRY}")
+
 # The pad has to be the Steam-native one before Steam starts (above).
 [ -z "${PAD_TARGET}" ] || wait "${PAD_TARGET}" || true
 mark "controller ready"
@@ -245,6 +260,6 @@ env -u WAYLAND_DISPLAY \
   GAMESCOPE_FAKE_OUTPUT_MM="${PANEL_MM}" "${GS_ENV[@]}" \
   gamescope "${GS_OUTPUT[@]}" -W "${GS_W}" -H "${GS_H}" -r "${REFRESH}" --rt --xwayland-count 2 --mangoapp --backend drm \
     --force-orientation "${ORIENT}" "${GS_HDR[@]}" -e -- \
-    /usr/lib/steamling/steamling-steam-splash "${GS_W}x${GS_H}" -- \
+    "${SPLASH}" "${GS_W}x${GS_H}" -- \
     env LD_LIBRARY_PATH="${LDLP}" ${STEAM_PRELOAD:+LD_PRELOAD="${STEAM_PRELOAD}"} "${CLIENT}" -gamepadui -steamos3 -steampal -steamdeck "${CLIENT_BETA[@]}" -noverifyfiles -noshaders \
   >"${GS_LOG}" 2>&1

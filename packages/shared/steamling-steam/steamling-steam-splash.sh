@@ -1,7 +1,8 @@
 #!/bin/bash
-# steamling-steam-splash <WxH> -- <steam command...>: gamescope's child for game mode. Plays the
-# boot animation until Big Picture is up, runs Steam, and once Steam exits stops whatever it left
-# running, so gamescope can close and the session bring Steam back.
+# steamling-steam-splash.sh <WxH> -- <steam command...>: the shell version of steamling-steam-splash
+# (steamlingd), which steamling-steam falls back to for the start after one where that never got
+# Steam running. Plays the boot animation until Big Picture is up, runs Steam, and once Steam exits
+# stops whatever it left running, so gamescope can close and the session bring Steam back.
 #
 # Under gamescope -e only windows with a Steam app id can take focus, and nothing is focused until
 # GAMESCOPECTRL_BASELAYER_APPID names one. So the window is tagged STEAM_GAME=769 (Steam's own id)
