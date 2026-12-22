@@ -16,19 +16,21 @@ export function MenuWidthStyle() {
   return css ? <style>{css}</style> : null;
 }
 
-/** The menu-width row of the System tab's DISPLAY section. */
 export function MenuWidthSetting() {
   const [width, setWidth] = useState<Width>(getMenuWidth);
   useEffect(() => onMenuWidth(setWidth), []);
   const options = [
-    { data: "standard", label: t("Standard (Steam's own)") },
+    { data: "standard", label: t("Standard") },
     { data: "wide", label: t("Wide") },
     { data: "wider", label: t("Wider") },
   ];
   return (
-    <>
-      <SelectEdit label={t("Menu Width")} value={width} options={options} onChange={(value) => setMenuWidth(value as Width)} />
-      <div className="steamling-note">{t("Widens this menu for every page in it, so text wraps less.")}</div>
-    </>
+    <SelectEdit
+      label={t("Menu Width")}
+      description={t("For every page in this menu, Steam's own too.")}
+      value={width}
+      options={options}
+      onChange={(value) => setMenuWidth(value as Width)}
+    />
   );
 }

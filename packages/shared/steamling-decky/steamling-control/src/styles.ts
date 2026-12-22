@@ -76,15 +76,4 @@ export const styles = `
         word-break: break-all;
         white-space: pre-wrap;
       }
-      .steamling-control-tabs .steamling-note {
-        box-sizing: border-box;
-        width: 100%;
-        padding: 8px 16px 8px;
-        font-size: 12px;
-        line-height: 16px;
-        opacity: 0.62;
-        text-align: left;
-        justify-content: flex-start;
-        align-self: stretch;
-      }
     `;

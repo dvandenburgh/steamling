@@ -1,10 +1,10 @@
-import { ButtonItem, ConfirmModal, Field, PanelSection, PanelSectionRow, showModal } from "@decky/ui";
+import { PanelSection } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { deviceInfo, restartGameMode } from "../backend";
+import { deviceInfo } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { DeviceInfo } from "../types";
 import { t } from "../i18n";
-import { Info } from "./widgets";
+import { Info, Problem } from "./widgets";
 import { errorText } from "../lib/util";
 
 export function About() {
@@ -28,25 +28,12 @@ export function About() {
     };
   }, [visible]);
 
-  const confirmRestart = () =>
-    showModal(
-      <ConfirmModal
-        strTitle={t("Restart Game Mode")}
-        strDescription={t("Closes Steam and any running game, then brings game mode back up. Unsaved progress in a running game is lost. Useful when Steam or the screen gets stuck.")}
-        strOKButtonText={t("Restart")}
-        onOK={() => restartGameMode().catch((err) => setError(errorText(err)))}
-      />
-    );
-
   return (
     <PanelSection title={t("ABOUT")}>
-      <Field label={t("Steamling OS")} description={info?.osVersion ?? "…"} />
-      <Field label={t("Kernel")} description={info?.kernel ?? "…"} />
-      {info?.bootloader ? <Field label={t("Bootloader")} description={info.bootloader} /> : null}
-      <PanelSectionRow>
-        <ButtonItem layout="below" onClick={confirmRestart}>{t("Restart Game Mode")}</ButtonItem>
-      </PanelSectionRow>
-      {error ? <Info label={t("Error")} description={error} /> : null}
+      <Info label={t("Steamling OS")} value={info?.osVersion ?? "…"} />
+      <Info label={t("Kernel")} value={info?.kernel ?? "…"} />
+      {info?.bootloader ? <Info label={t("Bootloader")} value={info.bootloader} /> : null}
+      <Problem>{error}</Problem>
     </PanelSection>
   );
 }

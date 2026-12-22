@@ -1,10 +1,10 @@
-import { ButtonItem, DialogButton, Focusable, ModalRoot, PanelSectionRow, showModal } from "@decky/ui";
+import { ButtonItem, DialogButton, ModalRoot, PanelSection, PanelSectionRow, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { panelCalibrate, panelReset, panelStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { PanelStatus } from "../types";
 import { t } from "../i18n";
-import { ModalTitle } from "./widgets";
+import { ModalButtons, ModalTitle, Problem } from "./widgets";
 import { errorText } from "../lib/util";
 
 // Panels leave the factory a touch fast or slow, and emulators that pace to the display drift
@@ -46,17 +46,17 @@ function PanelModal({ initial, onChange, closeModal }: { initial: PanelStatus; o
           {t("{rate} Hz: measured {before} Hz, now {after} Hz.", { rate: result.rate, before: result.before.toFixed(2), after: result.after.toFixed(2) })}
         </div>
       ) : null}
-      <Focusable style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
+      <ModalButtons>
         <DialogButton disabled={busy} onClick={() => run(panelCalibrate)}>{busy ? t("Calibrating…") : t("Calibrate")}</DialogButton>
         <DialogButton disabled={busy || !status.saved} onClick={() => run(panelReset)}>{t("Reset to Factory")}</DialogButton>
         <DialogButton disabled={busy} onClick={() => closeModal?.()}>{t("Close")}</DialogButton>
-      </Focusable>
-      {error ? <div style={{ marginTop: "8px", color: "#ff8080" }}>{error}</div> : null}
+      </ModalButtons>
+      <Problem>{error}</Problem>
     </ModalRoot>
   );
 }
 
-/** The refresh-rate row of the System tab's DISPLAY section; nothing on panels it can't trim. */
+/** The System tab's DISPLAY section; nothing on panels it can't trim. */
 export function PanelCalibration() {
   const [status, setStatus] = useState<PanelStatus | null>(null);
   const visible = useQamVisible();
@@ -73,14 +73,18 @@ export function PanelCalibration() {
 
   if (!status?.available) return null;
   return (
-    <PanelSectionRow>
-      <ButtonItem
-        layout="below"
-        description={status.saved ? t("Refresh rate: calibrated") : t("Refresh rate: factory timing")}
-        onClick={() => showModal(<PanelModal initial={status} onChange={setStatus} />)}
-      >
-        {t("Calibrate Display")}
-      </ButtonItem>
-    </PanelSectionRow>
+    <PanelSection title={t("DISPLAY")}>
+      <PanelSectionRow>
+        <ButtonItem
+          layout="below"
+          description={status.saved
+            ? t("The refresh rate is calibrated.")
+            : t("Trims the refresh rate so emulator sound and picture stay in step.")}
+          onClick={() => showModal(<PanelModal initial={status} onChange={setStatus} />)}
+        >
+          {t("Calibrate Display")}
+        </ButtonItem>
+      </PanelSectionRow>
+    </PanelSection>
   );
 }

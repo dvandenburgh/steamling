@@ -1,14 +1,14 @@
-import { ButtonItem, ConfirmModal, Field, PanelSection, PanelSectionRow, showModal } from "@decky/ui";
+import { ButtonItem, ConfirmModal, PanelSection, PanelSectionRow, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { About } from "../components/About";
-import { MenuWidthSetting } from "../components/MenuWidth";
+import { GameMode } from "../components/GameMode";
 import { PanelCalibration } from "../components/PanelCalibration";
 import { checkUpdates, rebootSystem, snapshotStatus, startRollback, startUpdate, updateStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { SnapshotStatus, UpdateInfo, UpdateStatus } from "../types";
 import { t } from "../i18n";
 import { errorText } from "../lib/util";
-import { Info } from "../components/widgets";
+import { Info, Problem } from "../components/widgets";
 
 const SHOWN_UPDATES = 8;
 
@@ -132,7 +132,7 @@ export function System() {
         strDescription={
           t("Restores the system to how it was before the update of {date}{targets}. Games, saves and settings are kept.", {
             date: fmtDate(lastSnapshot.created),
-            targets: lastSnapshot.targets ? ` (${lastSnapshot.targets})` : "",
+            targets: lastSnapshot.targets ? ` (${lastSnapshot.targets.split(/\s+/).join(", ")})` : "",
           }) +
           (lastSnapshot.kernel ? " " + t("The previous kernel is restored too.") : "") +
           " " + t("Restart after it completes.")
@@ -145,92 +145,80 @@ export function System() {
   const reboot = () => rebootSystem().catch((err) => setError(errorText(err)));
 
   const finished = !running && status?.exitCode !== null && status?.exitCode !== undefined;
-  const summary = updates === null
-    ? t("Not checked yet")
+  const updated = finished && status!.exitCode === 0;
+  const waiting = running ? [] : updates ?? [];
+  const lead = updates === null
+    ? undefined
     : updates.length === 0
-      ? t("System is up to date")
-      : updates.length === 1
-        ? t("1 update available")
-        : t("{n} updates available", { n: updates.length });
+      ? t("Steamling is up to date.")
+      : t("{n} waiting: {names}", {
+          n: updates.length,
+          names: updates.slice(0, SHOWN_UPDATES).map((update) => update.name).join(", ") +
+            (updates.length > SHOWN_UPDATES ? " " + t("and {n} more", { n: updates.length - SHOWN_UPDATES }) : ""),
+        });
+  const restartNow = (description: string) => (
+    <PanelSectionRow>
+      <ButtonItem layout="below" description={description} onClick={reboot}>{t("Restart Now")}</ButtonItem>
+    </PanelSectionRow>
+  );
 
   return (
     <>
-      <PanelSection title={t("SYSTEM UPDATES")}>
-        {!running ? <Field label={t("Status")} description={summary} /> : null}
-        {!running && updates && updates.length > 0 ? (
-          <div className="steamling-note">
-            {updates.slice(0, SHOWN_UPDATES).map((update) => (
-              <div key={update.name}>{`${update.name} ${update.current} → ${update.latest}`}</div>
-            ))}
-            {updates.length > SHOWN_UPDATES ? <div>{t("…and {n} more", { n: updates.length - SHOWN_UPDATES })}</div> : null}
-          </div>
-        ) : null}
-        <PanelSectionRow>
-          <ButtonItem layout="below" disabled={busyRef.current} onClick={check}>
-            {checking ? t("Checking…") : t("Check for Updates")}
-          </ButtonItem>
-        </PanelSectionRow>
-        {!running && updates && updates.length > 0 ? (
+      <PanelSection title={t("UPDATES")}>
+        {updated ? restartNow(t("The update is installed. Restart to finish it.")) : null}
+        {waiting.length > 0 ? (
           <PanelSectionRow>
-            <ButtonItem layout="below" disabled={busyRef.current} onClick={confirmStart}>{t("Install Updates")}</ButtonItem>
+            <ButtonItem layout="below" description={lead} disabled={busyRef.current} onClick={confirmStart}>{t("Install Updates")}</ButtonItem>
           </PanelSectionRow>
         ) : null}
-        {running ? <Field label={t("Updating…")} description={t("Safe to close this menu. Do not power off.")} /> : null}
-        {finished ? (
-          <Field
-            label={status!.exitCode === 0 ? t("Update Complete") : t("Update Failed (code {code})", { code: status!.exitCode ?? "" })}
-            description={status!.exitCode === 0 ? t("Restart to finish applying updates") : t("See the log below")}
-          />
-        ) : null}
-        {finished && status!.exitCode === 0 ? (
+        {running ? (
+          <Info label={t("Updating…")} description={t("Safe to close this menu. Don't turn the handheld off.")} />
+        ) : (
           <PanelSectionRow>
-            <ButtonItem layout="below" onClick={reboot}>{t("Restart Now")}</ButtonItem>
+            <ButtonItem layout="below" description={waiting.length > 0 ? undefined : lead} disabled={busyRef.current} onClick={check}>
+              {checking ? t("Checking…") : t("Check for Updates")}
+            </ButtonItem>
           </PanelSectionRow>
-        ) : null}
-        {(running || (finished && status!.exitCode !== 0)) && status?.log ? (
+        )}
+        {finished && !updated ? <Problem>{t("The update failed (code {code}). The log says why.", { code: status!.exitCode ?? "" })}</Problem> : null}
+        {(running || (finished && !updated)) && status?.log ? (
           <Info label={t("Log")} description={<div className="steamling-log">{status.log}</div>} />
         ) : null}
-        {error ? <Info label={t("Error")} description={error} /> : null}
+        <Problem>{error}</Problem>
       </PanelSection>
       {snap?.supported ? (
         <PanelSection title={t("ROLLBACK")}>
-          {snap.rolledBack && !rollbackDone ? (
-            <Field
-              label={t("System Was Rolled Back")}
-              description={t("Restored from snapshot {id} ({date}).", { id: snap.rolledBack.fromSnapshot, date: fmtDate(snap.rolledBack.ts) }) +
-                (onLastSnapshot ? " " + t("Rollback will be available again after the next update.") : "")}
-            />
-          ) : null}
           {rollbackDone ? (
-            <>
-              <Field label={t("Rolled Back")} description={t("Restart to finish switching to the restored system")} />
-              <PanelSectionRow>
-                <ButtonItem layout="below" onClick={reboot}>{t("Restart Now")}</ButtonItem>
-              </PanelSectionRow>
-            </>
-          ) : onLastSnapshot ? null : lastSnapshot ? (
-            <>
-              <Field label={t("Last Snapshot")} description={`${fmtDate(lastSnapshot.created)}${lastSnapshot.targets ? ` (${lastSnapshot.targets})` : ""}`} />
-              <PanelSectionRow>
-                <ButtonItem layout="below" disabled={busyRef.current} onClick={confirmRollback}>
-                  {rollingBack ? t("Rolling back…") : t("Roll Back Last Update")}
-                </ButtonItem>
-              </PanelSectionRow>
-            </>
+            restartNow(t("The system is rolled back. Restart to finish it."))
+          ) : onLastSnapshot ? (
+            <Info
+              label={t("Rolled Back")}
+              description={t("The update of {date} is undone. The next one takes a new snapshot to go back to.", { date: fmtDate(lastSnapshot!.created) })}
+            />
+          ) : lastSnapshot ? (
+            <PanelSectionRow>
+              <ButtonItem
+                layout="below"
+                description={lastSnapshot.targets
+                  ? t("Undoes the update of {date}: {names}.", { date: fmtDate(lastSnapshot.created), names: lastSnapshot.targets.split(/\s+/).join(", ") })
+                  : t("Undoes the update of {date}.", { date: fmtDate(lastSnapshot.created) })}
+                disabled={busyRef.current}
+                onClick={confirmRollback}
+              >
+                {rollingBack ? t("Rolling back…") : t("Roll Back Last Update")}
+              </ButtonItem>
+            </PanelSectionRow>
           ) : (
-            <Field label={t("No Snapshots Yet")} description={t("One is taken automatically before every update")} />
+            <Info label={t("No snapshots yet")} description={t("Every update takes one first.")} />
           )}
-          {rollbackError ? <Info label={t("Rollback Error")} description={rollbackError} /> : null}
-          <Info
-            label={t("Storage")}
-            description={t("{n} GB free", { n: gb(snap.freeBytes) }) + (snap.lowSpace ? ". " + t("Running low, so snapshots may be skipped") : "")}
-          />
+          {snap.lowSpace ? (
+            <Problem>{t("Only {n} GB free, so the next update may not take a snapshot.", { n: gb(snap.freeBytes) })}</Problem>
+          ) : null}
+          <Problem>{rollbackError}</Problem>
         </PanelSection>
       ) : null}
-      <PanelSection title={t("DISPLAY")}>
-        <PanelCalibration />
-        <MenuWidthSetting />
-      </PanelSection>
+      <PanelCalibration />
+      <GameMode />
       <About />
     </>
   );

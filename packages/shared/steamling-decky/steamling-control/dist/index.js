@@ -282,16 +282,15 @@ function MenuWidthStyle() {
     const css = panelCss(width);
     return css ? SP_JSX.jsx("style", { children: css }) : null;
 }
-/** The menu-width row of the System tab's DISPLAY section. */
 function MenuWidthSetting() {
     const [width, setWidth] = SP_REACT.useState(getMenuWidth);
     SP_REACT.useEffect(() => onMenuWidth(setWidth), []);
     const options = [
-        { data: "standard", label: t("Standard (Steam's own)") },
+        { data: "standard", label: t("Standard") },
         { data: "wide", label: t("Wide") },
         { data: "wider", label: t("Wider") },
     ];
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Menu Width"), value: width, options: options, onChange: (value) => setMenuWidth(value) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Widens this menu for every page in it, so text wraps less.") })] }));
+    return (SP_JSX.jsx(SelectEdit, { label: t("Menu Width"), description: t("For every page in this menu, Steam's own too."), value: width, options: options, onChange: (value) => setMenuWidth(value) }));
 }
 
 function useDebouncedSave(options) {
@@ -965,17 +964,6 @@ const styles = `
         line-height: 14px;
         word-break: break-all;
         white-space: pre-wrap;
-      }
-      .steamling-control-tabs .steamling-note {
-        box-sizing: border-box;
-        width: 100%;
-        padding: 8px 16px 8px;
-        font-size: 12px;
-        line-height: 16px;
-        opacity: 0.62;
-        text-align: left;
-        justify-content: flex-start;
-        align-self: stretch;
       }
     `;
 
@@ -2408,8 +2396,14 @@ function About() {
             cancelled = true;
         };
     }, [visible]);
-    const confirmRestart = () => DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Restart Game Mode"), strDescription: t("Closes Steam and any running game, then brings game mode back up. Unsaved progress in a running game is lost. Useful when Steam or the screen gets stuck."), strOKButtonText: t("Restart"), onOK: () => restartGameMode().catch((err) => setError(errorText(err))) }));
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("ABOUT"), children: [SP_JSX.jsx(DFL.Field, { label: t("Steamling OS"), description: info?.osVersion ?? "…" }), SP_JSX.jsx(DFL.Field, { label: t("Kernel"), description: info?.kernel ?? "…" }), info?.bootloader ? SP_JSX.jsx(DFL.Field, { label: t("Bootloader"), description: info.bootloader }) : null, SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: confirmRestart, children: t("Restart Game Mode") }) }), error ? SP_JSX.jsx(Info, { label: t("Error"), description: error }) : null] }));
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("ABOUT"), children: [SP_JSX.jsx(Info, { label: t("Steamling OS"), value: info?.osVersion ?? "…" }), SP_JSX.jsx(Info, { label: t("Kernel"), value: info?.kernel ?? "…" }), info?.bootloader ? SP_JSX.jsx(Info, { label: t("Bootloader"), value: info.bootloader }) : null, SP_JSX.jsx(Problem, { children: error })] }));
+}
+
+/** Game mode itself: how wide this menu is, and starting it again when it gets stuck. */
+function GameMode() {
+    const [error, setError] = SP_REACT.useState("");
+    const confirmRestart = () => DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Restart Game Mode"), strDescription: t("Closes Steam and any running game, then brings game mode back up. Unsaved progress in a running game is lost."), strOKButtonText: t("Restart"), onOK: () => restartGameMode().catch((err) => setError(errorText(err))) }));
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("GAME MODE"), children: [SP_JSX.jsx(MenuWidthSetting, {}), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("For when Steam or the screen gets stuck."), onClick: confirmRestart, children: t("Restart Game Mode") }) }), SP_JSX.jsx(Problem, { children: error })] }));
 }
 
 // Panels leave the factory a touch fast or slow, and emulators that pace to the display drift
@@ -2441,9 +2435,9 @@ function PanelModal({ initial, onChange, closeModal }) {
     const result = status.result;
     return (SP_JSX.jsxs(DFL.ModalRoot, { closeModal: busy ? undefined : closeModal, bDisableBackgroundDismiss: busy, children: [SP_JSX.jsx(ModalTitle, { children: t("Display Refresh Calibration") }), SP_JSX.jsx("div", { children: busy
                     ? t("Measuring. This takes up to a minute; leave the device on this screen until it finishes.")
-                    : `${status.saved ? t("A saved calibration is in use.") : t("Using the panel's factory timing.")} ${t("Calibrate measures the refresh rate and trims it to exactly the nominal rate, which keeps emulator audio and video in step.")}` }), result && !busy ? (SP_JSX.jsx("div", { style: { marginTop: "8px" }, children: t("{rate} Hz: measured {before} Hz, now {after} Hz.", { rate: result.rate, before: result.before.toFixed(2), after: result.after.toFixed(2) }) })) : null, SP_JSX.jsxs(DFL.Focusable, { style: { display: "flex", gap: "8px", marginTop: "12px" }, children: [SP_JSX.jsx(DFL.DialogButton, { disabled: busy, onClick: () => run(panelCalibrate), children: busy ? t("Calibrating…") : t("Calibrate") }), SP_JSX.jsx(DFL.DialogButton, { disabled: busy || !status.saved, onClick: () => run(panelReset), children: t("Reset to Factory") }), SP_JSX.jsx(DFL.DialogButton, { disabled: busy, onClick: () => closeModal?.(), children: t("Close") })] }), error ? SP_JSX.jsx("div", { style: { marginTop: "8px", color: "#ff8080" }, children: error }) : null] }));
+                    : `${status.saved ? t("A saved calibration is in use.") : t("Using the panel's factory timing.")} ${t("Calibrate measures the refresh rate and trims it to exactly the nominal rate, which keeps emulator audio and video in step.")}` }), result && !busy ? (SP_JSX.jsx("div", { style: { marginTop: "8px" }, children: t("{rate} Hz: measured {before} Hz, now {after} Hz.", { rate: result.rate, before: result.before.toFixed(2), after: result.after.toFixed(2) }) })) : null, SP_JSX.jsxs(ModalButtons, { children: [SP_JSX.jsx(DFL.DialogButton, { disabled: busy, onClick: () => run(panelCalibrate), children: busy ? t("Calibrating…") : t("Calibrate") }), SP_JSX.jsx(DFL.DialogButton, { disabled: busy || !status.saved, onClick: () => run(panelReset), children: t("Reset to Factory") }), SP_JSX.jsx(DFL.DialogButton, { disabled: busy, onClick: () => closeModal?.(), children: t("Close") })] }), SP_JSX.jsx(Problem, { children: error })] }));
 }
-/** The refresh-rate row of the System tab's DISPLAY section; nothing on panels it can't trim. */
+/** The System tab's DISPLAY section; nothing on panels it can't trim. */
 function PanelCalibration() {
     const [status, setStatus] = SP_REACT.useState(null);
     const visible = useQamVisible();
@@ -2460,7 +2454,9 @@ function PanelCalibration() {
     }, [visible]);
     if (!status?.available)
         return null;
-    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: status.saved ? t("Refresh rate: calibrated") : t("Refresh rate: factory timing"), onClick: () => DFL.showModal(SP_JSX.jsx(PanelModal, { initial: status, onChange: setStatus })), children: t("Calibrate Display") }) }));
+    return (SP_JSX.jsx(DFL.PanelSection, { title: t("DISPLAY"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: status.saved
+                    ? t("The refresh rate is calibrated.")
+                    : t("Trims the refresh rate so emulator sound and picture stay in step."), onClick: () => DFL.showModal(SP_JSX.jsx(PanelModal, { initial: status, onChange: setStatus })), children: t("Calibrate Display") }) }) }));
 }
 
 const SHOWN_UPDATES = 8;
@@ -2578,22 +2574,28 @@ function System() {
             return;
         DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Roll Back Last Update"), strDescription: t("Restores the system to how it was before the update of {date}{targets}. Games, saves and settings are kept.", {
                 date: fmtDate(lastSnapshot.created),
-                targets: lastSnapshot.targets ? ` (${lastSnapshot.targets})` : "",
+                targets: lastSnapshot.targets ? ` (${lastSnapshot.targets.split(/\s+/).join(", ")})` : "",
             }) +
                 (lastSnapshot.kernel ? " " + t("The previous kernel is restored too.") : "") +
                 " " + t("Restart after it completes."), strOKButtonText: t("Roll Back"), onOK: rollBack }));
     };
     const reboot = () => rebootSystem().catch((err) => setError(errorText(err)));
     const finished = !running && status?.exitCode !== null && status?.exitCode !== undefined;
-    const summary = updates === null
-        ? t("Not checked yet")
+    const updated = finished && status.exitCode === 0;
+    const waiting = running ? [] : updates ?? [];
+    const lead = updates === null
+        ? undefined
         : updates.length === 0
-            ? t("System is up to date")
-            : updates.length === 1
-                ? t("1 update available")
-                : t("{n} updates available", { n: updates.length });
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("SYSTEM UPDATES"), children: [!running ? SP_JSX.jsx(DFL.Field, { label: t("Status"), description: summary }) : null, !running && updates && updates.length > 0 ? (SP_JSX.jsxs("div", { className: "steamling-note", children: [updates.slice(0, SHOWN_UPDATES).map((update) => (SP_JSX.jsx("div", { children: `${update.name} ${update.current} → ${update.latest}` }, update.name))), updates.length > SHOWN_UPDATES ? SP_JSX.jsx("div", { children: t("…and {n} more", { n: updates.length - SHOWN_UPDATES }) }) : null] })) : null, SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busyRef.current, onClick: check, children: checking ? t("Checking…") : t("Check for Updates") }) }), !running && updates && updates.length > 0 ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busyRef.current, onClick: confirmStart, children: t("Install Updates") }) })) : null, running ? SP_JSX.jsx(DFL.Field, { label: t("Updating…"), description: t("Safe to close this menu. Do not power off.") }) : null, finished ? (SP_JSX.jsx(DFL.Field, { label: status.exitCode === 0 ? t("Update Complete") : t("Update Failed (code {code})", { code: status.exitCode ?? "" }), description: status.exitCode === 0 ? t("Restart to finish applying updates") : t("See the log below") })) : null, finished && status.exitCode === 0 ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: reboot, children: t("Restart Now") }) })) : null, (running || (finished && status.exitCode !== 0)) && status?.log ? (SP_JSX.jsx(Info, { label: t("Log"), description: SP_JSX.jsx("div", { className: "steamling-log", children: status.log }) })) : null, error ? SP_JSX.jsx(Info, { label: t("Error"), description: error }) : null] }), snap?.supported ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("ROLLBACK"), children: [snap.rolledBack && !rollbackDone ? (SP_JSX.jsx(DFL.Field, { label: t("System Was Rolled Back"), description: t("Restored from snapshot {id} ({date}).", { id: snap.rolledBack.fromSnapshot, date: fmtDate(snap.rolledBack.ts) }) +
-                            (onLastSnapshot ? " " + t("Rollback will be available again after the next update.") : "") })) : null, rollbackDone ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.Field, { label: t("Rolled Back"), description: t("Restart to finish switching to the restored system") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: reboot, children: t("Restart Now") }) })] })) : onLastSnapshot ? null : lastSnapshot ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.Field, { label: t("Last Snapshot"), description: `${fmtDate(lastSnapshot.created)}${lastSnapshot.targets ? ` (${lastSnapshot.targets})` : ""}` }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busyRef.current, onClick: confirmRollback, children: rollingBack ? t("Rolling back…") : t("Roll Back Last Update") }) })] })) : (SP_JSX.jsx(DFL.Field, { label: t("No Snapshots Yet"), description: t("One is taken automatically before every update") })), rollbackError ? SP_JSX.jsx(Info, { label: t("Rollback Error"), description: rollbackError }) : null, SP_JSX.jsx(Info, { label: t("Storage"), description: t("{n} GB free", { n: gb(snap.freeBytes) }) + (snap.lowSpace ? ". " + t("Running low, so snapshots may be skipped") : "") })] })) : null, SP_JSX.jsxs(DFL.PanelSection, { title: t("DISPLAY"), children: [SP_JSX.jsx(PanelCalibration, {}), SP_JSX.jsx(MenuWidthSetting, {})] }), SP_JSX.jsx(About, {})] }));
+            ? t("Steamling is up to date.")
+            : t("{n} waiting: {names}", {
+                n: updates.length,
+                names: updates.slice(0, SHOWN_UPDATES).map((update) => update.name).join(", ") +
+                    (updates.length > SHOWN_UPDATES ? " " + t("and {n} more", { n: updates.length - SHOWN_UPDATES }) : ""),
+            });
+    const restartNow = (description) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: description, onClick: reboot, children: t("Restart Now") }) }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("UPDATES"), children: [updated ? restartNow(t("The update is installed. Restart to finish it.")) : null, waiting.length > 0 ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lead, disabled: busyRef.current, onClick: confirmStart, children: t("Install Updates") }) })) : null, running ? (SP_JSX.jsx(Info, { label: t("Updating…"), description: t("Safe to close this menu. Don't turn the handheld off.") })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: waiting.length > 0 ? undefined : lead, disabled: busyRef.current, onClick: check, children: checking ? t("Checking…") : t("Check for Updates") }) })), finished && !updated ? SP_JSX.jsx(Problem, { children: t("The update failed (code {code}). The log says why.", { code: status.exitCode ?? "" }) }) : null, (running || (finished && !updated)) && status?.log ? (SP_JSX.jsx(Info, { label: t("Log"), description: SP_JSX.jsx("div", { className: "steamling-log", children: status.log }) })) : null, SP_JSX.jsx(Problem, { children: error })] }), snap?.supported ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("ROLLBACK"), children: [rollbackDone ? (restartNow(t("The system is rolled back. Restart to finish it."))) : onLastSnapshot ? (SP_JSX.jsx(Info, { label: t("Rolled Back"), description: t("The update of {date} is undone. The next one takes a new snapshot to go back to.", { date: fmtDate(lastSnapshot.created) }) })) : lastSnapshot ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lastSnapshot.targets
+                                ? t("Undoes the update of {date}: {names}.", { date: fmtDate(lastSnapshot.created), names: lastSnapshot.targets.split(/\s+/).join(", ") })
+                                : t("Undoes the update of {date}.", { date: fmtDate(lastSnapshot.created) }), disabled: busyRef.current, onClick: confirmRollback, children: rollingBack ? t("Rolling back…") : t("Roll Back Last Update") }) })) : (SP_JSX.jsx(Info, { label: t("No snapshots yet"), description: t("Every update takes one first.") })), snap.lowSpace ? (SP_JSX.jsx(Problem, { children: t("Only {n} GB free, so the next update may not take a snapshot.", { n: gb(snap.freeBytes) }) })) : null, SP_JSX.jsx(Problem, { children: rollbackError })] })) : null, SP_JSX.jsx(PanelCalibration, {}), SP_JSX.jsx(GameMode, {}), SP_JSX.jsx(About, {})] }));
 }
 
 function ExportNameModal({ game, base, onDone, closeModal }) {
