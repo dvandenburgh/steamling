@@ -44,3 +44,5 @@ use_vsync=false
 use_vsync\default=false
 async_shader_compilation=true
 async_shader_compilation\default=false
+resolution_factor=4
+resolution_factor\default=false

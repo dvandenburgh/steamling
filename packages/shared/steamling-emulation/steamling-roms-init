@@ -99,7 +99,10 @@ render_all() {  # $1 template dir, $2 out dir
   local vs=2; [ "${REFRESH}" -ge 120 ] 2>/dev/null && vs=1
   [ -f "${src}/eden-qt-config.ini.in" ] && sed "s/^use_vsync=.*/use_vsync=${vs}/" "${src}/eden-qt-config.ini.in" > "${out}/qt-config.ini"
   [ -f "${src}/ryujinx-Config.json.in" ] && sed "s|__ROMS__|${ROMS}|g" "${src}/ryujinx-Config.json.in" > "${out}/Config.json"
-  [ -f "${src}/azahar-qt-config.ini.in" ] && cp "${src}/azahar-qt-config.ini.in" "${out}/azahar-qt-config.ini"
+  # 3DS: the largest multiple of the top screen's 240 lines that fits the panel (4 on 1080 lines)
+  local r3ds=$(( LOGICAL_H / 240 )); [ "${r3ds}" -lt 1 ] && r3ds=1
+  [ -f "${src}/azahar-qt-config.ini.in" ] && sed "s/^resolution_factor=.*/resolution_factor=${r3ds}/" \
+    "${src}/azahar-qt-config.ini.in" > "${out}/azahar-qt-config.ini"
   [ -f "${src}/dolphin-Dolphin.ini.in" ] && cp "${src}/dolphin-Dolphin.ini.in" "${out}/Dolphin.ini"
   [ -f "${src}/dolphin-GFX.ini.in" ] && cp "${src}/dolphin-GFX.ini.in" "${out}/GFX.ini"
   [ -f "${src}/dolphin-GCPadNew.ini.in" ] && cp "${src}/dolphin-GCPadNew.ini.in" "${out}/GCPadNew.ini"

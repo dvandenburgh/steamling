@@ -58,3 +58,7 @@ was Renderer/use_vsync\default true
 # than a stall.
 was Renderer/async_shader_compilation false
 was Renderer/async_shader_compilation\default true
+# Internal resolution: the largest multiple of the 3DS's 240 lines that fits the panel, which
+# roms-init works out per device (4 on the RP6). Azahar's own is 1x, native 400x240.
+was Renderer/resolution_factor 1
+was Renderer/resolution_factor\default true
