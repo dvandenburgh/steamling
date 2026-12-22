@@ -9,7 +9,6 @@ import { t } from "../i18n";
 export const upscalerOptions = (npu: boolean) => [
   { data: "", label: t("Off") },
   { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
-  { data: "fsr4_1_full_gpu", label: t("FSR 4") },
   { data: "fsr3", label: t("FSR 3") },
   { data: "sgsr2", label: t("Snapdragon GSR 2") },
   ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite on the NPU (experimental)") }] : []),
@@ -20,7 +19,6 @@ export const upscalerOptions = (npu: boolean) => [
 export const autoOptions = [
   { data: "", label: t("Off") },
   { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
-  { data: "fsr4_1_full_gpu", label: t("FSR 4") },
   { data: "fsr3", label: t("FSR 3") },
   { data: "sgsr2", label: t("Snapdragon GSR 2") },
 ];

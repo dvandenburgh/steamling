@@ -11,6 +11,9 @@ TWEAKS_CONFIG = Path("/etc/steamling/game-tweaks.json")
 FEX_PROFILES_CONFIG = Path("/usr/share/steamling/fex-profiles.json")
 TURNIP_DIRS = {"arm": Path("/usr/share/steamling/vk-arm"), "x86": Path("/usr/share/steamling/vk-x86")}
 CONTAINER_VK_LIST = Path("/usr/share/fex-emu/vk-x86-container.list")
+# The full FSR 4, which was too slow for any game. Settings that still name it get FSR 4 Lite, as
+# steamling-game-launch's NS_RETIRED has it.
+RETIRED_UPSCALER = ("fsr4_1_full_gpu", "fsr4_1_lite_gpu")
 
 
 def mesa_versions():
@@ -95,6 +98,10 @@ def load_tweaks():
         if not isinstance(game, dict):
             continue
         game["enabled"] = bool(game.get("enabled", False))
+    for settings in (data["global"], *data["games"].values()):
+        for key in ("upscaler", "upscalerAuto"):
+            if settings.get(key) == RETIRED_UPSCALER[0]:
+                settings[key] = RETIRED_UPSCALER[1]
     return data
 
 

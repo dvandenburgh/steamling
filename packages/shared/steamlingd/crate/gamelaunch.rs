@@ -39,7 +39,10 @@ const PIN_ENV_SNIPPET: &str = ". /usr/lib/steamling/steamling-steam-env; env";
 // Governor's upscaler.py reads NS_BACKENDS, NS_AUTO_BACKENDS and NS_FROM_LAUNCH_OPTIONS from
 // this file in its tests, so keep each on one line.
 const NS_LAYER: &str = "VK_LAYER_STEAMLING_neuralscale";
-const NS_BACKENDS: [&str; 6] = ["auto", "fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu"];
+const NS_BACKENDS: [&str; 5] = ["auto", "fsr4_1_lite_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu"];
+// The full FSR 4, which was too slow for any game. Settings and launch options that still name it
+// get FSR 4 Lite, here and in Governor's tweaks.py.
+const NS_RETIRED: (&str, &str) = ("fsr4_1_full_gpu", "fsr4_1_lite_gpu");
 // Games find DLSS through the NGX core in system32; Proton's registry points NGX there.
 const NS_PREFIX_DLLS: [&str; 2] = ["nvngx.dll", "_nvngx.dll"];
 const NS_PREFIX_MARKER: &str = ".steamling-neuralscale";
@@ -68,7 +71,7 @@ const NS_CACHE_KEEP: [&str; 3] = ["status", "ctrl", "logs"];
 // Automatic: Governor's "Games with DLSS" pick (upscalerAuto) turns the upscaler on by itself in
 // a game that ships NVIDIA's DLSS library and has no Upscaler pick of its own. Only the GPU
 // upscalers: the NPU one needs a runtime the owner supplies and stays a pick per game.
-const NS_AUTO_BACKENDS: [&str; 4] = ["fsr4_1_lite_gpu", "fsr4_1_full_gpu", "fsr3", "sgsr2"];
+const NS_AUTO_BACKENDS: [&str; 3] = ["fsr4_1_lite_gpu", "fsr3", "sgsr2"];
 const NS_DLSS_FILE: &str = "nvngx_dlss.dll";
 // How long a first look through a game's folder may take before the launch goes on without it.
 // A look cut short is tried again at the next launches, a few times, then not until an update.
@@ -1169,13 +1172,18 @@ impl Launch {
         if let Some(Value::String(u)) = picked.get("upscaler").cloned() {
             if u.to_lowercase() == "off" {
                 picked.insert("upscaler".into(), "".into());
-            } else if !u.is_empty() && !NS_BACKENDS.contains(&u.as_str()) {
+            } else if !u.is_empty() && u != NS_RETIRED.0 && !NS_BACKENDS.contains(&u.as_str()) {
                 self.log(&format!("upscaler: NEURALSCALE={u} isn't one of {}", NS_BACKENDS.join(", ")));
             }
         }
         let from = !picked.is_empty();
         let mut merged = settings.clone();
         merged.extend(picked);
+        for key in ["upscaler", "upscalerAuto"] {
+            if let Some(pick) = merged.get_mut(key).filter(|pick| *pick == NS_RETIRED.0) {
+                *pick = NS_RETIRED.1.into();
+            }
+        }
         (merged, from)
     }
 
@@ -1965,6 +1973,15 @@ mod tests {
         assert_eq!((Value::Object(s), from), (json!({"upscaler": "sgsr2", "upscalerSharpness": "40", "upscalerColor": "pq"}), true));
         assert_eq!(launch(&t, &[("NEURALSCALE", "off")]).ns_launch_options(&saved).0["upscaler"], "");
         assert_eq!(launch(&t, &[]).ns_launch_options(&saved), (saved, false));
+    }
+
+    #[test]
+    fn the_full_fsr4_became_the_lite_one() {
+        let x = ns();
+        x.ship_dlss("nvngx_dlss.dll");
+        for (saved, env) in [(json!({"upscaler": "fsr4_1_full_gpu"}), vec![]), (json!({"upscalerAuto": "fsr4_1_full_gpu"}), vec![]), (json!({}), vec![("NEURALSCALE", "fsr4_1_full_gpu")])] {
+            assert_eq!(env_of(&x.run(saved, &env), "NEURALSCALE").as_deref(), Some("fsr4_1_lite_gpu"));
+        }
     }
 
     #[test]

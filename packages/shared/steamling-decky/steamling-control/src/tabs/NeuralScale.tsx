@@ -13,7 +13,7 @@ import { clone } from "../lib/util";
 import type { Config } from "../types";
 import { t } from "../i18n";
 
-// NeuralScale, the upscaler that turns a game's DLSS into FSR 4, FSR 3 or Snapdragon GSR 2. Its
+// NeuralScale, the upscaler that turns a game's DLSS into FSR 4 Lite, FSR 3 or Snapdragon GSR 2. Its
 // settings belong to one game, so this tab edits the game the This Game tab has picked.
 export function NeuralScale({ config, setConfig }: {
   config: Config;
@@ -63,7 +63,7 @@ export function NeuralScale({ config, setConfig }: {
     <>
       <PanelSection title={t("NEURALSCALE")}>
         <div className="steamling-note">
-          {t("Turns a game's DLSS setting into FSR 4, FSR 3 or Snapdragon GSR 2. The game is told it has an RTX card, so pick DLSS in its graphics settings.")}
+          {t("Turns a game's DLSS setting into FSR 4 Lite, FSR 3 or Snapdragon GSR 2. The game is told it has an RTX card, so pick DLSS in its graphics settings.")}
         </div>
         <SelectEdit label={t("Game")} value={appid} options={gameOptions} onChange={setSelectedGame} placeholder={t("Pick a game")} />
         {!appid ? (

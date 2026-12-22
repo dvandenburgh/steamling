@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 from tests.helpers import TempDirCase
+from steamling_control import tweaks as saved_tweaks
 from steamling_control import upscaler
 
 # The launcher (steamling-game-launch, in steamlingd) writes the first control file and the plugin
@@ -11,9 +12,9 @@ LAUNCHER = Path(__file__).resolve().parents[3] / "steamlingd" / "crate" / "gamel
 
 
 def launcher(name):
-    # one line each there: const NAME: [&str; N] = ["a", "b"]; or const NAME: &str = "text\n";
+    # one line each there: const NAME: [&str; N] = ["a", "b"]; a tuple; or const NAME: &str = "text\n";
     value = re.search(rf"^const {name}: [^=]+= (.+);$", LAUNCHER.read_text(), re.M).group(1)
-    if value.startswith("["):
+    if value[0] in "[(":
         return tuple(re.findall(r'"([^"]*)"', value))
     return value[1:-1].replace("\\n", "\n")
 
@@ -91,4 +92,5 @@ class UpscalerTest(TempDirCase):
 
     def test_the_launcher_agrees(self):
         self.assertEqual(launcher("NS_BACKENDS"), upscaler.BACKENDS)
+        self.assertEqual(launcher("NS_RETIRED"), saved_tweaks.RETIRED_UPSCALER)
         self.assertEqual(launcher("NS_FROM_LAUNCH_OPTIONS"), upscaler.FROM_LAUNCH_OPTIONS + "\n")
