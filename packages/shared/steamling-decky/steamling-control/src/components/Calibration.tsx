@@ -1,9 +1,9 @@
-import { ButtonItem, DialogButton, Focusable, ModalRoot, PanelSection, PanelSectionRow, ProgressBar, showModal } from "@decky/ui";
+import { ButtonItem, DialogButton, ModalRoot, PanelSection, PanelSectionRow, ProgressBar, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { calibrationCancel, calibrationReset, calibrationSave, calibrationStart, calibrationStatus } from "../backend";
 import type { CalibrationLive, CalibrationStatus } from "../types";
 import { t } from "../i18n";
-import { ModalTitle } from "./widgets";
+import { ModalButtons, ModalTitle, Note, Problem } from "./widgets";
 import { errorText } from "../lib/util";
 
 function instruction(s: CalibrationStatus) {
@@ -17,31 +17,49 @@ function instruction(s: CalibrationStatus) {
     : t("Push the {control} fully {direction} and hold it there", { control: s.control?.toLowerCase() ?? "", direction: s.direction ?? "" });
 }
 
-function Bar({ label, value, signed }: { label: string; value: number; signed?: boolean }) {
-  const pct = Math.round((signed ? (value + 1) / 2 : value) * 100);
+const reading = (value: number) => Math.round(value * 100);
+
+const PAD = 104;
+
+/** Where a stick is, as a dot in its circle: middle at rest, on the rim at a full push. */
+function Stick({ label, x, y }: { label: string; x: number; y: number }) {
+  const middle = PAD / 2;
+  const reach = middle - 7;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-      <div style={{ width: "120px", fontSize: "12px" }}>{label}</div>
-      <div style={{ flex: 1 }}>
-        <ProgressBar nProgress={pct} nTransitionSec={0} />
-      </div>
-      <div style={{ width: "48px", textAlign: "right", fontSize: "12px" }}>
-        {signed ? `${Math.round(value * 100)}` : `${pct}%`}
-      </div>
+    <div style={{ textAlign: "center" }}>
+      <svg width={PAD} height={PAD} viewBox={`0 0 ${PAD} ${PAD}`} style={{ display: "block", margin: "0 auto 6px" }}>
+        <circle cx={middle} cy={middle} r={reach} fill="#ffffff0d" stroke="#ffffff40" />
+        <path d={`M${middle} 7v${reach * 2}M7 ${middle}h${reach * 2}`} stroke="#ffffff1f" />
+        <circle cx={middle + x * reach} cy={middle + y * reach} r="6" fill="#1a9fff" />
+      </svg>
+      <div style={{ fontSize: "14px" }}>{label}</div>
+      <Note>{`${reading(x)}, ${reading(y)}`}</Note>
     </div>
   );
 }
 
-function LiveBars({ live }: { live?: CalibrationLive }) {
+function Trigger({ label, value }: { label: string; value: number }) {
+  return (
+    <div style={{ marginBottom: "12px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "6px" }}>
+        <span>{label}</span>
+        <span>{`${reading(value)}%`}</span>
+      </div>
+      <ProgressBar nProgress={reading(value)} nTransitionSec={0} />
+    </div>
+  );
+}
+
+function LiveReadings({ live }: { live?: CalibrationLive }) {
   if (!live) return null;
   return (
-    <div style={{ margin: "8px 0" }}>
-      <Bar label={t("Left Stick X")} value={live.lx} signed />
-      <Bar label={t("Left Stick Y")} value={live.ly} signed />
-      <Bar label={t("Right Stick X")} value={live.rx} signed />
-      <Bar label={t("Right Stick Y")} value={live.ry} signed />
-      <Bar label={t("Left Trigger")} value={live.lt} />
-      <Bar label={t("Right Trigger")} value={live.rt} />
+    <div style={{ display: "flex", alignItems: "center", gap: "28px", margin: "16px 0 4px" }}>
+      <Stick label={t("Left Stick")} x={live.lx} y={live.ly} />
+      <Stick label={t("Right Stick")} x={live.rx} y={live.ry} />
+      <div style={{ flex: 1 }}>
+        <Trigger label={t("Left Trigger")} value={live.lt} />
+        <Trigger label={t("Right Trigger")} value={live.rt} />
+      </div>
     </div>
   );
 }
@@ -102,42 +120,42 @@ function CalibrationModal({ closeModal }: { closeModal?: () => void }) {
         <div>{t("This device's gamepad driver does not support calibration.")}</div>
       ) : phase === "capture" ? (
         <>
-          <div style={{ fontSize: "12px", opacity: 0.7 }}>
+          <Note>
             {t("Step {n} of {total}. The controller is paused for Steam until this finishes.", { n: status.step + 1, total: status.steps })}
-          </div>
+          </Note>
           <div style={{ fontSize: "20px", margin: "16px 0" }}>{instruction(status)}</div>
           <ProgressBar nProgress={Math.round(status.progress * 100)} nTransitionSec={0} />
-          <LiveBars live={status.live} />
-          <Focusable style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
-            <DialogButton onClick={() => run(calibrationCancel)}>{t("Cancel (touch)")}</DialogButton>
-          </Focusable>
+          <LiveReadings live={status.live} />
+          <ModalButtons>
+            <DialogButton onClick={() => run(calibrationCancel)}>{t("Cancel")}</DialogButton>
+          </ModalButtons>
         </>
       ) : phase === "review" ? (
         <>
           <div>
-            {t("Calibration applied. Check the sticks and triggers below: a full push should read 100 at the edge and 0 at rest. Save keeps it across reboots.")}
+            {t("The new calibration is on. Check that each stick reaches the rim and comes back to the middle, and that the triggers go from 0 to 100%. Save keeps it across restarts.")}
           </div>
-          <LiveBars live={status.live} />
-          <Focusable style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
+          <LiveReadings live={status.live} />
+          <ModalButtons>
             <DialogButton disabled={busy} onClick={() => run(calibrationSave)}>{t("Save")}</DialogButton>
             <DialogButton disabled={busy} onClick={() => run(calibrationCancel)}>{t("Discard")}</DialogButton>
-          </Focusable>
+          </ModalButtons>
         </>
       ) : (
         <>
           <div>
             {status.saved ? t("A saved calibration is in use.") : t("Using the driver defaults.")}{" "}
-            {t("Start walks each stick and trigger to its edge and back. The controller is paused for Steam while it runs; Cancel works by touch.")}
+            {t("Start walks each stick and trigger to its edge and back. Steam ignores the controller meanwhile, so use the touchscreen to cancel.")}
           </div>
-          <LiveBars live={status.live} />
-          <Focusable style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
+          <LiveReadings live={status.live} />
+          <ModalButtons>
             <DialogButton disabled={busy} onClick={() => run(calibrationStart)}>{t("Start")}</DialogButton>
             <DialogButton disabled={busy} onClick={() => run(calibrationReset)}>{t("Reset to Defaults")}</DialogButton>
             <DialogButton disabled={busy} onClick={() => closeModal?.()}>{t("Close")}</DialogButton>
-          </Focusable>
+          </ModalButtons>
         </>
       )}
-      {error ? <div style={{ marginTop: "8px", color: "#ff8080" }}>{error}</div> : null}
+      <Problem>{error}</Problem>
     </ModalRoot>
   );
 }
@@ -156,7 +174,7 @@ export function Calibration() {
       <PanelSectionRow>
         <ButtonItem
           layout="below"
-          description={t("Stick center and range, trigger travel")}
+          description={t("The sticks' center and range, and the triggers' travel.")}
           onClick={() => showModal(<CalibrationModal />)}
         >
           {t("Calibrate Controller")}
