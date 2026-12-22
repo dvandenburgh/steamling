@@ -1,0 +1,33 @@
+From ec5742c87057b8e282168f4618d89f56b43516b8 Mon Sep 17 00:00:00 2001
+From: Artem Peshkov <slimstalker@gmail.com>
+Date: Tue, 22 Dec 2026 12:35:49 +0500
+Subject: [PATCH] tu: Enable buffer range emulation for modern Ubisoft Anvil
+ games
+
+Games using the modern Ubisoft Anvil engine can bind storage buffer
+ranges larger than the native 128 MiB limit and texel buffer views
+larger than the native 2^27-element limit on affected Adreno GPUs.
+Enable SSBO and texel buffer emulation for Valhalla, Mirage, Shadows
+and Black Flag Resynced.
+
+Generated-by: LLM
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47706>
+---
+ src/freedreno/vulkan/00-turnip-defaults.conf | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/freedreno/vulkan/00-turnip-defaults.conf b/src/freedreno/vulkan/00-turnip-defaults.conf
+index 33dc02111a7..829331c5041 100644
+--- a/src/freedreno/vulkan/00-turnip-defaults.conf
++++ b/src/freedreno/vulkan/00-turnip-defaults.conf
+@@ -149,6 +149,10 @@
+         <application name="The Last of Us Part II Remastered" application_name_match="^tlou-ii(-l)?[.]exe$">
+             <option name="tu_enable_ssbo_emulation" value="true" />
+         </application>
++        <application name="Assassin's Creed (Ubisoft Anvil)" application_name_match="^AC(Valhalla|Mirage|Shadows|BlackFlag)(_[Pp]lus)?[.]exe$">
++            <option name="tu_enable_ssbo_emulation" value="true" />
++            <option name="tu_enable_texel_buffer_emulation" value="true" />
++        </application>
+         <application name="Red Dead Redemption 2" application_name_match="Red Dead Redemption 2">
+             <!-- RDR2's native Vulkan renderer reports this application name
+                  (its D3D12/vkd3d-proton path reports the executable name
