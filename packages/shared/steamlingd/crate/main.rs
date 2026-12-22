@@ -16,10 +16,12 @@
 //   steamling-steam-sync       ES-DE, its favorites and the streaming apps as Steam shortcuts
 //   steamling-seed-merge       emulator config seeds merged into the user's files
 //   steamling-roms-sync        one games list for ES-DE from the handheld and any microSD card
+//   steamling-cemu-profile     Cemu's controller profile, bound to the pad that's connected
 //   steamling-steam-splash     game mode's splash, and Steam's parent under gamescope
 //   steamling-game-launch      the launch-option prefix Governor puts before every Steam game
 // They were Python daemons, the first four about 65 MB between them; the shared binary's pages
 // count once.
+mod cemuprofile;
 mod dsu;
 mod evdev;
 mod fan;
@@ -48,13 +50,14 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
-const APPLETS: [(&str, &str); 6] = [
+const APPLETS: [(&str, &str); 7] = [
     ("steamling-gamepad-target", "gamepad-target"),
     ("steamling-perf", "perf"),
     ("steamling-x-window-size", "x-window-size"),
     ("steamling-steam-sync", "steam-sync"),
     ("steamling-seed-merge", "seed-merge"),
     ("steamling-roms-sync", "roms-sync"),
+    ("steamling-cemu-profile", "cemu-profile"),
 ];
 
 fn main() -> ExitCode {
@@ -81,6 +84,7 @@ fn main() -> ExitCode {
         ["steam-sync", rest @ ..] => return ExitCode::from(steamsync::run(rest) as u8),
         ["seed-merge", rest @ ..] => return ExitCode::from(seedmerge::run(rest) as u8),
         ["roms-sync", rest @ ..] => return ExitCode::from(romsync::run(rest) as u8),
+        ["cemu-profile"] => return ExitCode::from(cemuprofile::run() as u8),
         ["rt-ladder"] => rt::run(),
         ["power-log"] => powerlog::run(),
         ["dsu"] => dsu::run(),
