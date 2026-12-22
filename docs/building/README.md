@@ -2,183 +2,147 @@
 
 # Building Steamling
 
-This guide takes you from nothing to a Steamling SD card image, the file you write onto a microSD
-card to install Steamling. You don't need to know Linux. Copy each command, paste it into the terminal, press Enter, and wait for it to finish
-before moving on.
+From nothing to a Steamling SD card image. You don't need to know Linux: copy each command, paste
+it into the terminal, press Enter, and wait for it to finish before the next.
 
-**Only want to install Steamling?** There's no need to build: there's a ready-made image
-on the [latest release](https://github.com/Steamling/steamling/releases/latest). Download yours and go straight to the
-[install guide](../install.md). Building is for changing Steamling yourself.
+> [!TIP]
+> **Only want to install Steamling?** You don't need to build. Download the ready-made image from
+> the [README](../../README.md#download) and follow the [install guide](../install.md). Building is
+> for changing Steamling yourself.
 
-If you already know your way around, [advanced.md](advanced.md) has every option and target.
+Already know your way around? [advanced.md](advanced.md) has every option and target.
 
-## What you need
+## Requirements
 
-- **A PC** running Linux, or Windows 10/11 (we'll set up Linux inside it). Any reasonably modern
-  64-bit PC works. 16 GB of RAM is comfortable; 8 GB works, just slower.
-- **About 100 GB of free disk space.**
-- **An internet connection.** The build downloads a few gigabytes.
-- **Time.** The build downloads every part Steamling has already published for your chip, and
-  only builds the rest from scratch. That's mostly the kernel (the core of the system), so with
-  putting the system together around it, expect a few hours. Later builds only redo what changed,
-  so they're much faster.
-- **A microSD card** (128 GB or bigger is best) and a way to plug it into your PC.
+| Requirement | Details |
+|---|---|
+| **PC** | Linux, or Windows 10/11 (Linux runs inside it). Any modern 64-bit PC. |
+| **Memory** | 16 GB is comfortable; 8 GB works, slower. |
+| **Disk space** | About 100 GB free |
+| **Internet** | The build downloads a few gigabytes. |
+| **Time** | A few hours the first time, mostly the kernel; published parts are downloaded rather than built. Later builds only redo what changed. |
+| **microSD card** | 128 GB or larger is best, and a way to plug it into the PC |
 
-## Step 1: Get a Linux terminal
+## 1. Open a Linux terminal
+
+**On Linux:** open your terminal. Ubuntu, Debian, Fedora, Arch and their relatives all work.
 
 **On Windows:**
 
 1. Click Start, type **PowerShell**, right-click it and choose **Run as administrator**.
-2. Paste this and press Enter:
+2. Run:
 
    ```powershell
    wsl --install -d Ubuntu-24.04
    ```
 
-3. Restart the PC if it asks you to.
-4. Open **Ubuntu 24.04** from the Start menu. The first time, it asks you to pick a username and
-   password. This is your Linux password; you'll need it in a minute. (When you type a password
-   in a terminal nothing shows up on screen. That's normal, just type it and press Enter.)
+3. Restart the PC if asked.
+4. Open **Ubuntu 24.04** from the Start menu and pick a username and password. Nothing shows while
+   you type a password; that's normal.
 
-Everything from here on happens in that Ubuntu window. If you get stuck on the Windows side,
-[wsl.md](wsl.md) goes into more detail.
+Everything from here happens in that Ubuntu window. [wsl.md](wsl.md) has more on the Windows side.
 
-**On Linux:** open your terminal app. Ubuntu, Debian, Fedora and Arch (and distros based on them)
-all work.
+## 2. Install git
 
-## Step 2: Install git
+| Distro | Command |
+|---|---|
+| Ubuntu, Debian (and Windows from step 1) | `sudo apt update && sudo apt install -y git` |
+| Fedora | `sudo dnf install -y git` |
+| Arch | `sudo pacman -S --needed git` |
 
-Git is the tool that downloads the Steamling source code.
+## 3. Download Steamling
 
-On **Ubuntu or Debian** (this includes Windows users from Step 1):
-
-```bash
-sudo apt update && sudo apt install -y git
-```
-
-On **Fedora**:
-
-```bash
-sudo dnf install -y git
-```
-
-On **Arch**:
-
-```bash
-sudo pacman -S --needed git
-```
-
-It will ask for your password. Type it and press Enter.
-
-## Step 3: Download Steamling
-
-```bash
+```sh
 cd ~
 git clone https://github.com/Steamling/steamling
 cd steamling
 ```
 
-This puts the source in a folder called `steamling` in your home folder. (On Windows, make sure
-you're doing this in the Ubuntu window, not in a Windows folder. Building from `C:` doesn't work.)
+> [!IMPORTANT]
+> On Windows, do this in the Ubuntu window, in your Linux home folder. Building from `C:` doesn't
+> work.
 
-## Step 4: Build it
+## 4. Build
 
-```bash
+```sh
 ./build.sh
 ```
 
-That's the whole build in one command. Here's what to expect:
+- It asks for your password once, and installs the tools it needs the first time.
+- The bottom line shows what it's doing and roughly how long is left. The first estimate is a
+  guess.
+- Lots of text scrolls past. Only a red **error** line means trouble.
 
-- It asks for your password once, because some steps need admin rights.
-- The first time, it installs the tools it needs by itself. Let it.
-- The bottom line of the terminal shows what it's doing and roughly how long is left. The first
-  estimate is a guess; it gets accurate on later builds.
-- Lots of text will scroll past. That's fine. You only need to worry if it stops with a red
-  **error** line.
+Interrupted (window closed, PC restarted)? Run the same command again; it picks up where it left
+off:
 
-If the build gets interrupted (you closed the window, the PC restarted, Windows Update happened),
-just open the terminal again and run the same thing:
-
-```bash
+```sh
 cd ~/steamling
 ./build.sh
 ```
 
-It picks up where it left off instead of starting over.
+### Wi-Fi in the image (recommended)
 
-### Put your Wi-Fi in the image (recommended)
+Steam needs the internet to sign in. Give the build your Wi-Fi and the handheld joins it on its
+first start:
 
-Steam needs the internet to sign in, so it's easiest if the handheld is online from its very first
-boot. Give the build your Wi-Fi name and password and it joins your network on its own, before
-Steam starts:
-
-```bash
+```sh
 ./build.sh --wifi "YourNetworkName" --wifi-psk "YourPassword" --wifi-country US
 ```
 
-Use your own two-letter country code (US, GB, DE...); 5 GHz networks need it. Add `--ssh` too if
-you'd like to control the handheld from your PC's terminal (most people don't need this). Without these, you pick a network in Steam's own setup on the
-first boot instead.
+Use your own two-letter country code (US, GB, DE…); 5 GHz networks need it. Add `--ssh` to turn
+on SSH in the image. Without these, you pick a network during Steam's first-run setup.
 
-### Building for the Nova
+The Retroid Pocket Nova uses the same image, so this build covers it too (it's in testing; see
+[Supported devices](../devices.md)).
 
-The Retroid Pocket Nova uses the same image as the RP6, so `./build.sh` covers it too. Keep in
-mind the Nova is a test build (see [Supported devices](../devices.md)).
-
-## Step 5: Find your image
-
-When it finishes you'll have an image file here:
+## 5. Find your image
 
 ```
 ~/steamling/build/image/sm8550/steamling-sm8550-sd.img
 ```
 
-**On Windows**, copy it somewhere easy to find, like your Downloads folder. Replace `YOURNAME`
-with your Windows username:
+On Windows, copy it to your Downloads folder (replace `YOURNAME` with your Windows username):
 
-```bash
+```sh
 cp ~/steamling/build/image/sm8550/steamling-sm8550-sd.img /mnt/c/Users/YOURNAME/Downloads/
 ```
 
-## Step 6: Write it to the card
+## 6. Write it to the card
 
-1. Download and install [balenaEtcher](https://etcher.balena.io/) on your PC.
-2. Put the microSD card in your PC.
-3. Open balenaEtcher, choose **Flash from file**, pick `steamling-sm8550-sd.img`, choose your SD
-   card as the target, and click **Flash**.
+1. Install [balenaEtcher](https://etcher.balena.io/) and put the microSD card in your PC.
+2. In balenaEtcher, choose **Flash from file** → `steamling-sm8550-sd.img`, select the SD card as
+   the target, and click **Flash**.
 
-Double-check you picked the SD card and not another drive: writing the image erases whatever is on
-the drive you pick.
+> [!CAUTION]
+> Everything on the target is erased. Double-check you picked the SD card.
 
-Then follow the [install guide](../install.md) to set up your handheld and start Steamling.
+Then follow the [install guide](../install.md).
 
 ## Good to know
 
-- **Default password.** The image's `root` and `deck` password is `root`. Change it after your
-  first start (the install guide shows how).
-- **More options.** Run `./build.sh --help` to see them all, or check [advanced.md](advanced.md).
-- **Updating your copy later.** To build the newest version, run:
-
-  ```bash
-  cd ~/steamling
-  git pull
-  ./build.sh
-  ```
+| Topic | Details |
+|---|---|
+| **Default password** | `root` and `deck` both use `root`. Change them after the first start (see the install guide). |
+| **All options** | `./build.sh --help`, or [advanced.md](advanced.md) |
+| **Update your copy** | `cd ~/steamling && git pull && ./build.sh` |
 
 ## Something went wrong?
 
-- Look up the error in [troubleshooting.md](troubleshooting.md). Most common problems are in there.
-- Running out of memory shows up as a random "Killed" error. On Windows, [wsl.md](wsl.md#2-give-wsl-enough-memory-and-disk)
-  shows how to give Ubuntu more memory.
-- Still stuck? Open an [issue on GitHub](https://github.com/Steamling/steamling/issues), paste
-  the last 30 or so lines from the terminal, and say what kind of PC you're on.
+1. Look up the error in [troubleshooting.md](troubleshooting.md).
+2. A random "Killed" error means it ran out of memory. On Windows,
+   [wsl.md](wsl.md#2-give-wsl-enough-memory-and-disk) shows how to give Ubuntu more.
+3. Still stuck? Open an [issue](https://github.com/Steamling/steamling/issues) with the last 30 or
+   so lines from the terminal and what kind of PC you use.
 
-## More detail
+## More build guides
 
-- [advanced.md](advanced.md): how the build works, every option, building single packages
-- [linux-host.md](linux-host.md): setting up a Linux build machine by hand
-- [wsl.md](wsl.md): Windows and WSL2 in depth
-- [troubleshooting.md](troubleshooting.md): common errors and what they mean
-- [own-base.md](own-base.md): building from live Arch Linux ARM, and hosting your own frozen base
-- [publishing.md](publishing.md): putting out a release, the package repo and SD images
-- [updating-from-your-pc.md](updating-from-your-pc.md): putting your own build on a handheld without writing a new card
+| Guide | Covers |
+|---|---|
+| [advanced.md](advanced.md) | How the build works, every option, building single packages |
+| [linux-host.md](linux-host.md) | Setting up a Linux build machine by hand |
+| [wsl.md](wsl.md) | Windows and WSL2 in depth |
+| [troubleshooting.md](troubleshooting.md) | Common errors and what they mean |
+| [own-base.md](own-base.md) | Building from live Arch Linux ARM, and hosting your own frozen base |
+| [publishing.md](publishing.md) | Releasing packages and SD images |
+| [updating-from-your-pc.md](updating-from-your-pc.md) | Putting your build on a handheld without a new card |
