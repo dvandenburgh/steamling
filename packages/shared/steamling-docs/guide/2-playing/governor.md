@@ -98,8 +98,8 @@ NeuralScale makes a game's DLSS setting run another upscaler on the handheld's G
 **FSR 4**, **FSR 3** or **Snapdragon GSR 2**. The game is told it has an NVIDIA RTX card so it
 offers DLSS; you pick DLSS in its graphics settings. It only helps games that have DLSS.
 
-It's [NeuralScale](https://github.com/Steamling/neuralscale), made for Winlator by
-michaelisomer-cyber. The tab shows when the NeuralScale package is installed.
+It's [NeuralScale](https://github.com/Steamling/neuralscale), Steamling's own upscaler, which started
+as michaelisomer-cyber's. The tab shows when the NeuralScale package is installed.
 
 Settings are per game, except **Automatic**. The **Game** list is shared with the This Game tab,
 and the game needs **Use Per-Game Settings** on. The same settings are in **Manage → Governor
@@ -138,7 +138,8 @@ get, or **Off** (the default).
 
 **FSR 4 Lite on the NPU** appears once Qualcomm's QNN runtime is installed (see
 [Qualcomm's NPU runtime](npu.md)). The line at the top of the tab says whether it's ready. It's
-experimental: the NPU code was made for newer chips and isn't proven on the RP6 yet.
+experimental and hasn't been tried on a handheld yet. When the NPU can't be used, the GPU does all
+the work, and a note under the settings says why.
 
 ### Game fixes
 

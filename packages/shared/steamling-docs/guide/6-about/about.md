@@ -38,7 +38,7 @@ love too.
 | **[Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader)** | What Governor runs on |
 | **[InputPlumber](https://github.com/ShadowBlip/InputPlumber)** by ShadowBlip | Controller handling |
 | **[MangoHud](https://github.com/flightlessmango/MangoHud)** | The performance overlay |
-| **[Winlator-NeuralScale](https://github.com/michaelisomer-cyber/Winlator-NeuralScale)** by michaelisomer-cyber | The upscaler behind Governor's NeuralScale tab, running AMD's FSR and Qualcomm's Snapdragon GSR |
+| **[Winlator-NeuralScale](https://github.com/michaelisomer-cyber/Winlator-NeuralScale)** by michaelisomer-cyber | What Governor's NeuralScale started from. Its shaders, for AMD's FSR and Qualcomm's Snapdragon GSR, are still at work in it |
 | **GPcal** by Kdog (Cyril Delétré) | The stick calibration math in Governor |
 | **[ES-DE](https://es-de.org/)**, **[RetroArch and libretro](https://www.libretro.com/)** | The emulation front ends, with christianhaitian's ArkOS cores and every emulator packaged here: Dolphin, Cemu, Azahar, Flycast, Mupen64Plus-Next, SwanStation, ARMSX2, RPCS3, Vita3K and xemu |
 | **Bricolage Grotesque** | The open font (SIL OFL) of the Steamling wordmark |

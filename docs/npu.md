@@ -16,7 +16,7 @@ Only Governor's experimental **FSR 4 Lite on the NPU** upscaler uses it (see
 | Requirement | Details |
 |---|---|
 | **The handheld** | On Wi-Fi, in game mode or desktop mode |
-| **Free space** | About 3 GB for the download; about 115 MB stays |
+| **Free space** | About 450 MB while you install it; about 120 MB stays |
 | **A PC** | On the same network, with a terminal (Terminal or PowerShell on Windows, Terminal on a Mac, any on Linux) |
 
 ## 1. Turn on SSH
@@ -43,23 +43,21 @@ Paste these lines as they are (as `deck`, not with `sudo`):
 
 ```sh
 cd ~/Downloads
-curl -LO https://softwarecenter.qualcomm.com/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/2.52.0.261104/v2.52.0.261104.zip
-unzip -q v2.52.0.261104.zip -d qairt
-LIB=$(find qairt -type d -path '*lib/aarch64-oe-linux-gcc11.2' | head -1)
-SKEL=$(find qairt -path '*lib/hexagon-v73/unsigned/libQnnHtpV73Skel.so' | head -1)
+curl -L -o qnn.zip https://files.pythonhosted.org/packages/8d/48/7cc54d3a0b88f6f05536eb44ef2237a20799e88f3c61c6dc1640348b070b/onnxruntime_qnn-2.9.0-cp312-cp312-manylinux_2_34_aarch64.whl
+unzip -q qnn.zip -d qnn
 mkdir -p ~/.local/share/neuralscale/qnn/adsp
-cp "$LIB"/{libQnnHtp.so,libQnnHtpPrepare.so,libQnnSystem.so,libQnnHtpV73Stub.so} ~/.local/share/neuralscale/qnn/
-cp "$SKEL" ~/.local/share/neuralscale/qnn/adsp/
-rm -rf qairt v2.52.0.261104.zip
+cp qnn/onnxruntime_qnn/{libQnnHtp.so,libQnnHtpPrepare.so,libQnnSystem.so,libQnnHtpV73Stub.so} ~/.local/share/neuralscale/qnn/
+cp qnn/onnxruntime_qnn/libQnnHtpV73Skel.so ~/.local/share/neuralscale/qnn/adsp/
+rm -r qnn qnn.zip
 ```
 
-The download is close to 3 GB and shows its progress. The last line removes everything but the
-five files Steamling needs.
+The download is about 100 MB and shows its progress. The last line removes everything but the five
+files Steamling needs.
 
-This is the version Steamling was tried with. Qualcomm's
-[AI Engine Direct SDK](https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct-sdk)
-page has the newest; it installs the same way, with its own file name in the `curl`, `unzip` and
-`rm` lines.
+It's a package for Python programmers, [onnxruntime-qnn](https://pypi.org/project/onnxruntime-qnn/),
+that happens to have the whole runtime in it (version 2.53). Its `Qualcomm_LICENSE.pdf` is the
+license that applies. For a newer one, open **Download files** on that page and use the link of a
+file that ends in `aarch64.whl`.
 
 ## 4. Check it
 
@@ -88,9 +86,11 @@ NPU** line says it's ready, and **FSR 4 Lite on the NPU (experimental)** is in t
 list. Pick it for a game and start the game.
 
 - **It needs an ARM Proton:** Proton-GE, Proton-CachyOS or Valve's Proton ARM64, not Proton
-  Experimental. Other Protons get FSR 3 instead.
-- **If the NPU can't run,** it falls back to FSR 3 on the GPU and the game keeps going. The NPU
-  code was made for newer chips and isn't proven on the RP6 yet, so expect this.
+  Experimental. With another Proton, FSR 4 Lite runs on the GPU.
+- **The first start takes a few seconds longer** to get the NPU ready. The GPU does all of the work
+  until then, and Governor says so under the upscaler's settings.
+- **If the NPU can't run,** FSR 4 Lite goes on on the GPU and the game keeps going. Governor shows
+  the reason. This hasn't been tried on a handheld yet, so it may well happen.
 
 ## Remove or update it
 
@@ -98,13 +98,13 @@ list. Pick it for a game and start the game.
 rm -rf ~/.local/share/neuralscale/qnn
 ```
 
-The NPU choice disappears, and games that had it get FSR 3. To update, remove the old one, then
-repeat step 3 with the new link.
+The NPU choice disappears, and games that had it run FSR 4 Lite on the GPU. To update, remove the old
+one, then repeat step 3 with the new link.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | The NPU choice doesn't appear | Check step 4: all five files, with the skel in `adsp`. |
-| The game runs on FSR 3 | Use an ARM Proton for the game. NeuralScale shows which upscaler is running. |
-| Still stuck | Run `sudo steamling-diag` over SSH. Its NPU section lists the DSPs, device files, runtime files and why the last game fell back. Attach `/var/log/steamling-diag.txt` to a [new issue](https://github.com/Steamling/steamling/issues). |
+| The GPU does all the work | Use an ARM Proton for the game. The reason is under the upscaler's settings in Governor while the game runs. |
+| Still stuck | Run `sudo steamling-diag` over SSH. Its NPU section lists the DSPs, device files, runtime files and why the last game didn't use it. Attach `/var/log/steamling-diag.txt` to a [new issue](https://github.com/Steamling/steamling/issues). |
