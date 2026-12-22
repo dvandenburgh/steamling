@@ -1,0 +1,4 @@
+# Dreamcast games at 1920x1440, three times the console's 640x480 and the smallest step at or above
+# the panel's 1080 lines; the Adreno 740 renders it with room to spare. The core still names its
+# options reicast_*, after the emulator it was forked from.
+reicast_internal_resolution = "1920x1440"

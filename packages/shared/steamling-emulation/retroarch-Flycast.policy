@@ -1,0 +1,3 @@
+# read by steamling-seed-merge (verbs documented there)
+# Flycast's own resolution, so a device that never changed it takes the seed's once.
+was reicast_internal_resolution "640x480"
