@@ -50,3 +50,7 @@ was Controls/profiles\1\c_stick\default true
 # default address) in place of Azahar's mouse-driven emulation, unless someone picked another.
 was Controls/profiles\1\motion_device "engine:motion_emu,update_period:100,sensitivity:0.01,tilt_clamp:90.0"
 was Controls/profiles\1\motion_device\default true
+# Renderer: Azahar's own vsync stacked a second queue on gamescope's, the setup that made RetroArch
+# stutter, so the seed turns it off (with its \default flag) and Azahar keeps time by itself.
+was Renderer/use_vsync true
+was Renderer/use_vsync\default true

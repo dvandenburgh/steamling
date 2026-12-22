@@ -39,3 +39,6 @@ profiles\1\c_stick="axis_x:2,axis_y:3,deadzone:0.100000,api:controller,engine:sd
 profiles\1\motion_device\default=false
 profiles\1\motion_device="engine:cemuhookudp"
 profiles\size=1
+[Renderer]
+use_vsync=false
+use_vsync\default=false
