@@ -1,143 +1,132 @@
 # Measuring changes
 
-`steamling-bench` takes the same few measurements on the handheld before and after a change: a
-new kernel, a different setting, a new build. That way you can tell whether a change helped from
-numbers, not from how it feels on one evening. You don't need it to play: it's for testing
-changes and reporting problems. It's already installed. You type its commands in a terminal: the
-**Konsole** app in desktop mode, or [SSH](../2-playing/governor.md#remote-access) from a PC. Copy each command
-below, paste it in, and press Enter (`sudo` ones ask for your password).
+`steamling-bench` takes the same measurements before and after a change (a new kernel, a setting,
+a new build), so you can judge it by numbers rather than feel. It's for testing and bug reports,
+not for playing.
 
-Every run saves one small text file in `~/steamling-bench/`. Each file starts with what was
-running at the time (the Steamling version, the kernel, the graphics driver and so on), so you can
-always tell two runs apart later.
+It's preinstalled. Run its commands in **Konsole** (desktop mode) or over
+[SSH](../2-playing/governor.md#remote-access); `sudo` ones ask for your password.
 
-## The tests
+Each run saves a small text file in `~/steamling-bench/`, headed with what was running (Steamling
+version, kernel, graphics driver and so on), so runs can be told apart later.
 
-| Command | What it measures | How long |
+## Tests
+
+| Command | Measures | Takes |
 |---|---|---|
-| `steamling-bench boot` | How long the last boot took, from power on to game mode | Instant |
-| `sudo steamling-bench sleep 30` | Battery drain while asleep, and what woke the handheld | 30 minutes |
+| `steamling-bench boot` | Time from power-on to game mode, for the last boot | Instant |
+| `sudo steamling-bench sleep 30` | Battery drain while asleep, and what woke it | 30 minutes |
 | `steamling-bench load 10` | CPU and GPU clocks, temperatures, battery power and fan while you play | 10 minutes |
-| `sudo steamling-bench input 10` | How often the controller reports, and how evenly | 10 seconds |
+| `sudo steamling-bench input 10` | How often and how evenly the controller reports | 10 seconds |
 | `steamling-bench frames` | Frame times from a MangoHud log | Instant |
-| `steamling-bench video` | Whether the video decoder chip works, and how much CPU it saves | About a minute |
-| `steamling-bench info` | Just the header: what is running right now | Instant |
+| `steamling-bench video` | Whether the video decoder works, and the CPU it saves | About a minute |
+| `steamling-bench info` | Just the header: what's running now | Instant |
 
 ### Boot
 
-Run it any time after the handheld has started. It reads this boot's log, so it only knows about
-the most recent boot. You get systemd's own startup times, then each step of game mode starting,
-timed twice: in seconds since the handheld was switched on, and in seconds since game mode's
-launcher began. The last step, "Steam window mapped", is when Steam is on screen. In desktop mode
-there are no game mode steps to show, and it says so.
+Reads the current boot's log: systemd's startup times, then each step of game mode starting, in
+seconds since power-on and since game mode's launcher began. The last step, "Steam window
+mapped", is when Steam appears. In desktop mode there are no game mode steps.
 
 ### Sleep
 
-Unplug the charger first: a charging battery says nothing about drain. Then:
+Unplug the charger first; drain means nothing while charging.
 
-```bash
+```sh
 sudo steamling-bench sleep 30
 ```
 
-The handheld goes to sleep straight away and wakes itself after 30 minutes. If it can't wake
-itself, it says so and waits for you instead. Add `--manual` to use the power button from the
-start: it then waits for you to sleep and wake the handheld yourself.
+The handheld sleeps at once and wakes itself after 30 minutes (if it can't, it says so and waits
+for you). Add `--manual` to sleep and wake it with the power button yourself.
 
-You get the drain in percent per hour and, where the battery reports it, in milliwatts. You also
-get what share of the time it actually spent asleep, and which wakeup sources fired. A long list
-of wakeups, or a low asleep share, is where to look when battery life asleep is poor. The battery
-percentage moves in whole steps, so sleep for at least 30 minutes; longer gives a better number.
+It reports drain in percent per hour (and milliwatts, where the battery says), the share of time
+actually asleep, and which wakeup sources fired. Many wakeups or a low asleep share point to the
+cause of poor sleep battery life. The battery reports whole percent steps, so sleep at least 30
+minutes; longer is better.
 
 ### Load
 
-Start the command, then start your game, and play normally:
+Start the command, then your game, and play normally:
 
-```bash
+```sh
 steamling-bench load 10
 ```
 
-Every second it records each CPU cluster's clock, the GPU clock, the temperatures, the fan speed
-and how much power the battery is giving. At the end you get averages and peaks, plus how much of
-the time the GPU spent at its top clock. A `.csv` file with every sample sits next to the result,
-which any spreadsheet can chart. Ctrl-C stops it early.
+Every second it records each CPU cluster's clock, the GPU clock, temperatures, fan speed and
+battery power. You get averages, peaks and the share of time the GPU spent at its top clock, plus
+a `.csv` of every sample for a spreadsheet. Ctrl-C stops early.
 
-Use the same game, the same scene and the same settings every time you compare. Two different
-games say nothing about a kernel.
+> **Tip:**
+> Compare the same game, scene and settings every time. Two different games tell you nothing
+> about a kernel.
 
 ### Input
 
-```bash
+```sh
 sudo steamling-bench input 10
 ```
 
-Move both sticks in circles for the whole 10 seconds. It reports how many times a second the
-controller sends an update and how even the gaps between updates are. The RP6's controller should
-show close to 250 Hz with a tight spread. It picks the first controller nothing else holds
-exclusively: InputPlumber takes the built-in pad and passes it on to Steam as another one, and
-that one is what gets measured. To measure a particular device, name it, for example
-`sudo steamling-bench input 10 "X-Box"`.
+Circle both sticks for the full 10 seconds. It reports the controller's update rate and how even
+the gaps are; the RP6 should show close to 250 Hz with a tight spread. It measures the first
+controller nothing else holds exclusively (the pad InputPlumber passes to Steam). To pick one, name
+it: `sudo steamling-bench input 10 "X-Box"`.
 
-This measures the time between the controller's own reports, not the whole delay from your thumb
-to the screen. That needs a camera.
+This is the time between the controller's own reports, not thumb-to-screen delay; that needs a
+camera.
 
 ### Frames
 
-MangoHud can write a log of every frame's time, and `steamling-bench frames` turns that log into
-average fps, 1% and 0.1% lows, the spread of frame times and a count of stutters.
+Turns a MangoHud frame log into average fps, 1% and 0.1% lows, frame-time spread and a stutter
+count.
 
-To record one, open the game's **Properties** in Steam and set its **Launch Options** to:
+1. Set the game's **Properties → Launch Options** to:
 
-```
-MANGOHUD_CONFIG=no_display,autostart_log=5,log_duration=60,output_folder=/home/deck/steamling-bench/mangohud mangohud %command%
-```
+   ```
+   MANGOHUD_CONFIG=no_display,autostart_log=5,log_duration=60,output_folder=/home/deck/steamling-bench/mangohud mangohud %command%
+   ```
 
-Start the game. Five seconds in, it records the next 60 seconds, without showing anything extra
-on screen. Then run `steamling-bench frames`, which reads the newest log. Remove the launch options
-again when you're done.
+2. Start the game. From five seconds in, it records 60 seconds, with nothing on screen.
+3. Run `steamling-bench frames`. It reads the newest log.
+4. Remove the launch options.
 
 ### Video
 
-The SoC has a video decoder chip that plays H.264, HEVC and VP9 video without loading the CPU.
-Apps reach it in one of two ways: straight through FFmpeg, as Moonlight does for streaming games
-from your PC, or through VA-API, the usual Linux route that Firefox, mpv and GStreamer apps take.
-`steamling-bench video` makes a 10 second 1080p60 test clip and decodes it on the CPU, on the chip
-directly, and on the chip through VA-API, and shows the speed and CPU use of each. Both chip
-lines should use far less CPU than the software one. If a line says `failed`, or `ffmpeg hardware
-decoders` or `VA-API driver` says `none`, that way to the chip isn't working on your handheld, and
-the output is useful in a bug report.
+The chip's video decoder plays H.264, HEVC and VP9 without loading the CPU. Apps reach it through
+FFmpeg directly (Moonlight) or through VA-API (Firefox, mpv, GStreamer apps).
+`steamling-bench video` decodes a 10-second 1080p60 test clip on the CPU, on the chip directly,
+and through VA-API, and shows each one's speed and CPU use. Both chip lines should use far less
+CPU. A `failed` line, or `none` for `ffmpeg hardware decoders` or `VA-API driver`, means that route
+isn't working; include the output in a bug report.
 
-## Comparing two runs
+## Comparing runs
 
-```bash
+```sh
 steamling-bench list
 steamling-bench compare 20261103-101500-load.txt 20261104-093000-load.txt
 ```
 
-The two runs are printed side by side, with the change in percent next to each number that moved.
+The runs print side by side, with the change in percent beside each number that moved.
 
-A sensible routine for a new kernel or setting:
+**Routine for a new kernel or setting:**
 
 1. Run the tests on the old one.
 2. Install the change and reboot.
-3. Run exactly the same tests again.
+3. Run the same tests again.
 4. Compare.
 
-Run each test twice. If the two runs on the same setup differ by about as much as the change
-does, the change made no difference you can measure.
+Run each test twice. If two runs on the same setup differ as much as the change does, the change
+made no measurable difference.
 
-## Every session, without asking
+## Power history
 
-`steamling-bench` measures when you ask it to. The handheld also keeps a quieter record all the
-time: every 10 seconds it notes the battery draw, the hottest CPU and GPU temperatures, the CPU
-and GPU clocks, and which program was busiest. That's for the question that comes up after the
-fact: "it ran hot tonight, was that new?" To see the last week's play sessions on battery:
+Besides `steamling-bench`, the handheld always keeps a light record: every 10 seconds, battery
+draw, the hottest CPU and GPU temperatures, CPU and GPU clocks, and the busiest program. It answers
+"it ran hot tonight; was that new?"
 
-```bash
-steamling-power-report
+```sh
+steamling-power-report       # the last week's play sessions on battery
 steamling-power-report 30    # the last 30 days
 ```
-
-The output looks like this (two evenings of the same game on two kernels):
 
 ```
 session                  length  game            kernel      median   busy  cpu avg/peak  gpu avg  top core
@@ -145,60 +134,60 @@ Mon 11-23 21:04            48m  eden            7.3.6         6.4W   8.8W       
 Tue 11-24 21:10            52m  eden            7.3.5         5.1W   6.6W       58/63C      54C       33%
 ```
 
-A session is a stretch on battery of at least five minutes, named after the program that used the
-most CPU in it. `median` is the typical draw and `busy` the draw in its busiest tenth. `top core`
-is how much of the time the fastest CPU cluster sat at its top clock. The kernel comes from the
-boot the session was in, so a kernel update shows up as a change in that column. Sessions are
-kept for 30 days in `/var/log/steamling/power/`, which a [rollback](../3-updates/snapshots.md) leaves alone.
+| Column | Meaning |
+|---|---|
+| session | A stretch on battery of five minutes or more, named after its busiest program |
+| median | Typical power draw |
+| busy | Draw in the busiest tenth of the session |
+| top core | Share of time the fastest CPU cluster sat at its top clock |
+| kernel | The kernel the session ran on, so kernel updates show up here |
 
-Compare the same game in the same place, as with `steamling-bench`. A quiet menu and a busy town
-in one game are as different as two games.
+Sessions are kept for 30 days in `/var/log/steamling/power/`, which a [rollback](../3-updates/snapshots.md)
+leaves alone. As with `steamling-bench`, compare the same game in the same place.
 
-## Trying lazy preemption
+## Experiments
 
-The kernel can be told at boot, or while running, how readily it interrupts a running task for a
-more urgent one. `full`, the default, is the most responsive. `lazy` interrupts less often, which
-can smooth frame times. To try it until the next reboot:
+Try each with the load and frames tests before and after. Preemption and page size go back to
+normal at the next reboot; disk settings are kept until you reset them.
 
-```bash
-echo lazy | sudo tee /sys/kernel/debug/sched/preempt
+### Lazy preemption
+
+How readily the kernel interrupts a task for a more urgent one. `full` (default) is the most
+responsive; `lazy` interrupts less, which can smooth frame times.
+
+```sh
+echo lazy | sudo tee /sys/kernel/debug/sched/preempt   # try it
+echo full | sudo tee /sys/kernel/debug/sched/preempt   # back to default
 ```
 
-Then run the load and frames tests, put it back with `echo full | sudo tee
-/sys/kernel/debug/sched/preempt`, and run them again. `steamling-bench info` shows the model in
-use, so every result records which one it was measured with.
+`steamling-bench info` records which model each result used.
 
-## Trying 64 KB pages
+### 64 KB pages
 
-Steamling has the kernel back memory with 64 KB blocks wherever it can, instead of only 4 KB
-pages. The processor then needs far fewer lookups to find its way around a big game's memory,
-which tends to help emulators and Windows games most. You can check whether it helps on your
-handheld. To turn it off until the next reboot:
+Steamling backs memory with 64 KB blocks where it can, instead of only 4 KB pages. The CPU then
+needs far fewer lookups in a big game's memory, which helps emulators and Windows games most.
 
-```bash
-echo never | sudo tee /sys/kernel/mm/transparent_hugepage/hugepages-64kB/enabled
+```sh
+echo never | sudo tee /sys/kernel/mm/transparent_hugepage/hugepages-64kB/enabled    # turn off
+echo always | sudo tee /sys/kernel/mm/transparent_hugepage/hugepages-64kB/enabled   # back on
 ```
 
-Run the load and frames tests, put it back with `echo always | sudo tee
-/sys/kernel/mm/transparent_hugepage/hugepages-64kB/enabled`, and run them again. Memory a game
-already has keeps the size it got, so restart the game after each switch.
+Memory a game already has keeps its size, so restart the game after each switch.
 
-## Trying another disk scheduler
+### Disk scheduler
 
-The disk scheduler decides which reads and writes the storage gets to first. Steamling uses
-mq-deadline on the built-in storage and the microSD card, which puts reads ahead of writes that
-can wait, and reads 256 KB ahead instead of the kernel's 128 KB. ADIOS, the adaptive scheduler
-CachyOS uses, is built in too. `steamling-storage` shows what each disk is using and switches it
-straight away, no reboot needed:
+Steamling uses mq-deadline on internal storage and the microSD card (reads ahead of deferrable
+writes) and reads 256 KB ahead instead of the kernel's 128 KB. CachyOS's adaptive ADIOS
+scheduler is built in too. Changes apply at once and are kept across reboots:
 
-```bash
+```sh
 steamling-storage                         # what each disk uses now
 sudo steamling-storage scheduler adios    # or mq-deadline, kyber, bfq, none
 sudo steamling-storage readahead 128      # the kernel's own readahead
 sudo steamling-storage reset              # back to Steamling's defaults
 ```
 
-Your choice is kept across reboots. Readahead shows up in loading times: time a game from launch
-to its main menu, or a save loading, a few times with each setting. For the scheduler, the case
-it's meant for is a game running while Steam downloads: start a big download, then run the frames
-test with each scheduler and compare the stutter.
+| Setting | How to measure it |
+|---|---|
+| Readahead | Time a game from launch to its main menu, or a save loading, several times each |
+| Scheduler | Start a big Steam download, then run the frames test with each scheduler and compare stutter |
