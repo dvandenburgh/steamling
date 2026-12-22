@@ -1,9 +1,10 @@
 // Drives the same state as Steam's own per-game compatibility dropdown (SpecifyCompatTool +
 // app details), so never store a shadow copy: the two UIs stay in sync by construction.
-import { findModule, findModuleExport } from "@decky/ui";
+import { findModule } from "@decky/ui";
 import { Component, createElement } from "react";
 import type { ReactNode } from "react";
 import { ensureLaunchWrapper } from "./launchOptions";
+import { findSteamPart } from "./steamParts";
 
 export interface CompatTool {
   name: string;
@@ -30,13 +31,13 @@ const steam = {
   createRoot: null as any,
 };
 function findSteam(): boolean {
-  steam.hook ||= findModuleExport((e: any) => typeof e === "function" && e.toString().includes("Failed to fetch available compat tools"));
-  steam.provider ||= findModuleExport((e: any) => {
+  steam.hook ||= findSteamPart((e: any) => typeof e === "function" && e.toString().includes("Failed to fetch available compat tools"));
+  steam.provider ||= findSteamPart((e: any) => {
     if (typeof e !== "function") return false;
     const src = e.toString();
     return src.length < 400 && /\.mount\(\)/.test(src) && /unmount\(\)/.test(src) && /children/.test(src);
   });
-  steam.client ||= findModuleExport((e: any) => e && typeof e === "object" && typeof e.getQueryCache === "function" && typeof e.invalidateQueries === "function");
+  steam.client ||= findSteamPart((e: any) => e && typeof e === "object" && typeof e.getQueryCache === "function" && typeof e.invalidateQueries === "function");
   steam.createRoot ||= findModule((m: any) => typeof m?.createRoot === "function")?.createRoot;
   return !!(steam.hook && steam.provider && steam.client && steam.createRoot);
 }

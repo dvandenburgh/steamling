@@ -485,6 +485,17 @@ function registerDownloadWrapper(isGame) {
     };
 }
 
+// Steam's Vite UI keeps most of its parts private to the file they are written in, where a search
+// of what files export can't see them. Decky 4 reads the inside of each file too, as findVar; Decky
+// 3, on the webpack UI, has no such thing and doesn't need it.
+const findVar = window.DFL?.findVar;
+/** Can this Decky look inside Steam's files, not only at what they export? */
+const seesPrivateParts = typeof findVar === "function";
+/** A part of Steam's own code, exported or not; undefined when it isn't there. */
+function findSteamPart(filter) {
+    return DFL.findModuleExport(filter) ?? findVar?.(filter);
+}
+
 // Drives the same state as Steam's own per-game compatibility dropdown (SpecifyCompatTool +
 // app details), so never store a shadow copy: the two UIs stay in sync by construction.
 
@@ -498,14 +509,14 @@ const steam = {
     createRoot: null,
 };
 function findSteam() {
-    steam.hook || (steam.hook = DFL.findModuleExport((e) => typeof e === "function" && e.toString().includes("Failed to fetch available compat tools")));
-    steam.provider || (steam.provider = DFL.findModuleExport((e) => {
+    steam.hook || (steam.hook = findSteamPart((e) => typeof e === "function" && e.toString().includes("Failed to fetch available compat tools")));
+    steam.provider || (steam.provider = findSteamPart((e) => {
         if (typeof e !== "function")
             return false;
         const src = e.toString();
         return src.length < 400 && /\.mount\(\)/.test(src) && /unmount\(\)/.test(src) && /children/.test(src);
     }));
-    steam.client || (steam.client = DFL.findModuleExport((e) => e && typeof e === "object" && typeof e.getQueryCache === "function" && typeof e.invalidateQueries === "function"));
+    steam.client || (steam.client = findSteamPart((e) => e && typeof e === "object" && typeof e.getQueryCache === "function" && typeof e.invalidateQueries === "function"));
     steam.createRoot || (steam.createRoot = DFL.findModule((m) => typeof m?.createRoot === "function")?.createRoot);
     return !!(steam.hook && steam.provider && steam.client && steam.createRoot);
 }
@@ -2887,17 +2898,6 @@ function GameSettingsModal({ appid, name, closeModal }) {
                         next.tweaks.games[appid] = { ...(next.tweaks.games[appid] || {}), enabled: on, name };
                     });
                 } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), hw(config).upscaler ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { style: { marginTop: "16px", fontWeight: 600 }, children: t("NeuralScale") }), SP_JSX.jsx(NeuralScaleFields, { config: config, appid: appid, values: values, patch: patch })] })) : null, SP_JSX.jsx(ConfigSection, { game: { appid, name }, reload: () => getConfig().then(setConfig).catch(() => { }) })] })) : null, error ? SP_JSX.jsx("div", { style: { marginTop: "8px", color: "#ff8080" }, children: t("Not saved: {error}", { error }) }) : null] }));
-}
-
-// Steam's Vite UI keeps most of its parts private to the file they are written in, where a search
-// of what files export can't see them. Decky 4 reads the inside of each file too, as findVar; Decky
-// 3, on the webpack UI, has no such thing and doesn't need it.
-const findVar = window.DFL?.findVar;
-/** Can this Decky look inside Steam's files, not only at what they export? */
-const seesPrivateParts = typeof findVar === "function";
-/** A part of Steam's own code, exported or not; undefined when it isn't there. */
-function findSteamPart(filter) {
-    return DFL.findModuleExport(filter) ?? findVar?.(filter);
 }
 
 function isLibraryMenu(value) {
