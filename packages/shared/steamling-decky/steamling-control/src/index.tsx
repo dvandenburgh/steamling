@@ -8,8 +8,10 @@ import { pluginIcon } from "./icons";
 import { registerTouchLifetime } from "./lib/touch";
 import { applyToSteamWindow, applyWhenReady } from "./lib/menuWidth";
 import { patchDeckyChrome } from "./lib/deckyChrome";
+import { keepDeckyTab } from "./lib/quickAccessTab";
 
 export default definePlugin(() => {
+  const stopKeepingTab = keepDeckyTab();
   const unpatchContextMenu = patchLibraryContextMenu();
   const unregisterTouch = registerTouchLifetime();
   const unregisterDownloads = registerDownloadWrapper((appid) => isGame(appid));
@@ -26,6 +28,7 @@ export default definePlugin(() => {
     icon: pluginIcon,
     alwaysRender: true,
     onDismount() {
+      stopKeepingTab();
       unpatchContextMenu();
       unregisterTouch();
       unregisterDownloads();
