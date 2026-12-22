@@ -1,0 +1,56 @@
+From: "David J. Vandenburgh" <david@vandenburgh.co>
+Date: Tue, 22 Dec 2026 14:30:00 -0500
+Subject: [PATCH] nir: Lower signed 4x8 dot products to the mixed one
+
+Adreno before the A750 only has the unsigned and the mixed (signed by
+unsigned) dp4acc. A signed one became four multiplications of unpacked
+bytes, which took four registers for every one that was packed.
+
+FSR 4 is made of those. On the A740 most of its shaders ran out of
+registers and spilled to memory, and a frame took 575 ms. With this they
+no longer spill, and the biggest one goes from 5386 to 1750
+instructions.
+
+Written for Steamling, not upstream.
+---
+diff --git a/src/compiler/nir/nir_opt_algebraic.py b/src/compiler/nir/nir_opt_algebraic.py
+--- a/src/compiler/nir/nir_opt_algebraic.py
++++ b/src/compiler/nir/nir_opt_algebraic.py
+@@ -351,6 +351,10 @@
+    (('iadd', ('sdot_4x8_iadd', a, b, 0), c), ('sdot_4x8_iadd', a, b, c)),
+    (('iadd', ('udot_4x8_uadd', a, b, 0), c), ('udot_4x8_uadd', a, b, c)),
+    (('iadd', ('sudot_4x8_iadd', a, b, 0), c), ('sudot_4x8_iadd', a, b, c)),
++
++   # Move constants out of a chain of sums, so that they end up as one.
++   (('sudot_4x8_iadd', a, b, ('iadd(is_used_once)', 'c(is_not_const)', '#d')), ('iadd', ('sudot_4x8_iadd', a, b, c), d)),
++
+    (('iadd', ('sdot_2x16_iadd', a, b, 0), c), ('sdot_2x16_iadd', a, b, c)),
+    (('iadd', ('udot_2x16_uadd', a, b, 0), c), ('udot_2x16_uadd', a, b, c)),
+    (('sdot_4x8_iadd', '#a', '#b', c), ('iadd', ('sdot_4x8_iadd', a, b, 0), c)),
+@@ -462,7 +466,14 @@
+                          ('umul24_relaxed', ('extract_u16', a, 1), ('extract_u16', b, 1)))
+ 
+ optimizations.extend([
+-   (('sdot_4x8_iadd', a, b, c), ('iadd', sdot_4x8_a_b, c), '!options->has_sdot_4x8'),
++   # Hardware without a signed dot product may still have a mixed one. With
++   # 128 added to every byte of b, which makes it unsigned, a.b becomes
++   # a.(b + 128) - a.128. If a is a constant, so is the last part. Which of the
++   # two is the constant may only show after loops are unrolled, so all others
++   # wait for late_optimizations.
++   (('sdot_4x8_iadd', '#a', b, c), ('iadd', ('sudot_4x8_iadd', a, ('ixor', b, 0x80808080), c), ('ineg', ('sudot_4x8_iadd', a, 0x80808080, 0))),
++    '!options->has_sdot_4x8 && options->has_sudot_4x8'),
++   (('sdot_4x8_iadd', a, b, c), ('iadd', sdot_4x8_a_b, c), '!options->has_sdot_4x8 && !options->has_sudot_4x8'),
+    (('udot_4x8_uadd', a, b, c), ('iadd', udot_4x8_a_b, c), '!options->has_udot_4x8'),
+    (('sudot_4x8_iadd', a, b, c), ('iadd', sudot_4x8_a_b, c), '!options->has_sudot_4x8'),
+    (('sdot_2x16_iadd', a, b, c), ('iadd', sdot_2x16_a_b, c), '!options->has_dot_2x16'),
+@@ -3650,6 +3661,10 @@
+ # they help code generation but do not necessarily produce code that is
+ # more easily optimizable.
+ late_optimizations = [
++   # What's left of sdot_4x8 with neither side constant, see above.
++   (('sdot_4x8_iadd', a, b, c), ('isub', ('sudot_4x8_iadd', a, ('ixor', b, 0x80808080), c), ('sudot_4x8_iadd', a, 0x80808080, 0)),
++    '!options->has_sdot_4x8 && options->has_sudot_4x8'),
++
+    # The rearrangements are fine w.r.t. NaN.  However, they produce incorrect
+    # results if one operand is +Inf and the other is -Inf.
+    #

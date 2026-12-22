@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.3
 _srcver=${pkgver}
-pkgrel=1
+pkgrel=2
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -99,6 +99,9 @@ options=(!lto)
 # direct rendering (main).
 # 0095: Assassin's Creed Valhalla, Mirage, Shadows and Black Flag Resynced get SSBO and texel
 # buffer emulation in Turnip's game profiles: they bind larger ranges than the A7xx takes (main).
+# 0096: NIR turns signed 4x8 dot products into the mixed kind, the only one besides unsigned that
+# the A740 has. Four multiplications of unpacked bytes each, FSR 4's shaders ran out of registers
+# and spilled to memory: NeuralScale's full FSR 4 took 575 ms a frame (ours).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -146,7 +149,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0092-ir3-sched-allow-address-register-writes-to-be-scheduled-earlier.patch'
         '0093-tu-Drop-CCU-depth-invalidation-on-occlusion-query-end.patch'
         '0094-tu-autotune-Count-samples-passed-per-tile-in-GMEM.patch'
-        '0095-tu-Enable-buffer-range-emulation-for-Ubisoft-Anvil-games.patch')
+        '0095-tu-Enable-buffer-range-emulation-for-Ubisoft-Anvil-games.patch'
+        '0096-nir-lower-signed-4x8-dot-products-to-the-mixed-one.patch')
 sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -194,7 +198,8 @@ sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             '6b66ca54a387817748f289453de9462b84ba7bd0604ad3a12b096680788f563f'
             'ea880ca1c94e905d980a93aec4d53d442d7ac9f727cafd232a6252005d2ba6b9'
             '1f04129b229db3bd78899fe45064b50726c82648dc825e628e0195c01e6c8d32'
-            '82e9bce36a139f93bd0c117b08a09381e3ebb0ae274fd86d8bbf4221e69a8094')
+            '82e9bce36a139f93bd0c117b08a09381e3ebb0ae274fd86d8bbf4221e69a8094'
+            '947d4ca5e8c3e6d4d054d714b18c0da49d027183f3e01608525c68f04c6450a7')
 
 prepare() {
   cd "mesa-${_srcver}"
