@@ -28,3 +28,7 @@ was Controls/player_0_rstick "engine:analog_from_button,up:engine$0keyboard$1cod
 # so the seed's background shader building reaches installs from before it was added.
 was Renderer/use_asynchronous_shaders false
 was Renderer/use_asynchronous_shaders\default true
+# Frames are handed to the display from a thread of their own, as Eden's Android build does on
+# the same Adrenos (its Linux build leaves it off), so presenting never holds up the GPU thread.
+was Renderer/async_presentation false
+was Renderer/async_presentation\default true
