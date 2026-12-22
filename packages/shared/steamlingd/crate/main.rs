@@ -13,6 +13,7 @@
 //   steamling-gamepad-target   which virtual pad InputPlumber publishes
 //   steamling-perf             command-line client for perfd
 //   steamling-x-window-size    the X screen's size and some windows' (game mode's splash)
+//   steamling-steam-sync       ES-DE, its favorites and the streaming apps as Steam shortcuts
 // They were Python daemons, the first four about 65 MB between them; the shared binary's pages
 // count once.
 mod dsu;
@@ -25,7 +26,9 @@ mod perf;
 mod powerbutton;
 mod powerlog;
 mod rt;
+mod steamsync;
 mod sys;
+mod xml;
 mod xwin;
 mod volumed;
 
@@ -34,10 +37,11 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
-const APPLETS: [(&str, &str); 3] = [
+const APPLETS: [(&str, &str); 4] = [
     ("steamling-gamepad-target", "gamepad-target"),
     ("steamling-perf", "perf"),
     ("steamling-x-window-size", "x-window-size"),
+    ("steamling-steam-sync", "steam-sync"),
 ];
 
 fn main() -> ExitCode {
@@ -51,6 +55,7 @@ fn main() -> ExitCode {
         ["gamepad-target", rest @ ..] => return ExitCode::from(padtarget::run(rest) as u8),
         ["perf", rest @ ..] => return ExitCode::from(perfcli::run(rest) as u8),
         ["x-window-size", rest @ ..] => return ExitCode::from(xwin::run(rest) as u8),
+        ["steam-sync", rest @ ..] => return ExitCode::from(steamsync::run(rest) as u8),
         ["rt-ladder"] => rt::run(),
         ["power-log"] => powerlog::run(),
         ["dsu"] => dsu::run(),

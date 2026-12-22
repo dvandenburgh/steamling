@@ -30,7 +30,7 @@ const GYRO_PER_DPS: f32 = 32768.0 / 2000.0;
 const DECK_VID: u32 = 0x28DE;
 const DECK_PID: u32 = 0x1205;
 
-fn crc32(data: &[u8]) -> u32 {
+pub(crate) fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for &b in data {
         crc ^= b as u32;
