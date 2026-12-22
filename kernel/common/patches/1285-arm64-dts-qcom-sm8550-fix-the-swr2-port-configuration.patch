@@ -1,0 +1,62 @@
+From 0d3ab4b8d41e6f0e90a51fa8b8c7db8c232a50fc Mon Sep 17 00:00:00 2001
+From: Yong Zhang <zy349931@163.com>
+Date: Sun, 13 Dec 2026 22:07:00 +0800
+Subject: [PATCH] arm64: dts: qcom: sm8550: fix the swr2 port configuration
+
+The TX SoundWire controller at 6d30000 reports one output port, but the
+DT says zero.  The driver then logs a dout-ports mismatch and configures
+the ports from a table that is off by one.  Set the output port count to
+one and prepend the matching entry to each port property, following the
+sm8650 fix (commit c0bec4b58b8e
+("arm64: dts: qcom: sm8650: fix soundwire ports properties")).
+
+Tested on the Xiaomi Pad 6S Pro (sm8550): the mismatch message is gone
+and playback and capture still work.
+
+This change was developed with AI assistance: the analysis, initial patch
+text and the device testing were done with an AI coding assistant, and the
+submitter reviewed the result and takes responsibility for it.
+
+Signed-off-by: Yong Zhang <zy349931@163.com>
+Fixes: 61b006389bb7 ("arm64: dts: qcom: sm8550: add Soundwire controllers")
+Link: https://patch.msgid.link/20261213140700.11366-1-zy349931@163.com
+Signed-off-by: Bjorn Andersson <andersson@kernel.org>
+---
+ arch/arm64/boot/dts/qcom/sm8550.dtsi | 21 +++++++++++----------
+ 1 file changed, 11 insertions(+), 10 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8550.dtsi b/arch/arm64/boot/dts/qcom/sm8550.dtsi
+index cf7d67faef92..82b2aea5eb27 100644
+--- a/arch/arm64/boot/dts/qcom/sm8550.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8550.dtsi
+@@ -3455,16 +3455,17 @@
+ 			pinctrl-names = "default";
+ 
+ 			qcom,din-ports = <4>;
+-			qcom,dout-ports = <0>;
+-			qcom,ports-sinterval-low =	/bits/ 8 <0x01 0x01 0x03 0x03>;
+-			qcom,ports-offset1 =		/bits/ 8 <0x00 0x00 0x01 0x01>;
+-			qcom,ports-offset2 =		/bits/ 8 <0x00 0x00 0x00 0x00>;
+-			qcom,ports-hstart =		/bits/ 8 <0xff 0xff 0xff 0xff>;
+-			qcom,ports-hstop =		/bits/ 8 <0xff 0xff 0xff 0xff>;
+-			qcom,ports-word-length =	/bits/ 8 <0xff 0xff 0xff 0xff>;
+-			qcom,ports-block-pack-mode =	/bits/ 8 <0xff 0xff 0xff 0xff>;
+-			qcom,ports-block-group-count =	/bits/ 8 <0xff 0xff 0xff 0xff>;
+-			qcom,ports-lane-control =	/bits/ 8 <0x01 0x02 0x00 0x00>;
++			qcom,dout-ports = <1>;
++
++			qcom,ports-sinterval-low =	/bits/ 8 <0x00 0x01 0x01 0x03 0x03>;
++			qcom,ports-offset1 =		/bits/ 8 <0x00 0x00 0x00 0x01 0x01>;
++			qcom,ports-offset2 =		/bits/ 8 <0x00 0x00 0x00 0x00 0x00>;
++			qcom,ports-hstart =		/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-hstop =		/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-word-length =	/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-block-pack-mode =	/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-block-group-count =	/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-lane-control =	/bits/ 8 <0xff 0x01 0x02 0x00 0x00>;
+ 
+ 			#address-cells = <2>;
+ 			#size-cells = <0>;
+-- 
+2.34.1
+
