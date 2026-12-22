@@ -11,7 +11,7 @@ The latest versions are always at https://github.com/Steamling/steamling/blob/ma
 Putting Steamling on a handheld, and which handhelds it runs on.
 
 - [Install Steamling](1-getting-started/install.md): writing Steamling to an SD card, installing the bootloader (OpenABL), and the first start
-- [Install Steamling to internal storage (and uninstall)](1-getting-started/install-to-internal.md): moving Steamling from the SD card onto the handheld's own storage, the OpenABL menu that picks what starts, uninstalling, and putting the handheld back the way it came
+- [Install to internal storage](1-getting-started/install-to-internal.md): moving Steamling from the SD card onto the handheld's own storage, the OpenABL menu that picks what starts, uninstalling, and putting the handheld back the way it came
 - [Supported devices](1-getting-started/devices.md): the Retroid Pocket 6 and Nova, docking to a TV, the gyro, the NPU, and how to help test the Nova
 
 ## Playing and everyday use

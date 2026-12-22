@@ -1,188 +1,176 @@
-# Install Steamling to internal storage (and uninstall)
+# Install to internal storage
 
-Steamling starts from the SD card at first. Copying it to the handheld's own storage (its
-"internal storage") makes games and menus load faster, and frees the card for games. This page
-covers that, how to remove it again, and how to put the handheld back exactly the way it came.
+Copy Steamling from the SD card onto the handheld's own storage. Games and menus load faster, and
+the card is free for games. This page also covers uninstalling, and putting the handheld back the
+way it came.
 
-> **Install OpenABL first** if you have not already: see the [install guide](install.md).
-> Steamling needs it to start, and it's what lets you pick between the internal copy and the SD
-> card from a menu.
+> **Note:**
+> You need OpenABL installed and Steamling running from an SD card first. See
+> [Install Steamling](install.md).
 
-## The boot menu
+| Task | Start from |
+|---|---|
+| [Install](#install) | Steamling on the SD card |
+| [Uninstall](#uninstall) | The OpenABL menu, or Steamling on the SD card |
+| [Clean reinstall](#clean-reinstall) | Steamling on a new SD card |
+| [Restore the stock bootloader](#restore-the-stock-bootloader) | Android |
 
-Everything below uses OpenABL's menu, so here's how it works first. **Hold Volume −** while
-powering on to open it. **The volume keys move up and down** and the **power key selects**. The
-settings that matter here:
+## The OpenABL menu
 
-- **Boot mode**: what starts when you turn the handheld on, **Linux** (that's Steamling) or
-  **Android**.
-- **Boot source**: where Steamling starts from: **Auto** (internal storage if it's there,
-  otherwise the card), **Internal**, **SD card** or **USB**.
-- **Volume up at boot**: what starts instead if you hold **Volume +** while turning it on, without
-  changing the normal choice (usually **Android**).
+Hold **Volume −** while powering on to open it. The volume keys move, the power key selects.
 
-Two entries do the work in this guide: **Boot source**, and **Uninstall CFW** ("CFW" means custom
-firmware, which here is Steamling).
+| Setting | Choices | What it does |
+|---|---|---|
+| **Boot mode** | **Linux**, **Android** | What starts at power-on. Linux is Steamling. |
+| **Boot source** | **Auto**, **Internal**, **SD card**, **USB** | Where Steamling starts from. Auto picks internal storage if Steamling is there, otherwise the card. |
+| **Volume up at boot** | Usually **Android** | What starts if you hold **Volume +** at power-on, without changing **Boot mode**. |
+| **Uninstall CFW** | | Removes Steamling from internal storage. CFW means custom firmware. |
 
-These menus are OpenABL's. If your device still has the older ROCKNIX ABL, the names are a little
-different (**Switch boot source** instead of **Boot source**). To move to OpenABL, switch to desktop
-mode and use **Steamling Tools → Bootloader: install or update to …** (or run
-`steamling-update-abl` in a terminal).
+On the older ROCKNIX ABL, **Boot source** is called **Switch boot source**. To move to OpenABL,
+open **Steamling Tools → Bootloader: install or update to …** in desktop mode, or run
+`steamling-update-abl`.
 
----
+## Install
 
-## Install to internal
+> **Warning:**
+> **This erases Android's apps and data.** The installer takes space from Android, and Android
+> wipes its storage the next time it starts. Android still works afterwards, like after a factory
+> reset. Back up anything you want to keep.
 
-> ⚠️ **This erases Android's apps and data.** To make room, the installer takes space away from
-> Android, and Android wipes its own storage the next time it starts. Android still works
-> afterwards, but it's like a factory reset: your apps, logins and files on it are gone. Back up
-> anything you care about first.
+Before you start:
 
-Start Steamling **from the SD card** for this: the installer copies the system you're running
-onto internal storage.
+- **Start Steamling from the SD card.** The installer copies the running system.
+- **Everything on the card has to fit** on internal storage, games and ROMs included, after
+  Android's share. The installer checks first and tells you how much to free up. If needed, move
+  games or ROMs off the card and put them back afterwards.
+- **Keep the handheld plugged in.**
 
-**Everything on the Steamling card has to fit on internal storage**, Steam games and ROMs
-included, in the space Android doesn't keep. The installer checks this before it changes anything,
-and tells you how much to free up if it doesn't fit. If so, uninstall some games or move ROMs off
-the card first, and put them back once Steamling is on internal storage.
+Then:
 
-Switch to desktop mode, open **Steamling Tools → Install or remove internal Steamling…**, choose
-how much storage Android gets to keep, and let it run. Keep the handheld plugged in, and don't turn
-it off until the window says it's done.
+1. Switch to desktop mode and open **Steamling Tools → Install or remove internal Steamling…**.
+2. Choose how much storage Android keeps.
+3. Wait until the window says it's done. Don't turn the handheld off before then.
 
-Or, if you prefer a terminal:
+**From a terminal:**
 
-```bash
-# 1. dry-run - prints the exact partition plan, makes NO changes. Review it.
+```sh
+# Show the partition plan without changing anything
 steamling-install-internal --dry-run
 
-# 2. for real. It asks how much space Android keeps (or pass --userdata-gib N), shrinks
-#    Android's partition, makes room for Steamling, then copies the running system across.
-#    The copy is the slow part: several minutes from a slow SD card.
+# Install. It asks how much space Android keeps, then shrinks Android's partition and copies
+# the running system across. The copy takes several minutes from a slow card.
 steamling-install-internal
-#   non-interactive equivalent:
-#   steamling-install-internal --yes --userdata-gib 16
+
+# Without questions
+steamling-install-internal --yes --userdata-gib 16
 ```
-Flags: `--dry-run`, `--yes`/`-y`, `--userdata-gib N`, `--device /dev/sdX` (default `/dev/sda`).
-The dry run prints how much the SD holds and the largest Android size that still fits it.
 
-If the install stops with an error partway through (after the step called "Repartitioning"),
-**don't** start Steamling from internal storage. Use **Remove, restore Android** in Steamling Tools
-(or `steamling-uninstall-internal`) to clear the half-finished copy, fix what the error says, and
-install again.
+| Option | Meaning |
+|---|---|
+| `--dry-run` | Print the plan, change nothing. Also shows how much the card holds and the largest Android size that still fits. |
+| `--yes`, `-y` | Don't ask for confirmation. |
+| `--userdata-gib N` | Leave Android N GiB. |
+| `--device /dev/sdX` | The internal storage device. Default `/dev/sda`. |
 
-### Then tell OpenABL to use it
+> **Caution:**
+> If the install fails after the **Repartitioning** step, don't start Steamling from internal
+> storage. Run **Remove, restore Android** in Steamling Tools (or `steamling-uninstall-internal`)
+> to clear the half-finished copy, fix the error, and install again.
 
-Installing doesn't change where Steamling starts from: the handheld still starts from the SD card.
-Turn it off, hold **Volume −** while turning it on to open the menu, and set **Boot source** to
-**Internal**.
+### Start from internal storage
 
-Set it back to **SD card** whenever you want to start from the card again; that doesn't change
-anything on either one.
+Installing doesn't change where the handheld starts from. Power off, open the OpenABL menu and set
+**Boot source** to **Internal**.
 
-### Using the SD card for games afterwards
+Set it back to **SD card** any time to start from the card. That changes nothing on either one.
 
-Once the handheld boots from internal storage, the Steamling card is free to become game storage.
-Formatting it erases the Steamling system on it, so first:
+### Use the SD card for games
 
-- **Make sure Steamling starts from internal storage.** Once the card is formatted, a broken
-  internal copy has nothing to fall back on until you write a new Steamling card.
-- **Copy your bootloader backups off the card.** `abl_a.img`, `abl_b.img` and any
-  `steamling-abl-backup/` folder are your only way back to the stock bootloader. Your PC or
-  Android's internal storage are both fine.
+Formatting the card erases the Steamling copy on it. Before you format:
 
-Then format it from Steam: **Settings → Storage**, select the **MicroSD Card**, and pick
-**Format SD Card**. It takes about a minute. (**Governor → Files → SD card** does the
-same thing; see [SD card](../2-playing/governor.md#sd-card).)
+1. **Check that Steamling starts from internal storage.** After formatting, there's nothing to fall
+   back on until you write a new card.
+2. **Copy your bootloader backups off the card:** `abl_a.img`, `abl_b.img` and any
+   `steamling-abl-backup/` folder. They're your only way back to the stock bootloader.
 
-When it's done, the card shows up under **Storage** next to the internal drive, empty and ready.
+Then, in Steam, open **Settings → Storage**, select **MicroSD Card** and pick **Format SD Card**.
+It takes about a minute. **Governor → Files → [SD card](../2-playing/governor.md#sd-card)** does the same.
 
-From then on, installing a game asks where it should go. Pick **MicroSD Card** there, or select
-the card under **Storage** and press **X** to make it the default.
+The card then shows up under **Storage**, next to the internal drive.
 
-If you have a spare card, you can also keep the Steamling card as a rescue card and format the
-spare instead.
+When you install a game, pick **MicroSD Card** as the location. To make it the default, select it
+under **Storage** and press **X**.
 
----
+> **Tip:**
+> Have a spare card? Format that one for games and keep the Steamling card as a rescue card.
 
-## Uninstall from internal
+## Uninstall
 
-> ⚠️ **This erases Android's apps and data too.** Removing Steamling gives the space back to
-> Android, and Android wipes its own storage the next time it starts. It's like a factory reset, so
-> back up anything you care about first.
+> **Warning:**
+> **This erases Android's apps and data.** Uninstalling gives the space back to Android, and
+> Android wipes its storage the next time it starts. Back up anything you want to keep.
 
-### From the boot menu (recommended)
+### From the OpenABL menu (recommended)
 
-OpenABL has this built in. On a ROCKNIX ABL older than v1.1.7 there is no *Uninstall CFW* entry,
-so use the SD-card path below instead.
+Hold **Volume −** at power-on and select **Uninstall CFW**. It removes Steamling from internal
+storage and gives the space back to Android. No SD card needed.
 
-Hold **Volume −** while turning the handheld on and select **Uninstall CFW**. It deletes Steamling
-from internal storage and gives all the space back to Android in one step. No SD card needed.
+The ROCKNIX ABL before v1.1.7 has no **Uninstall CFW**; use the SD card method below.
 
-### From a running Steamling SD
+### From a Steamling SD card
 
-Steamling can't remove itself from internal storage while it's running from there, so start it
-from a Steamling SD card for this. Set **Boot source** to **SD card** in the OpenABL menu, start
-Steamling, switch to desktop mode, and use **Steamling Tools → Install or remove internal
-Steamling… → Remove, restore Android**. Or, in a terminal:
+Steamling can't remove itself while running from internal storage, so start it from a card:
 
-```bash
-steamling-uninstall-internal --dry-run     # review the plan
+1. In the OpenABL menu, set **Boot source** to **SD card** and start Steamling.
+2. In desktop mode, open **Steamling Tools → Install or remove internal Steamling… → Remove,
+   restore Android**.
+
+From a terminal:
+
+```sh
+steamling-uninstall-internal --dry-run     # show the plan
 steamling-uninstall-internal
 ```
-It removes Steamling's parts of internal storage and gives the space back to Android. Flags: `--dry-run`, `--yes`/`-y`, `--device /dev/sdX` (default `/dev/sda`). It refuses to
-run if `/` is on the target device, as a guard.
 
----
+It takes the same `--dry-run`, `--yes` and `--device` options as the installer, and refuses to run
+if the running system is on the target device.
 
-## Put a *new* version on internal (clean reinstall)
+## Clean reinstall
 
-You don't need this for normal updates, which install over the internet. It's for starting fresh
-from a new card:
+Normal updates install over the internet, so you rarely need this. It's for starting fresh from a
+new image:
 
-1. Write the new image to an SD card, set **Boot source** to **SD card** in the OpenABL menu, and
-   start Steamling from the card.
-2. In desktop mode, open **Steamling Tools → *Install or remove internal Steamling…* → Reinstall
-   Steamling**. It removes the old copy from internal storage and copies the card's system over.
-   (In a terminal, that's `steamling-uninstall-internal` followed by `steamling-install-internal`.)
+1. Write the new image to an SD card, set **Boot source** to **SD card**, and start Steamling.
+2. In desktop mode, open **Steamling Tools → Install or remove internal Steamling… → Reinstall
+   Steamling**. It removes the old internal copy and copies the card's system over. (From a
+   terminal: `steamling-uninstall-internal`, then `steamling-install-internal`.)
 3. Set **Boot source** back to **Internal**.
 
----
+## Restore the stock bootloader
 
-## Restoring the stock bootloader
+Uninstalling Steamling leaves OpenABL in place. Android starts normally with it, so this is only
+needed to put the handheld back exactly as it came from the factory.
 
-Removing Steamling doesn't put the original bootloader back: OpenABL stays until you write your
-backup over it. Keeping OpenABL is mostly harmless (Android starts as normal), but if you want the
-handheld exactly as it came from the factory, this is the last step. It needs the `abl_a.img` / `abl_b.img` backup you were
-told to make (and copy off the device) when you first flashed OpenABL (or the ROCKNIX ABL before it).
+You need the `abl_a.img` and `abl_b.img` backups made when OpenABL (or the ROCKNIX ABL) was first
+installed:
 
-Where your backup is, depending on how you flashed:
+| You installed with | The backup is |
+|---|---|
+| `backup_abl.sh` in Android ([install guide](install.md#2-install-the-bootloader-openabl)) | In the `openabl` folder (or `rocknix_abl`) on Android's internal storage, unless installing to internal storage wiped it. Use the copy you saved to your PC. |
+| `steamling-update-abl` or Steamling Tools | In `/flash/openabl/`, and in `steamling-abl-backup/` on the SD card if one was in. It's only the stock bootloader if that was the first time the bootloader was replaced. |
 
-- **Android's `backup_abl.sh`** (the [install guide](install.md#2-install-the-bootloader-openabl) steps): it wrote
-  `abl_a.img` + `abl_b.img` into the kit folder on Android internal storage (`openabl/`, or
-  `rocknix_abl/` on cards made before October 2026) - gone if you have since
-  installed to internal, so use the copy you were told to keep off the device.
-- **`steamling-update-abl` / Steamling Tools**: it saved the bootloader it replaced to
-  `/flash/openabl/` and, when an SD card was mounted, copied it to `steamling-abl-backup/` on that
-  card. Note this is only *stock* if that run was the first time the device's bootloader was ever
-  replaced.
+> **Important:**
+> Keep the handheld plugged in. If writing the bootloader is interrupted, or the wrong file is
+> written, you'll need a PC to fix it.
 
-Then, from Android:
+1. **Start Android.** If Steamling is on internal storage, [uninstall it](#uninstall) first, or
+   Android has no room. Then set **Boot mode** to **Android**, or hold **Volume +** at power-on.
+2. Put the `openabl` folder at the top of Android's internal storage (copy it from a Steamling
+   card if needed). Copy `abl_a.img` and `abl_b.img` into it, next to the scripts. The names must
+   match exactly, or the script stops without writing anything.
+3. Open **Settings → Handheld Settings → Advanced → Run Script as Root**, go into the folder and
+   run `restore_backup_abl.sh`.
+4. Reboot. The handheld is back on its factory bootloader.
 
-1. **Start Android.** If Steamling is on internal storage, remove it first (**Uninstall CFW**
-   above), or Android has no room to come back. Then set the menu's **Boot mode** to
-   **Android**, or hold **Volume +** while turning the handheld on.
-2. Put the `openabl` folder in the main folder of Android's internal storage if it isn't there any more
-   (copy it off a Steamling SD card, same as during install), and **copy your `abl_a.img` and
-   `abl_b.img` backups into it**, next to the scripts. The file names matter: the script looks for
-   exactly `abl_a.img` and `abl_b.img`, and stops without writing anything if either is missing.
-3. Open **Settings → Handheld Settings → Advanced → Run Script as Root** (on Retroid handhelds;
-   other brands put it elsewhere), go into that folder,
-   and run **`restore_backup_abl.sh`**.
-4. Reboot. The device is back on its factory bootloader and boots Android the way it shipped.
-
-> ⚠️ Keep the handheld plugged in while you do this. If writing the bootloader is interrupted, or
-> the wrong file is written, you'll need a PC to fix the handheld.
-
-After this, the handheld can't start Steamling any more, because Steamling needs OpenABL. To get
-Steamling back, install OpenABL again ([install guide](install.md#2-install-the-bootloader-openabl)).
+After this the handheld can't start Steamling. To get it back,
+[install OpenABL](install.md#2-install-the-bootloader-openabl) again.
