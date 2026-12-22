@@ -16,12 +16,9 @@ interface ColorControlsProps {
   onCommit: (hsv: [number, number, number], brightness: number) => void;
 }
 
-// What each slider runs through, drawn as a strip of our own under it. Steam's slider markup has
-// no stable class names any more (its CSS modules are hashed per client build), so colouring its
-// track from here stopped working; a strip we draw ourselves doesn't depend on it.
-function Strip({ background }: { background: string }) {
-  return <div style={{ height: "8px", borderRadius: "4px", margin: "2px 0 10px", background }} />;
-}
+// What a slider runs through, painted on its own track: a prop of Steam's slider that Decky's types
+// don't list. A Steam without it shows its plain blue track.
+const painted = (background: string) => ({ trackStyleOverride: { background }, trackForegroundVisible: false }) as object;
 
 const SPECTRUM = "linear-gradient(to right, hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%), " +
   "hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%))";
@@ -83,10 +80,9 @@ export function ColorControls({ hsv, brightness, onCommit }: ColorControlsProps)
           max={359}
           step={1}
           validValues="range"
-          bottomSeparator="none"
           onChange={setHue}
+          {...painted(SPECTRUM)}
         />
-        <Strip background={SPECTRUM} />
       </PanelSectionRow>
       <PanelSectionRow>
         <SliderField
@@ -98,10 +94,9 @@ export function ColorControls({ hsv, brightness, onCommit }: ColorControlsProps)
           showValue
           validValues="range"
           valueSuffix="%"
-          bottomSeparator="none"
           onChange={setSaturation}
+          {...painted(`linear-gradient(to right, hsl(0,0%,100%), hsl(${localH},100%,50%))`)}
         />
-        <Strip background={`linear-gradient(to right, hsl(0,0%,100%), hsl(${localH},100%,50%))`} />
       </PanelSectionRow>
       <PanelSectionRow>
         <SliderField
@@ -113,10 +108,9 @@ export function ColorControls({ hsv, brightness, onCommit }: ColorControlsProps)
           showValue
           validValues="range"
           valueSuffix="%"
-          bottomSeparator="none"
           onChange={(percent: number) => setBrightness(percentToBri(percent))}
+          {...painted(`linear-gradient(to right, hsl(0,0%,0%), hsl(${localH},${localS}%,50%))`)}
         />
-        <Strip background={`linear-gradient(to right, hsl(0,0%,0%), hsl(${localH},${localS}%,50%))`} />
       </PanelSectionRow>
     </>
   );

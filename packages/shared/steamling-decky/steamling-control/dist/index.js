@@ -1135,12 +1135,9 @@ const COMMIT_DELAY = 350;
 // Hardware brightness is 0-255; the slider shows percent so it reads like the other two.
 const briToPercent = (bri) => Math.round((bri / 255) * 100);
 const percentToBri = (percent) => Math.round((percent / 100) * 255);
-// What each slider runs through, drawn as a strip of our own under it. Steam's slider markup has
-// no stable class names any more (its CSS modules are hashed per client build), so colouring its
-// track from here stopped working; a strip we draw ourselves doesn't depend on it.
-function Strip({ background }) {
-    return SP_JSX.jsx("div", { style: { height: "8px", borderRadius: "4px", margin: "2px 0 10px", background } });
-}
+// What a slider runs through, painted on its own track: a prop of Steam's slider that Decky's types
+// don't list. A Steam without it shows its plain blue track.
+const painted = (background) => ({ trackStyleOverride: { background }, trackForegroundVisible: false });
 const SPECTRUM = "linear-gradient(to right, hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%), " +
     "hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%))";
 function ColorControls({ hsv, brightness, onCommit }) {
@@ -1185,7 +1182,7 @@ function ColorControls({ hsv, brightness, onCommit }) {
     const setHue = (h) => schedule(h, localS, localBri);
     const setSaturation = (s) => schedule(localH, s, localBri);
     const setBrightness = (b) => schedule(localH, localS, b);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx(DFL.SliderField, { label: t("Color"), value: localH, min: 0, max: 359, step: 1, validValues: "range", bottomSeparator: "none", onChange: setHue }), SP_JSX.jsx(Strip, { background: SPECTRUM })] }), SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx(DFL.SliderField, { label: t("Saturation"), value: localS, min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", bottomSeparator: "none", onChange: setSaturation }), SP_JSX.jsx(Strip, { background: `linear-gradient(to right, hsl(0,0%,100%), hsl(${localH},100%,50%))` })] }), SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx(DFL.SliderField, { label: t("Brightness"), value: briToPercent(localBri), min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", bottomSeparator: "none", onChange: (percent) => setBrightness(percentToBri(percent)) }), SP_JSX.jsx(Strip, { background: `linear-gradient(to right, hsl(0,0%,0%), hsl(${localH},${localS}%,50%))` })] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Color"), value: localH, min: 0, max: 359, step: 1, validValues: "range", onChange: setHue, ...painted(SPECTRUM) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Saturation"), value: localS, min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", onChange: setSaturation, ...painted(`linear-gradient(to right, hsl(0,0%,100%), hsl(${localH},100%,50%))`) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Brightness"), value: briToPercent(localBri), min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", onChange: (percent) => setBrightness(percentToBri(percent)), ...painted(`linear-gradient(to right, hsl(0,0%,0%), hsl(${localH},${localS}%,50%))`) }) })] }));
 }
 
 /** Off or on means restarting InputPlumber, so the controller drops out for a second. */
