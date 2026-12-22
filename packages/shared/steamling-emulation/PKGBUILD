@@ -101,8 +101,8 @@ package() {
   install -Dm644 "${srcdir}/retroarch-mGBA-gba.cfg"    "${pkgdir}/usr/share/steamling-emulation/retroarch-config/mGBA/gba.cfg"
   install -Dm644 "${srcdir}/retroarch-mGBA-gba.slangp" "${pkgdir}/usr/share/steamling-emulation/retroarch-config/mGBA/gba.slangp"
   # SwanStation's own renderer option; "OpenGL" drags the session onto GL (see es-retroarch).
-  install -Dm644 "${srcdir}/retroarch-SwanStation-SwanStation.opt" "${pkgdir}/usr/share/steamling-emulation/retroarch-config/SwanStation/SwanStation.opt"
+  install -Dm644 "${srcdir}/retroarch-SwanStation-SwanStation.opt" "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/SwanStation.opt"
   # N64 on ParaLLEl-RDP and ParaLLEl-RSP (Vulkan); es-retroarch follows the RDP choice.
   install -Dm644 "${srcdir}/retroarch-Mupen64Plus-Next-Mupen64Plus-Next.opt" \
-    "${pkgdir}/usr/share/steamling-emulation/retroarch-config/Mupen64Plus-Next/Mupen64Plus-Next.opt"
+    "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/Mupen64Plus-Next.opt"
 }

@@ -110,6 +110,12 @@ render_all() {  # $1 template dir, $2 out dir
   [ -f "${src}/cemu-settings.xml.in" ] && sed "s|__ROMS__|${ROMS}|g" "${src}/cemu-settings.xml.in" > "${out}/settings.xml"
   # the largest 272-row multiple that fits the panel, +8 rows slack (4x on 1080 crops 8)
   local res=$(( (LOGICAL_H + 8) / 272 )); [ "${res}" -lt 1 ] && res=1
+  # RetroArch core options, merged key by key in seed_retroarch. Earlier packages kept them under
+  # retroarch-config/<Core>/, so the previous package's copy is looked for there too.
+  local o
+  for o in "${src}"/retroarch-opt/*.opt "${src}"/retroarch-config/*/*.opt; do
+    [ -f "${o}" ] && cp "${o}" "${out}/${o##*/}"
+  done
   [ -f "${src}/ppsspp.ini.in" ] && sed "s/^InternalResolution = .*/InternalResolution = ${res}/" "${src}/ppsspp.ini.in" > "${out}/ppsspp.ini"
   return 0
 }
@@ -160,6 +166,16 @@ seed_retroarch() {
     try ln -s /usr/share/libretro/shaders/shaders_slang "${shaders}"
   fi
   [ -d "${SHARE}/retroarch-config" ] && seed_a retroarch-config "${HOME}/.config/retroarch/config"
+  # Core options merge key by key: RetroArch rewrites a core's whole .opt the first time the core
+  # runs, so a whole-file copy counted every played core as changed and never updated it. The
+  # merge replaces the .steamlingnew offers those copies left.
+  local opt core dir
+  for opt in "${TMP}"/new/*.opt; do
+    [ -f "${opt}" ] || continue
+    core="$(basename "${opt}" .opt)" dir="${HOME}/.config/retroarch/config/${core}"
+    rm -f "${dir}/${core}.opt.steamlingnew"
+    seed_b racfg "${core}.opt" "${dir}/${core}.opt" "retroarch-${core}"
+  done
 }
 
 seed_armsx2() {
