@@ -3,7 +3,6 @@
 // instructions dropped as ElementTree's parser drops them. indent() and tostring() write what
 // ET.indent and ET.tostring(encoding="unicode") write, so config files the Python tools used to
 // rewrite come out byte for byte the same.
-#![cfg_attr(not(test), allow(dead_code))] // the writer is for steamling-seed-merge
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Element {

@@ -14,6 +14,7 @@
 //   steamling-perf             command-line client for perfd
 //   steamling-x-window-size    the X screen's size and some windows' (game mode's splash)
 //   steamling-steam-sync       ES-DE, its favorites and the streaming apps as Steam shortcuts
+//   steamling-seed-merge       emulator config seeds merged into the user's files
 // They were Python daemons, the first four about 65 MB between them; the shared binary's pages
 // count once.
 mod dsu;
@@ -25,7 +26,9 @@ mod perfcli;
 mod perf;
 mod powerbutton;
 mod powerlog;
+mod pyre;
 mod rt;
+mod seedmerge;
 mod steamsync;
 mod sys;
 mod xml;
@@ -37,11 +40,12 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
-const APPLETS: [(&str, &str); 4] = [
+const APPLETS: [(&str, &str); 5] = [
     ("steamling-gamepad-target", "gamepad-target"),
     ("steamling-perf", "perf"),
     ("steamling-x-window-size", "x-window-size"),
     ("steamling-steam-sync", "steam-sync"),
+    ("steamling-seed-merge", "seed-merge"),
 ];
 
 fn main() -> ExitCode {
@@ -56,6 +60,7 @@ fn main() -> ExitCode {
         ["perf", rest @ ..] => return ExitCode::from(perfcli::run(rest) as u8),
         ["x-window-size", rest @ ..] => return ExitCode::from(xwin::run(rest) as u8),
         ["steam-sync", rest @ ..] => return ExitCode::from(steamsync::run(rest) as u8),
+        ["seed-merge", rest @ ..] => return ExitCode::from(seedmerge::run(rest) as u8),
         ["rt-ladder"] => rt::run(),
         ["power-log"] => powerlog::run(),
         ["dsu"] => dsu::run(),

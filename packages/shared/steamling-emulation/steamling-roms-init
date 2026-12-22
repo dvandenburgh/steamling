@@ -60,7 +60,7 @@ EMULATORS=(esde retroarch armsx2 eden ryujinx dolphin cemu ppsspp azahar rpcs3)
 TMP="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/steamling-seed.XXXXXX")" || exit 0
 trap 'rm -rf "${TMP}"' EXIT
 
-have_merge() { command -v python3 >/dev/null 2>&1 && [ -x "${MERGE}" ]; }
+have_merge() { [ -x "${MERGE}" ]; }
 # Run on the shipped templates and, when the install hook stashed them, the previous
 # package's, which stand in as the baseline where no per-user one exists.
 render_all() {  # $1 template dir, $2 out dir
