@@ -137,9 +137,19 @@ get, or **Off** (the default).
   it.
 
 **FSR 4 Lite on the NPU** appears once Qualcomm's QNN runtime is installed (see
-[Qualcomm's NPU runtime](npu.md)). The line at the top of the tab says whether it's ready. It's
-experimental and hasn't been tried on a handheld yet. When the NPU can't be used, the GPU does all
-the work, and a note under the settings says why.
+[Qualcomm's NPU runtime](npu.md)). The line at the top of the tab says whether it's ready. When the
+NPU can't be used, the GPU does all the work, and a note under the settings says why. The picture
+comes one frame later than with the GPU alone.
+
+**What each one costs,** measured on the RP6 with the GPU at full speed. A game running at 60 fps has
+16.7 ms for everything:
+
+| Upscaler | GPU time for a 1080p frame |
+|---|---|
+| **Snapdragon GSR 2** | 2.7 ms |
+| **FSR 3** | 3.4 ms |
+| **FSR 4 Lite on the NPU** | 4.3 ms, and 4 to 7 ms on the NPU at the same time |
+| **FSR 4 Lite** | 8.3 ms |
 
 ### Game fixes
 
