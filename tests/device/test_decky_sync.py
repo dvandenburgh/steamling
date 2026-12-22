@@ -41,9 +41,13 @@ class DeckySync(unittest.TestCase):
         elif ui == "webpack":
             self.sb.write("home/deck/.local/share/Steam/steamui/index.html", WEBPACK_INDEX)
             self.sb.write("home/deck/.local/share/Steam/steamui/library.js", WEBPACK_LIBRARY)
-        elif ui == "both":
+        elif ui == "vite, no library.js":
+            self.sb.write("home/deck/.local/share/Steam/steamui/index.html", VITE_INDEX)
+        elif ui == "vite, old library.js":
             self.sb.write("home/deck/.local/share/Steam/steamui/index.html", VITE_INDEX)
             self.sb.write("home/deck/.local/share/Steam/steamui/library.js", WEBPACK_LIBRARY)
+        elif ui == "mid-update":
+            self.sb.write("home/deck/.local/share/Steam/steamui/index.html", WEBPACK_INDEX)
 
     def run_sync(self, *args):
         out = self.sb.run(SCRIPT, *args, rewrite=self.rewrite, env={"STEAMLING_DECKY_SETTLE": "0"})
@@ -81,6 +85,18 @@ class DeckySync(unittest.TestCase):
         self.run_sync()
         self.assertEqual(self.installed(), "v4.0.0")
 
+    def test_the_vite_ui_is_known_without_library_js(self):
+        self.steam_ui("vite, no library.js")
+        self.loader("home/deck/homebrew/services", "v3.3.1")
+        self.run_sync()
+        self.assertEqual(self.installed(), "v4.0.0")
+
+    def test_the_vite_ui_is_known_next_to_an_old_library_js(self):
+        self.steam_ui("vite, old library.js")
+        self.loader("home/deck/homebrew/services", "v3.3.1")
+        self.run_sync("--check")
+        self.assertEqual(self.installed(), "v4.0.0")
+
     def test_a_newer_loader_decky_updated_to_is_kept(self):
         self.steam_ui("vite")
         self.loader("home/deck/homebrew/services", "v4.0.2")
@@ -100,7 +116,7 @@ class DeckySync(unittest.TestCase):
         self.assertEqual((self.services / "PluginLoader").read_bytes()[18:20], b"\xb7\x00")
 
     def test_a_ui_mid_update_keeps_what_is_there(self):
-        self.steam_ui("both")
+        self.steam_ui("mid-update")
         self.loader("home/deck/homebrew/services", "v4.0.0")
         self.run_sync()
         self.assertEqual(self.installed(), "v4.0.0")

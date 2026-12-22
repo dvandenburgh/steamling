@@ -9,7 +9,7 @@
 #  - the other UI's major installed (Decky's updater offers 4.x on a webpack Steam): this UI's;
 #  - this UI's major installed: replaced only by a strictly newer bundled one, so a newer loader
 #    Decky updated itself to is never downgraded.
-# A UI that can't be told (files missing, or both signs at once mid-update) keeps what is there.
+# A UI that can't be told (its files missing mid-update) keeps what is there.
 # From armada (armada-decky-loader).
 #
 # With --check, run when Steam rewrites its UI files (steamling-decky-ui.path): waits for them to
@@ -28,14 +28,16 @@ log() { echo "steamling-decky-sync: $*" >&2; }
 
 elf_machine() { od -An -tx1 -j18 -N2 "$1" 2>/dev/null | tr -d ' \n'; }
 
-# vite, webpack, or nothing when the files don't say (missing, or both signs mid-update).
+# vite, webpack, or nothing when the files don't say. The page Steam opens decides: Decky 4 finds
+# the UI through that page's module scripts and nothing else. library.js belongs to the webpack UI,
+# so next to a module page it may be gone or left over, and neither says anything about the page.
 steam_ui() {
-    local index="${steamui}/index.html" library="${steamui}/library.js" module=0 webpack=0
-    [[ -r "${index}" && -r "${library}" ]] || return 0
-    grep -Eq "<script[^>]*[[:space:]]type=[\"']?module([\"'[:space:]>]|$)" "${index}" && module=1
-    grep -q webpackChunksteamui "${library}" && webpack=1
-    if (( module && !webpack )); then echo vite
-    elif (( webpack && !module )); then echo webpack
+    local index="${steamui}/index.html" library="${steamui}/library.js"
+    [[ -r "${index}" ]] || return 0
+    if grep -Eq "<script[^>]*[[:space:]]type=[\"']?module([\"'[:space:]>]|$)" "${index}"; then
+        echo vite
+    elif grep -qs webpackChunksteamui "${library}"; then
+        echo webpack
     fi
 }
 
