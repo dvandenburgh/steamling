@@ -1,0 +1,84 @@
+From 822f34b6506fa91bf943721487d75dc55693cfb7 Mon Sep 17 00:00:00 2001
+From: Yong Zhang <zy349931@163.com>
+Date: Mon, 14 Dec 2026 05:44:02 +0800
+Subject: [PATCH] ASoC: qcom: q6apm/q6prm: publish driver data with release
+ semantics
+
+The GPR callback can run as soon as the service is registered, and the
+APR core now installs it before the driver's probe runs so that a reply
+to a command sent from probe is not dropped.  The callback reads the
+driver data with dev_get_drvdata(), while probe stores it with
+dev_set_drvdata() after initialising the structures it points to; both
+are plain accesses, so on weakly ordered CPUs the store can become
+visible before the initialisation.
+
+Publish the driver data with smp_store_release() and load it with
+smp_load_acquire() in the callback of both drivers.
+
+Signed-off-by: Yong Zhang <zy349931@163.com>
+Fixes: ef7062864c05 ("ASoC: qcom: q6apm: Guard callbacks until probe data is ready")
+Link: https://patch.msgid.link/20261213214402.18351-1-zy349931@163.com
+Signed-off-by: Mark Brown <broonie@kernel.org>
+---
+ sound/soc/qcom/qdsp6/q6apm.c | 10 ++++++++--
+ sound/soc/qcom/qdsp6/q6prm.c |  9 +++++++--
+ 2 files changed, 15 insertions(+), 4 deletions(-)
+
+diff --git a/sound/soc/qcom/qdsp6/q6apm.c b/sound/soc/qcom/qdsp6/q6apm.c
+index 4cb597d737b1..bf95796aa5ee 100644
+--- a/sound/soc/qcom/qdsp6/q6apm.c
++++ b/sound/soc/qcom/qdsp6/q6apm.c
+@@ -903,7 +903,12 @@ static int apm_probe(gpr_device_t *gdev)
+ 
+ 	idr_init(&apm->modules_idr);
+ 
+-	dev_set_drvdata(dev, apm);
++	/*
++	 * Publish the driver data before the state query below can be
++	 * answered; the callback pairs with this through
++	 * smp_load_acquire().
++	 */
++	smp_store_release(&dev->driver_data, apm);
+ 	g_apm = apm;
+ 
+ 	q6apm_get_apm_state(apm);
+@@ -941,7 +946,8 @@ static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op)
+ {
+ 	gpr_device_t *gdev = priv;
+ 	struct audioreach_graph_info *info;
+-	struct q6apm *apm = dev_get_drvdata(&gdev->dev);
++	/* Pairs with the release store in apm_probe(). */
++	struct q6apm *apm = smp_load_acquire(&gdev->dev.driver_data);
+ 	struct apm_cmd_rsp_shared_mem_map_regions *rsp;
+ 	struct device *dev = &gdev->dev;
+ 	struct gpr_ibasic_rsp_result_t *result;
+diff --git a/sound/soc/qcom/qdsp6/q6prm.c b/sound/soc/qcom/qdsp6/q6prm.c
+index 73b5a96e8311..b58496c34c80 100644
+--- a/sound/soc/qcom/qdsp6/q6prm.c
++++ b/sound/soc/qcom/qdsp6/q6prm.c
+@@ -190,7 +190,8 @@ EXPORT_SYMBOL_GPL(q6prm_set_lpass_clock);
+ static int prm_callback(const struct gpr_resp_pkt *data, void *priv, int op)
+ {
+ 	gpr_device_t *gdev = priv;
+-	struct q6prm *prm = dev_get_drvdata(&gdev->dev);
++	/* Pairs with the release store in prm_probe(). */
++	struct q6prm *prm = smp_load_acquire(&gdev->dev.driver_data);
+ 	const struct gpr_ibasic_rsp_result_t *result;
+ 	const struct gpr_hdr *hdr = &data->hdr;
+ 
+@@ -225,7 +226,11 @@ static int prm_probe(gpr_device_t *gdev)
+ 	cc->gdev = gdev;
+ 	mutex_init(&cc->lock);
+ 	init_waitqueue_head(&cc->wait);
+-	dev_set_drvdata(dev, cc);
++	/*
++	 * Publish the driver data with release semantics; the callback
++	 * pairs with this through smp_load_acquire().
++	 */
++	smp_store_release(&dev->driver_data, cc);
+ 
+ 	if (!q6apm_is_adsp_ready())
+ 		return -EPROBE_DEFER;
+-- 
+2.34.1
+
