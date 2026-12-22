@@ -241,6 +241,12 @@ setup_chroot() {
     'fi' \
     '# Rust: every shared package, notune or not. Builds pass --target, so build scripts stay generic.' \
     '[ -z "${STEAMLING_TUNE_RUSTFLAGS:-}" ] || RUSTFLAGS="${RUSTFLAGS} ${STEAMLING_TUNE_RUSTFLAGS}"' \
+    '# Every package: none of ALARM'"'"'s frame pointers or libstdc++ bounds checks. Arch turned both' \
+    '# on for its own profiling and debugging, nothing on a handheld profiles, and emulators, FEX' \
+    '# and the drivers pay for them in their hot loops; upstream release builds have neither.' \
+    'for _f in -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -Wp,-D_GLIBCXX_ASSERTIONS; do' \
+    '  CFLAGS="${CFLAGS//${_f}/}"; CXXFLAGS="${CXXFLAGS//${_f}/}"' \
+    'done; unset _f' \
     > "${BROOT}/etc/makepkg.conf.d/steamling.conf"
 
   # Local [steamling] repo so a package can depend on another locally-built one. Points at

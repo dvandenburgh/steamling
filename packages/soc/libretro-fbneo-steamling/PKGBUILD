@@ -6,7 +6,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-fbneo-steamling
 pkgver=20261101.e5d2293
-pkgrel=1
+pkgrel=2
 _commit=e5d22930f772b8baff514ec57e5786ea50c1c72e
 pkgdesc="fbneo libretro core: Neo Geo and arcade (built from source, SoC-tuned)"
 arch=('aarch64')

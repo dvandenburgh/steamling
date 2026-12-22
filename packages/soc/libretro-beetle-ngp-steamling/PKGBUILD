@@ -6,7 +6,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-beetle-ngp-steamling
 pkgver=20260614.a50d5ac
-pkgrel=1
+pkgrel=2
 _commit=a50d5ac288a81f2104ddf43195a4efdd15c72227
 pkgdesc="mednafen_ngp libretro core: Neo Geo Pocket and Pocket Color (built from source, SoC-tuned)"
 arch=('aarch64')

@@ -4,7 +4,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-snes9x-steamling
 pkgver=20261117.204ea1c
-pkgrel=1
+pkgrel=2
 _commit=204ea1c0b851f960cbf223075eb1c25641cb483c
 pkgdesc="snes9x libretro core: SNES (built from source, SoC-tuned)"
 arch=('aarch64')

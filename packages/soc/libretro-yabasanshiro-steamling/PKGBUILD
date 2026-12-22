@@ -7,7 +7,7 @@
 # platform=arm64 turns on its aarch64 recompiler and renders with desktop GL.
 pkgname=libretro-yabasanshiro-steamling
 pkgver=20240522.39535a6
-pkgrel=1
+pkgrel=2
 _commit=39535a6abcad5abf9f71c8b2a7975f005ee12ed6
 pkgdesc="yabasanshiro libretro core: Sega Saturn (built from source, SoC-tuned)"
 arch=('aarch64')

@@ -4,7 +4,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-fceumm-steamling
 pkgver=20261116.77468e5
-pkgrel=1
+pkgrel=2
 _commit=77468e568d9fe9c48d684ca911f1a3fe7259fdf7
 pkgdesc="fceumm libretro core: NES, Famicom and Famicom Disk System (built from source, SoC-tuned)"
 arch=('aarch64')

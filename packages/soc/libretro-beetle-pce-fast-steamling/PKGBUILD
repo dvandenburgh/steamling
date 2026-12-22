@@ -6,7 +6,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-beetle-pce-fast-steamling
 pkgver=20261030.2de1ce1
-pkgrel=1
+pkgrel=2
 _commit=2de1ce1c3f237b161c126c54ba407990bb86d1e9
 pkgdesc="mednafen_pce_fast libretro core: TurboGrafx-16 and TurboGrafx-CD (built from source, SoC-tuned)"
 arch=('aarch64')

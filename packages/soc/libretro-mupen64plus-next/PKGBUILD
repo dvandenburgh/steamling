@@ -5,7 +5,7 @@
 # es-retroarch gives them a Vulkan context. Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-mupen64plus-next
 pkgver=20261001.12edd2c
-pkgrel=1
+pkgrel=2
 _commit=12edd2c74a517ff86dfa8cfc71ad75e4c10486d5
 pkgdesc="Mupen64Plus-Next libretro core — N64, with ParaLLEl-RDP/RSP (Vulkan) and GLideN64 (SoC-tuned)"
 arch=('aarch64')

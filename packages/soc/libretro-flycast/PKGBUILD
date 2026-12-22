@@ -4,7 +4,7 @@
 # <last tag>.<commit date>.<short sha>.
 pkgname=libretro-flycast
 pkgver=2.7.20261122.105342d
-pkgrel=1
+pkgrel=2
 _commit=105342d53fc181493cd372c8f1ebf5c49621ed1a
 pkgdesc="Flycast libretro core — Dreamcast/NAOMI, Vulkan and OpenGL (SoC-tuned)"
 arch=('aarch64')

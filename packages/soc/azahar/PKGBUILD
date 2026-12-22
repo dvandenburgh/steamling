@@ -3,7 +3,7 @@
 # upstream combination, so a version bump can need compile fixes.
 pkgname=azahar
 pkgver=2127.1.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Azahar — 3DS emulator (Citra successor), native aarch64 build"
 arch=('aarch64')
 url="https://github.com/azahar-emu/azahar"

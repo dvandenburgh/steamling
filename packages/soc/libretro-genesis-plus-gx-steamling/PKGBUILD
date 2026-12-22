@@ -6,7 +6,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-genesis-plus-gx-steamling
 pkgver=20261030.f27655b
-pkgrel=1
+pkgrel=2
 _commit=f27655b592ef43f317272d79883bcaa10d3ac8ad
 pkgdesc="genesis_plus_gx libretro core: Master System, Genesis, Game Gear and Sega CD (built from source, SoC-tuned)"
 arch=('aarch64')

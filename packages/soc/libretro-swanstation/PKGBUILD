@@ -5,7 +5,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-swanstation
 pkgver=20261024.631f0fb
-pkgrel=2
+pkgrel=3
 _commit=631f0fb31b809e0f889d7c551fe695788e39c1d3
 pkgdesc="SwanStation libretro core — PlayStation, Vulkan and OpenGL (SoC-tuned)"
 arch=('aarch64')

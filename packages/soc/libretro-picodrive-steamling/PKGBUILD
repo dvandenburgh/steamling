@@ -6,7 +6,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-picodrive-steamling
 pkgver=20261026.07abb00
-pkgrel=1
+pkgrel=2
 _commit=07abb00550528f7bf53087d932dd3d747cf2d0df
 pkgdesc="picodrive libretro core: Sega 32X (built from source, SoC-tuned)"
 arch=('aarch64')

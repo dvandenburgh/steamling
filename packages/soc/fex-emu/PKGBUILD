@@ -5,7 +5,7 @@
 pkgname=fex-emu
 _commit=89de358992ff7d14a789010f320d067866d9697d
 pkgver=2612.1
-pkgrel=3
+pkgrel=4
 pkgdesc="Fast usermode x86/x86-64 emulator for AArch64, built with host+guest thunks"
 arch=('aarch64')
 url="https://github.com/FEX-Emu/FEX"

@@ -4,7 +4,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-gambatte-steamling
 pkgver=20261030.77f2567
-pkgrel=1
+pkgrel=2
 _commit=77f2567d718b8973d02caa2daa8dce4953faf811
 pkgdesc="gambatte libretro core: Game Boy and Game Boy Color (built from source, SoC-tuned)"
 arch=('aarch64')

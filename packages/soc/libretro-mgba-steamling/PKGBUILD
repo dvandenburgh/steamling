@@ -4,7 +4,7 @@
 # Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-mgba-steamling
 pkgver=20260917.7a12d6d
-pkgrel=1
+pkgrel=2
 _commit=7a12d6d4b9acb14c0ae62c9166b6a2f3d08007f6
 pkgdesc="mgba libretro core: Game Boy Advance (built from source, SoC-tuned)"
 arch=('aarch64')
