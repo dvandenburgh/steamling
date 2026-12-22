@@ -15,7 +15,7 @@ can't find Steamling any more. You probably need this page if:
 - the menu's **Device info** entry says the bootloader version is **1.3** or higher.
 
 If Device info says **1.2**, the bootloader is fine and this page won't help: see
-[Installing Steamling](../1-getting-started/install.md#3-boot-steamling) for what the menu's messages mean.
+[Installing Steamling](../1-getting-started/install.md#3-start-steamling) for what the menu's messages mean.
 
 ## What you need
 
