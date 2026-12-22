@@ -2889,38 +2889,52 @@ function GameSettingsModal({ appid, name, closeModal }) {
                 } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), hw(config).upscaler ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { style: { marginTop: "16px", fontWeight: 600 }, children: t("NeuralScale") }), SP_JSX.jsx(NeuralScaleFields, { config: config, appid: appid, values: values, patch: patch })] })) : null, SP_JSX.jsx(ConfigSection, { game: { appid, name }, reload: () => getConfig().then(setConfig).catch(() => { }) })] })) : null, error ? SP_JSX.jsx("div", { style: { marginTop: "8px", color: "#ff8080" }, children: t("Not saved: {error}", { error }) }) : null] }));
 }
 
-// LibraryContextMenu is not a module export, so it is reached by classname marker ->
-// `navigator:` wrapper -> fake-render, whose element type is the real class.
+// Steam's Vite UI keeps most of its parts private to the file they are written in, where a search
+// of what files export can't see them. Decky 4 reads the inside of each file too, as findVar; Decky
+// 3, on the webpack UI, has no such thing and doesn't need it.
+const findVar = window.DFL?.findVar;
+/** Can this Decky look inside Steam's files, not only at what they export? */
+const seesPrivateParts = typeof findVar === "function";
+/** A part of Steam's own code, exported or not; undefined when it isn't there. */
+function findSteamPart(filter) {
+    return DFL.findModuleExport(filter) ?? findVar?.(filter);
+}
+
+function isLibraryMenu(value) {
+    return typeof value === "function" && !!value.prototype?.BuildManageSubmenu;
+}
+// The webpack UI (Decky 3) exports a component that renders the menu, not the menu's own class: it
+// is reached by classname marker -> `navigator:` wrapper -> fake-render, whose element type it is.
+function menuBehindItsWrapper() {
+    const menuModule = DFL.findModuleChild((mod) => {
+        if (typeof mod !== "object" || !mod)
+            return undefined;
+        for (const prop in mod) {
+            try {
+                if (mod[prop]?.toString?.()?.includes("().LibraryContextMenu"))
+                    return mod;
+            }
+            catch (error) { }
+        }
+        return undefined;
+    });
+    const wrapper = menuModule && Object.values(menuModule).find((member) => {
+        try {
+            return typeof member === "function" && member.toString().includes("navigator:");
+        }
+        catch (error) {
+            return false;
+        }
+    });
+    const menu = wrapper && DFL.fakeRenderComponent(wrapper)?.type;
+    return isLibraryMenu(menu) ? menu : undefined;
+}
 // Steam UI internals are unversioned: every step is guarded so a shape change costs the
 // menu item, never the plugin.
 function patchLibraryContextMenu() {
     try {
-        const menuModule = DFL.findModuleChild((mod) => {
-            if (typeof mod !== "object" || !mod)
-                return undefined;
-            for (const prop in mod) {
-                try {
-                    if (mod[prop]?.toString?.()?.includes("().LibraryContextMenu"))
-                        return mod;
-                }
-                catch (error) { }
-            }
-            return undefined;
-        });
-        if (!menuModule)
-            return () => { };
-        const wrapper = Object.values(menuModule).find((member) => {
-            try {
-                return typeof member === "function" && member?.toString?.()?.includes("navigator:");
-            }
-            catch (error) {
-                return false;
-            }
-        });
-        if (!wrapper)
-            return () => { };
-        const LibraryContextMenu = DFL.fakeRenderComponent(wrapper)?.type;
-        if (!LibraryContextMenu?.prototype?.BuildManageSubmenu)
+        const LibraryContextMenu = seesPrivateParts ? findSteamPart(isLibraryMenu) : menuBehindItsWrapper();
+        if (!LibraryContextMenu)
             return () => { };
         // The builder returns either a plain item array or an element with children.
         const patch = DFL.afterPatch(LibraryContextMenu.prototype, "BuildManageSubmenu", function (_args, ret) {
