@@ -26,6 +26,7 @@ mod perfcli;
 mod perf;
 mod powerbutton;
 mod powerlog;
+mod py;
 mod pyre;
 mod rt;
 mod seedmerge;

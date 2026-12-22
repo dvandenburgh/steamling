@@ -10,6 +10,7 @@
 //                        baseline's value updated; the user's own values kept
 //   --baseline B         the rendered previous seed, used only when no per-user baseline exists
 //   --dry-run            say what would change, change nothing
+use crate::py::{json_dumps, oserr, relpath};
 use crate::pyre::{fnmatch, is_space, Regex};
 use crate::xml::{self, Element};
 use serde_json::{Map, Value};
@@ -23,47 +24,6 @@ struct Ctx {
     base_dir: String,
     dry: bool,
     escapes: bool, // keys come from a line document, so may hold escaped bytes
-}
-
-/// The folders of an absolute path with . and .. resolved, as os.path.abspath leaves them.
-fn parts(path: &str) -> Vec<String> {
-    let full = if path.starts_with('/') {
-        path.to_string()
-    } else {
-        format!("{}/{path}", std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default())
-    };
-    let mut out: Vec<String> = Vec::new();
-    for p in full.split('/') {
-        match p {
-            "" | "." => {}
-            ".." => {
-                out.pop();
-            }
-            p => out.push(p.to_string()),
-        }
-    }
-    out
-}
-
-/// os.path.relpath.
-fn relpath(path: &str, start: &str) -> String {
-    let (p, s) = (parts(path), parts(start));
-    let common = p.iter().zip(&s).take_while(|(a, b)| a == b).count();
-    let rel: Vec<&str> = std::iter::repeat_n("..", s.len() - common).chain(p[common..].iter().map(String::as_str)).collect();
-    if rel.is_empty() { ".".into() } else { rel.join("/") }
-}
-
-/// An OSError as Python prints it: [Errno 13] Permission denied: 'path'.
-fn oserr(e: io::Error, path: &str, to: Option<&str>) -> io::Error {
-    let Some(code) = e.raw_os_error() else { return e };
-    let text = e.to_string();
-    let msg = text.strip_suffix(&format!(" (os error {code})")).unwrap_or(&text);
-    let quote = |p: &str| if p.contains('\'') && !p.contains('"') { format!("\"{p}\"") } else { format!("'{p}'") };
-    let mut s = format!("[Errno {code}] {msg}: {}", quote(path));
-    if let Some(to) = to {
-        s += &format!(" -> {}", quote(to));
-    }
-    io::Error::other(s)
 }
 
 impl Ctx {
@@ -612,139 +572,6 @@ impl XmlDoc {
 
 // ---------------------------------------------------------------------------- JSON
 
-/// float.__repr__: the shortest digits that read back, positional between 1e-4 and 1e16.
-fn py_float(x: f64) -> String {
-    if x.is_nan() {
-        return "NaN".into();
-    }
-    if x.is_infinite() {
-        return if x > 0.0 { "Infinity".into() } else { "-Infinity".into() };
-    }
-    let sci = format!("{:e}", x.abs());
-    let (mant, exp) = sci.split_once('e').unwrap();
-    let exp: i32 = exp.parse().unwrap();
-    let digits: String = mant.chars().filter(|c| *c != '.').collect();
-    let sign = if x.is_sign_negative() { "-" } else { "" };
-    if (-4..16).contains(&exp) {
-        let n = digits.len() as i32;
-        let body = if exp >= n - 1 {
-            format!("{digits}{}.0", "0".repeat((exp - (n - 1)) as usize))
-        } else if exp >= 0 {
-            format!("{}.{}", &digits[..=exp as usize], &digits[exp as usize + 1..])
-        } else {
-            format!("0.{}{digits}", "0".repeat((-exp - 1) as usize))
-        };
-        format!("{sign}{body}")
-    } else {
-        let m = if digits.len() > 1 { format!("{}.{}", &digits[..1], &digits[1..]) } else { digits };
-        format!("{sign}{m}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs())
-    }
-}
-
-/// json.dumps's string, with ensure_ascii.
-fn py_str(s: &str, out: &mut String) {
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            ' '..='~' => out.push(c),
-            _ => {
-                let mut buf = [0u16; 2];
-                for unit in c.encode_utf16(&mut buf) {
-                    out.push_str(&format!("\\u{unit:04x}"));
-                }
-            }
-        }
-    }
-    out.push('"');
-}
-
-fn py_num(n: &serde_json::Number) -> String {
-    if n.is_f64() { py_float(n.as_f64().unwrap()) } else { n.to_string() }
-}
-
-/// json.dumps(v, sort_keys=True): one line, ", " and ": " between items.
-fn dumps_sorted(v: &Value, out: &mut String) {
-    match v {
-        Value::Null => out.push_str("null"),
-        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Number(n) => out.push_str(&py_num(n)),
-        Value::String(s) => py_str(s, out),
-        Value::Array(a) => {
-            out.push('[');
-            for (i, x) in a.iter().enumerate() {
-                if i > 0 {
-                    out.push_str(", ");
-                }
-                dumps_sorted(x, out);
-            }
-            out.push(']');
-        }
-        Value::Object(o) => {
-            let mut keys: Vec<&String> = o.keys().collect();
-            keys.sort(); // code point order, as Python sorts str
-            out.push('{');
-            for (i, k) in keys.iter().enumerate() {
-                if i > 0 {
-                    out.push_str(", ");
-                }
-                py_str(k, out);
-                out.push_str(": ");
-                dumps_sorted(&o[*k], out);
-            }
-            out.push('}');
-        }
-    }
-}
-
-/// json.dumps(v, indent=2): the object's own order, "," at line ends and ": " after keys.
-fn dumps_indent(v: &Value, level: usize, out: &mut String) {
-    let pad = |n: usize| format!("\n{}", "  ".repeat(n));
-    match v {
-        Value::Array(a) if !a.is_empty() => {
-            out.push('[');
-            for (i, x) in a.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                out.push_str(&pad(level + 1));
-                dumps_indent(x, level + 1, out);
-            }
-            out.push_str(&pad(level));
-            out.push(']');
-        }
-        Value::Object(o) if !o.is_empty() => {
-            out.push('{');
-            for (i, (k, x)) in o.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                out.push_str(&pad(level + 1));
-                py_str(k, out);
-                out.push_str(": ");
-                dumps_indent(x, level + 1, out);
-            }
-            out.push_str(&pad(level));
-            out.push('}');
-        }
-        Value::Array(_) => out.push_str("[]"),
-        Value::Object(_) => out.push_str("{}"),
-        other => dumps_sorted(other, out),
-    }
-}
-
-fn dumps(v: &Value) -> String {
-    let mut s = String::new();
-    dumps_sorted(v, &mut s);
-    s
-}
-
 /// Ryujinx's Config.json: keys are object paths (ui/start_fullscreen), arrays are one
 /// list-valued key. Values compare as their JSON text so 1, true and "x" stay typed.
 struct JsonDoc {
@@ -792,8 +619,8 @@ impl JsonDoc {
 
     fn get(&self, key: &str) -> Option<Val> {
         Some(match self.value(key)? {
-            Value::Array(a) => Val::Many(a.iter().map(dumps).collect()),
-            v => Val::One(dumps(v)),
+            Value::Array(a) => Val::Many(a.iter().map(|x| json_dumps(x, None, true)).collect()),
+            v => Val::One(json_dumps(v, None, true)),
         })
     }
 
@@ -827,10 +654,7 @@ impl JsonDoc {
     }
 
     fn serialize(&self) -> Vec<u8> {
-        let mut s = String::new();
-        dumps_indent(&self.root, 0, &mut s);
-        s.push('\n');
-        s.into_bytes()
+        (json_dumps(&self.root, Some(2), false) + "\n").into_bytes()
     }
 }
 
@@ -1005,21 +829,6 @@ fn class_b(c: &Ctx, fmt: &str, seed_path: &str, dst: &str, policy_path: Option<&
     Ok(())
 }
 
-fn join(a: &str, b: &str) -> String {
-    if a.ends_with('/') { format!("{a}{b}") } else { format!("{a}/{b}") }
-}
-
-fn passwd_home() -> String {
-    // SAFETY: getpwuid's record is only read here, before anything else could call it.
-    unsafe {
-        let pw = libc::getpwuid(libc::getuid());
-        if pw.is_null() || (*pw).pw_dir.is_null() {
-            return String::new();
-        }
-        std::ffi::CStr::from_ptr((*pw).pw_dir).to_string_lossy().into_owned()
-    }
-}
-
 const USAGE: &str = "usage: steamling-seed-merge [-h] --class {a,b} [--format {ini,racfg,esxml,xml,json}] [--policy POLICY] \
 [--mode {add-only,merge}] [--dry-run] [--baseline BASELINE] src dst";
 
@@ -1075,15 +884,15 @@ pub fn run(args: &[&str]) -> i32 {
     }
     let home = match std::env::var("HOME") {
         Ok(h) => h,
-        Err(_) => passwd_home(),
+        Err(_) => crate::py::passwd_home(),
     };
     let home = match home.trim_end_matches('/') {
         "" => "/".to_string(),
         h => h.to_string(),
     };
-    let state = std::env::var("XDG_STATE_HOME").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| join(&home, ".local/state"));
+    let state = std::env::var("XDG_STATE_HOME").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| crate::py::join(&home, ".local/state"));
     let escapes = matches!(format.as_deref(), Some("ini" | "racfg" | "esxml")) && cls == "b";
-    let c = Ctx { base_dir: join(&state, "steamling/seed-baseline"), home, dry, escapes };
+    let c = Ctx { base_dir: crate::py::join(&state, "steamling/seed-baseline"), home, dry, escapes };
     let fb = baseline.filter(|b| Path::new(b).exists());
     let (src, dst) = (&positional[0], &positional[1]);
     let result = if cls == "a" {
@@ -1121,17 +930,6 @@ mod tests {
         let g = es_re(l).unwrap();
         assert_eq!((&l[g[1].0..g[1].1], &l[g[3].0..g[3].1], &l[g[4].0..g[4].1]), ("ROMDirectory", "~/ROMs", "\" />"));
         assert!(es_re("<string name=\"x\" value=\"y\">").is_none() && es_re("<string  name=\"x\"value=\"y\"/>").is_none());
-    }
-
-    #[test]
-    fn floats_like_python() {
-        for (x, s) in [(1.0, "1.0"), (0.1, "0.1"), (1e16, "1e+16"), (1.5e-5, "1.5e-05"), (123456.789, "123456.789"),
-                       (0.0001, "0.0001"), (1e15, "1000000000000000.0"), (-2.5, "-2.5"), (-0.0, "-0.0"), (1e-4, "0.0001")] {
-            assert_eq!(py_float(x), s);
-        }
-        let mut out = String::new();
-        py_str("é\u{1F600}\"\u{7f}", &mut out);
-        assert_eq!(out, "\"\\u00e9\\ud83d\\ude00\\\"\\u007f\"");
     }
 
     #[test]
@@ -1269,17 +1067,5 @@ mod tests {
         let (s, d, p) = (format!("{}/share/dir", h.0), format!("{}/cfg/dir", h.0), format!("{}/prev/dir", h.0));
         class_a(&c, &s, &d, Some(&p)).unwrap();
         assert_eq!((h.get("cfg/dir/a.cfg").unwrap(), h.get("cfg/dir/sub/b.cfg").unwrap()), ("new".into(), "new".into()));
-    }
-
-    #[test]
-    fn paths_like_os_path() {
-        assert_eq!(relpath("/home/u/.config/x", "/home/u"), ".config/x");
-        assert_eq!(relpath("/home/u//a/./b/../c", "/home/u"), "a/c");
-        assert_eq!(relpath("/home/u/../v/x", "/home/u"), "../v/x");
-        assert_eq!(relpath("/home/u/", "/home/u"), ".");
-        let e = oserr(io::Error::from_raw_os_error(2), "/x/y", None).to_string();
-        assert_eq!(e, "[Errno 2] No such file or directory: '/x/y'");
-        let e = oserr(io::Error::from_raw_os_error(13), "a'b", Some("c")).to_string();
-        assert_eq!(e, "[Errno 13] Permission denied: \"a'b\" -> 'c'");
     }
 }
