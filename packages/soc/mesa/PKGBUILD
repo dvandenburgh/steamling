@@ -108,6 +108,9 @@ options=(!lto)
 # slice by slice for 3D and array images instead of depth first, in tiles that line up with the
 # image's compressed (UBWC) blocks. Upstream measured Borderlands 3 2.9% and Metro Exodus 2.3%
 # faster on the A740 (main).
+# 0086-0088 take work out of recording a draw: binding descriptor sets re-sends shader constants
+# only to shaders that use the sets' addresses, binding a pipeline points at its state where it
+# copied about 9 KB, and a bind with no dynamic offsets skips copying them (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -161,7 +164,10 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0082-tu-Enable-SSBO-emulation-for-The-Last-of-Us-Part-II-Remastered.patch'
         '0083-tu-freedreno-Move-CS-workgroup-tile-height-to-an-ir3-helper.patch'
         '0084-tu-freedreno-Speed-up-3D-image-writes-in-CS-by-disabling-Z-first.patch'
-        '0085-tu-freedreno-Align-compute-workgroup-tiles-to-UBWC-macrotiles.patch')
+        '0085-tu-freedreno-Align-compute-workgroup-tiles-to-UBWC-macrotiles.patch'
+        '0086-tu-Dirty-shader-consts-on-set-bind-only-if-shaders-use-set-base-addrs.patch'
+        '0087-tu-Point-to-tu_program_state-instead-of-copying-it.patch'
+        '0088-tu-Skip-dynamic-descriptor-copies-on-purely-static-binds.patch')
 sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -215,7 +221,10 @@ sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             '78ed5c4fe3848b78bc4b367b495e2c0858d526a2fb1d3324cc1bb73adab98da5'
             '517f532bc9ae28d7c440bff661236b6b2e58ccae44feeb99e640107eb097ec3d'
             'be78c2b7b22629343deaf406d0f808f0a1272393bc20c246763d009d74585a6d'
-            '4f0c0375a604fbcfa6af8dfa3bc76689d8c12b41bb42f3afa3b3bb0bc248805a')
+            '4f0c0375a604fbcfa6af8dfa3bc76689d8c12b41bb42f3afa3b3bb0bc248805a'
+            '8daf28ee71feab397b5234efd8174dab00f20fd966ba0b21d36df45ec4a70e89'
+            '4a2ecd58a677f85cce0526b284fa64574632c55cbd90de14596b934a9696e3c7'
+            '703496bb8ef60f20c3da8dfe44bf23465d55e09edd6602e0f3cec3c283ba36e9')
 
 prepare() {
   cd "mesa-${_srcver}"
