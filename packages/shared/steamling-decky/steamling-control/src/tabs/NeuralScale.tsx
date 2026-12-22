@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { hw } from "../components/GameFields";
 import { LaunchOptionsModal } from "../components/LaunchOptionsModal";
-import { FixFields, LogField, UpscalerFields } from "../components/NeuralScaleFields";
-import { Info, SelectEdit } from "../components/widgets";
+import { FixFields, UpscalerFields, upscalerOn } from "../components/NeuralScaleFields";
+import { Info, Note, SelectEdit } from "../components/widgets";
 import { useGameEditor } from "../hooks/useGameEditor";
 import { useQamVisible } from "../hooks/useQamVisible";
 import { getLaunchOptions, neuralScaleTokens } from "../lib/launchOptions";
@@ -59,67 +59,71 @@ export function NeuralScale({ config, setConfig }: {
         onChange={() => setChecked((n) => n + 1)}
       />
     );
+  // Said under the game's name, most pressing first.
+  const gameNote = !appid
+    ? t("Pick a game to give it its own upscaler.")
+    : onGame.length
+      ? t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") })
+      : undefined;
+  // From what NeuralScale does, to what every game gets, to one game's own settings.
   return (
     <>
-      <PanelSection title={t("NEURALSCALE")}>
-        <div className="steamling-note">
-          {t("Turns a game's DLSS setting into FSR 4 Lite, FSR 3 or Snapdragon GSR 2. The game is told it has an RTX card, so pick DLSS in its graphics settings.")}
-        </div>
-        <SelectEdit label={t("Game")} value={appid} options={gameOptions} onChange={setSelectedGame} placeholder={t("Pick a game")} />
-        {!appid ? (
-          <div className="steamling-note">{t("Each game keeps its own upscaler settings.")}</div>
-        ) : !perGameEnabled ? (
-          <ToggleField
-            label={t("Use Per-Game Settings")}
-            description={t("The upscaler is set for one game at a time, so this game needs its own settings.")}
-            checked={false}
-            onChange={setPerGameEnabled}
-          />
-        ) : null}
-        {onGame.length ? (
-          <div className="steamling-note">
-            {t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") })}
-          </div>
-        ) : null}
-        <Info
-          label={t("FSR 4 Lite on the NPU")}
-          description={hw(config).npuUpscaler
-            ? t("Ready. It's in the Upscaler list for games that run on an ARM Proton; in other games it runs on the GPU.")
-            : t("Not set up. It needs Qualcomm's NPU runtime, copied onto the handheld over SSH, and the compute DSP running: the NPU guide in Steamling's docs shows how.")}
-        />
-      </PanelSection>
-      <PanelSection title={t("GAMES WITH DLSS")}>
+      <PanelSection>
+        <Note>
+          {t("Turns a game's DLSS into FSR 4 Lite, FSR 3 or Snapdragon GSR 2. Pick DLSS in the game's graphics settings to use it.")}
+        </Note>
         <SelectEdit
           label={t("Automatic")}
+          description={t("For every game that ships DLSS, unless you pick an upscaler for it below.")}
           value={automaticUpscaler(config.tweaks.global)}
           options={autoOptions}
           onChange={setAutomatic}
         />
-        <div className="steamling-note">
-          {t("Turns the upscaler on by itself in every game that ships DLSS, unless the game has an Upscaler pick of its own. Whether a game has DLSS is checked when it starts.")}
-        </div>
+        <Info
+          label={t("FSR 4 Lite on the NPU")}
+          value={hw(config).npuUpscaler ? t("Ready") : t("Not set up")}
+          description={hw(config).npuUpscaler
+            ? t("For games that run on an ARM Proton. In other games it runs on the GPU.")
+            : t("Needs Qualcomm's NPU runtime. The NPU guide in Steamling's docs shows how.")}
+        />
       </PanelSection>
-      {editing ? (
-        <>
-          <PanelSection title={t("UPSCALER")}>
-            <UpscalerFields {...fields} />
-          </PanelSection>
-          <PanelSection title={t("GAME FIXES")}>
-            <FixFields {...fields} />
-          </PanelSection>
-          <PanelSection title={t("TROUBLESHOOTING")}>
-            <LogField {...fields} />
-          </PanelSection>
-        </>
+      <PanelSection title={t("ONE GAME")}>
+        <SelectEdit
+          label={t("Game")}
+          description={gameNote}
+          value={appid}
+          options={gameOptions}
+          onChange={setSelectedGame}
+          placeholder={t("Pick a game")}
+        />
+        {appid && !perGameEnabled ? (
+          <PanelSectionRow>
+            <ToggleField
+              label={t("Use Per-Game Settings")}
+              description={t("Turn this on to pick an upscaler for this game.")}
+              checked={false}
+              onChange={setPerGameEnabled}
+            />
+          </PanelSectionRow>
+        ) : null}
+        {editing ? <UpscalerFields {...fields} /> : null}
+      </PanelSection>
+      {editing && upscalerOn(fields) ? (
+        <PanelSection title={t("IF SOMETHING LOOKS WRONG")}>
+          <FixFields {...fields} />
+        </PanelSection>
       ) : null}
       <PanelSection title={t("LAUNCH OPTIONS")}>
-        <div className="steamling-note">
-          {appid
-            ? t("Rather use Steam's launch options? Build these settings into a line to copy, or add it to the game for you, without typing.")
-            : t("Rather use Steam's launch options? Build these settings into a line to copy. Pick a game first and Governor can add it to the game for you.")}
-        </div>
         <PanelSectionRow>
-          <ButtonItem layout="below" onClick={openLaunchOptions}>{t("Launch Options…")}</ButtonItem>
+          <ButtonItem
+            layout="below"
+            description={appid
+              ? t("The same settings as a line in the game's Steam launch options.")
+              : t("The same settings as a line for a game's Steam launch options.")}
+            onClick={openLaunchOptions}
+          >
+            {t("Build Launch Options")}
+          </ButtonItem>
         </PanelSectionRow>
       </PanelSection>
     </>

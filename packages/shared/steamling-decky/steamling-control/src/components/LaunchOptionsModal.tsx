@@ -1,5 +1,5 @@
 import { toaster } from "@decky/api";
-import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
+import { DialogButton, ModalRoot } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { copyText } from "../lib/clipboard";
@@ -7,7 +7,7 @@ import { getLaunchOptions, neuralScaleLine, neuralScaleTokens, setNeuralScaleOpt
 import { launchTokens } from "../lib/neuralscale";
 import type { Config, GameRef } from "../types";
 import { NeuralScaleFields } from "./NeuralScaleFields";
-import { ModalTitle } from "./widgets";
+import { ModalButtons, ModalTitle, Note } from "./widgets";
 
 const codeStyle = {
   fontFamily: "monospace",
@@ -68,11 +68,11 @@ export function LaunchOptionsModal({ config, game, initial, onChange, closeModal
   return (
     <ModalRoot closeModal={closeModal}>
       <ModalTitle>{t("NeuralScale Launch Options")}</ModalTitle>
-      <div style={{ fontSize: "13px", opacity: 0.75 }}>
+      <Note>
         {appid
-          ? t("The same settings as the NeuralScale tab, as Steam launch options for {name}. Launch options win over Governor's settings, and they stay with the game. Pick the settings, then copy the line or add it to the game.", { name })
-          : t("The same settings as the NeuralScale tab, as Steam launch options for one game. Launch options win over Governor's settings, and they stay with the game. Pick the settings, then copy the line and paste it into the game's Properties, under Launch Options.")}
-      </div>
+          ? t("Pick the settings, then copy the line or add it to {name}. Launch options win over Governor's settings.", { name })
+          : t("Pick the settings, copy the line and paste it into the game's Properties, under Launch Options. Launch options win over Governor's settings.")}
+      </Note>
       <NeuralScaleFields
         config={{ ...config, game: null }}
         appid={appid}
@@ -82,22 +82,20 @@ export function LaunchOptionsModal({ config, game, initial, onChange, closeModal
       />
       <div style={codeStyle}>{line}</div>
       {onGame.length ? (
-        <div style={{ fontSize: "13px", opacity: 0.75 }}>
-          {t("{name}'s launch options already set: {tokens}", { name, tokens: onGame.join(" ") })}
-        </div>
+        <Note>{t("{name}'s launch options already set: {tokens}", { name, tokens: onGame.join(" ") })}</Note>
       ) : null}
-      <Focusable style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }}>
-        <DialogButton style={{ flex: "1 1 40%" }} onClick={copy}>{t("Copy")}</DialogButton>
+      <ModalButtons>
+        <DialogButton onClick={copy}>{t("Copy")}</DialogButton>
         {appid ? (
-          <DialogButton style={{ flex: "1 1 40%" }} disabled={current === null} onClick={() => put(tokens)}>
+          <DialogButton disabled={current === null} onClick={() => put(tokens)}>
             {t("Add to Game")}
           </DialogButton>
         ) : null}
         {onGame.length ? (
-          <DialogButton style={{ flex: "1 1 40%" }} onClick={() => put([])}>{t("Remove from Game")}</DialogButton>
+          <DialogButton onClick={() => put([])}>{t("Remove from Game")}</DialogButton>
         ) : null}
-        <DialogButton style={{ flex: "1 1 40%" }} onClick={() => closeModal?.()}>{t("Close")}</DialogButton>
-      </Focusable>
+        <DialogButton onClick={() => closeModal?.()}>{t("Close")}</DialogButton>
+      </ModalButtons>
     </ModalRoot>
   );
 }

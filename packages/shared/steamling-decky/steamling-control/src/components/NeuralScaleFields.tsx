@@ -19,7 +19,7 @@ import {
 } from "../lib/neuralscale";
 import type { Config, UpscalerStatus } from "../types";
 import { hw } from "./GameFields";
-import { SelectEdit } from "./widgets";
+import { Info, ModalHeading, Note, SelectEdit } from "./widgets";
 
 type Props = {
   config: Config;
@@ -36,12 +36,19 @@ function automaticFor({ config, values, automatic = true }: Props): string {
   return automatic && values.upscaler === undefined ? automaticUpscaler(config.tweaks.global) : "";
 }
 
-/** Whether the game ships DLSS, which decides Automatic, as its last launch found. */
-function DlssNote({ appid, upscaler }: { appid: string; upscaler: string }) {
+/** Is an upscaler on for these settings, picked or automatic? */
+export function upscalerOn(props: Props): boolean {
+  return Boolean(props.values.upscaler || automaticFor(props));
+}
+
+/** What Automatic does for this game: it goes by whether the game ships DLSS, as its last launch
+ * found. */
+function useAutomaticNote(appid: string, on: boolean): string {
   const [dlss, setDlss] = useState<boolean | null>(null);
   const visible = useQamVisible();
   useEffect(() => {
-    if (!appid || !visible) return;
+    setDlss(null);
+    if (!appid || !visible || !on) return;
     let live = true;
     shipsDlss(appid)
       .then((found) => {
@@ -51,14 +58,10 @@ function DlssNote({ appid, upscaler }: { appid: string; upscaler: string }) {
     return () => {
       live = false;
     };
-  }, [appid, visible]);
-  const name = autoOptions.find((option) => option.data === upscaler)?.label ?? upscaler;
-  const text = dlss === true
-    ? t("This game ships DLSS, so it gets {upscaler} by itself. Pick DLSS in its graphics settings.", { upscaler: name })
-    : dlss === false
-      ? t("There's no DLSS in this game's files, so it runs without the upscaler.")
-      : t("Whether this game ships DLSS is checked the next time it starts.");
-  return <div className="steamling-note">{text}</div>;
+  }, [appid, visible, on]);
+  if (dlss === true) return t("This game ships DLSS, so it gets the upscaler.");
+  if (dlss === false) return t("This game has no DLSS, so it runs without the upscaler.");
+  return t("Whether this game ships DLSS is checked the next time it starts.");
 }
 
 const STATUS_MS = 2000;
@@ -83,30 +86,24 @@ function UpscalerNow({ appid }: { appid: string }) {
       window.clearInterval(timer);
     };
   }, [appid, visible]);
-  const text = !status
-    ? t("Not working in this game yet. It starts once the game uses DLSS, or at the next launch if the game was started with the Upscaler off.")
+  const [value, text] = !status
+    ? [t("Not working yet"), t("It starts once the game uses DLSS, or at the next launch if the game was started with the Upscaler off.")]
     : !status.enabled
-      ? t("Off for now: the game gets a plain stretch.")
+      ? [t("Off"), t("The game gets a plain stretch.")]
       : !status.active
-        ? t("Waiting for the game to use DLSS.")
-        : t("{backend}: {render} to {output}, {ms} ms a frame", {
-          backend: status.backend,
-          render: status.render,
-          output: status.output,
-          ms: status.gpuMs,
-        });
-  const npu = status?.active ? npuNote(status.reason) : "";
-  return (
-    <>
-      <div className="steamling-note">{text}</div>
-      {npu ? <div className="steamling-note">{npu}</div> : null}
-      {status?.launchOptions ? (
-        <div className="steamling-note">
-          {t("This game's Steam launch options picked the upscaler, so changes here wait until they're removed.")}
-        </div>
-      ) : null}
-    </>
-  );
+        ? [t("Waiting"), t("The game isn't using DLSS yet.")]
+        : [
+          status.backend,
+          t("{render} to {output}, {ms} ms a frame", { render: status.render, output: status.output, ms: status.gpuMs }),
+        ];
+  const notes = [
+    text,
+    status?.active ? npuNote(status.reason) : "",
+    status?.launchOptions
+      ? t("This game's Steam launch options picked the upscaler, so changes here wait until they're removed.")
+      : "",
+  ].filter(Boolean);
+  return <Info label={t("Right Now")} value={value} description={notes.map((note) => <div key={note}>{note}</div>)} />;
 }
 
 /** Changes reach a running game straight away when it was started with the upscaler on; the
@@ -116,14 +113,20 @@ export function UpscalerFields(props: Props) {
   const picks = upscalerOptions(Boolean(hw(config).npuUpscaler));
   const auto = automatic ? automaticUpscaler(config.tweaks.global) : "";
   const autoName = autoOptions.find((option) => option.data === auto)?.label ?? "";
-  const options = auto ? [{ data: AUTOMATIC, label: t("Automatic ({upscaler} with DLSS)", { upscaler: autoName }) }, ...picks] : picks;
+  const options = auto ? [{ data: AUTOMATIC, label: t("Automatic ({upscaler})", { upscaler: autoName }) }, ...picks] : picks;
   const value = automaticFor(props) ? AUTOMATIC : pick(picks, values.upscaler);
   // Automatic leaves the setting out of the game's settings, which is what lets it decide.
   const change = (id: string) => patch({ upscaler: id === AUTOMATIC ? undefined : id });
+  const automaticNote = useAutomaticNote(appid, value === AUTOMATIC);
   return (
     <>
-      <SelectEdit label={t("Upscaler")} value={value} options={options} onChange={change} />
-      {value === AUTOMATIC ? <DlssNote appid={appid} upscaler={auto} /> : null}
+      <SelectEdit
+        label={t("Upscaler")}
+        description={value === AUTOMATIC ? automaticNote : undefined}
+        value={value}
+        options={options}
+        onChange={change}
+      />
       {value ? (
         <>
           <SelectEdit
@@ -139,11 +142,6 @@ export function UpscalerFields(props: Props) {
               options={powerOptions}
               onChange={(id) => patch({ upscalerPower: id })}
             />
-          ) : null}
-          {value !== AUTOMATIC ? (
-            <div className="steamling-note">
-              {t("Pick DLSS in the game's graphics settings. The game sees an RTX card, and its DLSS runs this upscaler instead.")}
-            </div>
           ) : null}
         </>
       ) : null}
@@ -169,62 +167,50 @@ function Toggle({ label, description, checked, onChange }: {
 export function FixFields(props: Props) {
   const { config, appid, values, patch } = props;
   const vram = vramOptionsFor(hw(config).memoryMb, values.upscalerVramMb);
-  if (!values.upscaler && !automaticFor(props)) {
-    return <div className="steamling-note">{t("These show once the Upscaler is on.")}</div>;
-  }
   return (
     <>
-      <div className="steamling-note">{t("Only for a game that looks wrong upscaled. These apply the next time the game starts.")}</div>
+      <Note>{t("Fixes for a game that needs one. They apply the next time it starts.")}</Note>
       <SelectEdit
         label={t("Color Fix")}
+        description={t("Colors are washed out, too dark or too bright. HDR is for a game running in HDR.")}
         value={pick(colorOptions, values.upscalerColor)}
         options={colorOptions}
         onChange={(id) => patch({ upscalerColor: id })}
       />
-      <div className="steamling-note">
-        {t("When colors come out washed out, too dark or too bright: Standard for most games, HDR for a game running in HDR.")}
-      </div>
       <Toggle
         label={t("Force Auto Exposure")}
-        description={t("When the picture flickers or jumps between too bright and too dark")}
+        description={t("The picture flickers, or jumps between too bright and too dark.")}
         checked={values.upscalerAutoExposure === true}
         onChange={(on) => patch({ upscalerAutoExposure: on })}
       />
       <Toggle
         label={t("Low-Res Motion Data")}
-        description={t("When moving things smear or leave trails")}
+        description={t("Moving things smear or leave trails.")}
         checked={values.upscalerNoDisplayMv === true}
         onChange={(on) => patch({ upscalerNoDisplayMv: on })}
       />
       <SelectEdit
         label={t("Reported Video Memory")}
+        description={t("The game won't start, or keeps its textures low, because it thinks the graphics card is too small.")}
         value={pick(vram, values.upscalerVramMb)}
         options={vram}
         onChange={(id) => patch({ upscalerVramMb: id })}
       />
-      <div className="steamling-note">
-        {t("For a game that won't start, or keeps its textures low, because it thinks the graphics card is too small. The GPU shares the handheld's memory, so stay under what yours has.")}
-      </div>
       {appid === RDR2_APPID ? (
         <Toggle
-          label={t("Unlock DLSS in Red Dead Redemption 2")}
-          description={t("Patches the game in memory so its menu offers DLSS. Only works on versions without Arxan anti-tamper.")}
+          label={t("Unlock DLSS")}
+          description={t("Patches Red Dead Redemption 2 in memory so its menu offers DLSS. Not for versions with Arxan anti-tamper.")}
           checked={values.upscalerRdr2 === true}
           onChange={(on) => patch({ upscalerRdr2: on })}
         />
       ) : null}
+      <Toggle
+        label={t("Detailed Log")}
+        description={t("For a bug report. Saved in ~/.cache/steamling-neuralscale/logs.")}
+        checked={values.upscalerLog === true}
+        onChange={(on) => patch({ upscalerLog: on })}
+      />
     </>
-  );
-}
-
-export function LogField({ values, patch }: Props) {
-  return (
-    <Toggle
-      label={t("Detailed Log")}
-      description={t("Saves NeuralScale's step-by-step messages, with Proton's log, to ~/.cache/steamling-neuralscale/logs for a bug report. From the next launch.")}
-      checked={values.upscalerLog === true}
-      onChange={(on) => patch({ upscalerLog: on })}
-    />
   );
 }
 
@@ -233,8 +219,12 @@ export function NeuralScaleFields(props: Props) {
   return (
     <>
       <UpscalerFields {...props} />
-      {props.values.upscaler || automaticFor(props) ? <FixFields {...props} /> : null}
-      <LogField {...props} />
+      {upscalerOn(props) ? (
+        <>
+          <ModalHeading>{t("If Something Looks Wrong")}</ModalHeading>
+          <FixFields {...props} />
+        </>
+      ) : null}
     </>
   );
 }

@@ -11,7 +11,7 @@ export const upscalerOptions = (npu: boolean) => [
   { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
   { data: "fsr3", label: t("FSR 3") },
   { data: "sgsr2", label: t("Snapdragon GSR 2") },
-  ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite on the NPU (experimental)") }] : []),
+  ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite (NPU)") }] : []),
 ];
 
 /** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS and has no
