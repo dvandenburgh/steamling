@@ -45,7 +45,24 @@ export const styles = `
       }
       .steamling-control-tabs [role="tab"] svg {
         display: block;
+        flex: none;
         margin: 0;
+      }
+      .steamling-control-tabs .steamling-control-tab {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: normal;
+        line-height: 20px;
+        text-transform: none;
+        white-space: nowrap;
+      }
+      .steamling-control-tabs .steamling-control-tab > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       /* Room under each tab's last line: the 95vh box can reach past the bottom of the screen
          under the menu's own header, and the last line would sit off it. */

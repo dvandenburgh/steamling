@@ -96,16 +96,23 @@ export function Content() {
   const tabContent = (content: ReactNode) => (
     <div className="steamling-control-tab-content">{content}</div>
   );
+  // The open tab says its name beside its icon; the others are icons only, so all six fit.
+  const title = (id: keyof typeof tabIcons, name: string) => (
+    <div className="steamling-control-tab">
+      {tabIcons[id]}
+      {tab === id ? <span>{name}</span> : null}
+    </div>
+  );
   const tabs = [
-    { id: "ThisGame", title: tabIcons.ThisGame, content: tabContent(<ThisGame config={config} setConfig={setConfig} reload={load} />) },
+    { id: "ThisGame", title: title("ThisGame", t("This Game")), content: tabContent(<ThisGame config={config} setConfig={setConfig} reload={load} />) },
     // Only on a handheld with the neuralscale package.
     ...(hw(config).upscaler
-      ? [{ id: "NeuralScale", title: tabIcons.NeuralScale, content: tabContent(<NeuralScale config={config} setConfig={setConfig} />) }]
+      ? [{ id: "NeuralScale", title: title("NeuralScale", t("NeuralScale")), content: tabContent(<NeuralScale config={config} setConfig={setConfig} />) }]
       : []),
-    { id: "Performance", title: tabIcons.Performance, content: tabContent(<Performance config={config} setConfig={setConfig} reload={load} />) },
-    { id: "Controller", title: tabIcons.Controller, content: tabContent(<Controller config={config} setConfig={setConfig} reload={load} />) },
-    { id: "Files", title: tabIcons.Files, content: tabContent(<Files />) },
-    { id: "System", title: tabIcons.System, content: tabContent(<System />) },
+    { id: "Performance", title: title("Performance", t("Performance")), content: tabContent(<Performance config={config} setConfig={setConfig} reload={load} />) },
+    { id: "Controller", title: title("Controller", t("Controller")), content: tabContent(<Controller config={config} setConfig={setConfig} reload={load} />) },
+    { id: "Files", title: title("Files", t("Files")), content: tabContent(<Files />) },
+    { id: "System", title: title("System", t("System")), content: tabContent(<System />) },
   ];
   return (
     <QamVisible.Provider value={visible}>

@@ -931,7 +931,24 @@ const styles = `
       }
       .steamling-control-tabs [role="tab"] svg {
         display: block;
+        flex: none;
         margin: 0;
+      }
+      .steamling-control-tabs .steamling-control-tab {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: normal;
+        line-height: 20px;
+        text-transform: none;
+        white-space: nowrap;
+      }
+      .steamling-control-tabs .steamling-control-tab > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       /* Room under each tab's last line: the 95vh box can reach past the bottom of the screen
          under the menu's own header, and the last line would sit off it. */
@@ -2873,16 +2890,18 @@ function Content() {
     if (!config)
         return SP_JSX.jsx(DFL.PanelSection, { title: "Governor", children: SP_JSX.jsx(DFL.Field, { label: message }) });
     const tabContent = (content) => (SP_JSX.jsx("div", { className: "steamling-control-tab-content", children: content }));
+    // The open tab says its name beside its icon; the others are icons only, so all six fit.
+    const title = (id, name) => (SP_JSX.jsxs("div", { className: "steamling-control-tab", children: [tabIcons[id], tab === id ? SP_JSX.jsx("span", { children: name }) : null] }));
     const tabs = [
-        { id: "ThisGame", title: tabIcons.ThisGame, content: tabContent(SP_JSX.jsx(ThisGame, { config: config, setConfig: setConfig, reload: load })) },
+        { id: "ThisGame", title: title("ThisGame", t("This Game")), content: tabContent(SP_JSX.jsx(ThisGame, { config: config, setConfig: setConfig, reload: load })) },
         // Only on a handheld with the neuralscale package.
         ...(hw(config).upscaler
-            ? [{ id: "NeuralScale", title: tabIcons.NeuralScale, content: tabContent(SP_JSX.jsx(NeuralScale, { config: config, setConfig: setConfig })) }]
+            ? [{ id: "NeuralScale", title: title("NeuralScale", t("NeuralScale")), content: tabContent(SP_JSX.jsx(NeuralScale, { config: config, setConfig: setConfig })) }]
             : []),
-        { id: "Performance", title: tabIcons.Performance, content: tabContent(SP_JSX.jsx(Performance, { config: config, setConfig: setConfig, reload: load })) },
-        { id: "Controller", title: tabIcons.Controller, content: tabContent(SP_JSX.jsx(Controller, { config: config, setConfig: setConfig, reload: load })) },
-        { id: "Files", title: tabIcons.Files, content: tabContent(SP_JSX.jsx(Files, {})) },
-        { id: "System", title: tabIcons.System, content: tabContent(SP_JSX.jsx(System, {})) },
+        { id: "Performance", title: title("Performance", t("Performance")), content: tabContent(SP_JSX.jsx(Performance, { config: config, setConfig: setConfig, reload: load })) },
+        { id: "Controller", title: title("Controller", t("Controller")), content: tabContent(SP_JSX.jsx(Controller, { config: config, setConfig: setConfig, reload: load })) },
+        { id: "Files", title: title("Files", t("Files")), content: tabContent(SP_JSX.jsx(Files, {})) },
+        { id: "System", title: title("System", t("System")), content: tabContent(SP_JSX.jsx(System, {})) },
     ];
     return (SP_JSX.jsx(QamVisible.Provider, { value: visible, children: SP_JSX.jsxs("div", { className: "steamling-control-tabs", children: [SP_JSX.jsx("style", { children: styles }), SP_JSX.jsx(MenuWidthStyle, {}), SP_JSX.jsx(DFL.Tabs, { activeTab: tab, onShowTab: setTab, tabs: tabs })] }) }));
 }
