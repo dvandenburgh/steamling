@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuba Piecuch <jpiecuch@google.com>
+Date: Mon, 30 Nov 2026 13:05:57 +0000
+Subject: [PATCH] sched/core: Preserve WF_RQ_SELECTED across queued wakeups
+
+ENQUEUE_RQ_SELECTED tells a sched_class that ->select_task_rq() was
+called for a task wakeup. sched_ext exposes this flag to BPF schedulers
+as SCX_ENQ_CPU_SELECTED.
+
+When a BPF scheduler sets SCX_OPS_ALLOW_QUEUED_WAKEUP, a wakeup can be
+delivered through the ttwu wakelist in two ways:
+
+ 1) from the p->on_cpu path, before ->select_task_rq() is called. In this
+    case WF_RQ_SELECTED is not set and SCX_ENQ_CPU_SELECTED is correctly
+    clear;
+
+ 2) from ttwu_queue(), after ->select_task_rq() has been called. In this
+    case WF_RQ_SELECTED is set in wake_flags, but sched_ttwu_pending()
+    only carries WF_MIGRATED across the wakelist, so the flag is dropped
+    and ops.enqueue() is wrongly told that ops.select_cpu() was skipped.
+    This also results in undercounting SCX_EV_SELECT_CPU_FALLBACK events.
+
+Fix case 2 by preserving WF_RQ_SELECTED across the wakelist in the same
+way WF_MIGRATED is, so that ttwu_do_activate() passes
+ENQUEUE_RQ_SELECTED to activate_task(). Case 1 is unaffected.
+
+Fixes: 3539c6411a7c ("sched_ext: Implement SCX_OPS_ALLOW_QUEUED_WAKEUP")
+Cc: stable@vger.kernel.org # v6.15+
+Acked-by: Tejun Heo <tj@kernel.org>
+Reviewed-by: Andrea Righi <arighi@nvidia.com>
+Signed-off-by: Kuba Piecuch <jpiecuch@google.com>
+Acked-by: Peter Zijlstra (Intel) <peterz@infradead.org>
+Signed-off-by: Tejun Heo <tj@kernel.org>
+---
+ include/linux/sched.h |  6 ++++--
+ kernel/sched/core.c   | 10 +++++++++-
+ 2 files changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/include/linux/sched.h b/include/linux/sched.h
+index dac15ec36d1e..0ee69181157c 100644
+--- a/include/linux/sched.h
++++ b/include/linux/sched.h
+@@ -1005,7 +1005,7 @@ struct task_struct {
+ 	/* Unserialized, strictly 'current' */
+ 
+ 	/*
+-	 * This field must not be in the scheduler word above due to wakelist
++	 * These fields must not be in the scheduler word above due to wakelist
+ 	 * queueing no longer being serialized by p->on_cpu. However:
+ 	 *
+ 	 * p->XXX = X;			ttwu()
+@@ -1015,9 +1015,11 @@ struct task_struct {
+ 	 *     p->on_rq = 0;			p->sched_remote_wakeup = Y;
+ 	 *
+ 	 * guarantees all stores of 'current' are visible before
+-	 * ->sched_remote_wakeup gets used, so it can be in this word.
++	 * ->sched_remote_wakeup and ->sched_rq_selected get used, so they can
++	 * be in this word.
+ 	 */
+ 	unsigned			sched_remote_wakeup:1;
++	unsigned			sched_rq_selected:1;
+ #ifdef CONFIG_RT_MUTEXES
+ 	unsigned			sched_rt_mutex:1;
+ #endif
+diff --git a/kernel/sched/core.c b/kernel/sched/core.c
+index 2f46922982f3..8a81295c2980 100644
+--- a/kernel/sched/core.c
++++ b/kernel/sched/core.c
+@@ -3946,13 +3946,20 @@ void sched_ttwu_pending(void *arg)
+ 	update_rq_clock(rq);
+ 
+ 	llist_for_each_entry_safe(p, t, llist, wake_entry.llist) {
++		int wake_flags = 0;
++
+ 		if (WARN_ON_ONCE(p->on_cpu))
+ 			smp_cond_load_acquire(&p->on_cpu, !VAL);
+ 
+ 		if (WARN_ON_ONCE(task_cpu(p) != cpu_of(rq)))
+ 			set_task_cpu(p, cpu_of(rq));
+ 
+-		ttwu_do_activate(rq, p, p->sched_remote_wakeup ? WF_MIGRATED : 0, &rf);
++		if (p->sched_remote_wakeup)
++			wake_flags |= WF_MIGRATED;
++		if (p->sched_rq_selected)
++			wake_flags |= WF_RQ_SELECTED;
++
++		ttwu_do_activate(rq, p, wake_flags, &rf);
+ 	}
+ 
+ 	/*
+@@ -3996,6 +4003,7 @@ static void __ttwu_queue_wakelist(struct task_struct *p, int cpu, int wake_flags
+ 	struct rq *rq = cpu_rq(cpu);
+ 
+ 	p->sched_remote_wakeup = !!(wake_flags & WF_MIGRATED);
++	p->sched_rq_selected = !!(wake_flags & WF_RQ_SELECTED);
+ 
+ 	WRITE_ONCE(rq->ttwu_pending, 1);
+ #ifdef CONFIG_SMP
