@@ -1,23 +1,23 @@
 <!--
-Thanks for contributing! Please read CONTRIBUTING.md first - especially
+Thanks for contributing! Please read CONTRIBUTING.md first, especially
 "What your testing should cover" and "What the PR must contain".
-The "How to test" section below is required: I re-verify changes on my own
+"How to test" is required: changes are re-checked on the maintainer's own
 hardware before merging, and without steps the PR stalls.
 -->
 
 ## What
 
-<!-- What changes, and why. A couple of sentences. -->
+<!-- What changes, and why, in a couple of sentences. -->
 
 ## How
 
-<!-- The approach. Call out anything non-obvious or anything that looks wrong at a glance
+<!-- The approach. Call out anything non-obvious, or anything that looks wrong at a glance
      but is deliberate. -->
 
 ## Tested
 
-<!-- Device(s) and model (for example RP6, RP6 TOP-DPAD, Nova), and how you installed it (pacman -U a built
-     package / hand-copied files / fresh image). Then what you actually exercised. -->
+<!-- Device and model (RP6, RP6 TOP-DPAD, Nova), how you installed it (pacman -U a built
+     package, hand-copied files, or a fresh image), and what you exercised. -->
 
 - Device / SoC:
 - Installed via:
@@ -26,18 +26,18 @@ hardware before merging, and without steps the PR stalls.
 
 ## How to test  <!-- required -->
 
-<!-- Steps I can follow on my device to reproduce your result. Assume I have the repo and a
-     build host, and know nothing about your change. Include the expected result at each
-     step, any setup your test needs (specific game/ROM/emulator/SD state/hardware), and how
-     to roll back. "Docs only, no build needed" is a fine answer for docs PRs. -->
+<!-- Steps a reviewer can follow on their device, assuming the repo and a build host but no
+     knowledge of your change. Give the expected result at each step, any setup needed (a game,
+     ROM, emulator, SD card state, hardware), and how to roll back.
+     "Docs only, no build needed" is a fine answer for a docs PR. -->
 
-```bash
-# build
+```sh
+# build (shared packages land in build/localrepo/shared/, per-SoC ones in build/localrepo/<soc>/)
 sudo make packages PKG=""
 
-# install
-scp build/localrepo/<pkg>-*.pkg.tar.* root@<device>:/tmp/
-ssh root@<device> 'pacman -U /tmp/<pkg>-*.pkg.tar.*'
+# install (log in as deck: root can't log in over SSH)
+scp build/localrepo/shared/<pkg>-*.pkg.tar.* deck@steamling:/tmp/
+ssh -t deck@steamling 'sudo pacman -U /tmp/<pkg>-*.pkg.tar.*'
 ```
 
 1.
@@ -46,7 +46,7 @@ ssh root@<device> 'pacman -U /tmp/<pkg>-*.pkg.tar.*'
 
 Expected:
 
-Rollback: `pacman -U <previous>.pkg.tar.*`
+Rollback: `sudo pacman -U <previous>.pkg.tar.*`
 
 ## Checklist
 
