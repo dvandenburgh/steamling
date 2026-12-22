@@ -3,7 +3,7 @@
 # Counterpart of steamling-turnip-x86; same per-SoC tuning contract as packages/soc/mesa.
 pkgname=steamling-turnip-arm
 pkgver=20261221
-pkgrel=1
+pkgrel=2
 pkgdesc="Pinned aarch64 Turnip builds for per-game Mesa selection (SoC-tuned)"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -65,10 +65,11 @@ prepare() {
 }
 
 build() {
-  # Same tuning contract as packages/soc/mesa (sm8550 fallback for a standalone makepkg).
+  # Same tuning contract as packages/soc/mesa, -O3 included (sm8550 fallback for a standalone
+  # makepkg).
   local _rocknix_tune="${STEAMLING_TUNE_CFLAGS:--march=armv9-a+fp16+crypto+i8mm+bf16+memtag+sm4+sha3+nosve+nosve2 -mtune=cortex-x3 -mno-outline-atomics}"
-  export CFLAGS="${CFLAGS} ${_rocknix_tune}"
-  export CXXFLAGS="${CXXFLAGS} ${_rocknix_tune}"
+  export CFLAGS="${CFLAGS} -O3 ${_rocknix_tune}"
+  export CXXFLAGS="${CXXFLAGS} -O3 ${_rocknix_tune}"
   # Since GCC 15 a union set to {0} only zeroes its first member, and every Mesa series here leans
   # on the whole union being cleared. The base builds with GCC 16. Upstream Mesa has only just
   # started passing this itself (packages/soc/mesa carries it as 0046); none of these series do.
