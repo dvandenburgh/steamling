@@ -130,7 +130,7 @@ get, or **Off** (the default).
 
 | Setting | Choices | Notes |
 |---|---|---|
-| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 4**, **FSR 3**, **Snapdragon GSR 2**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. Full FSR 4 costs more and can leave trails behind moving things. |
+| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 4**, **FSR 3**, **Snapdragon GSR 2**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. Full **FSR 4** is too slow to play with on the RP6, and can leave trails behind moving things. |
 | **Sharpness** | **Off** to **100%** | How much the upscaled picture is sharpened. |
 | **NPU Power** *(NPU only)* | **Balanced**, **Turbo**, **Maximum** | Higher keeps the NPU clocked up for steadier frame times, at the cost of battery and heat. Read at game start. |
 
@@ -161,7 +161,8 @@ comes one frame later than with the GPU alone.
 | **Snapdragon GSR 2** | 2.7 ms |
 | **FSR 3** | 3.4 ms |
 | **FSR 4 Lite on the NPU** | 4.3 ms, and 4 to 7 ms on the NPU at the same time |
-| **FSR 4 Lite** | 8.3 ms |
+| **FSR 4 Lite** | 7.7 ms |
+| **FSR 4** | 41 ms, so 24 fps at the very most |
 
 ### Game fixes
 
