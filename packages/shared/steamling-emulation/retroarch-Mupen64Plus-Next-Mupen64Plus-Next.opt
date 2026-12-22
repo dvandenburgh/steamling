@@ -1,2 +1,6 @@
 mupen64plus-rdp-plugin = "parallel"
 mupen64plus-rsp-plugin = "parallel"
+# ParaLLEl-RDP draws at twice the N64's resolution, sharper on the 1080-line panel and still well
+# within the Adreno 740's frame time; 4x and up cost enough to risk slowdowns in heavy games. Its
+# framebuffer supersampling stays off, as the core warns it can bring artifacts.
+mupen64plus-parallel-rdp-upscaling = "2x"

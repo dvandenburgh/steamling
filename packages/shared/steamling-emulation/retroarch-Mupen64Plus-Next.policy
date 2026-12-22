@@ -1,0 +1,3 @@
+# read by steamling-seed-merge (verbs documented there)
+# The core's own upscaling, so a device that never changed it takes the seed's once.
+was mupen64plus-parallel-rdp-upscaling "1x"
