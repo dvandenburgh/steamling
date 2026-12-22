@@ -105,8 +105,8 @@ settings.
 ![The top of the NeuralScale tab: what it does, the Game picker reading Pick a game, and the FSR 4 Lite on the NPU line saying it's ready](images/governor-neuralscale.jpeg)
 
 NeuralScale makes a game's DLSS setting run another upscaler on the handheld's GPU: **FSR 4 Lite**,
-**FSR 4**, **FSR 3** or **Snapdragon GSR 2**. The game is told it has an NVIDIA RTX card so it
-offers DLSS; you pick DLSS in its graphics settings. It only helps games that have DLSS.
+**FSR 3** or **Snapdragon GSR 2**. The game is told it has an NVIDIA RTX card so it offers DLSS; you
+pick DLSS in its graphics settings. It only helps games that have DLSS.
 
 It's [NeuralScale](https://github.com/Steamling/neuralscale), Steamling's own upscaler, which started
 as michaelisomer-cyber's. The tab shows when the NeuralScale package is installed.
@@ -130,17 +130,15 @@ get, or **Off** (the default).
 
 | Setting | Choices | Notes |
 |---|---|---|
-| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 4**, **FSR 3**, **Snapdragon GSR 2**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. Full **FSR 4** is too slow to play with on the RP6, and can leave trails behind moving things. |
+| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. If the game gets too slow, **FSR 3** and **Snapdragon GSR 2** cost less. |
 | **Sharpness** | **Off** to **100%** | How much the upscaled picture is sharpened. |
 | **NPU Power** *(NPU only)* | **Balanced**, **Turbo**, **Maximum** | Higher keeps the NPU clocked up for steadier frame times, at the cost of battery and heat. Read at game start. |
 
-![The Upscaler list: Off, FSR 4 Lite, FSR 4, FSR 3, Snapdragon GSR 2, and FSR 4 Lite on the NPU (experimental)](images/governor-neuralscale-upscalers.jpeg)
-
 **For the best result:**
 
-- Keep the game's resolution at the screen's (1920x1080 on the RP6, the size FSR 4 works at) and
-  leave Steam's **Game Resolution** at its default. DLSS's quality level sets the size the game
-  draws at.
+- Keep the game's resolution at the screen's (1920x1080 on the RP6, the size FSR 4 Lite works at)
+  and leave Steam's **Game Resolution** at its default. DLSS's quality level sets the size the
+  game draws at.
 - Turning the upscaler on takes effect at the next launch. A new game sets up its Windows files on
   its first launch, so give it two.
 - After that, switching upscaler, sharpness or **Off** takes effect while the game runs. A line
@@ -162,7 +160,6 @@ comes one frame later than with the GPU alone.
 | **FSR 3** | 3.4 ms |
 | **FSR 4 Lite on the NPU** | 4.3 ms, and 4 to 7 ms on the NPU at the same time |
 | **FSR 4 Lite** | 7.7 ms |
-| **FSR 4** | 41 ms, so 24 fps at the very most |
 
 ### Game fixes
 
