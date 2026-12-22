@@ -5,7 +5,6 @@
 kernel/*/kernel.conf :: ROCKNIX's
 scripts/build-kernel.sh :: __assign_str
 packages/shared/steamling-branding/steamling-branding.install :: version :: 0\.1\.0-1
-packages/shared/steamling-steam/steamling-game-launch :: c000007b
 packages/shared/steamling-tools/steamling-internal-boot-rename :: from ROCKNIX to STEAMLING
 packages/shared/steamling-sdcard-automount/format-device.sh :: SteamOS's deck
 packages/shared/wxwidgets-steamling/PKGBUILD :: version :: >=3\.3

@@ -1,7 +1,6 @@
 // Python's own behaviour, for the tools ported from Python scripts: json.dumps, str(), str.strip,
 // shlex.split, os.path, pathlib and shutil, so the files, paths and environment they write stay
 // byte for byte what the scripts wrote.
-#![cfg_attr(not(test), allow(dead_code))] // most of it is for steamling-game-launch
 use crate::pyre::is_space;
 use serde_json::Value;
 use std::collections::HashMap;

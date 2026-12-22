@@ -1,19 +1,21 @@
-import os
+import re
 from pathlib import Path
-from unittest import mock
 
 from tests.helpers import TempDirCase
 from steamling_control import upscaler
 
-# The launcher writes the first control file and the plugin rewrites it mid-game, so the two
-# have to agree on the backends and the file's lines.
-LAUNCHER = Path(__file__).resolve().parents[3] / "steamling-steam" / "steamling-game-launch"
+# The launcher (steamling-game-launch, in steamlingd) writes the first control file and the plugin
+# rewrites it mid-game, so the two have to agree on the backends and the file's lines. Its own
+# tests check its control file against the same text these expect.
+LAUNCHER = Path(__file__).resolve().parents[3] / "steamlingd" / "crate" / "gamelaunch.rs"
 
 
-def launcher():
-    namespace = {"__name__": "steamling_game_launch"}
-    exec(compile(LAUNCHER.read_text(), str(LAUNCHER), "exec"), namespace)
-    return namespace
+def launcher(name):
+    # one line each there: const NAME: [&str; N] = ["a", "b"]; or const NAME: &str = "text\n";
+    value = re.search(rf"^const {name}: [^=]+= (.+);$", LAUNCHER.read_text(), re.M).group(1)
+    if value.startswith("["):
+        return tuple(re.findall(r'"([^"]*)"', value))
+    return value[1:-1].replace("\\n", "\n")
 
 
 def tweaks(backend, sharpness="", enabled=True):
@@ -52,8 +54,7 @@ class UpscalerTest(TempDirCase):
         self.assertEqual(ctrl.read_text(), "enabled=0\nsharpness=0.55\n")
 
     def test_automatic_upscalers_match_the_launcher(self):
-        launch = launcher()
-        self.assertEqual(upscaler.AUTO_BACKENDS, launch["NS_AUTO_BACKENDS"])
+        self.assertEqual(upscaler.AUTO_BACKENDS, launcher("NS_AUTO_BACKENDS"))
 
     def test_ctrl_text_matches_the_launcher(self):
         self.assertEqual(upscaler.ctrl_text("sgsr2", "40"), "enabled=1\nbackend=sgsr2\nsharpness=0.40\n")
@@ -89,37 +90,5 @@ class UpscalerTest(TempDirCase):
         self.assertIsNone(upscaler.upscaler_status("6", base=self.tmp, now=mtime))
 
     def test_the_launcher_agrees(self):
-        launch = launcher()
-        self.assertEqual(tuple(launch["NS_BACKENDS"]), upscaler.BACKENDS)
-        for backend in ("", "fsr3", "sgsr2"):
-            for sharpness in ("", "0", "40", "100", "250", "x"):
-                self.assertEqual(launch["ns_ctrl_text"](backend, sharpness), upscaler.ctrl_text(backend, sharpness))
-        self.assertEqual(launch["NS_FROM_LAUNCH_OPTIONS"], upscaler.FROM_LAUNCH_OPTIONS + "\n")
-
-    def test_launch_options_win_over_the_saved_settings(self):
-        launch = launcher()
-        saved = {"upscaler": "fsr3", "upscalerSharpness": "40"}
-        with mock.patch.dict("os.environ", {"NEURALSCALE": "sgsr2", "NEURALSCALE_COLOR": "pq"}):
-            self.assertEqual(launch["ns_launch_options"](saved),
-                             ({"upscaler": "sgsr2", "upscalerSharpness": "40", "upscalerColor": "pq"}, True))
-        with mock.patch.dict("os.environ", {"NEURALSCALE": "off"}):
-            self.assertEqual(launch["ns_launch_options"](saved)[0]["upscaler"], "")
-        with mock.patch.dict("os.environ", {}, clear=True):
-            self.assertEqual(launch["ns_launch_options"](saved), (saved, False))
-
-    def test_detailed_log_goes_to_a_file(self):
-        launch = launcher()
-        with mock.patch.dict("os.environ", {"XDG_CACHE_HOME": str(self.tmp)}, clear=True):
-            launch["ns_game_fixes"]({"upscalerLog": True})
-            self.assertEqual(os.environ["PROTON_LOG"], "1")
-            self.assertEqual(os.environ["PROTON_LOG_DIR"], str(self.tmp / "steamling-neuralscale" / "logs"))
-            self.assertEqual(os.environ["WINLATOR_FSR4_LOG"], "2")
-            self.assertTrue((self.tmp / "steamling-neuralscale" / "logs").is_dir())
-
-    def test_detailed_log_from_a_launch_option_goes_to_a_file_too(self):
-        launch = launcher()
-        with mock.patch.dict("os.environ", {"XDG_CACHE_HOME": str(self.tmp), "NEURALSCALE_LOG": "2"}, clear=True):
-            launch["ns_game_fixes"]({})
-            self.assertEqual(os.environ["PROTON_LOG"], "1")
-            self.assertEqual(os.environ["PROTON_LOG_DIR"], str(self.tmp / "steamling-neuralscale" / "logs"))
-            self.assertEqual(os.environ["WINLATOR_FSR4_LOG"], "2")
+        self.assertEqual(launcher("NS_BACKENDS"), upscaler.BACKENDS)
+        self.assertEqual(launcher("NS_FROM_LAUNCH_OPTIONS"), upscaler.FROM_LAUNCH_OPTIONS + "\n")
