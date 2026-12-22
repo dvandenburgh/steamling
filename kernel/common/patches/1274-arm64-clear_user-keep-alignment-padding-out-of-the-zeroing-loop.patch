@@ -1,0 +1,79 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jirka Hladky <jhladky@redhat.com>
+Date: Thu, 26 Nov 2026 17:15:26 +0100
+Subject: [PATCH] arm64: clear_user: keep alignment padding out of the zeroing
+ loop
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Commit fe59e0358d9b ("arm64: lib: Use MOPS for usercopy routines")
+restructured __arch_clear_user() and moved the loop alignment inside
+the function. In doing so, the loop label ended up in front of its
+own alignment directive:
+
+	1:	.p2align 4
+	USER(9f, sttr	xzr, [x0])
+	add	x0, x0, #8
+	subs	x1, x1, #8
+	b.hi	1b
+
+The backward branch at the bottom of the loop therefore lands in the
+alignment padding, and every iteration of the 8-byte zeroing loop
+needlessly executes the padding NOPs. The NOP count is fixed at
+assembly time (the assembler aligns the .text section of clear_user.o
+to 16 bytes), so the NOPs have been executed on every iteration since
+the MOPS update. What link-time layout can change is the position of
+the function, in 16-byte increments, and with it whether the NOPs and
+the first sttr straddle a cache-line boundary: an irqbypass
+reorganisation in 6.17 [1] moved the function, and the loop's cost
+showed up as a ~30% /dev/zero read throughput regression on affected
+builds.
+
+Norman Herms diagnosed this and proposed moving the label below the
+directive, so the padding is executed only once on the fall-through
+path and the loop body starts 16-byte aligned as intended:
+
+	.p2align 4
+	1:
+USER(9f, sttr	xzr, [x0])
+
+Measured on Ampere Altra (Neoverse N1, no FEAT_MOPS), reading 4 GiB
+from /dev/zero, two otherwise identical kernels built from the same
+tree and toolchain, differing only in this change (two NOPs of
+padding in the unpatched loop):
+
+  kernel instructions per MiB:	797.5k -> 536.4k
+  throughput:			11.6 GB/s -> 22.3 GB/s (+92%)
+
+The instruction delta is exactly the two removed NOPs: 2 x 131072
+instructions per MiB at 8 bytes per iteration.
+
+[1] https://lore.kernel.org/all/20250516230734.2564775-6-seanjc@google.com/
+
+Fixes: fe59e0358d9b ("arm64: lib: Use MOPS for usercopy routines")
+Reported-by: Luke Yang <luyang@redhat.com>
+Suggested-by: Norman Herms <dockseed@proton.me>
+Reviewed-by: Kristina Martšenko <kristina.martsenko@arm.com>
+Reviewed-by: Catalin Marinas <catalin.marinas@arm.com>
+Cc: stable@vger.kernel.org
+Signed-off-by: Jirka Hladky <jhladky@redhat.com>
+Signed-off-by: Will Deacon <will@kernel.org>
+---
+ arch/arm64/lib/clear_user.S | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/lib/clear_user.S b/arch/arm64/lib/clear_user.S
+index de9a303b6ad0..143d2f75ccf2 100644
+--- a/arch/arm64/lib/clear_user.S
++++ b/arch/arm64/lib/clear_user.S
+@@ -37,7 +37,8 @@ USER(6f, setet	[x0]!, x1!, xzr)
+ 	subs	x1, x1, #8
+ 	b.mi	2f
+ 
+-1:	.p2align 4
++	.p2align 4
++1:
+ USER(9f, sttr	xzr, [x0])
+ 	add	x0, x0, #8
+ 	subs	x1, x1, #8
