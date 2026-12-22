@@ -1,59 +1,45 @@
 # Qualcomm's NPU runtime
 
-The Snapdragon 8 Gen 2 in the Retroid Pocket 6 and Nova has an NPU: a Hexagon processor built
-for machine-learning work, beside the CPU and GPU. Steamling sets it up already (the `fastrpc`
-package and the handheld's DSP firmware). What it can't ship is the runtime that runs the
-upscaler's model on the NPU, Qualcomm's **QNN runtime**, because Qualcomm's license doesn't let
-others hand it out. So you fetch it once yourself, straight onto the handheld.
+The Snapdragon 8 Gen 2 has an NPU, a Hexagon processor for machine-learning work. Steamling sets
+it up, but can't ship Qualcomm's **QNN runtime**: Qualcomm's license doesn't allow it. This page
+fetches it once, straight onto the handheld, over SSH from a PC.
 
-Today one thing uses it: Governor's experimental **FSR 4 Lite on the NPU** upscaler (see
-[Governor's NeuralScale tab](governor.md#neuralscale)). Without the runtime, every other upscaler
-still works; only that one choice stays hidden.
+Only Governor's experimental **FSR 4 Lite on the NPU** upscaler uses it (see
+[NeuralScale](governor.md#neuralscale)). Every other upscaler works without it.
 
-Qualcomm's license applies to what you download: keep it for your own use, and don't share the
-files.
+> **Note:**
+> Qualcomm's license applies to what you download: keep it for your own use and don't share the
+> files.
 
-This page does it the way Steamling's own handhelds were set up: over SSH from a PC, with the
-handheld downloading the runtime itself, so nothing has to be copied across by hand.
-
-## What you need
-
-- The handheld on Wi-Fi, in game mode or desktop mode.
-- About 3 GB free on the handheld for the download. Only about 115 MB stays once it's done.
-- A PC on the same network with a terminal: **Terminal** or **PowerShell** on Windows 10 and
-  11, **Terminal** on a Mac, any terminal on Linux. All of them have `ssh` built in.
+| Requirement | Details |
+|---|---|
+| **The handheld** | On Wi-Fi, in game mode or desktop mode |
+| **Free space** | About 3 GB for the download; about 115 MB stays |
+| **A PC** | On the same network, with a terminal (Terminal or PowerShell on Windows, Terminal on a Mac, any on Linux) |
 
 ## 1. Turn on SSH
 
-Every Steamling starts with the same password, so change yours first. Switch to desktop mode,
-open the **Konsole** app and run:
-
-```bash
-passwd
-```
-
-Then go back to game mode, open the Quick Access Menu (the **...** button), pick **Governor**,
-open the **Files** tab and turn on **Allow SSH Logins** under **Remote Access**. It shows the
-exact line to type on your PC, something like `ssh deck@steamling` or `ssh deck@192.168.1.50`.
-[Remote access](governor.md#remote-access) has more on that switch.
+1. Change the default password: in desktop mode, open **Konsole** and run `passwd`.
+2. In game mode, open **...** → **Governor** → **Files** and turn on **Allow SSH Logins**. It shows
+   the line to type on your PC, such as `ssh deck@steamling` or `ssh deck@192.168.1.50`. See
+   [Remote access](governor.md#remote-access).
 
 ## 2. Connect from your PC
 
-On the PC, open the terminal and type the line Governor showed you:
+In the PC's terminal, type the line Governor showed:
 
-```bash
+```sh
 ssh deck@steamling
 ```
 
-The first time, `ssh` asks whether you trust the handheld: type `yes`. Then enter the password
-you set. The prompt changes to `deck@steamling`, and from here on every command runs on the
-handheld. If `steamling` isn't found, use the address with the numbers instead.
+Type `yes` the first time, then your password. The prompt changes to `deck@steamling`; commands
+now run on the handheld. If `steamling` isn't found, use the numbered address.
 
 ## 3. Download and install the runtime
 
-Paste these lines into the same window, as they are (as `deck`, not with `sudo`):
+Paste these lines as they are (as `deck`, not with `sudo`):
 
-```bash
+```sh
 cd ~/Downloads
 curl -LO https://softwarecenter.qualcomm.com/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/2.52.0.261104/v2.52.0.261104.zip
 unzip -q v2.52.0.261104.zip -d qairt
@@ -65,21 +51,21 @@ cp "$SKEL" ~/.local/share/neuralscale/qnn/adsp/
 rm -rf qairt v2.52.0.261104.zip
 ```
 
-The download is close to 3 GB, so the `curl` line takes a while; it shows its progress as it
-goes. The last line throws away everything but the five files Steamling needs.
+The download is close to 3 GB and shows its progress. The last line removes everything but the
+five files Steamling needs.
 
-That link is the version Steamling was tried with. Qualcomm's
+This is the version Steamling was tried with. Qualcomm's
 [AI Engine Direct SDK](https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct-sdk)
-page has the newest one; a newer version installs the same way, with its own file name in the
-`curl`, `unzip` and `rm` lines.
+page has the newest; it installs the same way, with its own file name in the `curl`, `unzip` and
+`rm` lines.
 
 ## 4. Check it
 
-```bash
+```sh
 ls ~/.local/share/neuralscale/qnn ~/.local/share/neuralscale/qnn/adsp
 ```
 
-You should see these five files:
+You should see five files:
 
 ```
 /home/deck/.local/share/neuralscale/qnn:
@@ -89,45 +75,34 @@ adsp  libQnnHtp.so  libQnnHtpPrepare.so  libQnnHtpV73Stub.so  libQnnSystem.so
 libQnnHtpV73Skel.so
 ```
 
-`libQnnHtpV73Skel.so` in `adsp` matters most: it's the part that runs on the NPU itself, and
-without it Governor keeps the NPU choice hidden. Type `exit` to close the SSH session.
+`libQnnHtpV73Skel.so` in `adsp` is the part that runs on the NPU; without it, Governor hides the
+NPU choice. Type `exit` to leave SSH. If you turned SSH on just for this, turn it off again in
+Governor.
 
 ## 5. Pick it in Governor
 
-Close and reopen the Quick Access Menu, then open Governor's **NeuralScale** tab. The **FSR 4 Lite
-on the NPU** line at the top now says it's ready, and **FSR 4 Lite on the NPU (experimental)** is in the
-**Upscaler** list. Pick it for a game and start the game.
+Reopen the Quick Access Menu and go to Governor's **NeuralScale** tab. The **FSR 4 Lite on the
+NPU** line says it's ready, and **FSR 4 Lite on the NPU (experimental)** is in the **Upscaler**
+list. Pick it for a game and start the game.
 
-Two things to know:
+- **It needs an ARM Proton:** Proton-GE, Proton-CachyOS or Valve's Proton ARM64, not Proton
+  Experimental. Other Protons get FSR 3 instead.
+- **If the NPU can't run,** it falls back to FSR 3 on the GPU and the game keeps going. The NPU
+  code was made for newer chips and isn't proven on the RP6 yet, so expect this.
 
-- It only works with an ARM Proton: Proton-GE, Proton-CachyOS or Valve's Proton ARM64, not Proton
-  Experimental. A game on another Proton gets FSR 3 instead.
-- If the NPU can't run, the upscaler falls back to FSR 3 on the GPU and the game keeps going.
-  The NPU code was made for newer chips and hasn't been proven on the RP6 yet, so expect that.
+## Remove or update it
 
-## Turning SSH off again
-
-If you only turned on SSH for this, turn **Allow SSH Logins** off again in Governor's **Files**
-tab.
-
-## Removing it, or installing a newer version
-
-To remove the runtime, connect over SSH as above and run:
-
-```bash
+```sh
 rm -rf ~/.local/share/neuralscale/qnn
 ```
 
-The NPU choice disappears from Governor, and a game that had it picked gets FSR 3. For a newer
-version, remove the old one this way, then do step 3 again with the new link.
+The NPU choice disappears, and games that had it get FSR 3. To update, remove the old one, then
+repeat step 3 with the new link.
 
-## If it doesn't work
+## Troubleshooting
 
-- **The NPU choice doesn't show up:** check step 4. All five files have to be there, with the
-  skel in `adsp`.
-- **The game runs, but on FSR 3:** check that the game uses an ARM Proton. Governor's NeuralScale
-  tab shows which upscaler is actually running.
-- **Still stuck:** run `sudo steamling-diag` over SSH. Its NPU section lists the DSPs, the device
-  files, the runtime files it found, and the reason the last game fell back from the NPU. Attach
-  `/var/log/steamling-diag.txt` to a
-  [new issue](https://github.com/Steamling/steamling/issues).
+| Problem | Fix |
+|---|---|
+| The NPU choice doesn't appear | Check step 4: all five files, with the skel in `adsp`. |
+| The game runs on FSR 3 | Use an ARM Proton for the game. NeuralScale shows which upscaler is running. |
+| Still stuck | Run `sudo steamling-diag` over SSH. Its NPU section lists the DSPs, device files, runtime files and why the last game fell back. Attach `/var/log/steamling-diag.txt` to a [new issue](https://github.com/Steamling/steamling/issues). |
