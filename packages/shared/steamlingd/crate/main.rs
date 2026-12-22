@@ -12,6 +12,7 @@
 // and, under the names of the scripts they replaced (symlinks to this binary):
 //   steamling-gamepad-target   which virtual pad InputPlumber publishes
 //   steamling-perf             command-line client for perfd
+//   steamling-x-window-size    the X screen's size and some windows' (game mode's splash)
 // They were Python daemons, the first four about 65 MB between them; the shared binary's pages
 // count once.
 mod dsu;
@@ -25,6 +26,7 @@ mod powerbutton;
 mod powerlog;
 mod rt;
 mod sys;
+mod xwin;
 mod volumed;
 
 use std::process::ExitCode;
@@ -32,7 +34,11 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
-const APPLETS: [(&str, &str); 2] = [("steamling-gamepad-target", "gamepad-target"), ("steamling-perf", "perf")];
+const APPLETS: [(&str, &str); 3] = [
+    ("steamling-gamepad-target", "gamepad-target"),
+    ("steamling-perf", "perf"),
+    ("steamling-x-window-size", "x-window-size"),
+];
 
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().collect();
@@ -44,6 +50,7 @@ fn main() -> ExitCode {
     let result = match args.as_slice() {
         ["gamepad-target", rest @ ..] => return ExitCode::from(padtarget::run(rest) as u8),
         ["perf", rest @ ..] => return ExitCode::from(perfcli::run(rest) as u8),
+        ["x-window-size", rest @ ..] => return ExitCode::from(xwin::run(rest) as u8),
         ["rt-ladder"] => rt::run(),
         ["power-log"] => powerlog::run(),
         ["dsu"] => dsu::run(),
