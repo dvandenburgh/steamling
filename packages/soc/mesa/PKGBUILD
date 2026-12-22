@@ -117,6 +117,8 @@ options=(!lto)
 # 0092: ir3's scheduler may write an address register before the last use of the old one, which
 # keeps preambles that move buffer values into constants from running out of registers: upstream's
 # shader database has 99.6% fewer spills and 15% more early preambles (main).
+# 0093: Turnip stops invalidating the depth cache at the end of every occlusion query, a
+# workaround for what turned out to be a bug in the conformance tests (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -177,7 +179,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0089-ir3-dont-align-preamble-allocs-to-const_upload_unit.patch'
         '0090-ir3-Set-the-descriptor-prefetch-limit-per-GPU-and-per-stage.patch'
         '0091-nir-opt_preamble-Avoid-duplicate-stores-when-building-a-preamble.patch'
-        '0092-ir3-sched-allow-address-register-writes-to-be-scheduled-earlier.patch')
+        '0092-ir3-sched-allow-address-register-writes-to-be-scheduled-earlier.patch'
+        '0093-tu-Drop-CCU-depth-invalidation-on-occlusion-query-end.patch')
 sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -238,7 +241,8 @@ sha256sums=('a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d'
             '8b8a353190a10edb0bdb604dd9aec5db01838092c38c1df16e325f3a5eef68e7'
             '958f55b04e3d81d52b292bf160cbe0ef28c268d101eba3f9e22cebeca05b85e5'
             'db847f0963d47249d6b7e1a99dccc064ba846d01bbff8db39421a2a1cfb943ae'
-            '6b66ca54a387817748f289453de9462b84ba7bd0604ad3a12b096680788f563f')
+            '6b66ca54a387817748f289453de9462b84ba7bd0604ad3a12b096680788f563f'
+            'ea880ca1c94e905d980a93aec4d53d442d7ac9f727cafd232a6252005d2ba6b9')
 
 prepare() {
   cd "mesa-${_srcver}"
