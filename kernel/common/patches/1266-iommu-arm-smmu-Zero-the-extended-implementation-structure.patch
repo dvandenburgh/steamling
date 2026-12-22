@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gopikrishna Garmidi <gopikrishna.garmidi@oss.qualcomm.com>
+Date: Wed, 9 Dec 2026 03:18:24 -0800
+Subject: [PATCH] iommu/arm-smmu: Zero the extended implementation structure
+
+arm_smmu_impl_init() implementations grow the arm_smmu_device that the
+core driver allocated with devm_kzalloc() into a larger private
+structure with devm_krealloc(dev, smmu, sizeof(*priv), GFP_KERNEL).
+krealloc() semantics only preserve the old contents, the added bytes
+are not cleared unless __GFP_ZERO is passed.
+
+For the Qualcomm implementation this leaves bypass_quirk, bypass_cbndx
+and stall_enabled uninitialised. bypass_quirk is only ever set, never
+cleared, so stale slab contents can enable the S2CR bypass quirk on a
+SoC that doesn't need it and rewrite every bypass/fault S2CR entry.
+Garbage in stall_enabled can set CFCFG on arbitrary context banks.
+Whether it triggers depends on the slab contents and size class slack,
+and init_on_alloc=1 hides it.
+
+Pass __GFP_ZERO so the new part of the structure starts zeroed. Do the
+same for the NVIDIA implementation, which follows the same pattern.
+
+Fixes: af9da91493e5 ("iommu/arm-smmu: Use new devm_krealloc()")
+Signed-off-by: Gopikrishna Garmidi <gopikrishna.garmidi@oss.qualcomm.com>
+Signed-off-by: Will Deacon <will@kernel.org>
+---
+ drivers/iommu/arm/arm-smmu/arm-smmu-nvidia.c | 3 ++-
+ drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c   | 3 ++-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-nvidia.c b/drivers/iommu/arm/arm-smmu/arm-smmu-nvidia.c
+index a3884966dc29..f9534e11518d 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-nvidia.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-nvidia.c
+@@ -310,7 +310,8 @@ struct arm_smmu_device *nvidia_smmu_impl_init(struct arm_smmu_device *smmu)
+ 	struct platform_device *pdev = to_platform_device(dev);
+ 	unsigned int i;
+ 
+-	nvidia_smmu = devm_krealloc(dev, smmu, sizeof(*nvidia_smmu), GFP_KERNEL);
++	nvidia_smmu = devm_krealloc(dev, smmu, sizeof(*nvidia_smmu),
++				    GFP_KERNEL | __GFP_ZERO);
+ 	if (!nvidia_smmu)
+ 		return ERR_PTR(-ENOMEM);
+ 
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+index 48905d8d2406..583bd58fc7b5 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -765,7 +765,8 @@ static struct arm_smmu_device *qcom_smmu_create(struct arm_smmu_device *smmu,
+ 		return ERR_PTR(dev_err_probe(smmu->dev, -EPROBE_DEFER,
+ 			"qcom_scm not ready\n"));
+ 
+-	qsmmu = devm_krealloc(smmu->dev, smmu, sizeof(*qsmmu), GFP_KERNEL);
++	qsmmu = devm_krealloc(smmu->dev, smmu, sizeof(*qsmmu),
++			      GFP_KERNEL | __GFP_ZERO);
+ 	if (!qsmmu)
+ 		return ERR_PTR(-ENOMEM);
+ 
