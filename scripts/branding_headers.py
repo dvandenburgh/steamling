@@ -254,8 +254,11 @@ def tail(d="M288,381 C330,392 380,382 392,350 C398,334 392,318 384,312", puff=(3
             + cloud(px + 2, py + 22, s=0.95, flip=px < 240))
 
 
-def arm(d):
-    return ink("Red", f'<path d="{d}" fill="none" stroke="#D7262E" stroke-width="22" stroke-linecap="round"/>')
+def arm(d, room=None):
+    """An arm along the path d. room is an unseen box (x, y, w, h) round it: the ink's filter only
+    covers a little more than the path itself, which cuts the edge off an arm held out level."""
+    box = '<rect x="{}" y="{}" width="{}" height="{}" fill="none"/>'.format(*room) if room else ""
+    return ink("Red", box + f'<path d="{d}" fill="none" stroke="#D7262E" stroke-width="22" stroke-linecap="round"/>')
 
 
 def paw(cx, cy, r=18, claws="right"):
@@ -369,6 +372,13 @@ def handheld(x, y, w=200, screen="steam", angle=0):
             scr.append(f'<rect x="{ix + w * .009 + i * (tw + w * .004)}" y="{iy + ih * .38}" width="{tw}" height="{ih * .44}" '
                        f'rx="{w * .006}" fill="{("#D7262E", "#3F6FB5", "#E0A23A", "#5BA36A")[i]}" fill-opacity="0.85"/>')
         scr.append(f'<rect x="{ix + w * .009}" y="{iy + ih * .12}" width="{iw * .32}" height="{ih * .09}" rx="{w * .004}" fill="#FFFFFF" fill-opacity="0.5"/>')
+    elif screen == "portrait":
+        # the steamling himself, filling the screen
+        clip, s = f"screen{uid()}", ih / 236
+        scr.append(f'<clipPath id="{clip}"><rect x="{ix}" y="{iy}" width="{iw}" height="{ih}" rx="{w * .01}"/></clipPath>'
+                   f'<g clip-path="url(#{clip})">{star(ix + iw * .1, iy + ih * .3, w * .018)}{star(ix + iw * .9, iy + ih * .22, w * .024)}'
+                   f'{star(ix + iw * .86, iy + ih * .74, w * .013)}'
+                   f'<g transform="translate({ix + iw / 2},{iy + ih * .535}) scale({s}) translate(-240,-160)">{head_front(look=(0, 4))}</g></g>')
     scr.append(f'<path d="M{ix},{iy} L{ix + iw * .35},{iy} L{ix},{iy + ih * .55} Z" fill="#FFFFFF" fill-opacity="0.07"/>')
     return (f'<g transform="translate({x},{y}) rotate({angle})">'
             + ink("Silver", shell) + "".join(face) + "".join(scr) + '</g>')
@@ -661,6 +671,51 @@ def chip(x, y, s=1.0, angle=0):
             '<circle cx="0" cy="0" r="6" fill="#FFE7A0"/>'
             '<circle cx="-24" cy="-24" r="3" fill="#9DA2AA"/>'
             '</g>')
+
+
+# His face as a handful of pixels: what NeuralScale gets to work with.
+PORTRAIT = ("..I.......I..",
+            "..II.....II..",
+            "...RRRRRRR...",
+            "..RRRRRRRRR..",
+            ".LRRRRRRRRRD.",
+            ".RWWRRRRRWWD.",
+            ".RWAKRRRWAKD.",
+            ".RWAKRRRWAKD.",
+            ".RPRRRRRRRPD.",
+            ".RPRRKRKRRPD.",
+            "..RRRRMRRRD..",
+            "...DDDDDDD...")
+PORTRAIT_COLORS = {".": "#26304A", "R": "#D7262E", "L": "#F0585C", "D": "#A01B27", "I": "#EFE0BD", "W": "#FBFBF7",
+                   "A": "#F0A52C", "K": "#2A0A0E", "P": "#F47C86", "M": "#7A1420"}
+
+
+def pixel_portrait(x, y, s=1.0, angle=0):
+    """A small picture of the steamling, so blocky that every pixel shows, centred on x,y."""
+    cell, cols, rows = 8, len(PORTRAIT[0]), len(PORTRAIT)
+    w, h = cols * cell, rows * cell
+    pixels = "".join(f'<rect x="{-w / 2 + c * cell}" y="{-h / 2 + r * cell}" width="{cell - .7}" height="{cell - .7}" fill="{PORTRAIT_COLORS[k]}"/>'
+                     for r, line in enumerate(PORTRAIT) for c, k in enumerate(line))
+    return (f'<g transform="translate({x},{y}) rotate({angle}) scale({s})">'
+            + ink("Silver", f'<rect x="{-w / 2 - 7}" y="{-h / 2 - 7}" width="{w + 14}" height="{h + 14}" rx="7" fill="#2B2D34" '
+                            'stroke="#6B6F78" stroke-width="3"/>')
+            + f'<rect x="{-w / 2}" y="{-h / 2}" width="{w}" height="{h}" fill="#151A27"/>' + pixels + '</g>')
+
+
+def network(columns, lit=()):
+    """A neural network: a list of columns, each a list of points, every one joined to all in the
+    next. The ones in `lit` (column, row) glow red."""
+    out = [f'<path d="M{x1},{y1} L{x2},{y2}" stroke="#5FB0E6" stroke-width="1.8" stroke-opacity="{.5 if (i, a) in lit and (i + 1, b) in lit else .22}"/>'
+           for i, (left, right) in enumerate(itertools.pairwise(columns))
+           for a, (x1, y1) in enumerate(left) for b, (x2, y2) in enumerate(right)]
+    for i, column in enumerate(columns):
+        for a, (x, y) in enumerate(column):
+            on = (i, a) in lit
+            r = 11 if on else 9
+            out.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{"#D7262E" if on else "#4A93C8"}" stroke="#14161B" stroke-width="3"/>'
+                       f'<path d="M{x - r * .55},{y - r * .1} A{r * .56},{r * .56} 0 0 1 {x + r * .1},{y - r * .55}" fill="none" stroke="#FFFFFF" '
+                       'stroke-opacity="0.7" stroke-width="2.4" stroke-linecap="round"/>')
+    return "".join(out)
 
 
 def terminal(x, y, w, h):
@@ -1007,10 +1062,28 @@ def recovery():
              + check(1100, 110, r=22) + star(680, 60, 8) + star(1150, 200, 6) + star(980, 40, 9))
     return field(380, 860) + scene + at(360, 160, 0.72, dragon)
 
+
+def neuralscale():
+    """The NeuralScale repo: holding up a blocky picture of himself, which goes through a neural
+    network and comes out sharp on a handheld."""
+    dragon = sitting_three_quarter(
+        arm("M180,288 C168,296 162,304 160,312", room=(140, 268, 60, 64))
+        + arm("M300,290 C336,290 372,280 398,258", room=(280, 238, 138, 72))
+        + paw(158, 316) + pixel_portrait(436, 186, s=1.2, angle=7) + paw(402, 256, claws="left"),
+        look=(13, 0), mood="excited")
+    net = network([[(566, 104), (566, 158), (566, 212)],
+                   [(634, 76), (634, 131), (634, 186), (634, 241)],
+                   [(702, 104), (702, 158), (702, 212)]],
+                  lit={(0, 1), (1, 1), (2, 1), (1, 2)})
+    scene = (net + ground(960, 278, 190, 0.5) + handheld(960, 154, w=420, screen="portrait", angle=-2)
+             + star(1172, 46, 8) + star(738, 42, 6) + star(728, 262, 6) + star(516, 56, 7))
+    return field(330, 900) + scene + at(296, 160, 0.72, dragon)
+
+
 SCENES = {
     "docs": docs,
     "install": install, "devices": devices, "updating": updating, "governor": governor,
     "emulation": emulation, "apps": apps, "troubleshooting": troubleshooting,
     "benchmarking": benchmarking, "building": building, "about": about,
-    "packages": packages, "base": base, "npu": npu, "recovery": recovery,
+    "packages": packages, "base": base, "npu": npu, "recovery": recovery, "neuralscale": neuralscale,
 }
