@@ -1,11 +1,11 @@
 import { t } from "../i18n";
 
 // NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
-// steamling-game-launch turns each setting into the layer's own WINLATOR_FSR4_* variable.
+// steamling-game-launch hands each one to the layer as a NEURALSCALE_* variable.
 
 /** The game is told it has an RTX card, and its DLSS setting runs one of these on the GPU
  * instead. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
- * left out: without an NPU it always picks FSR 3. */
+ * left out: it always picks FSR 3. */
 export const upscalerOptions = (npu: boolean) => [
   { data: "", label: t("Off") },
   { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
@@ -41,7 +41,7 @@ export const sharpnessOptions = [
   { data: "100", label: "100%" },
 ];
 
-/** How hard the NPU may clock; "balanced" is the layer's own default. */
+/** How hard the NPU may clock. Without one of these the layer finds the slowest that keeps up. */
 export const powerOptions = [
   { data: "", label: t("Balanced") },
   { data: "turbo", label: t("Turbo") },
@@ -74,6 +74,13 @@ export function vramOptionsFor(memoryMb: number | undefined, stored: any) {
 export const RDR2_APPID = "1174180";
 
 export const isNpuBackend = (backend: string) => backend.endsWith("_npu");
+
+/** Why the GPU does the NPU's part, from the layer's status file. "" when it doesn't have to. */
+export function npuNote(reason: string): string {
+  if (reason === "npu_starting") return t("The NPU is getting ready, which takes longer the first time. Until then the GPU does its part.");
+  if (reason.startsWith("npu_")) return t("The NPU doesn't work in this game, so the GPU does its part ({reason}).", { reason });
+  return "";
+}
 
 /** One of `options`' values, or "" when the stored one isn't (any more). */
 export function pick(options: { data: string }[], stored: any): string {

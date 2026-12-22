@@ -10,6 +10,7 @@ import {
   automaticUpscaler,
   colorOptions,
   isNpuBackend,
+  npuNote,
   pick,
   powerOptions,
   sharpnessOptions,
@@ -94,9 +95,11 @@ function UpscalerNow({ appid }: { appid: string }) {
           output: status.output,
           ms: status.gpuMs,
         });
+  const npu = status?.active ? npuNote(status.reason) : "";
   return (
     <>
       <div className="steamling-note">{text}</div>
+      {npu ? <div className="steamling-note">{npu}</div> : null}
       {status?.launchOptions ? (
         <div className="steamling-note">
           {t("This game's Steam launch options picked the upscaler, so changes here wait until they're removed.")}

@@ -1803,10 +1803,10 @@ async function copyText(text, doc = document) {
 }
 
 // NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
-// steamling-game-launch turns each setting into the layer's own WINLATOR_FSR4_* variable.
+// steamling-game-launch hands each one to the layer as a NEURALSCALE_* variable.
 /** The game is told it has an RTX card, and its DLSS setting runs one of these on the GPU
  * instead. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
- * left out: without an NPU it always picks FSR 3. */
+ * left out: it always picks FSR 3. */
 const upscalerOptions = (npu) => [
     { data: "", label: t("Off") },
     { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
@@ -1837,7 +1837,7 @@ const sharpnessOptions = [
     { data: "75", label: "75%" },
     { data: "100", label: "100%" },
 ];
-/** How hard the NPU may clock; "balanced" is the layer's own default. */
+/** How hard the NPU may clock. Without one of these the layer finds the slowest that keeps up. */
 const powerOptions = [
     { data: "", label: t("Balanced") },
     { data: "turbo", label: t("Turbo") },
@@ -1864,6 +1864,14 @@ function vramOptionsFor(memoryMb, stored) {
 /** Red Dead Redemption 2 on Steam; the layer only patches a process it knows is RDR2. */
 const RDR2_APPID = "1174180";
 const isNpuBackend = (backend) => backend.endsWith("_npu");
+/** Why the GPU does the NPU's part, from the layer's status file. "" when it doesn't have to. */
+function npuNote(reason) {
+    if (reason === "npu_starting")
+        return t("The NPU is getting ready, which takes longer the first time. Until then the GPU does its part.");
+    if (reason.startsWith("npu_"))
+        return t("The NPU doesn't work in this game, so the GPU does its part ({reason}).", { reason });
+    return "";
+}
 /** One of `options`' values, or "" when the stored one isn't (any more). */
 function pick(options, stored) {
     const value = String(stored ?? "");
@@ -1961,7 +1969,8 @@ function UpscalerNow({ appid }) {
                     output: status.output,
                     ms: status.gpuMs,
                 });
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "steamling-note", children: text }), status?.launchOptions ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("This game's Steam launch options picked the upscaler, so changes here wait until they're removed.") })) : null] }));
+    const npu = status?.active ? npuNote(status.reason) : "";
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "steamling-note", children: text }), npu ? SP_JSX.jsx("div", { className: "steamling-note", children: npu }) : null, status?.launchOptions ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("This game's Steam launch options picked the upscaler, so changes here wait until they're removed.") })) : null] }));
 }
 /** Changes reach a running game straight away when it was started with the upscaler on; the
  * NPU's power setting is read when the game starts. */
@@ -2140,7 +2149,7 @@ function NeuralScale({ config, setConfig }) {
     });
     const openLaunchOptions = () => DFL.showModal(SP_JSX.jsx(LaunchOptionsModal, { config: config, game: appid ? game : null, initial: editing ? values : {}, onChange: () => setChecked((n) => n + 1) }));
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("NEURALSCALE"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Turns a game's DLSS setting into FSR 4, FSR 3 or Snapdragon GSR 2. The game is told it has an RTX card, so pick DLSS in its graphics settings.") }), SP_JSX.jsx(SelectEdit, { label: t("Game"), value: appid, options: gameOptions, onChange: setSelectedGame, placeholder: t("Pick a game") }), !appid ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("Each game keeps its own upscaler settings.") })) : !perGameEnabled ? (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: t("The upscaler is set for one game at a time, so this game needs its own settings."), checked: false, onChange: setPerGameEnabled })) : null, onGame.length ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") }) })) : null, SP_JSX.jsx(Info, { label: t("FSR 4 Lite on the NPU"), description: hw(config).npuUpscaler
-                            ? t("Ready. It's in the Upscaler list for games that run on an ARM Proton; other games use FSR 3 instead.")
+                            ? t("Ready. It's in the Upscaler list for games that run on an ARM Proton; in other games it runs on the GPU.")
                             : t("Not set up. It needs Qualcomm's NPU runtime, copied onto the handheld over SSH, and the compute DSP running: the NPU guide in Steamling's docs shows how.") })] }), SP_JSX.jsxs(DFL.PanelSection, { title: t("GAMES WITH DLSS"), children: [SP_JSX.jsx(SelectEdit, { label: t("Automatic"), value: automaticUpscaler(config.tweaks.global), options: autoOptions, onChange: setAutomatic }), SP_JSX.jsx("div", { className: "steamling-note", children: t("Turns the upscaler on by itself in every game that ships DLSS, unless the game has an Upscaler pick of its own. Whether a game has DLSS is checked when it starts.") })] }), editing ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("UPSCALER"), children: SP_JSX.jsx(UpscalerFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("GAME FIXES"), children: SP_JSX.jsx(FixFields, { ...fields }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("TROUBLESHOOTING"), children: SP_JSX.jsx(LogField, { ...fields }) })] })) : null, SP_JSX.jsxs(DFL.PanelSection, { title: t("LAUNCH OPTIONS"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: appid
                             ? t("Rather use Steam's launch options? Build these settings into a line to copy, or add it to the game for you, without typing.")
                             : t("Rather use Steam's launch options? Build these settings into a line to copy. Pick a game first and Governor can add it to the game for you.") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: openLaunchOptions, children: t("Launch Options…") }) })] })] }));
