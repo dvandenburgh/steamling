@@ -17,7 +17,7 @@ _lock = threading.Lock()
 
 
 def _host(args, timeout):
-    # The tool runs as the host python under PID 1 (see sharing.py).
+    # Under PID 1, out of Decky's own environment and scheduling (see sharing.py).
     return run_cmd(["systemd-run", "--quiet", "--collect", "--wait", "--pipe", *args], timeout=timeout)
 
 

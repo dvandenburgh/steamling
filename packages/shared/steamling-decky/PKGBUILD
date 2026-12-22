@@ -3,7 +3,7 @@
 # The plugin frontend (dist/index.js) is prebuilt and committed — no node at package build time.
 pkgname=steamling-decky
 pkgver=0.2.1
-pkgrel=7
+pkgrel=8
 pkgdesc="Decky Loader (native arm64) + the Governor QAM plugin"
 arch=('aarch64')
 # PluginLoader is a PyInstaller onefile build: stripping would cut off the archive appended to it.
@@ -11,7 +11,8 @@ options=('!strip' '!debug')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # Every game's launch options name steamling-game-launch; older steamling-steam releases lack it.
-depends=('fex-emu' 'fex-rootfs' 'steamling-steam>=0.1.0-67')
+# The stick response is steamling-gamepad-calibration-restore --tuning.
+depends=('fex-emu' 'fex-rootfs' 'steamling-steam>=0.1.0-67' 'steamling-gamepad-calibration>=0.2.1-2')
 install='steamling-decky.install'
 # Decky 3 runs only on Steam's webpack UI and Decky 4 only on its Vite UI, so both ship and
 # steamling-decky-sync installs the one the installed Steam UI needs.

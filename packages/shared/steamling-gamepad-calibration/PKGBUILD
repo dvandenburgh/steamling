@@ -1,22 +1,23 @@
 # steamling-gamepad-calibration: replays Governor's saved calibration into the gamepad
-# driver's module parameters at boot, before InputPlumber claims the pad.
+# driver's module parameters at boot, before InputPlumber claims the pad. The program is steamlingd;
+# this package keeps its name and its unit.
 pkgname=steamling-gamepad-calibration
 pkgver=0.2.1
-pkgrel=1
+pkgrel=2
 pkgdesc="steamling gamepad calibration: replays the saved stick/trigger calibration at boot"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
-depends=('systemd')
+depends=('systemd' 'steamlingd>=0.1.0-5')
 # retires the GPcal app's python-pyxel
 replaces=('python-pyxel')
 conflicts=('python-pyxel')
-source=('steamling-gamepad-calibration-restore' 'steamling-gamepad-calibration.service')
-sha256sums=('SKIP' 'SKIP')
+source=('steamling-gamepad-calibration.service')
+sha256sums=('SKIP')
 
 package() {
-  install -Dm755 "${srcdir}/steamling-gamepad-calibration-restore" \
-    "${pkgdir}/usr/bin/steamling-gamepad-calibration-restore"
+  install -d "${pkgdir}/usr/bin"
+  ln -s ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-gamepad-calibration-restore"
   install -Dm644 "${srcdir}/steamling-gamepad-calibration.service" \
     "${pkgdir}/usr/lib/systemd/system/steamling-gamepad-calibration.service"
   install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
