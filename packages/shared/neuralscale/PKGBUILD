@@ -17,8 +17,8 @@
 # fails until the two match.
 pkgname=neuralscale
 pkgver=20261222
-pkgrel=1
-_commit=27d469ef4303bf86098cf2e958fdc53ea66848f3
+pkgrel=2
+_commit=14a2b8a7179f7a81c9ea7c35e1d8059b28027793
 _rustver=1.99.0
 pkgdesc="DLSS/FSR/XeSS-to-FSR 4, FSR 3 and SGSR 2 upscaling layer for Proton games"
 arch=('aarch64')
