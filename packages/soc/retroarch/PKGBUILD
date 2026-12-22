@@ -1,0 +1,78 @@
+# retroarch — RetroArch built for the SoC in place of ALARM's generic armv8-a build. ALARM's own
+# recipe (Arch's, with GLES turned on) with both its patches and every feature but GameMode,
+# compiled with the chip tuning and with link-time optimisation, as ROCKNIX builds it. The
+# frontend's share of every frame (the video and audio drivers, the resampler, run-ahead's extra
+# frames, the menu) runs on the prime core.
+# epoch puts it ahead of the base's build of the same release, so installed systems move to it.
+# Bump = move pkgver and _commit to the new tag; the patches come from ALARM's extra/retroarch
+# (Arch's packaging, mirrored as arch-retroarch.git).
+pkgname=retroarch
+epoch=1
+pkgver=1.22.2
+pkgrel=1
+_commit=69a4f0ea1e8aaf442ae4858f2e7f2b31a1776576  # v1.22.2
+pkgdesc='Reference frontend for the libretro API (SoC-tuned, LTO)'
+arch=('aarch64')
+url='http://www.libretro.com/'
+license=('GPL-3.0-only')
+groups=('libretro')
+depends=('alsa-lib' 'dbus' 'ffmpeg' 'fontconfig' 'fribidi' 'glibc' 'libass.so' 'libdrm'
+         'libfreetype.so' 'libgcc' 'libgl' 'libpipewire' 'libpulse' 'libstdc++' 'libudev.so' 'libusb'
+         'libx11' 'libxcb' 'libxext' 'libxinerama' 'libxkbcommon' 'libxrandr' 'libxxf86vm' 'libxv'
+         'mesa' 'openssl' 'qt6-base' 'sdl2' 'v4l-utils' 'wayland' 'zlib' 'xz')
+# Not gamemode, which ALARM builds against: Feral's daemon has no place under gamescope, and it
+# is in neither the base nor this tree. RetroArch just leaves its GameMode switch out.
+makedepends=('git' 'libdecor' 'vulkan-icd-loader' 'wayland-protocols')
+optdepends=('libdecor: Wayland decorations'
+            'libretro-overlays: Collection of overlays'
+            'libretro-shaders: Collection of shaders'
+            'python: retroarch-cg2glsl'
+            'retroarch-assets-glui: GLUI UI/UX assets'
+            'retroarch-assets-ozone: Ozone UI/UX assets'
+            'retroarch-assets-xmb: XMB UI/UX assets')
+backup=('etc/retroarch.cfg')
+source=("RetroArch::git+https://github.com/libretro/RetroArch.git#commit=${_commit}"
+        'retroarch-config.patch'
+        'ffmpeg-9.patch')
+sha256sums=('SKIP'
+            '7857cff30c45721b66666828ca9edbb2923817c6c64591be3f58fe019277103e'
+            '0872f05404dd1c93fbd2395755cec882d202d82baaf6f77c1b9c4e02f796423e')
+
+prepare() {
+  cd RetroArch
+  # /etc/retroarch.cfg points at the system's cores, core info, assets, filters and shaders
+  patch -Np1 -i ../retroarch-config.patch
+  # the recording driver on FFmpeg 9's API
+  patch -p1 -i ../ffmpeg-9.patch
+}
+
+build() {
+  cd RetroArch
+  # Tuned to the SoC like packages/soc/mesa (sm8550 fallback for a standalone makepkg), and linked
+  # whole-program: RetroArch is one binary and a few filter plugins, so LTO sees all of it. -O3 is
+  # what RetroArch's Makefile builds with when nobody passes CFLAGS; makepkg's -O2 replaced it.
+  local _rocknix_tune="${STEAMLING_TUNE_CFLAGS:--march=armv9-a+fp16+crypto+i8mm+bf16+memtag+sm4+sha3+nosve+nosve2 -mtune=cortex-x3 -mno-outline-atomics}"
+  export CFLAGS+=" -O3 ${_rocknix_tune} -flto=auto" CXXFLAGS+=" -O3 ${_rocknix_tune} -flto=auto"
+  export LDFLAGS+=" -flto=auto"
+  # ALARM's configure line, unchanged: GLES (the Adreno's GL is GLES), Vulkan found by itself.
+  ./configure \
+    --prefix=/usr \
+    --enable-builtinmbedtls \
+    --disable-builtinzlib \
+    --disable-cg \
+    --disable-jack \
+    --disable-oss \
+    --disable-sdl \
+    --enable-dbus \
+    --enable-opengles
+  make
+  make -C libretro-common/audio/dsp_filters
+  make -C gfx/video_filters
+}
+
+package() {
+  cd RetroArch
+  make DESTDIR="${pkgdir}" install
+  install -Dm644 libretro-common/audio/dsp_filters/*.{dsp,so} -t "${pkgdir}/usr/lib/retroarch/filters/audio/"
+  install -Dm644 gfx/video_filters/*.{filt,so} -t "${pkgdir}/usr/lib/retroarch/filters/video/"
+}
