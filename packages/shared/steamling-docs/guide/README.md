@@ -10,37 +10,37 @@ The latest versions are always at https://github.com/Steamling/steamling/blob/ma
 
 Putting Steamling on a handheld, and which handhelds it runs on.
 
-- [Install Steamling](1-getting-started/install.md): writing Steamling to an SD card, installing the bootloader (OpenABL), and the first start
-- [Install to internal storage](1-getting-started/install-to-internal.md): moving Steamling from the SD card onto the handheld's own storage, the OpenABL menu that picks what starts, uninstalling, and putting the handheld back the way it came
+- [Install Steamling](1-getting-started/install.md): write the SD card, install the bootloader (OpenABL) and start Steamling for the first time
+- [Install to internal storage](1-getting-started/install-to-internal.md): move Steamling onto the handheld's own storage, uninstall it, or put the handheld back the way it came
 - [Supported devices](1-getting-started/devices.md): the Retroid Pocket 6 and Nova, docking to a TV, the gyro, the NPU, and how to help test the Nova
 
 ## Playing and everyday use
 
 Governor, emulation, other game stores, game streaming, Android apps and the desktop.
 
-- [Governor](2-playing/governor.md): Steamling's control panel in Steam: per-game tweaks, fan and CPU modes, full speed on a charger, adding non-Steam games, file sharing over the network or USB, syncing emulator saves with a PC, remote access (SSH), SD card formatting, controller calibration, stick lights, display calibration, and system updates
-- [Qualcomm's NPU runtime](2-playing/npu.md): fetching Qualcomm's NPU runtime over SSH, for Governor's FSR 4 Lite on the NPU upscaler
-- [Emulation](2-playing/emulation-setup.md): playing older consoles' games: which consoles work, where to put your games and BIOS files, and how to change emulator settings
-- [Heroic Games Launcher](2-playing/heroic.md): Epic, GOG and Amazon games with the Heroic Games Launcher
-- [Cloud gaming and the web browser](2-playing/cloud-gaming.md): Xbox Cloud Gaming and GeForce NOW in a browser, and starting them from your Steam library
-- [Streaming games from your PC, PlayStation or Xbox](2-playing/game-streaming.md): playing games from your own PC (Moonlight), PS5 or PS4 (chiaki-ng) and Xbox (Greenlight)
-- [Android apps (Waydroid)](2-playing/waydroid.md): running Android apps: setup, installing apps, and app shortcuts
-- [Using the controller in desktop mode](2-playing/desktop-controls.md): using the controller in desktop mode: moving between icons, the pointer, and typing on the on-screen keyboard
+- [Governor](2-playing/governor.md): Steamling's menu in Steam: per-game settings, performance and fan modes, upscalers, controller and screen calibration, file sharing, save sync, remote access and updates
+- [Qualcomm's NPU runtime](2-playing/npu.md): fetch the runtime that Governor's FSR 4 Lite on the NPU upscaler needs
+- [Emulation](2-playing/emulation-setup.md): which consoles work, where your games and BIOS files go, and how to change emulator settings
+- [Heroic Games Launcher](2-playing/heroic.md): Epic, GOG and Amazon games
+- [Cloud gaming and the web browser](2-playing/cloud-gaming.md): Xbox Cloud Gaming and GeForce NOW, started from your Steam library
+- [Streaming games from your PC, PlayStation or Xbox](2-playing/game-streaming.md): play from your own PC (Moonlight), PS5 or PS4 (chiaki-ng) and Xbox (Greenlight)
+- [Android apps (Waydroid)](2-playing/waydroid.md): run Android apps with Waydroid
+- [Using the controller in desktop mode](2-playing/desktop-controls.md): use the controller in desktop mode: moving around, the pointer and the on-screen keyboard
 
 ## Updates and rollback
 
 Keeping the system current, and undoing an update that went wrong.
 
-- [Updating Steamling](3-updates/updating.md): system updates, what they cover, and rolling one back
-- [Snapshots and rolling back an update](3-updates/snapshots.md): undoing an update with one button, and what to do when an update stops the handheld from starting
+- [Updating Steamling](3-updates/updating.md): system updates, what they cover, and update channels
+- [Snapshots and rolling back an update](3-updates/snapshots.md): undo an update with one button, or recover when one stops the handheld from starting
 
 ## When something is wrong
 
 What doesn't work yet, and how to measure a change.
 
-- [Known issues](4-when-something-is-wrong/known-issues.md): what does not work, or not well, yet
-- [Recovering the bootloader](4-when-something-is-wrong/recovering-the-bootloader.md): putting OpenABL 1.2 back on a handheld that updated to 1.3 and stopped starting Steamling, with one folder on a microSD card
-- [Measuring changes](4-when-something-is-wrong/benchmarking.md): for testers: measuring start-up time, battery drain while asleep, speeds and temperatures, the controller, frame times and video playback before and after a change
+- [Known issues](4-when-something-is-wrong/known-issues.md): what doesn't work, or doesn't work well, yet
+- [Recovering the bootloader](4-when-something-is-wrong/recovering-the-bootloader.md): put OpenABL 1.2 back on a handheld that updated to 1.3 and stopped starting Steamling
+- [Measuring changes](4-when-something-is-wrong/benchmarking.md): for testers: measure start-up time, sleep drain, speeds, temperatures, controls, frame times and video playback before and after a change
 
 ## Building Steamling
 
@@ -59,5 +59,5 @@ Making your own images and packages from source, on a PC.
 
 Where Steamling comes from and how it is licensed.
 
-- [About Steamling](6-about/about.md): where Steamling came from, the projects and people it's built on, and who makes it
-- [Licensing](6-about/licensing.md): the project license and the third-party components it ships
+- [About Steamling](6-about/about.md): where it came from, the projects it's built on, and who makes it
+- [Licensing](6-about/licensing.md): the project license and the licenses of what it ships
