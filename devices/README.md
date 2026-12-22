@@ -1,9 +1,12 @@
 # devices/ - the device-abstraction boundary
 
-Everything device-specific lives here (or in `kernel/<soc>/`). Shared code never
-hardcodes a device fact: the **build** reads `devices/<name>/profile.conf` (sourced by
-`scripts/lib.sh` right after `config/steamling.conf`), and the **running OS** reads
-`/usr/lib/steamling/device.conf`, shipped by the family's BSP package.
+Everything device-specific lives here (or in `kernel/<soc>/`). Shared code never hardcodes a
+device fact:
+
+| Who | Reads | From |
+|---|---|---|
+| **The build** | `devices/<name>/profile.conf` | Sourced by `scripts/lib.sh` right after `config/steamling.conf` |
+| **The running OS** | `/usr/lib/steamling/device.conf` | Shipped by the family's BSP package |
 
 `DEVICE` names an **image target**, a SoC family, and each family image serves every board on
 its SoC (`make build DEVICE=sm8550` is the default). The BSP
@@ -15,10 +18,12 @@ BSP's `boards/models` table (`<board> <dt model>` rows). InputPlumber configs ar
 `matches:` on the devicetree model. Since consumers *source* `device.conf`, the dispatcher
 is invisible to them; `/etc/steamling/device.conf` still overrides.
 
-The family. The Retroid Pocket 6 is the reference board: it is the one Steamling is built and
-tested on, and it boots Steamling from the SD card into game mode. The Retroid Pocket Nova is a
-**test build** on the same image: its image is published and armada boots it, but nobody has
-reported back on Steamling on it yet.
+## The family
+
+| Board | Support | Notes |
+|---|---|---|
+| **Retroid Pocket 6** (+TOP-DPAD) | Reference board | Built and tested on daily; boots from the SD card into game mode |
+| **Retroid Pocket Nova** | Testing | Same image; published and booted by armada, but nobody has reported on Steamling on it yet |
 
 * **sm8550** (qcom-abl): Retroid Pocket 6 (+TOP-DPAD), Retroid Pocket Nova. Kernel:
   `kernel/sm8550/` (ROCKNIX-synced). The RP6 device tree includes the shared AYN SM8550 dtsi but
@@ -26,14 +31,19 @@ reported back on Steamling on it yet.
   built-in mics; it loads the RP6's own DSP and amp firmware and the Odin 2 audio topology. The
   Nova includes the RP6 tree.
 
-The first board a bullet names is the family's fallback: it must be the first `boards/models`
+The first board the bullet names is the family's fallback: it must be the first `boards/models`
 row, which an unknown or absent model gets (`make check` pins the two together).
 
-Adding a **board to a family**: a `boards/<board>.conf` (only what differs from
-`boards/family.conf`) + its `boards/models` row(s) + (if its controller differs) an
-inputplumber yaml/map with the board's dt-model `matches:` + a `[[device]]` entry in the
-BSP's `root/usr/share/steamos-manager/devices/steamling-family.toml`, ahead of the SoC entry.
-Bump the BSP pkgrel. No new packages, no new image.
+**Adding a board to a family** needs no new packages and no new image:
+
+1. A `boards/<board>.conf` with only what differs from `boards/family.conf`.
+2. Its `boards/models` row(s).
+3. If its controller differs, an InputPlumber yaml and map with the board's dt-model `matches:`.
+4. A `[[device]]` entry in the BSP's `root/usr/share/steamos-manager/devices/steamling-family.toml`,
+   ahead of the SoC entry.
+5. A BSP pkgrel bump.
+
+The [bring-up checklist](#bring-up-checklist-for-a-new-board) has the details.
 
 ## Where a new file goes
 
