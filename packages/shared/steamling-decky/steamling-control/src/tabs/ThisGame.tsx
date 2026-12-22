@@ -1,10 +1,10 @@
 import { PanelSection, ToggleField } from "@decky/ui";
 import type { Dispatch, SetStateAction } from "react";
-import { ConfigSection } from "../components/ConfigSection";
+import { ShareSettings } from "../components/ConfigSection";
 import { ShaderCache } from "../components/ShaderCache";
 import { Suggestion } from "../components/Suggestion";
 import { PerfFields, hw, TweakFields } from "../components/GameFields";
-import { SelectEdit } from "../components/widgets";
+import { Note, SelectEdit } from "../components/widgets";
 import { useGameEditor } from "../hooks/useGameEditor";
 import { clone } from "../lib/util";
 import type { Config } from "../types";
@@ -42,14 +42,18 @@ export function ThisGame({ config, setConfig, reload }: {
   // Most used first: which game, its settings, then the occasional jobs (shader cache, sharing).
   return (
     <>
-      <PanelSection title={t("THIS GAME")}>
-        <SelectEdit label={t("Game")} value={game?.appid || ""} options={targetOptions} onChange={setSelectedGame} />
-        {editingDefault ? (
-          <div className="steamling-note">{t("Every game without settings of its own uses these.")}</div>
-        ) : (
+      <PanelSection>
+        <SelectEdit
+          label={t("Game")}
+          description={editingDefault ? t("Default is what every game without its own settings uses.") : undefined}
+          value={game?.appid || ""}
+          options={targetOptions}
+          onChange={setSelectedGame}
+        />
+        {editingDefault ? null : (
           <ToggleField
             label={t("Use Per-Game Settings")}
-            description={perGameEnabled ? t("This game keeps its own settings, below.") : t("Off: this game uses the Default settings.")}
+            description={perGameEnabled ? t("This game keeps its own settings.") : t("This game uses the Default settings.")}
             checked={perGameEnabled}
             onChange={setPerGameEnabled}
           />
@@ -58,7 +62,7 @@ export function ThisGame({ config, setConfig, reload }: {
       {!editingDefault ? <Suggestion config={config} appid={game!.appid} apply={applySuggestion} /> : null}
       {showFields ? (
         <PanelSection title={t("GAME TWEAKS")}>
-          <div className="steamling-note">{t("Most changes apply the next time the game starts.")}</div>
+          <Note>{t("Changes apply the next time the game starts.")}</Note>
           <TweakFields config={config} appid={editingDefault ? "" : game!.appid} values={values} patch={patchSettings} />
         </PanelSection>
       ) : null}
@@ -71,7 +75,9 @@ export function ThisGame({ config, setConfig, reload }: {
         <ShaderCache appid={game!.appid} name={game!.name || ""} running={runtimeGame?.appid === game!.appid} />
       ) : null}
       {!editingDefault && perGameEnabled ? (
-        <ConfigSection game={{ appid: game!.appid, name: game!.name || "" }} reload={reload} />
+        <PanelSection title={t("SHARE SETTINGS")}>
+          <ShareSettings game={{ appid: game!.appid, name: game!.name || "" }} reload={reload} />
+        </PanelSection>
       ) : null}
     </>
   );

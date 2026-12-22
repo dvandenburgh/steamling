@@ -1,9 +1,9 @@
 import { openFilePicker, toaster } from "@decky/api";
-import { ButtonItem, ConfirmModal, PanelSection, PanelSectionRow, TextField, showModal } from "@decky/ui";
+import { ConfirmModal, TextField, showModal } from "@decky/ui";
 import { useState } from "react";
 import { applyConfig, configDir, exportConfig, readConfig } from "../backend";
 import { availableCompatTools, resolveCompatTool, setCompatTool } from "../lib/compat";
-import { SelectEdit } from "./widgets";
+import { ButtonPair, Note, SelectEdit } from "./widgets";
 import type { ConfigPreview } from "../types";
 import { t } from "../i18n";
 import { errorText } from "../lib/util";
@@ -90,14 +90,14 @@ function ImportModal({ path, preview, game, onDone, closeModal }: {
       {profiles.length > 1 ? (
         <SelectEdit label={t("Profile")} value={source} options={profileOptions} onChange={(id) => setSource(String(id))} />
       ) : (
-        <div className="steamling-note">{t("Profile: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" })}</div>
+        <Note>{t("Profile: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" })}</Note>
       )}
     </ConfirmModal>
   );
 }
 
-/** Per-game config export/import; rendered only when a game's per-game settings are enabled. */
-export function ConfigSection({ game, reload }: {
+/** Per-game config export/import; shown only when a game's per-game settings are enabled. */
+export function ShareSettings({ game, reload }: {
   game: { appid: string; name: string };
   reload: () => void;
 }) {
@@ -138,17 +138,9 @@ export function ConfigSection({ game, reload }: {
     }
   };
   return (
-    <PanelSection title={t("SHARE SETTINGS")}>
-      {/* Above the buttons: below the tab's last control, the D-pad never scrolls it into view. */}
-      <div className="steamling-note">
-        {t("Saves this game's tweaks and Proton pick to a file in ~/SteamlingGameConfigs, for another handheld or a friend. The fan curve and the Default settings stay on this one.")}
-      </div>
-      <PanelSectionRow>
-        <ButtonItem layout="below" onClick={doExport}>{t("Export Game Config")}</ButtonItem>
-      </PanelSectionRow>
-      <PanelSectionRow>
-        <ButtonItem layout="below" onClick={doImport}>{t("Import Game Config")}</ButtonItem>
-      </PanelSectionRow>
-    </PanelSection>
+    <>
+      <Note>{t("This game's settings and Proton pick as a file in ~/SteamlingGameConfigs, for another handheld or a friend.")}</Note>
+      <ButtonPair buttons={[{ label: t("Export"), onClick: doExport }, { label: t("Import"), onClick: doImport }]} />
+    </>
   );
 }

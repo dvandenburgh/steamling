@@ -1,8 +1,9 @@
-import { ButtonItem, Field, PanelSection, PanelSectionRow } from "@decky/ui";
+import { ButtonItem, PanelSection, PanelSectionRow } from "@decky/ui";
 import { setCompatTool } from "../lib/compat";
 import { t } from "../i18n";
 import type { Config, GameSuggestion } from "../types";
 import { upscalerOptions } from "../lib/neuralscale";
+import { Note } from "./widgets";
 import { audioLatencyOptions, fanOptions, gamepadTypeOptions, hw, lavdOptions } from "./GameFields";
 
 // A suggestion made on another handheld can name a fan or scheduler this one doesn't have.
@@ -50,13 +51,14 @@ export function Suggestion({ config, appid, apply }: {
   const lines = describe(config, suggestion);
   return (
     <PanelSection title={t("SUGGESTED SETTINGS")}>
-      {suggestion.note ? <div className="steamling-note">{suggestion.note}</div> : null}
-      <Field label={t("Would set")} description={lines.join(" · ")} />
-      {suggestion.tested ? <div className="steamling-note">{t("Tested on {where}", { where: suggestion.tested })}</div> : null}
+      {suggestion.note ? <Note>{suggestion.note}</Note> : null}
+      {lines.map((line) => <Note key={line}>{line}</Note>)}
       <PanelSectionRow>
         <ButtonItem
           layout="below"
-          description={t("Turns on per-game settings for this game and fills them in. You can still change anything afterwards.")}
+          description={suggestion.tested
+            ? t("Tested on {where}. You can still change anything afterwards.", { where: suggestion.tested })
+            : t("You can still change anything afterwards.")}
           onClick={() => {
             apply(usable(config, suggestion.settings));
             if (suggestion.proton) setCompatTool(appid, suggestion.proton);

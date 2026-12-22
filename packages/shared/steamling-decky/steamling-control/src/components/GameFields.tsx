@@ -7,9 +7,9 @@ import { SelectEdit } from "./widgets";
 import type { Config } from "../types";
 
 // Audio buffer (PULSE_LATENCY_MSEC): absorbs FEX-mixer overruns (SFX-burst crackle) at the
-// cost of audio latency — keep rhythm games on Game default.
+// cost of audio latency — keep rhythm games on Default.
 export const audioLatencyOptions = [
-  { data: "", label: t("Game default") },
+  { data: "", label: t("Default") },
   { data: "60", label: t("60 ms") },
   { data: "90", label: t("90 ms") },
   { data: "120", label: t("120 ms") },
@@ -24,7 +24,7 @@ export const lavdOptions = [
   { data: "autopilot", label: t("Autopilot") },
   { data: "performance", label: t("Performance") },
 ];
-const globalChoice = { data: "", label: t("Same as Performance tab") };
+const globalChoice = { data: "", label: t("Don't change") };
 
 function EnvVarsModal({ initial, onSave, closeModal }: { initial: string; onSave: (value: string) => void; closeModal?: () => void }) {
   const [value, setValue] = useState(initial);
@@ -122,7 +122,7 @@ export function PerfFields({ config, values, patch }: {
 
 /** Applies live, like the touchscreen: the backend switches the pad when the game starts or stops. */
 export const gamepadTypeOptions = () => [
-  { data: "", label: t("Steam Deck (default)") },
+  { data: "", label: t("Steam Deck") },
   { data: "xb360", label: t("Xbox 360") },
   { data: "xbox-series", label: t("Xbox Series") },
   { data: "ds5", label: t("DualSense") },
@@ -133,12 +133,13 @@ function GamepadTypeField({ values, patch }: { values: Record<string, any>; patc
   const stored = String(values.gamepadType ?? "");
   const value = options.some((option) => option.data === stored) ? stored : "";
   return (
-    <>
-      <SelectEdit label={t("Controller Type")} value={value} options={options} onChange={(id) => patch({ gamepadType: id })} />
-      <div className="steamling-note">
-        {t("What the game sees while it runs. Only matters with Steam Input turned off for the game.")}
-      </div>
-    </>
+    <SelectEdit
+      label={t("Controller Type")}
+      description={t("What the game sees when Steam Input is off for it. Applies at once.")}
+      value={value}
+      options={options}
+      onChange={(id) => patch({ gamepadType: id })}
+    />
   );
 }
 
@@ -172,7 +173,7 @@ export function TweakFields({ config, appid, values, patch }: {
     };
   }, [appid]);
   const compatOptions = [
-    { data: "", label: t("Steam default") },
+    { data: "", label: t("Default") },
     ...compatTools.map((tool) => ({ data: tool.name, label: tool.label })),
   ];
   const compatValue = compatOptions.some((option) => option.data === currentTool) ? currentTool : "";
@@ -183,7 +184,7 @@ export function TweakFields({ config, appid, values, patch }: {
   const fexOptions = Object.entries(presets).map(([id, profile]) => ({ data: id, label: profile.label }));
   const storedLatency = String(values.audioLatency ?? "");
   const audioValue = audioLatencyOptions.some((option) => option.data === storedLatency) ? storedLatency : "";
-  const mesaOptions = [{ data: "", label: t("System default") }, ...(config.mesaVersions || [])];
+  const mesaOptions = [{ data: "", label: t("Default") }, ...(config.mesaVersions || [])];
   const storedMesa = String(values.mesaVersion ?? "");
   const mesaValue = mesaOptions.some((option) => option.data === storedMesa) ? storedMesa : "";
 
@@ -206,13 +207,13 @@ export function TweakFields({ config, appid, values, patch }: {
         options={fexOptions}
         onChange={(id) => patch({ fexProfile: id })}
       />
-      <SelectEdit label={t("Audio Buffer")} value={audioValue} options={audioLatencyOptions} onChange={(id) => patch({ audioLatency: id })} />
       {appid && (config.mesaVersions || []).length > 0 ? (
         <SelectEdit label={t("Mesa Version")} value={mesaValue} options={mesaOptions} onChange={(id) => patch({ mesaVersion: id })} />
       ) : null}
-      <XaliaToggle values={values} patch={patch} />
-      {hw(config).touchscreen ? <TouchField values={values} patch={patch} /> : null}
+      <SelectEdit label={t("Audio Buffer")} value={audioValue} options={audioLatencyOptions} onChange={(id) => patch({ audioLatency: id })} />
       {appid && hw(config).padSwitch ? <GamepadTypeField values={values} patch={patch} /> : null}
+      {hw(config).touchscreen ? <TouchField values={values} patch={patch} /> : null}
+      <XaliaToggle values={values} patch={patch} />
       <EnvVarsButton value={String(values.envVars ?? "")} onSave={(next) => patch({ envVars: next })} />
     </>
   );

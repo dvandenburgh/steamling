@@ -49,7 +49,7 @@ export function ShaderCache({ appid, name, running }: { appid: string; name: str
     if (error) return error;
     if (running) return t("Close the game to clear it.");
     if (info && info.bytes === 0) return t("Nothing cached yet.");
-    return t("Compiled shaders for this game. Clearing fixes some graphics glitches after a driver or game update; the game stutters a little while it rebuilds them.");
+    return t("Fixes some graphics glitches after an update. The game stutters a little while it builds them again.");
   };
 
   return (

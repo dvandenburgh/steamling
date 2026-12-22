@@ -231,18 +231,40 @@ function applyWhenReady() {
     };
 }
 
+// The look Steam gives the small text under a setting, so ours reads as part of the same row.
+// Set here and not in a stylesheet: modals open in Steam's main window, where the panel's isn't.
+const small = { fontSize: "12px", lineHeight: "16px", color: "#b8bcbf", overflowWrap: "anywhere" };
 /** The heading of a hand-built modal, matching the size Steam's own ConfirmModal titles use. */
 function ModalTitle({ children }) {
     return SP_JSX.jsx("div", { style: { fontSize: "20px", fontWeight: 600, marginBottom: "8px" }, children: children });
 }
-/** A read-only line (a status, a reading, an error). Focusable, so the D-pad can reach it: a line
- * below a section's last control is otherwise never scrolled into view. */
-function Info({ label, description }) {
-    return SP_JSX.jsx(DFL.Field, { label: label, description: description, focusable: true });
+/** A heading between groups of settings in a modal, where Steam has no PanelSection. */
+function ModalHeading({ children }) {
+    return SP_JSX.jsx("div", { style: { fontSize: "16px", fontWeight: 600, margin: "20px 0 8px" }, children: children });
 }
-function SelectEdit({ label, value, options, onChange, placeholder }) {
+/** What a whole section is about, at its top. Text about one setting goes in that setting's
+ * description instead; text at a tab's end is never scrolled to by the D-pad. */
+function Note({ children }) {
+    return SP_JSX.jsx("div", { style: { ...small, paddingBottom: "8px" }, children: children });
+}
+/** What went wrong, in the same words and color everywhere. Focusable, so the D-pad reaches it. */
+function Problem({ children }) {
+    if (!children)
+        return null;
+    return SP_JSX.jsx(DFL.Field, { label: SP_JSX.jsx("span", { style: { ...small, color: "#ff8080" }, children: children }), focusable: true, bottomSeparator: "none" });
+}
+/** A read-only line: a short value on the right, longer text below. Focusable, so the D-pad can
+ * reach it: a line below a section's last control is otherwise never scrolled into view. */
+function Info({ label, value, description }) {
+    return (SP_JSX.jsx(DFL.Field, { label: label, description: description, padding: "compact", focusable: true, children: value === undefined ? undefined : SP_JSX.jsx("div", { style: { ...small, fontSize: "14px", lineHeight: "20px", textAlign: "right" }, children: value }) }));
+}
+function SelectEdit({ label, description, value, options, onChange, placeholder }) {
     const rgOptions = options.map((option) => (typeof option === "string" ? { data: option, label: option } : option));
-    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: label === undefined ? (SP_JSX.jsx(DFL.Dropdown, { selectedOption: value, rgOptions: rgOptions, strDefaultLabel: placeholder, onChange: (option) => onChange(option.data) })) : (SP_JSX.jsx(DFL.DropdownItem, { label: label, selectedOption: value, rgOptions: rgOptions, strDefaultLabel: placeholder, onChange: (option) => onChange(option.data) })) }));
+    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: label === undefined ? (SP_JSX.jsx(DFL.Dropdown, { selectedOption: value, rgOptions: rgOptions, strDefaultLabel: placeholder, onChange: (option) => onChange(option.data) })) : (SP_JSX.jsx(DFL.DropdownItem, { label: label, description: description, selectedOption: value, rgOptions: rgOptions, strDefaultLabel: placeholder, onChange: (option) => onChange(option.data) })) }));
+}
+/** Two actions of equal weight, side by side. */
+function ButtonPair({ buttons }) {
+    return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.Focusable, { style: { display: "flex", gap: "8px", padding: "8px 0" }, "flow-children": "horizontal", children: buttons.map((button) => (SP_JSX.jsx(DFL.DialogButton, { style: { flex: 1, minWidth: 0 }, disabled: button.disabled, onClick: button.onClick, children: button.label }, button.label))) }) }));
 }
 
 /** Mounted once by Content, which stays rendered for the whole session. The panel rules render
@@ -619,9 +641,9 @@ function resolveCompatTool(wanted, tools) {
 }
 
 // Audio buffer (PULSE_LATENCY_MSEC): absorbs FEX-mixer overruns (SFX-burst crackle) at the
-// cost of audio latency — keep rhythm games on Game default.
+// cost of audio latency — keep rhythm games on Default.
 const audioLatencyOptions = [
-    { data: "", label: t("Game default") },
+    { data: "", label: t("Default") },
     { data: "60", label: t("60 ms") },
     { data: "90", label: t("90 ms") },
     { data: "120", label: t("120 ms") },
@@ -635,7 +657,7 @@ const lavdOptions = [
     { data: "autopilot", label: t("Autopilot") },
     { data: "performance", label: t("Performance") },
 ];
-const globalChoice = { data: "", label: t("Same as Performance tab") };
+const globalChoice = { data: "", label: t("Don't change") };
 function EnvVarsModal({ initial, onSave, closeModal }) {
     const [value, setValue] = SP_REACT.useState(initial);
     return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Environment Variables"), strDescription: t('Space-separated KEY=VALUE pairs; quote values with spaces, e.g. DXVK_CONFIG="dxgi.customDeviceDesc = GTX 480". Steam launch options win over these.'), strOKButtonText: t("Save"), onCancel: () => closeModal?.(), onOK: () => {
@@ -676,7 +698,7 @@ function PerfFields({ config, values, patch }) {
 }
 /** Applies live, like the touchscreen: the backend switches the pad when the game starts or stops. */
 const gamepadTypeOptions = () => [
-    { data: "", label: t("Steam Deck (default)") },
+    { data: "", label: t("Steam Deck") },
     { data: "xb360", label: t("Xbox 360") },
     { data: "xbox-series", label: t("Xbox Series") },
     { data: "ds5", label: t("DualSense") },
@@ -685,7 +707,7 @@ function GamepadTypeField({ values, patch }) {
     const options = gamepadTypeOptions();
     const stored = String(values.gamepadType ?? "");
     const value = options.some((option) => option.data === stored) ? stored : "";
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Controller Type"), value: value, options: options, onChange: (id) => patch({ gamepadType: id }) }), SP_JSX.jsx("div", { className: "steamling-note", children: t("What the game sees while it runs. Only matters with Steam Input turned off for the game.") })] }));
+    return (SP_JSX.jsx(SelectEdit, { label: t("Controller Type"), description: t("What the game sees when Steam Input is off for it. Applies at once."), value: value, options: options, onChange: (id) => patch({ gamepadType: id }) }));
 }
 /** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
  * is the Default every game starts from: the Proton pick, Mesa pin and controller type are a
@@ -715,7 +737,7 @@ function TweakFields({ config, appid, values, patch }) {
         };
     }, [appid]);
     const compatOptions = [
-        { data: "", label: t("Steam default") },
+        { data: "", label: t("Default") },
         ...compatTools.map((tool) => ({ data: tool.name, label: tool.label })),
     ];
     const compatValue = compatOptions.some((option) => option.data === currentTool) ? currentTool : "";
@@ -725,13 +747,13 @@ function TweakFields({ config, appid, values, patch }) {
     const fexOptions = Object.entries(presets).map(([id, profile]) => ({ data: id, label: profile.label }));
     const storedLatency = String(values.audioLatency ?? "");
     const audioValue = audioLatencyOptions.some((option) => option.data === storedLatency) ? storedLatency : "";
-    const mesaOptions = [{ data: "", label: t("System default") }, ...(config.mesaVersions || [])];
+    const mesaOptions = [{ data: "", label: t("Default") }, ...(config.mesaVersions || [])];
     const storedMesa = String(values.mesaVersion ?? "");
     const mesaValue = mesaOptions.some((option) => option.data === storedMesa) ? storedMesa : "";
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [appid ? (SP_JSX.jsx(SelectEdit, { label: t("Proton Version"), value: compatValue, options: compatOptions, onChange: (name) => {
                     setCurrentTool(String(name));
                     setCompatTool(appid, String(name));
-                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
+                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
 }
 
 function gameDisplayName(game) {
@@ -2584,10 +2606,10 @@ function ImportModal({ path, preview, game, onDone, closeModal }) {
         closeModal?.();
         onDone();
     };
-    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Import Game Config"), strDescription: (from ? t("Exported from {from}.", { from }) + " " : "") + t("Settings for {name} will be overwritten.", { name: game.name || game.appid }), strOKButtonText: busy ? t("Applying…") : t("Apply"), bOKDisabled: busy || !source, onCancel: () => closeModal?.(), onOK: submit, children: profiles.length > 1 ? (SP_JSX.jsx(SelectEdit, { label: t("Profile"), value: source, options: profileOptions, onChange: (id) => setSource(String(id)) })) : (SP_JSX.jsx("div", { className: "steamling-note", children: t("Profile: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" }) })) }));
+    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Import Game Config"), strDescription: (from ? t("Exported from {from}.", { from }) + " " : "") + t("Settings for {name} will be overwritten.", { name: game.name || game.appid }), strOKButtonText: busy ? t("Applying…") : t("Apply"), bOKDisabled: busy || !source, onCancel: () => closeModal?.(), onOK: submit, children: profiles.length > 1 ? (SP_JSX.jsx(SelectEdit, { label: t("Profile"), value: source, options: profileOptions, onChange: (id) => setSource(String(id)) })) : (SP_JSX.jsx(Note, { children: t("Profile: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" }) })) }));
 }
-/** Per-game config export/import; rendered only when a game's per-game settings are enabled. */
-function ConfigSection({ game, reload }) {
+/** Per-game config export/import; shown only when a game's per-game settings are enabled. */
+function ShareSettings({ game, reload }) {
     const doExport = async () => {
         try {
             const result = await exportConfig(game.appid, game.name || "", "", false);
@@ -2622,7 +2644,7 @@ function ConfigSection({ game, reload }) {
             toaster.toast({ title: t("Import failed"), body: errorText(error) });
         }
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SHARE SETTINGS"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Saves this game's tweaks and Proton pick to a file in ~/SteamlingGameConfigs, for another handheld or a friend. The fan curve and the Default settings stay on this one.") }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doExport, children: t("Export Game Config") }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: doImport, children: t("Import Game Config") }) })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Note, { children: t("This game's settings and Proton pick as a file in ~/SteamlingGameConfigs, for another handheld or a friend.") }), SP_JSX.jsx(ButtonPair, { buttons: [{ label: t("Export"), onClick: doExport }, { label: t("Import"), onClick: doImport }] })] }));
 }
 
 function ShaderCache({ appid, name, running }) {
@@ -2674,7 +2696,7 @@ function ShaderCache({ appid, name, running }) {
             return t("Close the game to clear it.");
         if (info && info.bytes === 0)
             return t("Nothing cached yet.");
-        return t("Compiled shaders for this game. Clearing fixes some graphics glitches after a driver or game update; the game stutters a little while it rebuilds them.");
+        return t("Fixes some graphics glitches after an update. The game stutters a little while it builds them again.");
     };
     return (SP_JSX.jsx(DFL.PanelSection, { title: t("SHADER CACHE"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: description(), disabled: busy || running || !info || info.bytes === 0, onClick: () => DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Clear Shader Cache"), strDescription: t("Delete the {size} of compiled shaders kept for {name}? The game builds them again as it runs.", { size, name }), strOKButtonText: t("Clear"), onOK: clear })), children: busy ? t("Clearing…") : t("Clear Shader Cache ({size})", { size }) }) }) }));
 }
@@ -2734,7 +2756,9 @@ function Suggestion({ config, appid, apply }) {
     if (!suggestion)
         return null;
     const lines = describe(config, suggestion);
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SUGGESTED SETTINGS"), children: [suggestion.note ? SP_JSX.jsx("div", { className: "steamling-note", children: suggestion.note }) : null, SP_JSX.jsx(DFL.Field, { label: t("Would set"), description: lines.join(" · ") }), suggestion.tested ? SP_JSX.jsx("div", { className: "steamling-note", children: t("Tested on {where}", { where: suggestion.tested }) }) : null, SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Turns on per-game settings for this game and fills them in. You can still change anything afterwards."), onClick: () => {
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SUGGESTED SETTINGS"), children: [suggestion.note ? SP_JSX.jsx(Note, { children: suggestion.note }) : null, lines.map((line) => SP_JSX.jsx(Note, { children: line }, line)), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: suggestion.tested
+                        ? t("Tested on {where}. You can still change anything afterwards.", { where: suggestion.tested })
+                        : t("You can still change anything afterwards."), onClick: () => {
                         apply(usable(config, suggestion.settings));
                         if (suggestion.proton)
                             setCompatTool(appid, suggestion.proton);
@@ -2767,7 +2791,7 @@ function ThisGame({ config, setConfig, reload }) {
     const has = hw(config);
     const showPerf = !editingDefault && perGameEnabled && (has.fan || has.scheduler);
     // Most used first: which game, its settings, then the occasional jobs (shader cache, sharing).
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("THIS GAME"), children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), value: game?.appid || "", options: targetOptions, onChange: setSelectedGame }), editingDefault ? (SP_JSX.jsx("div", { className: "steamling-note", children: t("Every game without settings of its own uses these.") })) : (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: perGameEnabled ? t("This game keeps its own settings, below.") : t("Off: this game uses the Default settings."), checked: perGameEnabled, onChange: setPerGameEnabled }))] }), !editingDefault ? SP_JSX.jsx(Suggestion, { config: config, appid: game.appid, apply: applySuggestion }) : null, showFields ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("GAME TWEAKS"), children: [SP_JSX.jsx("div", { className: "steamling-note", children: t("Most changes apply the next time the game starts.") }), SP_JSX.jsx(TweakFields, { config: config, appid: editingDefault ? "" : game.appid, values: values, patch: patchSettings })] })) : null, showPerf ? (SP_JSX.jsx(DFL.PanelSection, { title: t("PERFORMANCE"), children: SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patchSettings }) })) : null, !editingDefault ? (SP_JSX.jsx(ShaderCache, { appid: game.appid, name: game.name || "", running: runtimeGame?.appid === game.appid })) : null, !editingDefault && perGameEnabled ? (SP_JSX.jsx(ConfigSection, { game: { appid: game.appid, name: game.name || "" }, reload: reload })) : null] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), description: editingDefault ? t("Default is what every game without its own settings uses.") : undefined, value: game?.appid || "", options: targetOptions, onChange: setSelectedGame }), editingDefault ? null : (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: perGameEnabled ? t("This game keeps its own settings.") : t("This game uses the Default settings."), checked: perGameEnabled, onChange: setPerGameEnabled }))] }), !editingDefault ? SP_JSX.jsx(Suggestion, { config: config, appid: game.appid, apply: applySuggestion }) : null, showFields ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("GAME TWEAKS"), children: [SP_JSX.jsx(Note, { children: t("Changes apply the next time the game starts.") }), SP_JSX.jsx(TweakFields, { config: config, appid: editingDefault ? "" : game.appid, values: values, patch: patchSettings })] })) : null, showPerf ? (SP_JSX.jsx(DFL.PanelSection, { title: t("PERFORMANCE"), children: SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patchSettings }) })) : null, !editingDefault ? (SP_JSX.jsx(ShaderCache, { appid: game.appid, name: game.name || "", running: runtimeGame?.appid === game.appid })) : null, !editingDefault && perGameEnabled ? (SP_JSX.jsx(DFL.PanelSection, { title: t("SHARE SETTINGS"), children: SP_JSX.jsx(ShareSettings, { game: { appid: game.appid, name: game.name || "" }, reload: reload }) })) : null] }));
 }
 
 // A loader whose API lacks the hook gets the old behaviour (always treated as open) instead of
@@ -2893,11 +2917,11 @@ function GameSettingsModal({ appid, name, closeModal }) {
         const existing = next.tweaks.games[appid] || {};
         next.tweaks.games[appid] = { ...existing, enabled: true, name, ...fields };
     });
-    return (SP_JSX.jsxs(DFL.ModalRoot, { closeModal: closeModal, children: [SP_JSX.jsx(ModalTitle, { children: name || t("App {appid}", { appid }) }), SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: enabled ? t("This game keeps its own settings, below.") : t("Off: this game uses the Default settings."), checked: enabled, onChange: (on) => {
+    return (SP_JSX.jsxs(DFL.ModalRoot, { closeModal: closeModal, children: [SP_JSX.jsx(ModalTitle, { children: name || t("App {appid}", { appid }) }), SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: enabled ? t("This game keeps its own settings.") : t("This game uses the Default settings."), checked: enabled, onChange: (on) => {
                     update((next) => {
                         next.tweaks.games[appid] = { ...(next.tweaks.games[appid] || {}), enabled: on, name };
                     });
-                } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), hw(config).upscaler ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { style: { marginTop: "16px", fontWeight: 600 }, children: t("NeuralScale") }), SP_JSX.jsx(NeuralScaleFields, { config: config, appid: appid, values: values, patch: patch })] })) : null, SP_JSX.jsx(ConfigSection, { game: { appid, name }, reload: () => getConfig().then(setConfig).catch(() => { }) })] })) : null, error ? SP_JSX.jsx("div", { style: { marginTop: "8px", color: "#ff8080" }, children: t("Not saved: {error}", { error }) }) : null] }));
+                } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(ModalHeading, { children: t("Game Tweaks") }), SP_JSX.jsx(Note, { children: t("Changes apply the next time the game starts.") }), SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), hw(config).fan || hw(config).scheduler ? SP_JSX.jsx(ModalHeading, { children: t("Performance") }) : null, SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), hw(config).upscaler ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(ModalHeading, { children: t("NeuralScale") }), SP_JSX.jsx(NeuralScaleFields, { config: config, appid: appid, values: values, patch: patch })] })) : null, SP_JSX.jsx(ModalHeading, { children: t("Share Settings") }), SP_JSX.jsx(ShareSettings, { game: { appid, name }, reload: () => getConfig().then(setConfig).catch(() => { }) })] })) : null, SP_JSX.jsx(Problem, { children: error ? t("Not saved: {error}", { error }) : "" })] }));
 }
 
 function isLibraryMenu(value) {

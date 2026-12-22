@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { getConfig, saveTweaks } from "../backend";
 import { clone } from "../lib/util";
 import type { Config } from "../types";
-import { ConfigSection } from "./ConfigSection";
+import { ShareSettings } from "./ConfigSection";
 import { hw, PerfFields, TweakFields } from "./GameFields";
 import { NeuralScaleFields } from "./NeuralScaleFields";
 import { t } from "../i18n";
 import { errorText } from "../lib/util";
-import { ModalTitle } from "./widgets";
+import { ModalHeading, ModalTitle, Note, Problem } from "./widgets";
 
 /** Standalone per-game settings, opened from the library context menu. Saves on each change
  *  (no QAM debounce lifecycle here; the modal has an explicit close). */
@@ -47,7 +47,7 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
       <ModalTitle>{name || t("App {appid}", { appid })}</ModalTitle>
       <ToggleField
         label={t("Use Per-Game Settings")}
-        description={enabled ? t("This game keeps its own settings, below.") : t("Off: this game uses the Default settings.")}
+        description={enabled ? t("This game keeps its own settings.") : t("This game uses the Default settings.")}
         checked={enabled}
         onChange={(on) => {
           update((next) => {
@@ -57,18 +57,22 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
       />
       {enabled ? (
         <>
+          <ModalHeading>{t("Game Tweaks")}</ModalHeading>
+          <Note>{t("Changes apply the next time the game starts.")}</Note>
           <TweakFields config={config} appid={appid} values={values} patch={patch} />
+          {hw(config).fan || hw(config).scheduler ? <ModalHeading>{t("Performance")}</ModalHeading> : null}
           <PerfFields config={config} values={values} patch={patch} />
           {hw(config).upscaler ? (
             <>
-              <div style={{ marginTop: "16px", fontWeight: 600 }}>{t("NeuralScale")}</div>
+              <ModalHeading>{t("NeuralScale")}</ModalHeading>
               <NeuralScaleFields config={config} appid={appid} values={values} patch={patch} />
             </>
           ) : null}
-          <ConfigSection game={{ appid, name }} reload={() => getConfig().then(setConfig).catch(() => {})} />
+          <ModalHeading>{t("Share Settings")}</ModalHeading>
+          <ShareSettings game={{ appid, name }} reload={() => getConfig().then(setConfig).catch(() => {})} />
         </>
       ) : null}
-      {error ? <div style={{ marginTop: "8px", color: "#ff8080" }}>{t("Not saved: {error}", { error })}</div> : null}
+      <Problem>{error ? t("Not saved: {error}", { error }) : ""}</Problem>
     </ModalRoot>
   );
 }
