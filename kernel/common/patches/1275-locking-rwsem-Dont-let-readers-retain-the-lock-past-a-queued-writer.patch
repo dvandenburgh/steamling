@@ -1,0 +1,137 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Lorenzo Stoakes (ARM)" <ljs@kernel.org>
+Date: Thu, 26 Nov 2026 22:14:43 +0000
+Subject: [PATCH] locking/rwsem: Don't let readers retain the lock past a
+ queued writer
+
+Since commit 1a728dff855a ("locking/rwsem: Enable reader optimistic lock
+stealing"), a racing read lock can steal an rwsem from under a queued
+writer whose handoff timeout hasn't expired yet.
+
+This is most problematic when an rwsem read lock is released then
+reacquired in order to relieve lock contention, as instead it will simply
+have the lock handed right back to it ahead of the intended beneficiary.
+
+Naturally, this behaviour rather defeats the object of doing this kind of
+thing, so this is less than ideal.
+
+Fix this by updating the optimistic read lock stealing code in
+rwsem_down_read_slowpath() to explicitly check whether the first queued
+lock is a waiting writer and the rwsem was last held by a reader, and to
+not allow the theft if so.
+
+This still permits reader stealing if a writer last held the lock, as
+failing to do so can starve readers in favour of writers. This maintains
+fairness.
+
+When a steal is disallowed, keep the existing sem->wait_lock held when
+jumping to the queue code to avoid useless lock acquisition/release.
+
+Also update the comment describing optimistic read lock acquisition
+conditions to include this newly introduced behaviour.
+
+Care is taken to ensure correct ordering of lock acquisition, lock waking
+and marking the lock reader-owned.
+
+Signed-off-by: Lorenzo Stoakes (ARM) <ljs@kernel.org>
+Signed-off-by: Peter Zijlstra (Intel) <peterz@infradead.org>
+Signed-off-by: Ingo Molnar <mingo@kernel.org>
+Reviewed-by: Waiman Long <longman@redhat.com>
+Link: https://patch.msgid.link/20261126-rwsem-dont-steal-from-queued-writer-v2-1-9772914de49e@kernel.org
+(cherry picked from commit 366f9b2ba4bc7087c302c50b39f994962b759ccb)
+---
+ kernel/locking/rwsem.c | 50 +++++++++++++++++++++++++-----------------
+ 1 file changed, 30 insertions(+), 20 deletions(-)
+
+diff --git a/kernel/locking/rwsem.c b/kernel/locking/rwsem.c
+index b9c180ac1eee..828b271f8b5d 100644
+--- a/kernel/locking/rwsem.c
++++ b/kernel/locking/rwsem.c
+@@ -59,7 +59,9 @@
+  * A fast path reader optimistic lock stealing is supported when the rwsem
+  * is previously owned by a writer and the following conditions are met:
+  *  - rwsem is not currently writer owned
+- *  - the handoff isn't set.
++ *  - the handoff isn't set
++ *  - a writer isn't at the head of the wait queue while the rwsem was last
++ *    held by a reader.
+  */
+ #define RWSEM_READER_OWNED	(1UL << 0)
+ #define RWSEM_NONSPINNABLE	(1UL << 1)
+@@ -1016,49 +1018,57 @@ static inline void rwsem_cond_wake_waiter(struct rw_semaphore *sem, long count,
+ static struct rw_semaphore __sched *
+ rwsem_down_read_slowpath(struct rw_semaphore *sem, long count, unsigned int state)
+ {
+-	long adjustment = -RWSEM_READER_BIAS;
++	bool reader_owned = atomic_long_read(&sem->owner) & RWSEM_READER_OWNED;
+ 	long rcnt = (count >> RWSEM_READER_SHIFT);
++	long adjustment = -RWSEM_READER_BIAS;
+ 	struct rwsem_waiter waiter, *first;
+ 	DEFINE_WAKE_Q(wake_q);
+ 
+-	/*
+-	 * To prevent a constant stream of readers from starving a sleeping
+-	 * writer, don't attempt optimistic lock stealing if the lock is
+-	 * very likely owned by readers.
+-	 */
+-	if ((atomic_long_read(&sem->owner) & RWSEM_READER_OWNED) &&
+-	    (rcnt > 1) && !(count & RWSEM_WRITER_LOCKED))
+-		goto queue;
+-
+ 	/*
+ 	 * Reader optimistic lock stealing.
+ 	 */
+ 	if (!(count & (RWSEM_WRITER_LOCKED | RWSEM_FLAG_HANDOFF))) {
+-		rwsem_set_reader_owned(sem);
+-		lockevent_inc(rwsem_rlock_steal);
+-
+ 		/*
+-		 * Wake up other readers in the wait queue if it is
+-		 * the first reader.
++		 * To prevent a constant stream of readers from starving a
++		 * sleeping writer, don't attempt optimistic lock stealing if
++		 * the lock is very likely owned by readers.
+ 		 */
++		if (reader_owned && rcnt > 1)
++			goto queue;
++
+ 		if ((rcnt == 1) && (count & RWSEM_FLAG_WAITERS)) {
+ 			raw_spin_lock_irq(&sem->wait_lock);
+-			if (sem->first_waiter)
+-				rwsem_mark_wake(sem, RWSEM_WAKE_READ_OWNED,
+-						&wake_q);
++			first = sem->first_waiter;
++			/*
++			 * If a reader last held this lock, let a queued writer
++			 * take precedence to avoid writer starvation.
++			 */
++			if (reader_owned && first &&
++			    first->type == RWSEM_WAITING_FOR_WRITE)
++				goto queue_locked;
++
++			rwsem_set_reader_owned(sem);
++			/* If first reader, wake other readers in queue. */
++			if (first)
++				rwsem_mark_wake(sem, RWSEM_WAKE_READ_OWNED, &wake_q);
+ 			raw_spin_unlock_irq(&sem->wait_lock);
+ 			wake_up_q(&wake_q);
++		} else {
++			rwsem_set_reader_owned(sem);
+ 		}
++
++		lockevent_inc(rwsem_rlock_steal);
+ 		return sem;
+ 	}
+ 
+ queue:
++	raw_spin_lock_irq(&sem->wait_lock);
++queue_locked:
+ 	waiter.task = current;
+ 	waiter.type = RWSEM_WAITING_FOR_READ;
+ 	waiter.timeout = jiffies + RWSEM_WAIT_TIMEOUT;
+ 	waiter.handoff_set = false;
+ 
+-	raw_spin_lock_irq(&sem->wait_lock);
+ 	first = sem->first_waiter;
+ 	if (!first) {
+ 		/*
