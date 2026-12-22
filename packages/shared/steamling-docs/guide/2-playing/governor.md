@@ -7,15 +7,15 @@ mode. (It used to be called Steamling Control.)
 **To open it:** press **...** for the Quick Access Menu, go to the tab with the Governor icon (a
 little steam-engine governor; plain Decky shows a plug there) and pick **Governor**.
 
-Switch tabs with **L1**/**R1** or by tapping the icons:
+Switch tabs with **L1**/**R1** or by tapping the icons. The open tab shows its name:
 
 | Tab | Icon | What it controls |
 |---|---|---|
-| [This Game](#this-game) | Cartridge | Per-game settings and the defaults for every game: tweaks, performance, shader cache, sharing a config |
+| [This Game](#this-game) | Cartridge | One game's settings, or the defaults for every game: tweaks, performance, shader cache, sharing |
 | [NeuralScale](#neuralscale) | Small frame scaled up | The upscaler a game's DLSS runs, its sharpness, game fixes and launch options |
 | [Performance](#performance) | Gauge | The performance overlay, CPU scheduler, fan curve and a live system monitor |
-| [Controller](#controller) | Gamepad | Calibration, stick response, face buttons, back paddles, rumble, gyro and stick lights |
-| [Files](#files) | Folder | Non-Steam games, file sharing, SSH, save sync, USB transfer and SD card formatting |
+| [Controller](#controller) | Gamepad | Calibration, stick response, buttons and paddles, rumble, gyro and stick lights |
+| [Files](#files) | Folder | Non-Steam games, file transfer by network or cable, save sync, SSH and SD card formatting |
 | [System](#system) | Gear | Updates and rollback, display calibration, menu width, versions, restarting game mode |
 
 Settings save as you change them. Governor only shows what your handheld has: no fan, no fan
@@ -31,21 +31,22 @@ A game's settings are also in its library page under **Manage → Governor Setti
 
 ### Game tweaks
 
-Tweaks apply the next time the game starts, except **Disable Touchscreen**, which applies at once.
+Tweaks apply the next time the game starts, except **Controller Type** and **Touchscreen**, which
+apply at once.
 
 | Tweak | Choices | What it does |
 |---|---|---|
 | **Proton Version** *(per game)* | Installed Proton versions | The compatibility tool the game runs with. Same as **Properties → Compatibility**. |
 | **FEX Preset** | **Default**, **Fast**, **Compatible** | How FEX translates PC code. **Fast** trades accuracy for frame rate. **Compatible** is more careful: try it when a game crashes or has odd physics or sound. **Default** follows Proton, including Valve's per-game FEX settings. |
-| **Audio Buffer** | **Game default**, **60**, **90**, **120 ms** | A bigger buffer stops crackling in busy scenes; 120 ms clears it in most games. Keep it low for rhythm and fighting games. |
 | **Mesa Version** *(per game)* | Installed Turnip builds | Runs the game on another GPU driver build, when more than one is installed. |
-| **Disable Xalia** | On (default), off | Xalia is Proton's controller-navigation helper and costs CPU in every game. Turn this off only for a game that needs it. |
-| **Disable Touchscreen** | On, off | Turns touch off everywhere while the game runs, so a resting thumb can't tap. Works for every game, emulators included. |
+| **Audio Buffer** | **Default**, **60**, **90**, **120 ms** | A bigger buffer stops crackling in busy scenes; 120 ms clears it in most games. Keep it low for rhythm and fighting games. |
 | **Controller Type** *(per game)* | **Steam Deck** (default), **Xbox 360**, **Xbox Series**, **DualSense** | The controller the game sees. Only matters with Steam Input off for the game. Pick DualSense for native PlayStation support, or an Xbox pad for a game that can't find the controller. |
+| **Touchscreen** | On (default), off | Off turns touch off everywhere while the game runs, so a resting thumb can't tap. Works for every game, emulators included. |
+| **Xalia** | Off (default), on | Xalia is Proton's controller-navigation helper. It costs CPU in every game, so turn it on only for a game that needs it. |
 | **Environment Variables** | Text | Extra settings passed to the game at launch, like a Steam launch option. For advanced users. |
 
-**Performance** *(per game)*: the CPU and fan modes while this game runs, or **Same as Performance
-tab**.
+**Performance** *(per game)*: the CPU and fan modes while this game runs. **Don't change** keeps the
+ones from the [Performance](#performance) tab.
 
 ### Suggested settings
 
@@ -88,9 +89,9 @@ rebuilds them. Not available while the game runs.
 
 ### Sharing a game's config
 
-With per-game settings on, **Share Settings** exports the game's settings to
-`~/SteamlingGameConfigs/<name>.steamling.json`, or imports one. Importing replaces that game's
-settings.
+With per-game settings on, **Export** under **Share Settings** saves the game's settings and Proton
+pick to `~/SteamlingGameConfigs/<name>.steamling.json`. **Import** reads one back, replacing that
+game's settings. The fan curve and the Default settings aren't part of it.
 
 ## NeuralScale
 
@@ -105,7 +106,7 @@ Settings are per game, except **Automatic**. The **Game** list is shared with th
 and the game needs **Use Per-Game Settings** on. The same settings are in **Manage → Governor
 Settings**.
 
-### Games with DLSS
+### Automatic
 
 **Automatic** turns the upscaler on in every game that ships DLSS. Pick the upscaler those games
 get, or **Off** (the default).
@@ -116,7 +117,9 @@ get, or **Off** (the default).
   remembered until Steam updates the game. The game's settings show the result.
 - You still pick DLSS in the game's own graphics settings.
 
-### Upscaler
+### One game
+
+Pick a **Game** and turn on **Use Per-Game Settings** to set its own upscaler:
 
 | Setting | Choices | Notes |
 |---|---|---|
@@ -131,14 +134,14 @@ get, or **Off** (the default).
   game draws at.
 - Turning the upscaler on takes effect at the next launch. A new game sets up its Windows files on
   its first launch, so give it two.
-- After that, switching upscaler, sharpness or **Off** takes effect while the game runs. A line
-  under the settings shows which upscaler is working, and at what resolution.
+- After that, switching upscaler, sharpness or **Off** takes effect while the game runs. **Right
+  Now** shows which upscaler is working, and at what resolution.
 - If a game misbehaves while it thinks it has an RTX card, set **Upscaler** to **Off** and restart
   it.
 
 **FSR 4 Lite on the NPU** appears once Qualcomm's QNN runtime is installed (see
-[Qualcomm's NPU runtime](npu.md)). The line at the top of the tab says whether it's ready. When the
-NPU can't be used, the GPU does all the work, and a note under the settings says why. The picture
+[Qualcomm's NPU runtime](npu.md)). The tab says whether it's ready. When the NPU can't be used, the
+GPU does all the work, and **Right Now** says why. The picture
 comes one frame later than with the GPU alone.
 
 **What each one costs,** measured on the RP6 with the GPU at full speed. A game running at 60 fps has
@@ -151,7 +154,7 @@ comes one frame later than with the GPU alone.
 | **FSR 4 Lite on the NPU** | 4.3 ms, and 4 to 7 ms on the NPU at the same time |
 | **FSR 4 Lite** | 7.7 ms |
 
-### Game fixes
+### If something looks wrong
 
 Only for a game that looks wrong upscaled. They appear once an upscaler is on, and apply at the next
 launch.
@@ -162,9 +165,7 @@ launch.
 | **Force Auto Exposure** | The picture flickers, or jumps between too bright and too dark. |
 | **Low-Res Motion Data** | Moving things smear or leave trails. |
 | **Reported Video Memory** | A game won't start, or keeps textures low, because it thinks the card is too small. Pick **4**, **6** or **8 GB**, below what your handheld has. |
-| **Unlock DLSS in Red Dead Redemption 2** | Shown only for that game. Patches it in memory so its menu offers DLSS. Versions with Arxan anti-tamper aren't supported. |
-
-### Troubleshooting
+| **Unlock DLSS** | Shown only for Red Dead Redemption 2. Patches it in memory so its menu offers DLSS. Versions with Arxan anti-tamper aren't supported. |
 
 **Detailed Log** saves NeuralScale's messages and Proton's log for the game to
 `~/.cache/steamling-neuralscale/logs/steam-<appid>.log`, from the next launch. It also lists the
@@ -173,8 +174,8 @@ a problem, attach the file, then turn it off.
 
 ### Launch options
 
-To keep a game's upscaler settings in Steam's launch options instead, press **Launch Options...**,
-pick the settings, then:
+To keep a game's upscaler settings in Steam's launch options instead, press **Build Launch
+Options**, pick the settings, then:
 
 | Button | Does |
 |---|---|
@@ -192,7 +193,7 @@ NEURALSCALE=fsr4_1_lite_gpu NEURALSCALE_SHARPNESS=50 steamling-game-launch %comm
 
 | Launch option | Setting |
 |---|---|
-| `NEURALSCALE=fsr4_1_lite_gpu`, `fsr4_1_full_gpu`, `fsr3`, `sgsr2`, `fsr4_1_lite_npu` or `off` | Upscaler |
+| `NEURALSCALE=fsr4_1_lite_gpu`, `fsr3`, `sgsr2`, `fsr4_1_lite_npu` or `off` | Upscaler |
 | `NEURALSCALE_SHARPNESS=0` to `100` | Sharpness |
 | `NEURALSCALE_POWER=turbo` or `burst` | NPU Power (Turbo or Maximum) |
 | `NEURALSCALE_COLOR=srgb` or `pq` | Color Fix |
@@ -233,7 +234,7 @@ Leave the value empty to turn it off, or write `Balanced`. Then run
 | Level | Shows |
 |---|---|
 | **FPS only** | Frame rate |
-| **Compact bar** | FPS, CPU, GPU, RAM and battery in one line along the top |
+| **Compact** | FPS, CPU, GPU, RAM and battery in one line along the top |
 | **Detailed** | Adds clock speeds, temperatures and power draw |
 | **Everything** | All of it |
 
@@ -259,9 +260,9 @@ uses those while it runs.
 cluster's clock, the GPU clock, CPU, GPU and battery temperatures, battery level and power flow,
 memory use and the fan. It costs nothing when off. For numbers over the game, use the overlay.
 
-**Battery Health** shows the battery's capacity against new, and its charge cycles. 80–90% after
-a year or two is normal. A new handheld can read high or jump around for its first few full
-charges.
+Under **Battery**, health is what the battery holds against new, followed by its charge cycles and
+temperature. 80–90% after a year or two is normal. A new handheld can read high or jump around for
+its first few full charges.
 
 ## Controller
 
@@ -269,29 +270,30 @@ charges.
 |---|---|---|
 | **Calibration** | RP6, Nova | Walks each stick and trigger to its edge and back |
 | **Stick Response** | All | Dead zone and full tilt per stick |
-| **Face Buttons** | Nintendo-lettered, like the RP6 | Makes Steam's menus follow the printed letters |
+| **Menus Follow the Letters** | Nintendo-lettered, like the RP6 | Makes Steam's menus follow the printed letters |
 | **Back Paddles** | RP6 (the Nova has none) | What each paddle presses |
 | **Rumble** | All | Vibration on or off, and its strength |
 | **Gyro** | RP6 | Gyro on or off |
 | **Stick Lights** | RP6, Nova | Colors, brightness and battery warnings |
 
-**Calibration.** Press **Calibrate Controller**, then **Start**. When it's done, live readings let
-you check: a full push reads 100, rest reads 0. **Save** keeps it across reboots, **Discard**
+**Calibration.** Press **Calibrate Controller**, then **Start**. When it's done, check it live: each
+stick's dot should reach the rim at a full push and come back to the middle, and the triggers should
+go from 0 to 100%. **Save** keeps it across reboots, **Discard**
 drops it, **Reset to Defaults** returns to the driver's values. The controller is paused for Steam
 meanwhile, so **Cancel** works by touch.
 
 **Stick Response.** Per stick:
 
-- **Dead zone**: how far the stick moves before it registers, from half to three times the
-  calibrated size. Raise it if a stick drifts.
-- **Full tilt**: how far you push to reach 100%, from the edge in to 80%. Bring it in if you can't
+- **Dead Zone**: how far the stick moves before it registers, from half (50%) to three times (300%)
+  the calibrated size. Raise it if a stick drifts.
+- **Full Tilt**: how far you push to reach 100%, from the edge (100%) in to 80%. Bring it in if you can't
   reach the edge.
 
 Both sit on top of calibration (recalibrating keeps them) and apply everywhere, desktop mode
 included. For a response curve, use the game's controller settings in Steam.
 
-**Face Buttons.** Steam's menus go by position, so on a Nintendo-lettered pad the printed B
-confirms and A goes back. **Menus Follow the Letters** swaps them in Steam's menus only. When a
+**Menus Follow the Letters.** Steam's menus go by position, so on a Nintendo-lettered pad the printed
+B confirms and A goes back. This swaps them in Steam's menus only. When a
 game starts, the buttons go back to where Steam and the game expect them: Steam games get A at the
 bottom, and emulators keep A on the right. The in-game overlay keeps the game's layout.
 
@@ -300,18 +302,19 @@ everywhere: game mode, desktop mode and emulators started outside Steam.
 
 - **Confirm** and **Back** press Steam's A and B (bottom and right) everywhere, so they never swap
   sides when a game starts. By default the right paddle is Confirm and the left is Back.
-- **Back button** shows them to Steam as the Steam Deck's L4/R4, to map per game in Steam Input.
+- **L4 (Steam)** and **R4 (Steam)** leave them as the Steam Deck's back buttons, to map per game in
+  Steam Input.
   Usually the better choice for Steam games.
 
-**Rumble.** **Enable Rumble** switches vibration on or off for every game; **Strength** sets 25,
-50, 75 or 100%. Kept across reboots.
+**Rumble.** Switches vibration on or off for every game; **Rumble Strength** sets 25, 50, 75 or
+100%. Kept across reboots.
 
 **Gyro.** Switches the gyro on or off. Aiming is set up per game in Steam's controller settings;
 see [Supported devices](../1-getting-started/devices.md#gyro). Switching restarts the controller, so it drops out for
 a moment.
 
-**Stick Lights.** **Enable**, then **Color**, **Saturation** and **Brightness** per stick, each
-with a preview strip. **Link Left & Right** gives both sticks one set of sliders. **Show Battery
+**Stick Lights.** Turn on **Lights**, then set **Color**, **Saturation** and **Brightness** per stick.
+Each slider's track shows what it runs through. **Link Left & Right** gives both sticks one set of sliders. **Show Battery
 Level** keeps your colors until the battery needs attention:
 
 | Battery | Rings |
@@ -340,8 +343,8 @@ Steam's own **Add a Non-Steam Game** dialog doesn't work on Steamling. Use this 
 ### File sharing
 
 **Share My Home Folder** shares your home folder on your home network, so you can drag ROMs, BIOS
-files and firmware onto it from another computer. The first time, it offers a small download. The
-same switch is in **Steamling Tools** in desktop mode.
+files and firmware onto it from another computer. The first time, press **Install File Sharing**: a
+small download (Samba). The same switch is in **Steamling Tools** in desktop mode.
 
 > **Warning:**
 > There is no password. Anyone on your network can read and change your home folder. Turn it off
@@ -381,7 +384,7 @@ From a terminal: `steamling-sync status`, and `steamling-sync accept <DEVICE-ID>
 
 ### USB file transfer
 
-**Show Up on a Computer** makes the handheld appear on a computer like a phone does. Connect a USB
+**USB File Transfer** makes the handheld appear on a computer like a phone does. Connect a USB
 cable and open **Steamling** in the file manager. Your home folder is there, and the microSD card
 too when Steamling runs from internal storage. Windows and Linux need nothing extra; a Mac needs a
 free app such as OpenMTP.
@@ -396,8 +399,8 @@ Formats a microSD card for Steam game storage, the same way a Steam Deck does. C
 here work in a Steam Deck and the other way round. Steam's own **Settings → Storage → Format SD
 Card** does the same; this section also shows what's on the card first.
 
-1. Check the card it found (name, size, current format). Give it a name if you like.
-2. Press **Format SD Card** and type `format` to confirm.
+1. Check the card it found: its name, its size and whether Steam can use it.
+2. Press **Format SD Card**, change the name if you like, and type `format` to confirm.
 
 > **Caution:**
 > Formatting erases everything on the card.
