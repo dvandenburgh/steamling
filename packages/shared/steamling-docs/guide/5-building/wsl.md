@@ -1,10 +1,8 @@
 # Building on Windows with WSL2
 
-WSL2 (Windows Subsystem for Linux) is a free part of Windows 10 and 11 that runs a real Linux
-system inside Windows. With it, a Windows PC builds Steamling exactly the way a Linux PC does. The
-[build guide](building.md) already covers the basics; this page goes into more detail on the
-Windows side, for when something there doesn't go as planned. [linux-host.md](linux-host.md) has
-the rest.
+WSL2 (Windows Subsystem for Linux) runs a real Linux system inside Windows 10 and 11, so a Windows
+PC builds Steamling exactly like a Linux PC. The [build guide](building.md) covers the basics; this
+page has the Windows details. [linux-host.md](linux-host.md) has the rest.
 
 ## 1. Install WSL and Ubuntu
 
@@ -17,16 +15,15 @@ wsl --update
 
 Reboot if asked, open **Ubuntu 24.04** from the Start menu and create your Linux user.
 
-**systemd must be running** (it's the part of Linux that starts its background services, and the
-build needs one of them). Ubuntu 24.04 on an up-to-date WSL has it on already; to check, run this
-in Ubuntu and see that it prints `systemd`:
+**systemd must be running**; the build needs one of its services. It's on by default with Ubuntu
+24.04 on an up-to-date WSL. To check, run this in Ubuntu:
 
-```bash
+```sh
 ps -p 1 -o comm=        # systemd
 ```
 
-If it prints `init` instead, add this to `/etc/wsl.conf` in Ubuntu, then run `wsl --shutdown` in
-PowerShell and reopen Ubuntu:
+If it prints `init`, add this to `/etc/wsl.conf` in Ubuntu, run `wsl --shutdown` in PowerShell and
+reopen Ubuntu:
 
 ```ini
 [boot]
@@ -35,11 +32,9 @@ systemd=true
 
 ## 2. Give WSL enough memory and disk
 
-WSL2 gets half of the PC's memory (RAM) by default. Parts of the build can need more than that,
-and running out shows up as a random "Killed" error. On a 16 GB PC, give it most of the memory,
-plus extra "swap" space on the disk to fall back on. To do that, open Notepad, paste the lines
-below, and save the file as `.wslconfig` in your Windows user folder (`C:\Users\<you>\`;
-in the Save dialog, set "Save as type" to "All files" so Notepad doesn't add `.txt`):
+WSL2 gets half the PC's RAM by default. Parts of the build need more, and running out shows as a
+random "Killed" error. On a 16 GB PC, save this as `.wslconfig` in `C:\Users\<you>\` (in Notepad,
+set "Save as type" to "All files" so it doesn't add `.txt`):
 
 ```ini
 [wsl2]
@@ -47,84 +42,81 @@ memory=12GB
 swap=16GB
 ```
 
-Then run `wsl --shutdown` in PowerShell and reopen Ubuntu. If you still run out, build with
-`JOBS=4 ./build.sh`, which makes the kernel build do fewer things at once.
+Then run `wsl --shutdown` and reopen Ubuntu. Still running out? Build with `JOBS=4 ./build.sh`.
 
-The distro's virtual disk lives on `C:` by default and grows as the build fills it; it needs
-**about 100 GB free**. To put it on another drive, run `wsl --shutdown`, then
-`wsl --manage Ubuntu-24.04 --move D:\WSL\Ubuntu` in an administrator PowerShell.
+| Disk | Details |
+|---|---|
+| **Space** | The virtual disk lives on `C:` and grows with the build. It needs about 100 GB free. |
+| **Another drive** | Run `wsl --shutdown`, then `wsl --manage Ubuntu-24.04 --move D:\WSL\Ubuntu` in an administrator PowerShell. |
 
 ## 3. Clone inside Linux, not on C:
 
-```bash
+```sh
 cd ~ && git clone https://github.com/Steamling/steamling && cd steamling
 ```
 
-**Don't build from `/mnt/c/...`** (that's how Ubuntu sees your `C:` drive). Windows drives work
-differently from Linux ones, so the build breaks there, and it's many times slower. `make check`
-warns about it on its `checkout filesystem` line.
+> **Important:**
+> Don't build from `/mnt/c/...` (your `C:` drive). Windows filesystems break the build and are
+> many times slower. `make check` warns on its `checkout filesystem` line.
 
-You can still edit on Windows: open the Linux clone from Windows at
-`\\wsl.localhost\Ubuntu-24.04\home\<you>\steamling`, or in VS Code with `code .` from Ubuntu. If
-you prefer to keep your main clone on the Windows side, see
+To edit from Windows, open `\\wsl.localhost\Ubuntu-24.04\home\<you>\steamling`, or run `code .` in
+Ubuntu for VS Code. To keep your main clone on Windows, see
 [Editing on Windows, building in WSL](#editing-on-windows-building-in-wsl).
 
 ## 4. Host packages and the qemu flag
 
-```bash
+```sh
 make host-setup
 ```
 
-It installs the Ubuntu packages from [linux-host.md](linux-host.md#1-host-packages) and gives the
-qemu registration the `C` flag Ubuntu leaves out ([why](linux-host.md#3-the-qemu-binfmt-c-flag-x86_64-hosts));
-the fix survives `wsl --shutdown` and Windows reboots. It ends with `make check`: confirm every host
-line says `ok`, including `btrfs (make sd-image)`.
+It installs the Ubuntu packages from [linux-host.md](linux-host.md#1-host-packages) and adds the
+`C` flag Ubuntu leaves off the qemu registration ([why](linux-host.md#3-the-qemu-binfmt-c-flag-x86_64-hosts)).
+The fix survives `wsl --shutdown` and reboots. It ends with `make check`: every host line should
+say `ok`, including `btrfs (make sd-image)`.
 
-Current WSL kernels include btrfs and loop devices. If `make check` reports btrfs `MISSING`, run
-`wsl --update` in PowerShell, then `wsl --shutdown`, and check again.
+If btrfs shows `MISSING`, run `wsl --update` and `wsl --shutdown` in PowerShell, and check again.
 
 ## 5. Build
 
-Exactly as on any Linux host - see the [Quick start](advanced.md#quick-start):
+The same as on any Linux host (see the [Quick start](advanced.md#quick-start)):
 
-```bash
+```sh
 ./build.sh                                   # -> build/image/sm8550/steamling-sm8550-sd.img
-./build.sh --ssh                             # the same with SSH on, to reach it over the network
+./build.sh --ssh                             # the same with SSH on
 ```
 
-The bottom row of the terminal shows the step and the time left; `make watch` in a second Ubuntu
-tab shows every step's progress.
+The bottom row shows the step and time left; `make watch` in a second Ubuntu tab shows every
+step's progress.
 
-A `wsl --shutdown` or a Windows Update reboot stops a running build. Run `./build.sh` again: `make build` keeps every package it already finished, and `make kernel` picks
-up where it stopped, keeping the objects it already compiled.
+A `wsl --shutdown` or Windows Update reboot stops the build. Run `./build.sh` again: finished
+packages are kept, and the kernel build resumes with what it already compiled.
 
 ## 6. Flash the image from Windows
 
-The image is in your Linux home. Copy it somewhere Windows tools can open it:
+Copy the image where Windows can open it:
 
-```bash
+```sh
 cp build/image/sm8550/steamling-sm8550-sd.img /mnt/c/Users/<you>/Downloads/
 ```
 
-Then flash `steamling-sm8550-sd.img` with **balenaEtcher** or **Rufus**, and follow
-the [install guide](../1-getting-started/install.md). (Explorer can also reach it
-directly at `\\wsl.localhost\Ubuntu-24.04\home\<you>\steamling\build\image\sm8550\`.)
+Flash it with **balenaEtcher** or **Rufus**, then follow the [install guide](../1-getting-started/install.md).
+Explorer can also reach it at `\\wsl.localhost\Ubuntu-24.04\home\<you>\steamling\build\image\sm8550\`.
 
 ## Editing on Windows, building in WSL
 
-If you work in a clone on the Windows side (for example `C:\Users\<you>\Git\steamling`), keep a
-second clone in WSL that builds from it. Point the WSL clone at the Windows one once:
+To work in a Windows clone (say `C:\Users\<you>\Git\steamling`), keep a second clone in WSL that
+builds from it. Link them once:
 
-```bash
+```sh
 cd ~/steamling
 git remote add win /mnt/c/Users/<you>/Git/steamling
 ```
 
-Then, whenever you have committed on Windows and want to build it:
+Then, after committing on Windows:
 
-```bash
+```sh
 git fetch win && git checkout -B dev win/dev      # use your branch name
 ```
 
-Only commit in the Windows clone, so the WSL clone never has work of its own to lose. Build
-output (`build/`, `vendor/`) stays in WSL and is not affected by the checkout.
+Only commit in the Windows clone, so the WSL clone never has work to lose. Build output (`build/`,
+`vendor/`) stays in WSL, untouched by the checkout.
