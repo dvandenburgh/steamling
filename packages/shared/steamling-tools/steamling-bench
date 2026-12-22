@@ -245,10 +245,18 @@ def cmd_sleep(args):
     woke = False
     if not manual and os.path.exists("/sys/class/rtc/rtc0/wakealarm"):
         print(f"sleeping for {minutes:g} minutes; the handheld wakes itself up")
-        r = subprocess.run(["rtcwake", "-m", "mem", "-s", str(int(minutes * 60))], capture_output=True, text=True)
-        woke = r.returncode == 0 and int(read("/sys/power/suspend_stats/success", "0")) > ok0
+        # Only the alarm comes from rtcwake: sleeping through systemd runs what a real sleep runs
+        # first, such as switching the gyro off.
+        seconds = int(minutes * 60)
+        r = subprocess.run(["rtcwake", "-m", "no", "-s", str(seconds)], capture_output=True, text=True)
+        if r.returncode == 0:
+            r = subprocess.run(["systemctl", "suspend"], capture_output=True, text=True)
+        give_up = time.clock_gettime(time.CLOCK_BOOTTIME) + seconds + 60
+        while r.returncode == 0 and not woke and time.clock_gettime(time.CLOCK_BOOTTIME) < give_up:
+            time.sleep(1)
+            woke = int(read("/sys/power/suspend_stats/success", "0")) > ok0
         if not woke:
-            print(f"rtcwake couldn't do it ({(r.stderr or r.stdout).strip() or 'no sleep happened'})")
+            print(f"it didn't sleep by itself ({(r.stderr or r.stdout).strip() or 'no sleep happened'})")
     if not woke:
         print("press the power button to sleep, wake it whenever you like; waiting for the resume...")
         while int(read("/sys/power/suspend_stats/success", "0")) == ok0:
