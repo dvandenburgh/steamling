@@ -3,7 +3,7 @@
 # live in devices/<name>/packages/steamling-bsp-<name>, which depends on this package.
 pkgname=steamling-bsp-common
 pkgver=0.2.1
-pkgrel=11
+pkgrel=12
 pkgdesc="steamling shared board support: sleep.d dispatcher, suspend hooks, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -51,12 +51,13 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         '99-steamling-usb-autosuspend.rules'
         'retroid.il97680a.oled.lua' 'retroid.rp6.oled.lua'
         'steamling-ssc' 'steamling-ssc.service' 'inputplumber-gyro.conf' 'inputplumber-priority.conf'
+        'inputplumber-suspend.conf'
         '61-steamling-power.rules' '61-steamling-usb-writeback.rules'
         '61-steamling-sd-writeback.rules'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -145,6 +146,12 @@ package() {
     "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-ssc.service"
   install -Dm644 "${srcdir}/inputplumber-gyro.conf" \
     "${pkgdir}/usr/lib/systemd/system/inputplumber.service.d/10-steamling-gyro.conf"
+  # inputplumber ships the unit but nothing pulls it in
+  install -Dm644 "${srcdir}/inputplumber-suspend.conf" \
+    "${pkgdir}/usr/lib/systemd/system/inputplumber-suspend.service.d/10-steamling.conf"
+  install -d "${pkgdir}/usr/lib/systemd/system/sleep.target.wants"
+  ln -sf "../inputplumber-suspend.service" \
+    "${pkgdir}/usr/lib/systemd/system/sleep.target.wants/inputplumber-suspend.service"
   install -Dm644 "${srcdir}/inputplumber-priority.conf" \
     "${pkgdir}/usr/lib/systemd/system/inputplumber.service.d/10-steamling-priority.conf"
   install -Dm644 "${srcdir}/60-steamling-sdl-xb360.conf" \

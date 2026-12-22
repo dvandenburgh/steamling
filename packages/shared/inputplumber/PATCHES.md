@@ -11,7 +11,10 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
   node is still picked up when it appears after InputPlumber has started.
 - `0002-feat-ssc-gyro-auto-calibration.patch`: armada.
 - `0003-feat-ssc-suspend-source-devices-across-system-sleep.patch`: armada. Rebased: InputPlumber has no
-  `ResetEffects` source command, which armada adds in a patch not carried here.
+  `ResetEffects` source command, which armada adds in a patch not carried here. The hooks are called
+  by upstream's `inputplumber-suspend.service`, which steamling-bsp-common pulls into sleep.target and
+  gives a 5 s limit; without it the gyro streamed through every sleep (227 ADSP wakeups a second and
+  37 mA over ten minutes on the RP6).
 - `0004-feat-ssc-mount-correction-from-the-environment.patch`: armada.
 - `0005`-`0007` were the KONKR Pocket FIT button fix and the SSC gyro on the Odin 3, Pocket FIT and
   Pocket S2 (armada); retired with those boards.
