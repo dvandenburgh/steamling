@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.3
 _srcver=${pkgver}
-pkgrel=2
+pkgrel=3
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -102,6 +102,11 @@ options=(!lto)
 # 0096: NIR turns signed 4x8 dot products into the mixed kind, the only one besides unsigned that
 # the A740 has. Four multiplications of unpacked bytes each, FSR 4's shaders ran out of registers
 # and spilled to memory: NeuralScale's full FSR 4 took 575 ms a frame (ours).
+# 0097/0098: Turnip and freedreno size the hull shader's input by the larger of the patch the game
+# sends and the one the shader returns. They used the second alone, so a game whose shader returns
+# fewer points than it was sent could draw broken tessellated geometry (main, from Qualcomm).
+# 0099: Assassin's Creed Syndicate gets SSBO emulation in Turnip's game profiles, as the later
+# games in the series do (0095): it binds a 450 MB buffer where the A7xx takes 128 (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -150,7 +155,10 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0093-tu-Drop-CCU-depth-invalidation-on-occlusion-query-end.patch'
         '0094-tu-autotune-Count-samples-passed-per-tile-in-GMEM.patch'
         '0095-tu-Enable-buffer-range-emulation-for-Ubisoft-Anvil-games.patch'
-        '0096-nir-lower-signed-4x8-dot-products-to-the-mixed-one.patch')
+        '0096-nir-lower-signed-4x8-dot-products-to-the-mixed-one.patch'
+        '0097-tu-Size-hull-shader-inputs-by-the-larger-patch.patch'
+        '0098-freedreno-Size-hull-shader-inputs-by-the-larger-patch.patch'
+        '0099-tu-Enable-SSBO-emulation-for-Assassins-Creed-Syndicate.patch')
 sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -199,7 +207,10 @@ sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             'ea880ca1c94e905d980a93aec4d53d442d7ac9f727cafd232a6252005d2ba6b9'
             '1f04129b229db3bd78899fe45064b50726c82648dc825e628e0195c01e6c8d32'
             '82e9bce36a139f93bd0c117b08a09381e3ebb0ae274fd86d8bbf4221e69a8094'
-            '947d4ca5e8c3e6d4d054d714b18c0da49d027183f3e01608525c68f04c6450a7')
+            '947d4ca5e8c3e6d4d054d714b18c0da49d027183f3e01608525c68f04c6450a7'
+            '2ac7b6f61639b298ebb27bfb47dedeacb68923901fb0f31df2ff5606971f4dd9'
+            '15f985bec2e62c44ad4ca90caf96b8ab6ac163e883df29719d53e5ff6cc525b0'
+            'ada90bdfe27ffe4766f62f16523e6bc9ddde74002237cf5eafc08a62d88e8c20')
 
 prepare() {
   cd "mesa-${_srcver}"

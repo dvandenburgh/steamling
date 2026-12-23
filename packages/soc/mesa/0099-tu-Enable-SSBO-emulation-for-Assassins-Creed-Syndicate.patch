@@ -1,0 +1,29 @@
+From 9677ca31ef5bf2a05ac2b93a87f7936a4fdfd5e8 Mon Sep 17 00:00:00 2001
+From: Artem Peshkov <slimstalker@gmail.com>
+Date: Wed, 23 Dec 2026 11:31:34 +0100
+Subject: [PATCH] tu: Enable SSBO emulation for Assassin's Creed Syndicate
+
+Assassin's Creed Syndicate binds a 450 MiB storage buffer range on an
+Adreno 725 reporting a 128 MiB limit. Enable the existing SSBO range
+emulation for this game.
+
+Generated-by: LLM
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47737>
+---
+ src/freedreno/vulkan/00-turnip-defaults.conf | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/freedreno/vulkan/00-turnip-defaults.conf b/src/freedreno/vulkan/00-turnip-defaults.conf
+index 6317f5f..043ac52 100644
+--- a/src/freedreno/vulkan/00-turnip-defaults.conf
++++ b/src/freedreno/vulkan/00-turnip-defaults.conf
+@@ -149,6 +149,9 @@
+         <application name="The Last of Us Part II Remastered" application_name_match="^tlou-ii(-l)?[.]exe$">
+             <option name="tu_enable_ssbo_emulation" value="true" />
+         </application>
++        <application name="Assassin's Creed Syndicate" application_name_match="^ACS[.]exe$">
++            <option name="tu_enable_ssbo_emulation" value="true" />
++        </application>
+         <application name="Assassin's Creed (Ubisoft Anvil)" application_name_match="^AC(Valhalla|Mirage|Shadows|BlackFlag)(_[Pp]lus)?[.]exe$">
+             <option name="tu_enable_ssbo_emulation" value="true" />
+             <option name="tu_enable_texel_buffer_emulation" value="true" />
