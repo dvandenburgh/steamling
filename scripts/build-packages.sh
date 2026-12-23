@@ -227,27 +227,10 @@ setup_chroot() {
     [ -x "${BROOT}/usr/bin/ccache" ] && buildenv=ccache
   fi
 
-  # ALARM's makepkg.conf packs with single-threaded xz and leaves MAKEFLAGS unset: under qemu the
-  # xz pass outlasts most compiles (fex-rootfs carries a 1.1 GB squashfs) and make-based packages
-  # build on one core. makepkg's zstd command is already multi-threaded (-T0).
+  # The compiler flags and packing every build uses.
   install -d "${BROOT}/etc/makepkg.conf.d"
-  printf '%s\n' "PKGEXT='.pkg.tar.zst'" 'MAKEFLAGS="-j$(nproc)"' \
-    "BUILDENV=(!distcc color ${buildenv} check !sign)" \
-    "export CCACHE_DIR=/build/ccache CCACHE_MAXSIZE=${STEAMLING_CCACHE_SIZE} CCACHE_COMPRESS=1" \
-    '# Shared packages: the chip tuning in place of ALARM'"'"'s generic -march (pkg_env sets these).' \
-    'if [ -n "${STEAMLING_TUNE_SHARED:-}" ] && [ -n "${STEAMLING_TUNE_CFLAGS:-}" ]; then' \
-    '  CFLAGS="${CFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"' \
-    '  CXXFLAGS="${CXXFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"' \
-    'fi' \
-    '# Rust: every shared package, notune or not. Builds pass --target, so build scripts stay generic.' \
-    '[ -z "${STEAMLING_TUNE_RUSTFLAGS:-}" ] || RUSTFLAGS="${RUSTFLAGS} ${STEAMLING_TUNE_RUSTFLAGS}"' \
-    '# Every package: none of ALARM'"'"'s frame pointers or libstdc++ bounds checks. Arch turned both' \
-    '# on for its own profiling and debugging, nothing on a handheld profiles, and emulators, FEX' \
-    '# and the drivers pay for them in their hot loops; upstream release builds have neither.' \
-    'for _f in -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -Wp,-D_GLIBCXX_ASSERTIONS; do' \
-    '  CFLAGS="${CFLAGS//${_f}/}"; CXXFLAGS="${CXXFLAGS//${_f}/}"' \
-    'done; unset _f' \
-    > "${BROOT}/etc/makepkg.conf.d/steamling.conf"
+  sed -e "s|@CCACHE@|${buildenv}|" -e "s|@CCACHE_SIZE@|${STEAMLING_CCACHE_SIZE}|" \
+    "${CONFIG_DIR}/makepkg.conf.in" > "${BROOT}/etc/makepkg.conf.d/steamling.conf"
 
   # Local [steamling] repo so a package can depend on another locally-built one. Points at
   # the bind-mounted /localrepo. SigLevel Never, same reason as build-image.sh's

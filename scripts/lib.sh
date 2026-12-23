@@ -415,7 +415,7 @@ pkg_name() {  # $1 = package dir
 
 # makepkg's environment for a package dir. Every makepkg call needs it, --packagelist included:
 # the kernel recipe's name and version come from it. Shared packages get the CPU tuning too, since
-# every package now runs on the one chip: STEAMLING_TUNE_SHARED makes build-packages.sh's makepkg.conf.d
+# every package now runs on the one chip: STEAMLING_TUNE_SHARED makes config/makepkg.conf.in
 # swap ALARM's generic -march for it. A package dir with a ./notune marker opts out of the C tuning. STEAMLING_BASE_*: steamling-lock-migrate stamps
 # the target snapshot URL and repo name into its script, so snapshot bumps re-target the migrator on rebuild.
 pkg_env() {  # $1 = package dir

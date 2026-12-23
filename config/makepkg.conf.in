@@ -1,0 +1,28 @@
+#!/hint/bash
+# shellcheck disable=SC2034,SC2148
+# How every Steamling package is compiled: build-packages.sh installs this in the build chroot as
+# /etc/makepkg.conf.d/steamling.conf, which makepkg reads after Arch Linux ARM's own makepkg.conf.
+# The CPU itself is in devices/<soc>/tuning.conf; pkg_env in scripts/lib.sh passes it in.
+
+MAKEFLAGS="-j$(nproc)"
+
+# zstd, not Arch Linux ARM's single-threaded xz, which takes longer than most compiles under qemu.
+PKGEXT='.pkg.tar.zst'
+
+BUILDENV=(!distcc color @CCACHE@ check !sign)
+export CCACHE_DIR=/build/ccache CCACHE_MAXSIZE=@CCACHE_SIZE@ CCACHE_COMPRESS=1
+
+# Taken out of Arch Linux ARM's flags: frame pointers and libstdc++'s bounds checks. Arch turned
+# both on for its own profiling and debugging, nothing on a handheld profiles, and emulators, FEX
+# and the drivers pay for them in their hot loops; upstream release builds have neither.
+for _f in -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -Wp,-D_GLIBCXX_ASSERTIONS; do
+  CFLAGS="${CFLAGS//${_f}/}"; CXXFLAGS="${CXXFLAGS//${_f}/}"
+done; unset _f
+
+# Shared packages: the chip tuning in place of the generic -march (packages/soc add it themselves).
+if [ -n "${STEAMLING_TUNE_SHARED:-}" ] && [ -n "${STEAMLING_TUNE_CFLAGS:-}" ]; then
+  CFLAGS="${CFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"
+  CXXFLAGS="${CXXFLAGS//-march=armv8-a/} ${STEAMLING_TUNE_CFLAGS}"
+fi
+# Rust: every shared package, notune or not. Builds pass --target, so build scripts stay generic.
+[ -z "${STEAMLING_TUNE_RUSTFLAGS:-}" ] || RUSTFLAGS="${RUSTFLAGS} ${STEAMLING_TUNE_RUSTFLAGS}"
