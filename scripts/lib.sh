@@ -485,6 +485,14 @@ local_artifacts() {
   done
 }
 
+# When git last changed any of these paths, in seconds, or nothing when one has uncommitted changes
+# (or there is no git here).
+sources_time() {  # <path>...
+  local git=(git -c safe.directory='*' -C "${STEAMLING_ROOT}")
+  [ -z "$("${git[@]}" status --porcelain -- "$@" 2>&1)" ] || return 0
+  "${git[@]}" log -1 --format=%ct -- "$@" 2>/dev/null || true
+}
+
 # Package dirs, one per line on stdin and out, each after the ones that build what it needs.
 # Ties keep the order they came in. A dependency loop is broken where it closes, with a warning;
 # build-packages.sh retries failures, so a loop still builds.

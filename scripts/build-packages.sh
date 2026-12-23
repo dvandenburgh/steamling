@@ -254,7 +254,7 @@ setup_chroot() {
 }
 
 build_one() {
-  local pkgdir="$1" force="${2:-0}" name env; name="$(pkg_name "${pkgdir}")"; env="$(pkg_env "${pkgdir}")"
+  local pkgdir="$1" force="${2:-0}" name env extra; name="$(pkg_name "${pkgdir}")"; env="$(pkg_env "${pkgdir}")"
   local repo_dir repo_db repo_mount
   repo_dir="$(pkg_repo_dir "${pkgdir}")"
   repo_db="$(pkg_repo_db "${pkgdir}")"
@@ -348,6 +348,14 @@ build_one() {
       rm -f "${sf}.part"
     done < <(archive_sources "${pkgdir}")
   fi
+  # A fixed time for the package's files and its build date: when its sources were last changed in
+  # git, so the same commit gives the same package here and on any other machine. With uncommitted
+  # changes there is no such time, and makepkg takes the clock's.
+  local -a srcs=("${pkgdir%/}")
+  read -r -a extra <<< "$(pkg_extra_srcs "${name}")"
+  srcs+=("${extra[@]}")
+  [ "${name}" != "${KERNEL_PKG}" ] || srcs+=("${KERNEL_DIR}" "${STEAMLING_ROOT}/kernel/common")
+  local when; when="$(sources_time "${srcs[@]}")"
   # makepkg refuses to run as root; build as the 'builder' user.
   # -s syncs makedepends (gamescope needs many). Device packages (devices/*/packages/*:
   # BSPs + metapackages) are pure file-drop/meta packages built with --nodeps instead:
@@ -362,7 +370,7 @@ build_one() {
   case "${pkgdir}" in */devices/*/packages/*) mkflags="-d" ;; esac
   [ -f "${pkgdir}/nodeps" ] && mkflags="-d"
   if ! chroot "${BROOT}" runuser -u builder -- \
-      bash -lc "cd /build/${name} && LC_ALL=C SRCDEST=/build/srccache ${env} makepkg ${mkflags} -f --noconfirm --nocheck --skippgpcheck"; then
+      bash -lc "cd /build/${name} && LC_ALL=C SRCDEST=/build/srccache ${when:+SOURCE_DATE_EPOCH=${when}} ${env} makepkg ${mkflags} -f --noconfirm --nocheck --skippgpcheck"; then
     warn "makepkg failed for ${name} — keeping any previous build in ${repo_dir##*/}"
     return 1
   fi
