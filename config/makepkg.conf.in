@@ -8,7 +8,9 @@ PACKAGER="@PACKAGER@"
 MAKEFLAGS="-j$(nproc)"
 
 # zstd, not Arch Linux ARM's single-threaded xz, which takes longer than most compiles under qemu.
+# CachyOS's level: about 8% less to download than zstd's default, for a second or two of packing.
 PKGEXT='.pkg.tar.zst'
+COMPRESSZST=(zstd -c -T0 -9 -)
 
 BUILDENV=(!distcc color @CCACHE@ check !sign)
 export CCACHE_DIR=/build/ccache CCACHE_MAXSIZE=@CCACHE_SIZE@ CCACHE_COMPRESS=1
