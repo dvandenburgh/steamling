@@ -2,7 +2,7 @@
 # pending.sh — list what `make build` would compile, by build-packages.sh's own skip rule: a
 # package dir is up to date only when every artifact it names is in build/localrepo, newer than
 # every file in the dir (and, for the kernel package, than `make kernel`'s Image). No build
-# chroot and no root needed. The rule itself is pending_artifacts in lib.sh.
+# chroot and no root needed. The rule itself is pending_artifacts in lib-packages.sh.
 
 source "$(dirname "$0")/lib.sh"
 

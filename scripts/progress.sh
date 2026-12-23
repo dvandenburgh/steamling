@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # progress.sh — read and show make image's progress: the status bar at the bottom of the terminal
 # that runs it, and `make status` / `make watch` from any other shell. Sourced after lib.sh by
-# build-all.sh and build-status.sh; the writing side (progress_set, hist_*) lives in lib.sh.
+# build-all.sh and build-status.sh; the writing side (progress_set, hist_*) lives in lib-progress.sh.
 #
 # The status file is plain KEY=value lines, parsed here rather than sourced: a root build reads a
 # file in the user's build/ tree.

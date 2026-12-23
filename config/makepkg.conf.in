@@ -2,7 +2,7 @@
 # shellcheck disable=SC2034,SC2148
 # How every Steamling package is compiled: build-packages.sh installs this in the build chroot as
 # /etc/makepkg.conf.d/steamling.conf, which makepkg reads after Arch Linux ARM's own makepkg.conf.
-# The CPU itself is in devices/<soc>/tuning.conf; pkg_env in scripts/lib.sh passes it in.
+# The CPU itself is in devices/<soc>/tuning.conf; pkg_env in scripts/lib-packages.sh passes it in.
 
 PACKAGER="@PACKAGER@"
 MAKEFLAGS="-j$(nproc)"

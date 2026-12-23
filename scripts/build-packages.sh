@@ -280,7 +280,7 @@ build_one() {
   # triggers a rebuild without needing a pkgrel bump. Force paths: `make packages PKG=<name>`
   # always rebuilds the named packages; STEAMLING_FORCE_REBUILD=1 rebuilds everything. The kernel
   # package also rebuilds whenever `make kernel` produced a newer Image than the packaged one.
-  # The list comes from lib.sh's pending_artifacts, which reads the PKGBUILDs on the host: asking
+  # The list comes from lib-packages.sh's pending_artifacts, which reads the PKGBUILDs on the host: asking
   # makepkg --packagelist inside the chroot took seconds a package under qemu, every run.
   if [ "${force}" -eq 0 ] && [ -z "${STALE_DIRS[${pkgdir%/}]:-}" ]; then
     log "skip: ${name} (already in localrepo, sources unchanged — force with PKG=${name})"
@@ -486,7 +486,7 @@ main() {
     | while IFS= read -r pkgdir; do [ ! -f "${pkgdir}PKGBUILD" ] || printf '%s\n' "${pkgdir}"; done | build_order)
   for pkgdir in "${order[@]}"; do
     name="$(pkg_name "${pkgdir}")"
-    # Opt-in packages (lib.sh pkg_opted_out) build when their switch is on or PKG= names them.
+    # Opt-in packages (lib-packages.sh pkg_opted_out) build when their switch is on or PKG= names them.
     if pkg_opted_out "${pkgdir}"; then
       case " ${want[*]} " in *" ${name} "*) ;; *) continue ;; esac
     fi

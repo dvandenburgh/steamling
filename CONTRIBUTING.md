@@ -54,7 +54,7 @@ an issue first so we can agree on the shape before you spend the time.
 | `devices/<soc>/` | Per-SoC-family and per-board facts: `profile.conf`, compiler tuning, the device metapackage, BSP package, InputPlumber configs. `devices/README.md` says where a new file goes. |
 | `kernel/<soc>/` | Committed kernel inputs: pinned version, patch series, config, dts. See `kernel/README.md`. |
 | `kernel/common/patches/` | Our SoC-neutral kernel patches, applied to every SoC. |
-| `scripts/` | The build harness (`build-*.sh`, `lib.sh`, `stage-repo.sh`, ...). |
+| `scripts/` | The build harness: `build-*.sh` does the work, `lib.sh` and its `lib-*.sh` parts hold what they share, `check*` is `make check`, and `stage-repo.sh` and `publish-*.sh` handle the package repo. |
 | `overlay/` | Image-only seeds no package can own: the deck user's home files and `/etc/plymouth/plymouthd.conf` (plymouth's own file). Programs, units, hooks and system config go in a package. |
 | `config/` | Global build config: `steamling.conf`, the compiler flags every package gets (`makepkg.conf.in`), base package lists (`config/packages/`). |
 | `tests/` | Tests `scripts/check.sh` runs. `tests/device/` runs the handheld scripts that wipe or flash against a fake system; a change to one of those comes with a test there. |
