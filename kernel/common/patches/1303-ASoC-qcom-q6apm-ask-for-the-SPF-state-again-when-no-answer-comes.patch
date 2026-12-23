@@ -1,0 +1,72 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] ASoC: qcom: q6apm: ask for the SPF state again when no answer comes
+
+Right after the audio DSP has started, SPF drops commands without an
+answer. q6apm asks for the state of SPF as soon as it's probed, so on a
+quick start that command is lost and the sound card waits five seconds
+for nothing:
+
+  qcom-apm gprsvc:service:2:1: CMD timeout for [1001021] opcode
+
+Ask again every 100 ms until an answer comes, and give up after five
+seconds as before. q6prm asks through the same function, so it's covered
+as well.
+
+Shawn Guo describes the same loss after a restart of the DSP in "ASoC:
+qcom: q6apm: Wait for SPF to be ready before registering", which isn't
+merged yet.
+
+Installing the GPR callback before the probe ("soc: qcom: apr: Install
+GPR callback before client probe") fixes the other way to lose the
+answer.
+
+---
+--- a/sound/soc/qcom/qdsp6/q6apm.c
++++ b/sound/soc/qcom/qdsp6/q6apm.c
+@@ -27,6 +27,10 @@
+ 
+ #define APM_GRAPH_MGMT_PSIZE(p, n) ALIGN(struct_size(p, sub_graph_id_list, n), 8)
+ 
++/* How soon to ask SPF for its state again, and when to give up. */
++#define SPF_ANSWER_RETRY_MS	100
++#define SPF_ANSWER_TIMEOUT_MS	5000
++
+ static struct q6apm *g_apm;
+ 
+ int q6apm_send_cmd_sync(struct q6apm *apm, struct gpr_pkt *pkt,
+@@ -151,12 +155,34 @@
+ 
+ static int q6apm_get_apm_state(struct q6apm *apm)
+ {
++	unsigned long timeout = jiffies + msecs_to_jiffies(SPF_ANSWER_TIMEOUT_MS);
+ 	struct gpr_pkt *pkt __free(kfree) = audioreach_alloc_apm_cmd_pkt(0,
+ 								APM_CMD_GET_SPF_STATE, 0);
+ 	if (IS_ERR(pkt))
+ 		return PTR_ERR(pkt);
+ 
+-	q6apm_send_cmd_sync(apm, pkt, APM_CMD_RSP_GET_SPF_STATE);
++	pkt->hdr.dest_domain = audioreach_gpr_dest_domain(apm->gdev);
++
++	guard(mutex)(&apm->lock);
++
++	/*
++	 * Just after the DSP has started, SPF drops commands without an answer.
++	 * Ask again soon, or a single lost command costs the whole timeout.
++	 */
++	do {
++		apm->result.opcode = 0;
++		apm->result.status = 0;
++
++		if (gpr_send_pkt(apm->gdev, pkt) < 0)
++			return apm->state;
++
++		if (wait_event_timeout(apm->wait,
++				       apm->result.opcode == APM_CMD_RSP_GET_SPF_STATE,
++				       msecs_to_jiffies(SPF_ANSWER_RETRY_MS)))
++			return apm->state;
++	} while (time_before(jiffies, timeout));
++
++	dev_err(apm->dev, "SPF doesn't answer\n");
+ 
+ 	return apm->state;
+ }
