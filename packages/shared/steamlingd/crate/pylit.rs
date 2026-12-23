@@ -47,15 +47,18 @@ impl Lit {
         match self {
             Lit::Str(s) => s.clone(),
             Lit::Bytes(b) => {
-                let text: String = b.iter().map(|&c| match c {
-                    b'\\' => "\\\\".into(),
-                    b'\'' => "\\'".into(),
-                    b'\n' => "\\n".into(),
-                    b'\r' => "\\r".into(),
-                    b'\t' => "\\t".into(),
-                    0x20..=0x7e => (c as char).to_string(),
-                    _ => format!("\\x{c:02x}"),
-                }).collect();
+                let text: String = b
+                    .iter()
+                    .map(|&c| match c {
+                        b'\\' => "\\\\".into(),
+                        b'\'' => "\\'".into(),
+                        b'\n' => "\\n".into(),
+                        b'\r' => "\\r".into(),
+                        b'\t' => "\\t".into(),
+                        0x20..=0x7e => (c as char).to_string(),
+                        _ => format!("\\x{c:02x}"),
+                    })
+                    .collect();
                 format!("b'{text}'")
             }
             Lit::Int(s) => s.clone(),
@@ -65,7 +68,10 @@ impl Lit {
             Lit::List(v) => format!("[{}]", items(v)),
             Lit::Tuple(v) if v.len() == 1 => format!("({},)", v[0].repr()),
             Lit::Tuple(v) => format!("({})", items(v)),
-            Lit::Dict(v) => format!("{{{}}}", v.iter().map(|(k, x)| format!("{}: {}", k.repr(), x.repr())).collect::<Vec<_>>().join(", ")),
+            Lit::Dict(v) => format!(
+                "{{{}}}",
+                v.iter().map(|(k, x)| format!("{}: {}", k.repr(), x.repr())).collect::<Vec<_>>().join(", ")
+            ),
         }
     }
 
@@ -210,7 +216,11 @@ impl P<'_> {
             '(' => {
                 self.i += 1;
                 let (items, comma) = self.seq(')')?;
-                if items.len() == 1 && !comma { Ok(items.into_iter().next().unwrap()) } else { Ok(Lit::Tuple(items)) }
+                if items.len() == 1 && !comma {
+                    Ok(items.into_iter().next().unwrap())
+                } else {
+                    Ok(Lit::Tuple(items))
+                }
             }
             '-' | '+' => {
                 let neg = self.peek() == Some('-');
@@ -222,7 +232,9 @@ impl P<'_> {
                     n => Ok(n),
                 }
             }
-            c if c.is_ascii_digit() || (c == '.' && self.s.get(self.i + 1).is_some_and(char::is_ascii_digit)) => self.number(),
+            c if c.is_ascii_digit() || (c == '.' && self.s.get(self.i + 1).is_some_and(char::is_ascii_digit)) => {
+                self.number()
+            }
             _ => {
                 let save = self.i;
                 if let Some(word) = self.name() {
@@ -240,9 +252,14 @@ impl P<'_> {
 
     fn number(&mut self) -> R<Lit> {
         let start = self.i;
-        while self.peek().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'
-            || ((c == '+' || c == '-') && matches!(self.s.get(self.i.wrapping_sub(1)), Some('e' | 'E')) && !self.s[start..self.i].iter().any(|x| matches!(x, 'x' | 'X'))))
-        {
+        while self.peek().is_some_and(|c| {
+            c.is_ascii_alphanumeric()
+                || c == '_'
+                || c == '.'
+                || ((c == '+' || c == '-')
+                    && matches!(self.s.get(self.i.wrapping_sub(1)), Some('e' | 'E'))
+                    && !self.s[start..self.i].iter().any(|x| matches!(x, 'x' | 'X')))
+        }) {
             self.i += 1;
         }
         let text: String = self.s[start..self.i].iter().filter(|&&c| c != '_').collect();
@@ -271,7 +288,9 @@ impl P<'_> {
         loop {
             let save = self.i;
             let prefix = self.name().unwrap_or_default().to_ascii_lowercase();
-            if !matches!(self.peek(), Some('"' | '\'')) || !matches!(prefix.as_str(), "" | "r" | "u" | "b" | "br" | "rb") {
+            if !matches!(self.peek(), Some('"' | '\''))
+                || !matches!(prefix.as_str(), "" | "r" | "u" | "b" | "br" | "rb")
+            {
                 self.i = save;
                 break;
             }
@@ -464,7 +483,10 @@ mod tests {
         let Lit::Dict(e) = entry else { panic!() };
         let Lit::Dict(inner) = &e[0].1 else { panic!() };
         let strs: Vec<(String, String)> = inner.iter().map(|(k, v)| (k.str(), v.str())).collect();
-        assert_eq!(strs, [("X87ReducedPrecision".into(), "0".into()), ("n".into(), "1".into()), ("x".into(), "a\\bc".into())]);
+        assert_eq!(
+            strs,
+            [("X87ReducedPrecision".into(), "0".into()), ("n".into(), "1".into()), ("x".into(), "a\\bc".into())]
+        );
         assert!(table.get("1").is_none());
     }
 

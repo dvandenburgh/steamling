@@ -33,7 +33,10 @@ pub fn splitlines(s: &str) -> Vec<&str> {
     let mut start = 0;
     let mut it = s.char_indices().peekable();
     while let Some((i, c)) = it.next() {
-        if matches!(c, '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}' | '\u{1d}' | '\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}') {
+        if matches!(
+            c,
+            '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}' | '\u{1d}' | '\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}'
+        ) {
             out.push(&s[start..i]);
             start = i + c.len_utf8();
             if c == '\r' && it.peek().is_some_and(|&(_, n)| n == '\n') {
@@ -62,7 +65,9 @@ pub fn repr_str(s: &str) -> String {
                 out.push('\\');
                 out.push(c);
             }
-            c if (c as u32) < 0x20 || (0x7f..0xa0).contains(&(c as u32)) => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c if (c as u32) < 0x20 || (0x7f..0xa0).contains(&(c as u32)) => {
+                out.push_str(&format!("\\x{:02x}", c as u32))
+            }
             c => out.push(c),
         }
     }
@@ -185,7 +190,11 @@ pub fn json_str(s: &str, out: &mut String) {
 }
 
 fn num(n: &serde_json::Number) -> String {
-    if n.is_f64() { float_repr(n.as_f64().unwrap()) } else { n.to_string() }
+    if n.is_f64() {
+        float_repr(n.as_f64().unwrap())
+    } else {
+        n.to_string()
+    }
 }
 
 /// json.dumps(v, indent=indent, sort_keys=sort_keys).
@@ -269,7 +278,10 @@ pub fn str_of(v: &Value) -> String {
         Value::Number(n) => num(n),
         Value::String(s) => s.clone(),
         Value::Array(a) => format!("[{}]", a.iter().map(repr).collect::<Vec<_>>().join(", ")),
-        Value::Object(o) => format!("{{{}}}", o.iter().map(|(k, v)| format!("{}: {}", repr_str(k), repr(v))).collect::<Vec<_>>().join(", ")),
+        Value::Object(o) => format!(
+            "{{{}}}",
+            o.iter().map(|(k, v)| format!("{}: {}", repr_str(k), repr(v))).collect::<Vec<_>>().join(", ")
+        ),
     }
 }
 
@@ -291,12 +303,20 @@ pub fn pathlib(s: &str) -> String {
     };
     let parts: Vec<&str> = s.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
     let joined = format!("{root}{}", parts.join("/"));
-    if joined.is_empty() { ".".into() } else { joined }
+    if joined.is_empty() {
+        ".".into()
+    } else {
+        joined
+    }
 }
 
 /// Path(a) / b, as text.
 pub fn pjoin(a: &str, b: &str) -> String {
-    if b.starts_with('/') { pathlib(b) } else { pathlib(&format!("{a}/{b}")) }
+    if b.starts_with('/') {
+        pathlib(b)
+    } else {
+        pathlib(&format!("{a}/{b}"))
+    }
 }
 
 /// os.path.join(a, b).
@@ -334,7 +354,11 @@ pub fn normpath(path: &str) -> String {
         }
     }
     let out = format!("{}{}", "/".repeat(slashes), comps.join("/"));
-    if out.is_empty() { ".".into() } else { out }
+    if out.is_empty() {
+        ".".into()
+    } else {
+        out
+    }
 }
 
 fn cwd() -> String {
@@ -343,16 +367,26 @@ fn cwd() -> String {
 
 /// os.path.abspath.
 pub fn abspath(path: &str) -> String {
-    if path.starts_with('/') { normpath(path) } else { normpath(&join(&cwd(), path)) }
+    if path.starts_with('/') {
+        normpath(path)
+    } else {
+        normpath(&join(&cwd(), path))
+    }
 }
 
 /// os.path.relpath.
 pub fn relpath(path: &str, start: &str) -> String {
-    let parts = |p: &str| -> Vec<String> { abspath(p).split('/').filter(|x| !x.is_empty()).map(str::to_string).collect() };
+    let parts =
+        |p: &str| -> Vec<String> { abspath(p).split('/').filter(|x| !x.is_empty()).map(str::to_string).collect() };
     let (p, s) = (parts(path), parts(start));
     let common = p.iter().zip(&s).take_while(|(a, b)| a == b).count();
-    let rel: Vec<&str> = std::iter::repeat_n("..", s.len() - common).chain(p[common..].iter().map(String::as_str)).collect();
-    if rel.is_empty() { ".".into() } else { rel.join("/") }
+    let rel: Vec<&str> =
+        std::iter::repeat_n("..", s.len() - common).chain(p[common..].iter().map(String::as_str)).collect();
+    if rel.is_empty() {
+        ".".into()
+    } else {
+        rel.join("/")
+    }
 }
 
 /// os.path.split.
@@ -536,7 +570,13 @@ pub fn copy2(src: &str, dst: &str) -> io::Result<()> {
 
 /// shutil.copytree(src, dst, ignore=ignore_patterns(skip...), copy_function=copy,
 /// dirs_exist_ok=exist_ok): linked files and folders are copied as what they point at.
-pub fn copytree(src: &str, dst: &str, skip: &[&str], copy: fn(&str, &str) -> io::Result<()>, exist_ok: bool) -> io::Result<()> {
+pub fn copytree(
+    src: &str,
+    dst: &str,
+    skip: &[&str],
+    copy: fn(&str, &str) -> io::Result<()>,
+    exist_ok: bool,
+) -> io::Result<()> {
     let entries: Vec<fs::DirEntry> = fs::read_dir(src).at(src)?.filter_map(Result::ok).collect();
     if exist_ok {
         fs::create_dir_all(dst).at(dst)?;
@@ -561,7 +601,11 @@ pub fn copytree(src: &str, dst: &str, skip: &[&str], copy: fn(&str, &str) -> io:
     if let Err(err) = copystat(src, dst) {
         errors.push(err.to_string());
     }
-    if errors.is_empty() { Ok(()) } else { Err(io::Error::other(format!("[{}]", errors.join(", ")))) }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!("[{}]", errors.join(", "))))
+    }
 }
 
 /// shutil.rmtree, which refuses a link to a folder rather than removing it.
@@ -602,8 +646,18 @@ mod tests {
         assert_eq!(json_dumps(&v, None, true), r#"{"a": "\u00e9", "b": [1, 2.5, {"z": null}], "c": {}, "d": []}"#);
         assert_eq!(json_dumps(&v, Some(1), true), "{\n \"a\": \"\\u00e9\",\n \"b\": [\n  1,\n  2.5,\n  {\n   \"z\": null\n  }\n ],\n \"c\": {},\n \"d\": []\n}");
         assert_eq!(str_of(&json!([1, "a'b", true, null, {"k": 1.0}])), "[1, \"a'b\", True, None, {'k': 1.0}]");
-        assert_eq!((setting(Some(&json!(0))), setting(Some(&json!(false))), setting(Some(&json!(40)))), ("".into(), "".into(), "40".into()));
-        for (x, s) in [(1.0, "1.0"), (0.1, "0.1"), (1e16, "1e+16"), (1.5e-5, "1.5e-05"), (1e15, "1000000000000000.0"), (-0.0, "-0.0")] {
+        assert_eq!(
+            (setting(Some(&json!(0))), setting(Some(&json!(false))), setting(Some(&json!(40)))),
+            ("".into(), "".into(), "40".into())
+        );
+        for (x, s) in [
+            (1.0, "1.0"),
+            (0.1, "0.1"),
+            (1e16, "1e+16"),
+            (1.5e-5, "1.5e-05"),
+            (1e15, "1000000000000000.0"),
+            (-0.0, "-0.0"),
+        ] {
             assert_eq!(float_repr(x), s);
         }
     }

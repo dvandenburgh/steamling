@@ -32,8 +32,8 @@ mod lavd;
 mod padcal;
 mod padtarget;
 mod panelcal;
-mod perfcli;
 mod perf;
+mod perfcli;
 mod powerbutton;
 mod powerlog;
 mod py;
@@ -45,9 +45,9 @@ mod seedmerge;
 mod steamsplash;
 mod steamsync;
 mod sys;
+mod volumed;
 mod xml;
 mod xwin;
-mod volumed;
 
 use std::process::ExitCode;
 

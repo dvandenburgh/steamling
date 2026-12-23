@@ -43,7 +43,7 @@ pub struct Hardware {
     pub policies: BTreeMap<String, Vec<i64>>,
     pub gpu: Option<String>,
     pub gpu_freqs: Vec<i64>,
-    cpu_req: HashMap<String, i64>,   // policy -> kHz last written to scaling_max_freq
+    cpu_req: HashMap<String, i64>,       // policy -> kHz last written to scaling_max_freq
     gpu_req: (Option<i64>, Option<i64>), // (min, max) Hz last written to the GPU's devfreq
     pub soc: String,
 }
@@ -56,7 +56,11 @@ impl Hardware {
                 continue;
             }
             let Ok(text) = read(format!("{CPUFREQ}/{name}/scaling_available_frequencies")) else { continue };
-            let Ok(mut freqs) = text.split_whitespace().map(str::parse::<i64>).collect::<std::result::Result<Vec<_>, _>>() else { continue };
+            let Ok(mut freqs) =
+                text.split_whitespace().map(str::parse::<i64>).collect::<std::result::Result<Vec<_>, _>>()
+            else {
+                continue;
+            };
             if !freqs.is_empty() {
                 freqs.sort();
                 policies.insert(name, freqs);
@@ -65,7 +69,9 @@ impl Hardware {
         let (mut gpu, mut gpu_freqs) = (None, Vec::new());
         if let Some(name) = sys::list(DEVFREQ).into_iter().find(|n| n.ends_with(".gpu")) {
             if let Ok(text) = read(format!("{DEVFREQ}/{name}/available_frequencies")) {
-                if let Ok(mut f) = text.split_whitespace().map(str::parse::<i64>).collect::<std::result::Result<Vec<_>, _>>() {
+                if let Ok(mut f) =
+                    text.split_whitespace().map(str::parse::<i64>).collect::<std::result::Result<Vec<_>, _>>()
+                {
                     f.sort();
                     gpu_freqs = f;
                     gpu = Some(format!("{DEVFREQ}/{name}"));
@@ -73,7 +79,8 @@ impl Hardware {
             }
         }
         let soc = fs::read("/proc/device-tree/compatible")
-            .map(|b| pp::soc_class(&String::from_utf8_lossy(&b))).unwrap_or_default();
+            .map(|b| pp::soc_class(&String::from_utf8_lossy(&b)))
+            .unwrap_or_default();
         Hardware { policies, gpu, gpu_freqs, cpu_req: HashMap::new(), gpu_req: (None, None), soc }
     }
 
@@ -115,8 +122,11 @@ impl Hardware {
     }
 
     fn governor(&self) -> String {
-        self.policies.keys().next()
-            .and_then(|p| read(format!("{CPUFREQ}/{p}/scaling_governor")).ok()).unwrap_or_default()
+        self.policies
+            .keys()
+            .next()
+            .and_then(|p| read(format!("{CPUFREQ}/{p}/scaling_governor")).ok())
+            .unwrap_or_default()
     }
 
     fn external_power(&self) -> bool {
@@ -170,8 +180,16 @@ type Io<T> = std::result::Result<T, String>;
 
 impl Perf {
     fn new(hw: Hardware) -> Self {
-        let mut p = Perf { hw, factory: None, eff: None, warnings: Vec::new(), profile: String::new(),
-                           gpu_level: "auto".into(), manual_mhz: 0, external_power: false };
+        let mut p = Perf {
+            hw,
+            factory: None,
+            eff: None,
+            warnings: Vec::new(),
+            profile: String::new(),
+            gpu_level: "auto".into(),
+            manual_mhz: 0,
+            external_power: false,
+        };
         p.load_config();
         p.profile = p.eff.as_ref().map(|e| e.default.clone()).unwrap_or_default();
         p.manual_mhz = p.gpu_top_mhz();
@@ -181,7 +199,8 @@ impl Perf {
     }
 
     fn load_config(&mut self) {
-        let dropins: std::result::Result<Vec<(String, String)>, String> = sys::list(DROPINS).into_iter()
+        let dropins: std::result::Result<Vec<(String, String)>, String> = sys::list(DROPINS)
+            .into_iter()
             .filter(|n| n.ends_with(".conf"))
             .map(|n| fs::read_to_string(Path::new(DROPINS).join(&n)).map(|t| (n, t)).map_err(|e| e.to_string()))
             .collect();
@@ -239,7 +258,9 @@ impl Perf {
     }
 
     fn save_state(&self) -> Io<()> {
-        let text = json!({"profile": self.profile, "gpu_level": self.gpu_level, "manual_mhz": self.manual_mhz}).to_string() + "\n";
+        let text = json!({"profile": self.profile, "gpu_level": self.gpu_level, "manual_mhz": self.manual_mhz})
+            .to_string()
+            + "\n";
         sys::atomic_write(Path::new(STATE), &text).map_err(|e| e.to_string())
     }
 
@@ -276,7 +297,11 @@ impl Perf {
     }
 
     fn gpu_top_mhz(&self) -> u32 {
-        if self.hw.gpu.is_some() { (self.hw.gpu_freqs.last().unwrap() / 1_000_000) as u32 } else { 0 }
+        if self.hw.gpu.is_some() {
+            (self.hw.gpu_freqs.last().unwrap() / 1_000_000) as u32
+        } else {
+            0
+        }
     }
 
     fn gpu_min_mhz(&self) -> u32 {
@@ -293,8 +318,13 @@ impl Perf {
         // nearest real OPP so the slider shows what the GPU actually runs.
         let (lo, top) = (self.gpu_min_mhz() as i64, self.gpu_top_mhz() as i64);
         let mhz = mhz.min(top).max(lo);
-        self.hw.gpu_freqs.iter().map(|f| f / 1_000_000).filter(|m| *m >= lo)
-            .min_by_key(|m| (m - mhz).abs()).unwrap_or(0) as u32
+        self.hw
+            .gpu_freqs
+            .iter()
+            .map(|f| f / 1_000_000)
+            .filter(|m| *m >= lo)
+            .min_by_key(|m| (m - mhz).abs())
+            .unwrap_or(0) as u32
     }
 
     fn ids(&self) -> (Vec<String>, String) {
@@ -337,7 +367,11 @@ impl Perf {
     }
 
     fn gpu_levels(&self) -> Vec<String> {
-        if self.hw.gpu.is_some() { vec!["auto".into(), "manual".into()] } else { Vec::new() }
+        if self.hw.gpu.is_some() {
+            vec!["auto".into(), "manual".into()]
+        } else {
+            Vec::new()
+        }
     }
 
     fn set_profile(&mut self, pid: &str) -> Io<bool> {
@@ -417,7 +451,11 @@ impl Perf {
         let before = self.running_profile();
         self.external_power = now;
         if self.running_profile() != before && Path::new(STATE).exists() {
-            log(&format!("{}: running {} clocks", if now { "on external power" } else { "on battery" }, self.running_profile()));
+            log(&format!(
+                "{}: running {} clocks",
+                if now { "on external power" } else { "on battery" },
+                self.running_profile()
+            ));
             self.apply()?;
         }
         Ok(json!({"external_power": now, "changed": true}))
@@ -427,13 +465,17 @@ impl Perf {
         let mut st = json!({"profile": self.profile, "running_profile": self.running_profile(),
                             "external_power": self.external_power, "gpu_level": self.gpu_level,
                             "manual_mhz": self.manual_mhz, "soc": self.hw.soc, "warnings": self.warnings});
-        let cpu: Option<BTreeMap<String, i64>> = self.hw.policies.keys()
+        let cpu: Option<BTreeMap<String, i64>> = self
+            .hw
+            .policies
+            .keys()
             .map(|p| read(format!("{CPUFREQ}/{p}/scaling_max_freq")).ok()?.parse().ok().map(|v| (p.clone(), v)))
             .collect();
         if let Some(cpu) = cpu {
             st["cpu_max"] = json!(cpu);
             if let Some(gpu) = &self.hw.gpu {
-                let g: Option<serde_json::Map<String, Value>> = ["min_freq", "max_freq", "cur_freq"].iter()
+                let g: Option<serde_json::Map<String, Value>> = ["min_freq", "max_freq", "cur_freq"]
+                    .iter()
                     .map(|k| read(format!("{gpu}/{k}")).ok()?.parse::<i64>().ok().map(|v| (k.to_string(), json!(v))))
                     .collect();
                 if let Some(g) = g {
@@ -476,8 +518,15 @@ async fn emit(perf: &Shared, ifaces: &[&str]) {
     let Some(conn) = CONN.get() else { return };
     for iface in ifaces {
         let props = perf.lock().unwrap().props(iface);
-        let _ = conn.emit_signal(None::<()>, OBJ, "org.freedesktop.DBus.Properties", "PropertiesChanged",
-                                 &(*iface, props, Vec::<String>::new())).await;
+        let _ = conn
+            .emit_signal(
+                None::<()>,
+                OBJ,
+                "org.freedesktop.DBus.Properties",
+                "PropertiesChanged",
+                &(*iface, props, Vec::<String>::new()),
+            )
+            .await;
     }
 }
 
@@ -712,21 +761,42 @@ mod tests {
     #[test]
     fn a_plain_usb_charger_is_not_external_power() {
         // What an RP6 on a 5 V wall brick reports: both USB supplies online, neither on PD.
-        let root = tree("dcp", &[BATTERY,
-            ("qcom-battmgr-usb", &[("type", "USB"), ("online", "1"), ("usb_type", "Unknown SDP [DCP] CDP ACA C PD PD_DRP PD_PPS BrickID")]),
-            ("qcom-battmgr-wls", &[("type", "Wireless"), ("online", "0")]),
-            ("ucsi-source-psy-pmic_glink.ucsi.01", &[("type", "USB"), ("online", "1"), ("usb_type", "[C] PD PD_PPS")])]);
+        let root = tree(
+            "dcp",
+            &[
+                BATTERY,
+                (
+                    "qcom-battmgr-usb",
+                    &[
+                        ("type", "USB"),
+                        ("online", "1"),
+                        ("usb_type", "Unknown SDP [DCP] CDP ACA C PD PD_DRP PD_PPS BrickID"),
+                    ],
+                ),
+                ("qcom-battmgr-wls", &[("type", "Wireless"), ("online", "0")]),
+                (
+                    "ucsi-source-psy-pmic_glink.ucsi.01",
+                    &[("type", "USB"), ("online", "1"), ("usb_type", "[C] PD PD_PPS")],
+                ),
+            ],
+        );
         assert!(!external_power_in(&root));
         fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn pd_and_non_usb_supplies_are() {
-        for (name, kind, usb_type) in [("pd", "USB", Some("C [PD] PD_PPS")), ("pps", "USB", Some("Unknown SDP DCP [PD_PPS]")),
-                                       ("mains", "Mains", None), ("wls", "Wireless", None),
-                                       ("oldpd", "USB_PD", None)] {
+        for (name, kind, usb_type) in [
+            ("pd", "USB", Some("C [PD] PD_PPS")),
+            ("pps", "USB", Some("Unknown SDP DCP [PD_PPS]")),
+            ("mains", "Mains", None),
+            ("wls", "Wireless", None),
+            ("oldpd", "USB_PD", None),
+        ] {
             let mut attrs = vec![("type", kind), ("online", "1")];
-            if let Some(t) = usb_type { attrs.push(("usb_type", t)); }
+            if let Some(t) = usb_type {
+                attrs.push(("usb_type", t));
+            }
             let root = tree(name, &[BATTERY, ("psy", &attrs)]);
             assert!(external_power_in(&root), "{name}");
             fs::remove_dir_all(root).unwrap();
@@ -735,9 +805,11 @@ mod tests {
 
     #[test]
     fn offline_or_unknown_usb_is_not() {
-        for (name, attrs) in [("off", vec![("type", "USB"), ("online", "0"), ("usb_type", "[PD]")]),
-                              ("bare", vec![("type", "USB"), ("online", "1")]),
-                              ("olddcp", vec![("type", "USB_DCP"), ("online", "1")])] {
+        for (name, attrs) in [
+            ("off", vec![("type", "USB"), ("online", "0"), ("usb_type", "[PD]")]),
+            ("bare", vec![("type", "USB"), ("online", "1")]),
+            ("olddcp", vec![("type", "USB_DCP"), ("online", "1")]),
+        ] {
             let root = tree(name, &[BATTERY, ("psy", &attrs)]);
             assert!(!external_power_in(&root), "{name}");
             fs::remove_dir_all(root).unwrap();

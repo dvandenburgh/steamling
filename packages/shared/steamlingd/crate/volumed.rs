@@ -84,8 +84,16 @@ impl Wpctl {
 
     /// Root can open deck's PipeWire socket directly. Bounded by a timeout.
     fn run(&self, args: &[&str]) {
-        let Ok(mut child) = Command::new("wpctl").args(args).env("XDG_RUNTIME_DIR", &self.runtime_dir)
-            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() else { return };
+        let Ok(mut child) = Command::new("wpctl")
+            .args(args)
+            .env("XDG_RUNTIME_DIR", &self.runtime_dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        else {
+            return;
+        };
         let deadline = sys::monotonic() + WPCTL_TIMEOUT;
         loop {
             match child.try_wait() {
@@ -138,7 +146,8 @@ pub fn run() -> Result<()> {
         }
 
         let paths: Vec<String> = devs.keys().cloned().collect();
-        let mut fds: Vec<libc::pollfd> = paths.iter()
+        let mut fds: Vec<libc::pollfd> = paths
+            .iter()
             .map(|p| libc::pollfd { fd: devs[p].fd.as_raw_fd(), events: libc::POLLIN, revents: 0 })
             .collect();
         // Poll fast while a key is held (to drive the repeat), idle otherwise.
@@ -176,7 +185,10 @@ pub fn run() -> Result<()> {
                                 wp.run(&["set-mute", SINK, "0"]);
                             }
                             wp.step(&d);
-                            held.insert(code, Held { delta: d, next: sys::monotonic() + REPEAT_DELAY, path: path.clone() });
+                            held.insert(
+                                code,
+                                Held { delta: d, next: sys::monotonic() + REPEAT_DELAY, path: path.clone() },
+                            );
                         }
                     } else if value == 0 {
                         held.remove(&code); // release: stop repeating

@@ -28,7 +28,11 @@ struct Ctx {
 
 impl Ctx {
     fn short(&self, path: &str) -> String {
-        if path.starts_with(&format!("{}/", self.home)) { relpath(path, &self.home) } else { path.to_string() }
+        if path.starts_with(&format!("{}/", self.home)) {
+            relpath(path, &self.home)
+        } else {
+            path.to_string()
+        }
     }
 
     fn log(&self, path: &str, msg: &str) {
@@ -39,7 +43,11 @@ impl Ctx {
     }
 
     fn baseline_for(&self, dst: &str) -> String {
-        let rel = if dst.starts_with(&format!("{}/", self.home)) { relpath(dst, &self.home) } else { dst.trim_start_matches('/').to_string() };
+        let rel = if dst.starts_with(&format!("{}/", self.home)) {
+            relpath(dst, &self.home)
+        } else {
+            dst.trim_start_matches('/').to_string()
+        };
         format!("{}/{rel}", self.base_dir)
     }
 
@@ -53,7 +61,8 @@ impl Ctx {
         let tmp = format!("{path}.steamling-tmp");
         fs::write(&tmp, data).map_err(|e| oserr(e, &tmp, None))?;
         if let Some(m) = like.and_then(|l| fs::metadata(l).ok()) {
-            fs::set_permissions(&tmp, fs::Permissions::from_mode(m.permissions().mode() & 0o7777)).map_err(|e| oserr(e, &tmp, None))?;
+            fs::set_permissions(&tmp, fs::Permissions::from_mode(m.permissions().mode() & 0o7777))
+                .map_err(|e| oserr(e, &tmp, None))?;
         }
         fs::rename(&tmp, path).map_err(|e| oserr(e, &tmp, Some(path)))
     }
@@ -167,7 +176,10 @@ fn same(a: &Val, b: &Val) -> bool {
     };
     match (a, b) {
         (Val::One(x), Val::One(y)) => trim(x) == trim(y),
-        _ => list(a).iter().map(|s| trim(s).to_string()).collect::<Vec<_>>() == list(b).iter().map(|s| trim(s).to_string()).collect::<Vec<_>>(),
+        _ => {
+            list(a).iter().map(|s| trim(s).to_string()).collect::<Vec<_>>()
+                == list(b).iter().map(|s| trim(s).to_string()).collect::<Vec<_>>()
+        }
     }
 }
 
@@ -195,7 +207,10 @@ fn decode(data: &[u8]) -> String {
     while !rest.is_empty() {
         let (good, bad) = match std::str::from_utf8(rest) {
             Ok(s) => (s, 0),
-            Err(e) => (std::str::from_utf8(&rest[..e.valid_up_to()]).unwrap(), e.error_len().unwrap_or(rest.len() - e.valid_up_to())),
+            Err(e) => (
+                std::str::from_utf8(&rest[..e.valid_up_to()]).unwrap(),
+                e.error_len().unwrap_or(rest.len() - e.valid_up_to()),
+            ),
         };
         for ch in good.chars() {
             if ESC.contains(&(ch as u32)) {
@@ -294,18 +309,23 @@ impl LineDoc {
     }
 
     fn matched(&self, line: &str) -> Option<Groups> {
-        if self.esxml { es_re(line) } else { key_re(line) }
+        if self.esxml {
+            es_re(line)
+        } else {
+            key_re(line)
+        }
     }
 
     fn index(&mut self) {
         let mut keys: Vec<(String, Vec<usize>)> = Vec::new();
         let mut section_of: Vec<(String, Option<String>)> = Vec::new();
         let mut section_end: Vec<(Option<String>, usize)> = Vec::new();
-        let set_end = |ends: &mut Vec<(Option<String>, usize)>, sec: &Option<String>, i: usize| {
-            match ends.iter_mut().find(|(s, _)| s == sec) {
-                Some(e) => e.1 = i,
-                None => ends.push((sec.clone(), i)),
-            }
+        let set_end = |ends: &mut Vec<(Option<String>, usize)>, sec: &Option<String>, i: usize| match ends
+            .iter_mut()
+            .find(|(s, _)| s == sec)
+        {
+            Some(e) => e.1 = i,
+            None => ends.push((sec.clone(), i)),
         };
         let mut section: Option<String> = None;
         for (i, line) in self.lines.iter().enumerate() {
@@ -359,7 +379,14 @@ impl LineDoc {
 
     fn with_value(&self, line: &str, value: &str) -> String {
         let g = self.matched(line).unwrap();
-        format!("{}{}{}{}{}", &line[g[0].0..g[0].1], &line[g[1].0..g[1].1], &line[g[2].0..g[2].1], value, &line[g[4].0..g[4].1])
+        format!(
+            "{}{}{}{}{}",
+            &line[g[0].0..g[0].1],
+            &line[g[1].0..g[1].1],
+            &line[g[2].0..g[2].1],
+            value,
+            &line[g[4].0..g[4].1]
+        )
     }
 
     fn set(&mut self, key: &str, value: &Val) {
@@ -445,7 +472,13 @@ impl XmlDoc {
 
     fn index(&mut self) {
         let mut items: Vec<(String, Kind, Vec<usize>, String)> = Vec::new();
-        fn put(items: &mut Vec<(String, Kind, Vec<usize>, String)>, key: String, kind: Kind, el: &[usize], extra: &str) {
+        fn put(
+            items: &mut Vec<(String, Kind, Vec<usize>, String)>,
+            key: String,
+            kind: Kind,
+            el: &[usize],
+            extra: &str,
+        ) {
             if !items.iter().any(|(k, ..)| *k == key) {
                 items.push((key, kind, el.to_vec(), extra.to_string()));
             }
@@ -490,7 +523,9 @@ impl XmlDoc {
         Some(match kind {
             Kind::Leaf => Val::One(trim(e.text.as_deref().unwrap_or("")).to_string()),
             Kind::Attr => Val::One(e.get(extra).unwrap_or("").to_string()),
-            Kind::List => Val::Many(e.children.iter().map(|k| trim(k.text.as_deref().unwrap_or("")).to_string()).collect()),
+            Kind::List => {
+                Val::Many(e.children.iter().map(|k| trim(k.text.as_deref().unwrap_or("")).to_string()).collect())
+            }
         })
     }
 
@@ -500,7 +535,9 @@ impl XmlDoc {
         match (kind, value) {
             (Kind::Leaf, Val::One(v)) => e.text = Some(v.clone()),
             (Kind::Attr, Val::One(v)) => e.set(&extra, v),
-            (Kind::List, Val::Many(l)) => e.children = l.iter().map(|v| Element { text: Some(v.clone()), ..Element::new(&extra) }).collect(),
+            (Kind::List, Val::Many(l)) => {
+                e.children = l.iter().map(|v| Element { text: Some(v.clone()), ..Element::new(&extra) }).collect()
+            }
             // the seed holds one value where the user's file has a list: the list goes and the
             // value becomes the element's text (the Python version made an entry per character)
             (Kind::List, Val::One(v)) => {
@@ -764,7 +801,15 @@ impl Policy {
     }
 }
 
-fn class_b(c: &Ctx, fmt: &str, seed_path: &str, dst: &str, policy_path: Option<&str>, mode: &str, fallback: Option<&str>) -> Result<(), String> {
+fn class_b(
+    c: &Ctx,
+    fmt: &str,
+    seed_path: &str,
+    dst: &str,
+    policy_path: Option<&str>,
+    mode: &str,
+    fallback: Option<&str>,
+) -> Result<(), String> {
     let Some(seed_data) = read(seed_path) else { return Ok(()) };
     let base_path = c.baseline_for(dst);
     let io = |r: io::Result<()>| r.map_err(|e| e.to_string());
@@ -809,7 +854,12 @@ fn class_b(c: &Ctx, fmt: &str, seed_path: &str, dst: &str, policy_path: Option<&
         let bv = base.as_ref().and_then(|b| b.get(&key));
         let olds: Vec<Val> = match bv {
             Some(b) => vec![b],
-            None => policy.was.iter().find(|(k, _)| *k == key).map(|(_, v)| v.iter().map(|s| Val::One(s.clone())).collect()).unwrap_or_default(),
+            None => policy
+                .was
+                .iter()
+                .find(|(k, _)| *k == key)
+                .map(|(_, v)| v.iter().map(|s| Val::One(s.clone())).collect())
+                .unwrap_or_default(),
         };
         if olds.iter().any(|o| same(&tv, o)) {
             target.set(&key, &sv);
@@ -830,7 +880,8 @@ fn class_b(c: &Ctx, fmt: &str, seed_path: &str, dst: &str, policy_path: Option<&
     Ok(())
 }
 
-const USAGE: &str = "usage: steamling-seed-merge [-h] --class {a,b} [--format {ini,racfg,esxml,xml,json}] [--policy POLICY] \
+const USAGE: &str =
+    "usage: steamling-seed-merge [-h] --class {a,b} [--format {ini,racfg,esxml,xml,json}] [--policy POLICY] \
 [--mode {add-only,merge}] [--dry-run] [--baseline BASELINE] src dst";
 
 fn usage_error(msg: &str) -> i32 {
@@ -839,7 +890,8 @@ fn usage_error(msg: &str) -> i32 {
 }
 
 pub fn run(args: &[&str]) -> i32 {
-    let (mut cls, mut format, mut policy, mut mode, mut dry, mut baseline) = (None, None, None, "add-only".to_string(), false, None);
+    let (mut cls, mut format, mut policy, mut mode, mut dry, mut baseline) =
+        (None, None, None, "add-only".to_string(), false, None);
     let mut positional = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -857,7 +909,9 @@ pub fn run(args: &[&str]) -> i32 {
         match name {
             "--dry-run" => dry = true,
             "--class" | "--format" | "--policy" | "--mode" | "--baseline" => {
-                let Some(v) = value(&mut i) else { return usage_error(&format!("argument {name}: expected one argument")) };
+                let Some(v) = value(&mut i) else {
+                    return usage_error(&format!("argument {name}: expected one argument"));
+                };
                 match name {
                     "--class" if ["a", "b"].contains(&v.as_str()) => cls = Some(v),
                     "--format" if ["ini", "racfg", "esxml", "xml", "json"].contains(&v.as_str()) => format = Some(v),
@@ -891,7 +945,10 @@ pub fn run(args: &[&str]) -> i32 {
         "" => "/".to_string(),
         h => h.to_string(),
     };
-    let state = std::env::var("XDG_STATE_HOME").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| crate::py::join(&home, ".local/state"));
+    let state = std::env::var("XDG_STATE_HOME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| crate::py::join(&home, ".local/state"));
     let escapes = matches!(format.as_deref(), Some("ini" | "racfg" | "esxml")) && cls == "b";
     let c = Ctx { base_dir: crate::py::join(&state, "steamling/seed-baseline"), home, dry, escapes };
     let fb = baseline.filter(|b| Path::new(b).exists());
@@ -926,11 +983,18 @@ mod tests {
         let l = "key=   ";
         let g = key_re(l).unwrap();
         assert_eq!((&l[g[2].0..g[2].1], &l[g[3].0..g[3].1], &l[g[4].0..g[4].1]), ("=   ", "", ""));
-        assert!(key_re("=x").is_none() && key_re("# a=b").is_none() && key_re("[x]=1").is_none() && key_re("nokey").is_none());
+        assert!(
+            key_re("=x").is_none()
+                && key_re("# a=b").is_none()
+                && key_re("[x]=1").is_none()
+                && key_re("nokey").is_none()
+        );
         let l = "\t<string name=\"ROMDirectory\" value=\"~/ROMs\" />";
         let g = es_re(l).unwrap();
         assert_eq!((&l[g[1].0..g[1].1], &l[g[3].0..g[3].1], &l[g[4].0..g[4].1]), ("ROMDirectory", "~/ROMs", "\" />"));
-        assert!(es_re("<string name=\"x\" value=\"y\">").is_none() && es_re("<string  name=\"x\"value=\"y\"/>").is_none());
+        assert!(
+            es_re("<string name=\"x\" value=\"y\">").is_none() && es_re("<string  name=\"x\"value=\"y\"/>").is_none()
+        );
     }
 
     #[test]
@@ -986,7 +1050,10 @@ mod tests {
         class_b(&c, "ini", &seed, &dst, Some(&pol), "merge", None).unwrap();
         // vsync was still the old default, so it moves; scale is the user's own and stays;
         // lang and the whole [Pad] section are new
-        assert_eq!(h.get("cfg/app.ini").unwrap(), "# mine\n[Core]\nvsync = true\nscale = 3\nextra=1\nlang = en\n\n[Pad]\nbtn_a = 1\n");
+        assert_eq!(
+            h.get("cfg/app.ini").unwrap(),
+            "# mine\n[Core]\nvsync = true\nscale = 3\nextra=1\nlang = en\n\n[Pad]\nbtn_a = 1\n"
+        );
         assert_eq!(h.get("state/seed-baseline/cfg/app.ini").unwrap(), fs::read_to_string(&seed).unwrap());
         // the next run has nothing to do and leaves the file alone
         let before = fs::metadata(&dst).unwrap().modified().unwrap();
@@ -1018,7 +1085,9 @@ mod tests {
         let dst = format!("{}/new.cfg", h.0);
         class_b(&c, "ini", &seed, &dst, None, "merge", None).unwrap();
         class_a(&c, &seed, &format!("{}/whole", h.0), None).unwrap();
-        assert!(h.get("new.cfg").is_none() && h.get("whole").is_none() && h.get("state/seed-baseline/new.cfg").is_none());
+        assert!(
+            h.get("new.cfg").is_none() && h.get("whole").is_none() && h.get("state/seed-baseline/new.cfg").is_none()
+        );
     }
 
     #[test]
@@ -1038,8 +1107,11 @@ mod tests {
         let dst = h.put("Config.json", r#"{"name": "mine", "ui": {"full": false}, "keep": 1e-07}"#);
         h.put("state/seed-baseline/Config.json", r#"{"ui": {"full": false}}"#);
         class_b(&c, "json", &seed, &dst, None, "merge", None).unwrap();
-        assert_eq!(h.get("Config.json").unwrap(), "{\n  \"name\": \"mine\",\n  \"ui\": {\n    \"full\": true,\n    \"scale\": 1.5\n  },\n  \
-            \"keep\": 1e-07,\n  \"paths\": [\n    \"/roms\"\n  ]\n}\n");
+        assert_eq!(
+            h.get("Config.json").unwrap(),
+            "{\n  \"name\": \"mine\",\n  \"ui\": {\n    \"full\": true,\n    \"scale\": 1.5\n  },\n  \
+            \"keep\": 1e-07,\n  \"paths\": [\n    \"/roms\"\n  ]\n}\n"
+        );
     }
 
     #[test]
@@ -1054,7 +1126,10 @@ mod tests {
         h.put("cfg/rules.xml", "mine");
         h.put("share/rules.xml", "v3");
         class_a(&c, &src, &dst, None).unwrap();
-        assert_eq!((h.get("cfg/rules.xml").unwrap(), h.get("cfg/rules.xml.steamlingnew").unwrap()), ("mine".into(), "v3".into()));
+        assert_eq!(
+            (h.get("cfg/rules.xml").unwrap(), h.get("cfg/rules.xml.steamlingnew").unwrap()),
+            ("mine".into(), "v3".into())
+        );
         // copying the offer over clears it and records it as the baseline
         h.put("cfg/rules.xml", "v3");
         class_a(&c, &src, &dst, None).unwrap();
@@ -1067,6 +1142,9 @@ mod tests {
         h.put("cfg/dir/a.cfg", "old");
         let (s, d, p) = (format!("{}/share/dir", h.0), format!("{}/cfg/dir", h.0), format!("{}/prev/dir", h.0));
         class_a(&c, &s, &d, Some(&p)).unwrap();
-        assert_eq!((h.get("cfg/dir/a.cfg").unwrap(), h.get("cfg/dir/sub/b.cfg").unwrap()), ("new".into(), "new".into()));
+        assert_eq!(
+            (h.get("cfg/dir/a.cfg").unwrap(), h.get("cfg/dir/sub/b.cfg").unwrap()),
+            ("new".into(), "new".into())
+        );
     }
 }

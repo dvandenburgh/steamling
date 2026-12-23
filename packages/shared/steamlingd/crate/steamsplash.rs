@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::xproto::{
-    AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, CreateGCAux, CreateWindowAux, EventMask,
-    ImageFormat, ImageOrder, PropMode, Window, WindowClass,
+    AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, CreateGCAux, CreateWindowAux, EventMask, ImageFormat,
+    ImageOrder, PropMode, Window, WindowClass,
 };
 use x11rb::protocol::Event;
 use x11rb::wrapper::ConnectionExt as _;
@@ -68,8 +68,12 @@ fn ply_key(text: &str, key: &str) -> Option<String> {
 }
 
 fn number(v: Option<String>, default: &str) -> String {
-    v.filter(|v| v.bytes().all(|b| b.is_ascii_digit() || b == b'.') && v.ends_with(|c: char| c.is_ascii_digit()) && v.parse::<f64>().is_ok())
-        .unwrap_or_else(|| default.to_string())
+    v.filter(|v| {
+        v.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+            && v.ends_with(|c: char| c.is_ascii_digit())
+            && v.parse::<f64>().is_ok()
+    })
+    .unwrap_or_else(|| default.to_string())
 }
 
 /// What plymouth's two-step draws and where: the watermark DeviceScale-times its size, placed by
@@ -90,7 +94,8 @@ impl Theme {
         let conf = fs::read_to_string(plymouthd).unwrap_or_default();
         let theme = fs::read_to_string(dir.join("steamling.plymouth")).unwrap_or_default();
         let scale = ply_key(&conf, "DeviceScale").and_then(|v| v.parse().ok()).filter(|s| (1..=9).contains(s));
-        let at = |h: &str, v: &str, dh: &str, dv: &str| (number(ply_key(&theme, h), dh), number(ply_key(&theme, v), dv));
+        let at =
+            |h: &str, v: &str, dh: &str, dv: &str| (number(ply_key(&theme, h), dh), number(ply_key(&theme, v), dv));
         let hex = |v: &String| v.len() == 8 && v.starts_with("0x") && v[2..].bytes().all(|b| b.is_ascii_hexdigit());
         Theme {
             dir: dir.to_path_buf(),
@@ -129,7 +134,10 @@ impl Theme {
         if self.frames {
             g += &format!("[still];movie=filename={theme}/throbber-%04d.png:f=image2:loop=0,setpts=N/{rate}/TB,");
             g += &format!("scale=iw*{s}:ih*{s}:flags=bilinear[frames];[still][frames]overlay=format=rgb");
-            g += &format!(":x={s}*trunc(W/{s}*{}-w/{s}/2):y={s}*trunc(H/{s}*{}-h/{s}/2)", self.frames_at.0, self.frames_at.1);
+            g += &format!(
+                ":x={s}*trunc(W/{s}*{}-w/{s}/2):y={s}*trunc(H/{s}*{}-h/{s}/2)",
+                self.frames_at.0, self.frames_at.1
+            );
         }
         g
     }
@@ -243,7 +251,8 @@ impl Canvas {
             left = left.min((0..self.at.w).find(differs)?);
             right = right.max((0..self.at.w).rev().find(differs)? + 1);
         }
-        (bottom > 0).then(|| self.cut(Rect { x: self.at.x + left, y: self.at.y + top, w: right - left, h: bottom - top }))
+        (bottom > 0)
+            .then(|| self.cut(Rect { x: self.at.x + left, y: self.at.y + top, w: right - left, h: bottom - top }))
     }
 
     fn cut(&self, at: Rect) -> Canvas {
@@ -362,7 +371,8 @@ fn splash(display: Option<&str>, theme: &Theme, clock: Clock) -> XResult<()> {
     let screen = &conn.setup().roots[screen];
     let root = screen.root;
     let format = conn.setup().pixmap_formats.iter().find(|f| f.depth == screen.root_depth).ok_or("no pixmap format")?;
-    if screen.root_depth != 24 || format.bits_per_pixel != 32 || conn.setup().image_byte_order != ImageOrder::LSB_FIRST {
+    if screen.root_depth != 24 || format.bits_per_pixel != 32 || conn.setup().image_byte_order != ImageOrder::LSB_FIRST
+    {
         return Err("the screen isn't 24-bit colour".into());
     }
     let (w, h) = (screen.width_in_pixels, screen.height_in_pixels);
@@ -382,8 +392,22 @@ fn splash(display: Option<&str>, theme: &Theme, clock: Clock) -> XResult<()> {
 
     let win = conn.generate_id()?;
     let [r, g, b] = theme.colour();
-    conn.create_window(screen.root_depth, win, root, 0, 0, w, h, 0, WindowClass::INPUT_OUTPUT, screen.root_visual,
-        &CreateWindowAux::new().background_pixel(u32::from_be_bytes([0, r, g, b])).cursor(cursor).event_mask(EventMask::EXPOSURE))?;
+    conn.create_window(
+        screen.root_depth,
+        win,
+        root,
+        0,
+        0,
+        w,
+        h,
+        0,
+        WindowClass::INPUT_OUTPUT,
+        screen.root_visual,
+        &CreateWindowAux::new()
+            .background_pixel(u32::from_be_bytes([0, r, g, b]))
+            .cursor(cursor)
+            .event_mask(EventMask::EXPOSURE),
+    )?;
     conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_NAME, AtomEnum::STRING, b"steamling-steam-splash")?;
     // Before the map, so gamescope never sees the window without it.
     conn.change_property32(PropMode::REPLACE, win, steam_game, AtomEnum::CARDINAL, &[STEAM_APPID])?;
@@ -402,8 +426,18 @@ fn splash(display: Option<&str>, theme: &Theme, clock: Clock) -> XResult<()> {
         let rows = ((limit.saturating_sub(64)) / (c.at.w * 4)).max(1);
         for (i, part) in c.px.chunks(rows * c.at.w * 4).enumerate() {
             let n = part.len() / (c.at.w * 4);
-            conn.put_image(ImageFormat::Z_PIXMAP, win, gc, c.at.w as u16, n as u16, c.at.x as i16,
-                (c.at.y + i * rows) as i16, 0, screen.root_depth, part)?;
+            conn.put_image(
+                ImageFormat::Z_PIXMAP,
+                win,
+                gc,
+                c.at.w as u16,
+                n as u16,
+                c.at.x as i16,
+                (c.at.y + i * rows) as i16,
+                0,
+                screen.root_depth,
+                part,
+            )?;
         }
         Ok(())
     };
@@ -443,7 +477,10 @@ fn splash(display: Option<&str>, theme: &Theme, clock: Clock) -> XResult<()> {
             for id in windows {
                 if watched.insert(id) {
                     // a window that has gone by now only sends an error event, which is ignored
-                    conn.change_window_attributes(id, &ChangeWindowAttributesAux::new().event_mask(EventMask::STRUCTURE_NOTIFY))?;
+                    conn.change_window_attributes(
+                        id,
+                        &ChangeWindowAttributesAux::new().event_mask(EventMask::STRUCTURE_NOTIFY),
+                    )?;
                 }
                 if conn.get_geometry(id)?.reply().is_ok_and(|g| (g.width, g.height) == (size.width, size.height)) {
                     filled = Some(Instant::now());
@@ -494,8 +531,12 @@ fn wait_readable(conn: &x11rb::rust_connection::RustConnection, limit: Duration)
 // ------------------------------------------------------------------------------ Steam's start-up movie
 
 fn sha256(input: Stdio, text: Option<&str>) -> Option<String> {
-    let mut child = Command::new("sha256sum").stdin(if text.is_some() { Stdio::piped() } else { input })
-        .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let mut child = Command::new("sha256sum")
+        .stdin(if text.is_some() { Stdio::piped() } else { input })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
     if let (Some(t), Some(mut pipe)) = (text, child.stdin.take()) {
         pipe.write_all(t.as_bytes()).ok()?;
     }
@@ -531,10 +572,43 @@ fn startup_movie(home: &str, theme: &Theme, size: &str, clock: Clock) -> Option<
         let _ = fs::remove_file(old);
     }
     let tmp = dir.join(format!(".startup.{}.webm", std::process::id()));
-    let ok = Command::new("nice").args(["-n", "10", "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostats", "-y",
-        "-f", "lavfi", "-i", &graph, "-t", "2", "-an", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8",
-        "-row-mt", "1", "-crf", "30", "-b:v", "0", "-pix_fmt", "yuv420p"]).arg(&tmp).stdin(Stdio::null()).status()
-        .is_ok_and(|s| s.success()) && fs::metadata(&tmp).is_ok_and(|m| m.len() > 0);
+    let ok = Command::new("nice")
+        .args([
+            "-n",
+            "10",
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostats",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            &graph,
+            "-t",
+            "2",
+            "-an",
+            "-c:v",
+            "libvpx-vp9",
+            "-deadline",
+            "realtime",
+            "-cpu-used",
+            "8",
+            "-row-mt",
+            "1",
+            "-crf",
+            "30",
+            "-b:v",
+            "0",
+            "-pix_fmt",
+            "yuv420p",
+        ])
+        .arg(&tmp)
+        .stdin(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+        && fs::metadata(&tmp).is_ok_and(|m| m.len() > 0);
     if !ok {
         let _ = fs::remove_file(&tmp);
         clock.mark("couldn't make Steam's start-up movie");
@@ -574,12 +648,17 @@ fn orphan(f: impl FnOnce()) {
 /// collects them.
 fn children_of(parent: i32) -> Vec<i32> {
     let me = std::process::id() as i32;
-    crate::sys::list("/proc").iter().filter_map(|n| n.parse::<i32>().ok()).filter(|&pid| pid != me).filter(|pid| {
-        let stat = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
-        // "pid (name) state ppid ...": the name may hold spaces and brackets
-        let mut rest = stat.rsplit_once(')').map_or("", |(_, r)| r).split_whitespace();
-        !matches!(rest.next(), None | Some("Z" | "X")) && rest.next().and_then(|p| p.parse().ok()) == Some(parent)
-    }).collect()
+    crate::sys::list("/proc")
+        .iter()
+        .filter_map(|n| n.parse::<i32>().ok())
+        .filter(|&pid| pid != me)
+        .filter(|pid| {
+            let stat = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+            // "pid (name) state ppid ...": the name may hold spaces and brackets
+            let mut rest = stat.rsplit_once(')').map_or("", |(_, r)| r).split_whitespace();
+            !matches!(rest.next(), None | Some("Z" | "X")) && rest.next().and_then(|p| p.parse().ok()) == Some(parent)
+        })
+        .collect()
 }
 
 /// gamescopereaper (our parent) is a subreaper and only exits once every process under it has, so
@@ -637,7 +716,8 @@ fn run_steam(cmd: &[std::ffi::OsString], started: Option<&Path>) -> i32 {
         let limit = pending.map(|_| STARTED.saturating_sub(since.elapsed()));
         let ts = limit.map(|d| libc::timespec { tv_sec: d.as_secs() as _, tv_nsec: d.subsec_nanos() as _ });
         // SAFETY: waits for one of the signals blocked above; the timeout is a valid timespec or NULL.
-        let sig = unsafe { libc::sigtimedwait(&signals, std::ptr::null_mut(), ts.as_ref().map_or(std::ptr::null(), |t| t)) };
+        let sig =
+            unsafe { libc::sigtimedwait(&signals, std::ptr::null_mut(), ts.as_ref().map_or(std::ptr::null(), |t| t)) };
         if matches!(sig, libc::SIGTERM | libc::SIGINT | libc::SIGHUP) {
             // SAFETY: our own child, not yet waited for, so the pid is still its.
             unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
@@ -691,8 +771,11 @@ pub fn run(args: &[std::ffi::OsString]) -> i32 {
     // display to watch from this file, as Valve's session writes it. Steam's X display is ours.
     // SAFETY: getuid has no failure and touches no memory.
     let rt = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| format!("/run/user/{}", unsafe { libc::getuid() }));
-    let text = format!("DISPLAY={}\nGAMESCOPE_WAYLAND_DISPLAY={}\nXDG_CURRENT_DESKTOP=gamescope\n",
-        env("DISPLAY"), env("GAMESCOPE_WAYLAND_DISPLAY"));
+    let text = format!(
+        "DISPLAY={}\nGAMESCOPE_WAYLAND_DISPLAY={}\nXDG_CURRENT_DESKTOP=gamescope\n",
+        env("DISPLAY"),
+        env("GAMESCOPE_WAYLAND_DISPLAY")
+    );
     let file = format!("{rt}/gamescope-environment");
     let _ = fs::write(format!("{file}.new"), text).and_then(|()| fs::rename(format!("{file}.new"), &file));
 
@@ -725,11 +808,21 @@ mod tests {
     /// A white 40x20 watermark and three 20x20 frames, each with one red column further along.
     fn theme(name: &str) -> PathBuf {
         let d = dir(name);
-        fs::write(d.join("steamling.plymouth"), "[two-step]\nHorizontalAlignment = .5\nVerticalAlignment=.5\n\
-            WatermarkHorizontalAlignment=.5\nWatermarkVerticalAlignment=.25\nBackgroundStartColor=0x102030\n").unwrap();
+        fs::write(
+            d.join("steamling.plymouth"),
+            "[two-step]\nHorizontalAlignment = .5\nVerticalAlignment=.5\n\
+            WatermarkHorizontalAlignment=.5\nWatermarkVerticalAlignment=.25\nBackgroundStartColor=0x102030\n",
+        )
+        .unwrap();
         write_png(&d.join("watermark.png"), 40, 20, |_, _| [255, 255, 255, 255]);
         for i in 1..=3u32 {
-            write_png(&d.join(format!("throbber-{i:04}.png")), 20, 20, |x, _| if x == i { [255, 0, 0, 255] } else { [0, 0, 0, 0] });
+            write_png(&d.join(format!("throbber-{i:04}.png")), 20, 20, |x, _| {
+                if x == i {
+                    [255, 0, 0, 255]
+                } else {
+                    [0, 0, 0, 0]
+                }
+            });
         }
         d
     }
@@ -753,14 +846,23 @@ mod tests {
     /// The movie's marker holds this text's checksum: a change makes every handheld encode again.
     #[test]
     fn graph_is_the_one_the_markers_know() {
-        let t = Theme { dir: THEME.into(), scale: 1, mark_at: (".5".into(), ".4375".into()),
-            frames_at: (".5".into(), ".4375".into()), bg: "0x000000".into(), frames: true };
-        assert_eq!(t.graph("1920x1080"), "color=c=0x000000:s=1920x1080:r=30,format=rgb24[bg];\
+        let t = Theme {
+            dir: THEME.into(),
+            scale: 1,
+            mark_at: (".5".into(), ".4375".into()),
+            frames_at: (".5".into(), ".4375".into()),
+            bg: "0x000000".into(),
+            frames: true,
+        };
+        assert_eq!(
+            t.graph("1920x1080"),
+            "color=c=0x000000:s=1920x1080:r=30,format=rgb24[bg];\
             movie=/usr/share/plymouth/themes/steamling/watermark.png,scale=iw*1:ih*1:flags=bilinear[wm];\
             [bg][wm]overlay=format=rgb:x=1*trunc((W-w)/1*.5):y=1*trunc((H-h)/1*.4375)[still];\
             movie=filename=/usr/share/plymouth/themes/steamling/throbber-%04d.png:f=image2:loop=0,setpts=N/30/TB,\
             scale=iw*1:ih*1:flags=bilinear[frames];[still][frames]overlay=format=rgb\
-            :x=1*trunc(W/1*.5-w/1/2):y=1*trunc(H/1*.4375-h/1/2)");
+            :x=1*trunc(W/1*.5-w/1/2):y=1*trunc(H/1*.4375-h/1/2)"
+        );
     }
 
     #[test]
@@ -817,8 +919,12 @@ mod tests {
         let root = conn.setup().roots[0].root;
         let atom = |n: &str| conn.intern_atom(false, n.as_bytes()).unwrap().reply().unwrap().atom;
         let value = |w: Window, n: &str| {
-            conn.get_property(false, w, atom(n), AtomEnum::ANY, 0, 1).unwrap().reply().unwrap()
-                .value32().and_then(|mut v| v.next())
+            conn.get_property(false, w, atom(n), AtomEnum::ANY, 0, 1)
+                .unwrap()
+                .reply()
+                .unwrap()
+                .value32()
+                .and_then(|mut v| v.next())
         };
         let until = |what: &str, f: &dyn Fn() -> bool| {
             let t = Instant::now();
@@ -833,13 +939,16 @@ mod tests {
         assert_eq!(value(splash_window, "STEAM_GAME"), Some(STEAM_APPID));
 
         let steam = conn.generate_id().unwrap();
-        conn.create_window(24, steam, root, 0, 0, 640, 400, 0, WindowClass::INPUT_OUTPUT, 0, &CreateWindowAux::new()).unwrap();
+        conn.create_window(24, steam, root, 0, 0, 640, 400, 0, WindowClass::INPUT_OUTPUT, 0, &CreateWindowAux::new())
+            .unwrap();
         let list = [splash_window, STEAM_APPID, 1, steam, STEAM_APPID, 2];
-        conn.change_property32(PropMode::REPLACE, root, atom("GAMESCOPE_FOCUSABLE_WINDOWS"), AtomEnum::CARDINAL, &list).unwrap();
+        conn.change_property32(PropMode::REPLACE, root, atom("GAMESCOPE_FOCUSABLE_WINDOWS"), AtomEnum::CARDINAL, &list)
+            .unwrap();
         conn.sync().unwrap();
         std::thread::sleep(Duration::from_millis(900));
         assert!(children().contains(&splash_window), "the splash went while Steam's window was small");
-        conn.configure_window(steam, &x11rb::protocol::xproto::ConfigureWindowAux::new().width(1920).height(1080)).unwrap();
+        conn.configure_window(steam, &x11rb::protocol::xproto::ConfigureWindowAux::new().width(1920).height(1080))
+            .unwrap();
         conn.sync().unwrap();
         let grown = Instant::now();
         until("splash gone", &|| !children().contains(&splash_window));
@@ -862,8 +971,15 @@ mod tests {
         let d = dir("supervise");
         let steam = d.join("steam");
         // leaves a child that ignores nothing, and answers TERM with its own code
-        fs::write(&steam, format!("#!/bin/sh\ntrap 'exit 7' TERM\nsetsid sleep 300 &\necho $! > {0}/left\necho up > {0}/up\n\
-            while :; do sleep 0.05; done\n", d.display())).unwrap();
+        fs::write(
+            &steam,
+            format!(
+                "#!/bin/sh\ntrap 'exit 7' TERM\nsetsid sleep 300 &\necho $! > {0}/left\necho up > {0}/up\n\
+            while :; do sleep 0.05; done\n",
+                d.display()
+            ),
+        )
+        .unwrap();
         fs::set_permissions(&steam, fs::Permissions::from_mode(0o755)).unwrap();
         // SAFETY: the child makes itself a subreaper, runs the supervisor's own code and leaves with _exit.
         unsafe {

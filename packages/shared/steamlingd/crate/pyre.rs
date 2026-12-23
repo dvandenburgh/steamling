@@ -14,8 +14,8 @@ enum Node {
     Space(bool),
     Start,
     End,
-    Group(Vec<Vec<Node>>),            // alternatives
-    Look(Vec<Vec<Node>>, bool),       // alternatives, negative
+    Group(Vec<Vec<Node>>),                 // alternatives
+    Look(Vec<Vec<Node>>, bool),            // alternatives, negative
     Repeat(Box<Node>, usize, usize, bool), // min, max, lazy
 }
 
@@ -69,7 +69,10 @@ impl Parser<'_> {
                 let Some(close) = close else { return Ok(atom) };
                 let body: String = self.c[self.i + 1..close].iter().collect();
                 let (a, b) = match body.split_once(',') {
-                    Some((a, b)) => (a.parse().unwrap_or(0), if b.is_empty() { usize::MAX } else { b.parse().map_err(|_| "bad repeat".to_string())? }),
+                    Some((a, b)) => (
+                        a.parse().unwrap_or(0),
+                        if b.is_empty() { usize::MAX } else { b.parse().map_err(|_| "bad repeat".to_string())? },
+                    ),
                     None => {
                         let n = body.parse().map_err(|_| "bad repeat".to_string())?;
                         (n, n)
@@ -226,13 +229,24 @@ fn m(seq: &[Node], k: usize, s: &[char], i: usize, cont: &mut dyn FnMut(usize) -
 }
 
 #[allow(clippy::too_many_arguments)]
-fn rep(inner: &Node, min: usize, max: usize, lazy: bool, done: usize, seq: &[Node], k: usize, s: &[char], i: usize,
-       cont: &mut dyn FnMut(usize) -> bool) -> bool {
+fn rep(
+    inner: &Node,
+    min: usize,
+    max: usize,
+    lazy: bool,
+    done: usize,
+    seq: &[Node],
+    k: usize,
+    s: &[char],
+    i: usize,
+    cont: &mut dyn FnMut(usize) -> bool,
+) -> bool {
     let more = |cont: &mut dyn FnMut(usize) -> bool| {
-        done < max && m(std::slice::from_ref(inner), 0, s, i, &mut |j| {
-            // an empty step can't repeat forever
-            j != i && rep(inner, min, max, lazy, done + 1, seq, k, s, j, cont)
-        })
+        done < max
+            && m(std::slice::from_ref(inner), 0, s, i, &mut |j| {
+                // an empty step can't repeat forever
+                j != i && rep(inner, min, max, lazy, done + 1, seq, k, s, j, cont)
+            })
     };
     let stop = done >= min;
     // Both arms try the same two things; which one first is what lazy means.

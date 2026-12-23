@@ -14,7 +14,8 @@ const GPU: &str = "com.steampowered.SteamOSManager1.GpuPerformanceLevel1";
 fn pretty(json: &str) -> Result<String, String> {
     let v: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let two = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
-    Ok(two.lines()
+    Ok(two
+        .lines()
         .map(|l| {
             let indent = l.len() - l.trim_start_matches(' ').len();
             format!("{}{}", " ".repeat(indent / 2), &l[indent..])

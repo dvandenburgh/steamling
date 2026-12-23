@@ -60,10 +60,12 @@ pub fn run() -> Result<()> {
             stop(&mut child);
             // 0.5 ms slices while a pinned task waits (every game is pinned); deadline order even
             // on lightly loaded CPUs instead of FIFO.
-            child = Some(Command::new(SCX_LAVD)
-                .args([format!("--{want}").as_str(), "--pinned-slice-us", "500", "--lb-local-dsq-util-pct", "0"])
-                .spawn()
-                .map_err(|e| format!("{SCX_LAVD}: {e}"))?);
+            child = Some(
+                Command::new(SCX_LAVD)
+                    .args([format!("--{want}").as_str(), "--pinned-slice-us", "500", "--lb-local-dsq-util-pct", "0"])
+                    .spawn()
+                    .map_err(|e| format!("{SCX_LAVD}: {e}"))?,
+            );
             running = want;
         }
         sys::sleep_unless_stopped(TICK);

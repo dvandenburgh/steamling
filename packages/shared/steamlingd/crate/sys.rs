@@ -104,10 +104,7 @@ pub fn local_date(t: i64) -> String {
 }
 
 pub fn unix_now() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs_f64())
-        .unwrap_or(0.0)
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
 /// The uid of a user, by name.
@@ -116,7 +113,11 @@ pub fn uid_of(name: &str) -> Option<u32> {
     // SAFETY: getpwnam returns a pointer into static storage or NULL; read at once.
     unsafe {
         let pw = libc::getpwnam(cname.as_ptr());
-        if pw.is_null() { None } else { Some((*pw).pw_uid) }
+        if pw.is_null() {
+            None
+        } else {
+            Some((*pw).pw_uid)
+        }
     }
 }
 
@@ -126,7 +127,11 @@ pub fn atomic_write(path: &Path, text: &str) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let dir = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir)?;
-    let tmp = dir.join(format!(".{}.{}.tmp", path.file_name().and_then(|n| n.to_str()).unwrap_or("state"), std::process::id()));
+    let tmp = dir.join(format!(
+        ".{}.{}.tmp",
+        path.file_name().and_then(|n| n.to_str()).unwrap_or("state"),
+        std::process::id()
+    ));
     {
         let mut f = fs::File::create(&tmp)?;
         f.write_all(text.as_bytes())?;

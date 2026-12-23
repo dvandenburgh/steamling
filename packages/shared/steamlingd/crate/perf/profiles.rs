@@ -22,7 +22,11 @@ fn pyfloat(raw: &str) -> Result<f64, String> {
 
 fn ratio(raw: &str, lo: f64, hi: f64) -> Result<f64, String> {
     let v = pyfloat(raw)?;
-    if lo <= v && v <= hi { Ok(v) } else { Err(format!("{raw} outside {lo:?}..{hi:?}")) }
+    if lo <= v && v <= hi {
+        Ok(v)
+    } else {
+        Err(format!("{raw} outside {lo:?}..{hi:?}"))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,11 +66,13 @@ fn merge(base: &Keys, over: &Keys) -> Keys {
 
 /// keys: merged str->str for one profile. Returns the typed profile or an error.
 pub fn validate_profile(pid: &str, keys: &Keys) -> Result<Profile, String> {
-    let unknown: Vec<String> = keys.iter().map(|(k, _)| k.clone()).filter(|k| !PROFILE_KEYS.contains(&k.as_str())).collect();
+    let unknown: Vec<String> =
+        keys.iter().map(|(k, _)| k.clone()).filter(|k| !PROFILE_KEYS.contains(&k.as_str())).collect();
     if !unknown.is_empty() {
         return Err(format!("unknown key(s) {}", pylist(unknown)));
     }
-    let missing: Vec<String> = PROFILE_KEYS[1..].iter().filter(|k| get(keys, k).is_none()).map(|k| k.to_string()).collect();
+    let missing: Vec<String> =
+        PROFILE_KEYS[1..].iter().filter(|k| get(keys, k).is_none()).map(|k| k.to_string()).collect();
     if !missing.is_empty() {
         return Err(format!("missing key(s) {}", pylist(missing)));
     }
@@ -76,7 +82,11 @@ pub fn validate_profile(pid: &str, keys: &Keys) -> Result<Profile, String> {
         let mut prev_alpha = false;
         for c in pid.chars() {
             if c.is_alphabetic() {
-                if prev_alpha { out.extend(c.to_lowercase()) } else { out.extend(c.to_uppercase()) }
+                if prev_alpha {
+                    out.extend(c.to_lowercase())
+                } else {
+                    out.extend(c.to_uppercase())
+                }
                 prev_alpha = true;
             } else {
                 out.push(c);
@@ -103,7 +113,8 @@ pub fn validate_profile(pid: &str, keys: &Keys) -> Result<Profile, String> {
 }
 
 fn validate_overlay(keys: &Keys) -> Result<Overlay, String> {
-    let unknown: Vec<String> = keys.iter().map(|(k, _)| k.clone()).filter(|k| !SOC_OVERLAY_KEYS.contains(&k.as_str())).collect();
+    let unknown: Vec<String> =
+        keys.iter().map(|(k, _)| k.clone()).filter(|k| !SOC_OVERLAY_KEYS.contains(&k.as_str())).collect();
     if !unknown.is_empty() {
         return Err(format!("unknown key(s) {}", pylist(unknown)));
     }
@@ -164,7 +175,9 @@ pub fn load_factory(text: &str, dropins: &[(String, String)]) -> Result<Factory,
         for sec in d.names() {
             let parts: Vec<&str> = sec.split('.').collect();
             if parts.len() != 3 || !["profile", "underclock"].contains(&parts[0]) {
-                return Err(format!("{name}: [{sec}] is not an [underclock.<SOC>.<level>] table or a [profile.<id>.<SOC>] overlay"));
+                return Err(format!(
+                    "{name}: [{sec}] is not an [underclock.<SOC>.<level>] table or a [profile.<id>.<SOC>] overlay"
+                ));
             }
         }
     }
@@ -173,13 +186,20 @@ pub fn load_factory(text: &str, dropins: &[(String, String)]) -> Result<Factory,
     all.extend(dropins.iter().map(|(_, t)| t.clone()));
     let p: Ini = ini::parse(&all.join("\n")).map_err(|e| format!("factory file does not parse: {e}"))?;
     let general = p.section("general").ok_or("no [general] section")?;
-    let unknown: Vec<String> = general.iter().map(|(k, _)| k.clone()).filter(|k| !GENERAL_KEYS.contains(&k.as_str())).collect();
+    let unknown: Vec<String> =
+        general.iter().map(|(k, _)| k.clone()).filter(|k| !GENERAL_KEYS.contains(&k.as_str())).collect();
     if !unknown.is_empty() {
         return Err(format!("[general] unknown key(s) {}", pylist(unknown)));
     }
     let mut f = Factory {
-        order: Vec::new(), raw: HashMap::new(), profiles: HashMap::new(), overlays: Vec::new(),
-        tables: BTreeMap::new(), default: String::new(), gpu_manual_min: 0.0, charger_profile: String::new(),
+        order: Vec::new(),
+        raw: HashMap::new(),
+        profiles: HashMap::new(),
+        overlays: Vec::new(),
+        tables: BTreeMap::new(),
+        default: String::new(),
+        gpu_manual_min: 0.0,
+        charger_profile: String::new(),
     };
     for sec in p.names() {
         let keys = p.section(sec).unwrap();
@@ -203,11 +223,16 @@ pub fn load_factory(text: &str, dropins: &[(String, String)]) -> Result<Factory,
                 }
                 let mut caps = BTreeMap::new();
                 for (k, v) in &keys {
-                    let ok = k.strip_prefix("policy").is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()));
+                    let ok = k
+                        .strip_prefix("policy")
+                        .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()));
                     if !ok {
                         return Err(format!("key '{k}' is not policyN"));
                     }
-                    let n = v.trim().replace('_', "").parse::<i64>()
+                    let n = v
+                        .trim()
+                        .replace('_', "")
+                        .parse::<i64>()
                         .map_err(|_| format!("invalid literal for int() with base 10: '{v}'"))?;
                     caps.insert(k.clone(), n);
                 }
@@ -244,8 +269,12 @@ pub fn load_factory(text: &str, dropins: &[(String, String)]) -> Result<Factory,
 /// definition and a bad file is ignored whole; both come back as warnings.
 pub fn layer_override(factory: &Factory, text: Option<&str>) -> (Eff, Vec<String>) {
     let mut eff = Eff {
-        order: factory.order.clone(), profiles: factory.profiles.clone(), overlays: factory.overlays.clone(),
-        tables: factory.tables.clone(), default: factory.default.clone(), gpu_manual_min: factory.gpu_manual_min,
+        order: factory.order.clone(),
+        profiles: factory.profiles.clone(),
+        overlays: factory.overlays.clone(),
+        tables: factory.tables.clone(),
+        default: factory.default.clone(),
+        gpu_manual_min: factory.gpu_manual_min,
         charger_profile: factory.charger_profile.clone(),
     };
     let mut warnings = Vec::new();
@@ -265,7 +294,9 @@ pub fn layer_override(factory: &Factory, text: Option<&str>) -> (Eff, Vec<String
             }
             let merged = merge(&factory.raw[pid], &keys);
             match validate_profile(pid, &merged) {
-                Ok(prof) => { eff.profiles.insert(pid.to_string(), prof); }
+                Ok(prof) => {
+                    eff.profiles.insert(pid.to_string(), prof);
+                }
                 Err(e) => warnings.push(format!("[{sec}] ignored, factory values kept: {e}")),
             }
         } else if parts[0] == "profile" && parts.len() == 3 {
@@ -317,7 +348,11 @@ pub fn on_power(eff: &Eff, pid: &str, external_power: bool) -> String {
     if !external_power || charger.is_empty() || !eff.profiles.contains_key(charger) || pos(pid).is_none() {
         return pid.to_string();
     }
-    if pos(charger) < pos(pid) { charger.to_string() } else { pid.to_string() }
+    if pos(charger) < pos(pid) {
+        charger.to_string()
+    } else {
+        pid.to_string()
+    }
 }
 
 pub fn choose_at_most(freqs: &[i64], target: i64) -> i64 {
@@ -349,7 +384,8 @@ impl Resolved {
 /// Concrete targets for one profile on this SoC.
 pub fn resolve(eff: &Eff, pid: &str, soc: &str, cpu_freqs: &BTreeMap<String, Vec<i64>>, gpu_freqs: &[i64]) -> Resolved {
     let prof = &eff.profiles[pid];
-    let overlay = eff.overlays.iter().find(|((p, s), _)| p == pid && s == soc).map(|(_, o)| o.clone()).unwrap_or_default();
+    let overlay =
+        eff.overlays.iter().find(|((p, s), _)| p == pid && s == soc).map(|(_, o)| o.clone()).unwrap_or_default();
     let gpu_min = overlay_get(&overlay, "gpu_min").unwrap_or(prof.gpu_min);
     let gpu_max = overlay_get(&overlay, "gpu_max").unwrap_or(prof.gpu_max);
     let table = eff.tables.get(soc).and_then(|t| t.get(&prof.underclock));
@@ -368,7 +404,11 @@ pub fn resolve(eff: &Eff, pid: &str, soc: &str, cpu_freqs: &BTreeMap<String, Vec
     let gpu = (!gpu_freqs.is_empty()).then(|| {
         let top = *gpu_freqs.iter().max().unwrap();
         let hi = choose_at_most(gpu_freqs, (top as f64 * gpu_max) as i64);
-        let lo = if gpu_min > 0.0 { choose_at_least(gpu_freqs, (top as f64 * gpu_min) as i64) } else { *gpu_freqs.iter().min().unwrap() };
+        let lo = if gpu_min > 0.0 {
+            choose_at_least(gpu_freqs, (top as f64 * gpu_min) as i64)
+        } else {
+            *gpu_freqs.iter().min().unwrap()
+        };
         (lo.min(hi), hi)
     });
     Resolved { cpu_max: caps, gpu }
@@ -507,7 +547,11 @@ print(json.dumps({"order": eff["order"], "default": eff["default"], "gpu_manual_
             let mut it = line.split_whitespace();
             let name = it.next().unwrap();
             let vals: Vec<i64> = it.map(|v| v.parse().unwrap()).collect();
-            if name == "gpu" { gpu = vals } else { cpu.insert(name.to_string(), vals); }
+            if name == "gpu" {
+                gpu = vals
+            } else {
+                cpu.insert(name.to_string(), vals);
+            }
         }
         (cpu, gpu)
     }
@@ -536,18 +580,33 @@ print(json.dumps({"order": eff["order"], "default": eff["default"], "gpu_manual_
         let factory = std::fs::read_to_string(&factory_path).unwrap();
         let mut checked = 0;
         for soc in crate::sys::list(root.join("devices")) {
-            let d = root.join(format!("devices/{soc}/packages/steamling-bsp-{soc}/root/usr/share/steamling/power-profiles.d"));
+            let d = root
+                .join(format!("devices/{soc}/packages/steamling-bsp-{soc}/root/usr/share/steamling/power-profiles.d"));
             let f = root.join(format!("devices/{soc}/freqs.txt"));
             if !d.is_dir() || !f.exists() {
                 continue;
             }
-            let dropins: Vec<(String, String)> = crate::sys::list(&d).into_iter().filter(|n| n.ends_with(".conf"))
-                .map(|n| { let t = std::fs::read_to_string(d.join(&n)).unwrap(); (n, t) }).collect();
+            let dropins: Vec<(String, String)> = crate::sys::list(&d)
+                .into_iter()
+                .filter(|n| n.ends_with(".conf"))
+                .map(|n| {
+                    let t = std::fs::read_to_string(d.join(&n)).unwrap();
+                    (n, t)
+                })
+                .collect();
             let up = soc.to_uppercase();
             for ovr in OVERRIDES {
                 let arg = if ovr.is_empty() { "-" } else { ovr };
-                let out = Command::new("python3").args(["-c", PY]).arg(&common).arg(&factory_path).arg(&d).arg(&f).arg(arg).arg(&up)
-                    .output().unwrap();
+                let out = Command::new("python3")
+                    .args(["-c", PY])
+                    .arg(&common)
+                    .arg(&factory_path)
+                    .arg(&d)
+                    .arg(&f)
+                    .arg(arg)
+                    .arg(&up)
+                    .output()
+                    .unwrap();
                 assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
                 let mut py: Value = serde_json::from_slice(&out.stdout).unwrap();
                 let mut rs = rust(&factory, &dropins, (!ovr.is_empty()).then_some(ovr), &up, &f);

@@ -104,8 +104,10 @@ pub fn data_payload(number: u32, ts_us: u64, accel: [f32; 3], gyro: [f32; 3]) ->
 pub fn motion_from_report(r: &[u8]) -> ([f32; 3], [f32; 3]) {
     let s = |i: usize| i16::from_le_bytes([r[24 + 2 * i], r[25 + 2 * i]]) as f32;
     let (a_rl, a_tb, a_fb, g_rl, g_tb, g_fb) = (s(0), s(1), s(2), s(3), s(4), s(5));
-    ([-a_rl / ACCEL_PER_G, -a_fb / ACCEL_PER_G, a_tb / ACCEL_PER_G],
-     [g_rl / GYRO_PER_DPS, -g_fb / GYRO_PER_DPS, g_tb / GYRO_PER_DPS])
+    (
+        [-a_rl / ACCEL_PER_G, -a_fb / ACCEL_PER_G, a_tb / ACCEL_PER_G],
+        [g_rl / GYRO_PER_DPS, -g_fb / GYRO_PER_DPS, g_tb / GYRO_PER_DPS],
+    )
 }
 
 fn open_hid(path: &str) -> Option<OwnedFd> {

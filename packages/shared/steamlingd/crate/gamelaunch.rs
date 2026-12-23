@@ -155,7 +155,11 @@ impl Env {
     }
 
     fn setdefault(&mut self, key: &str, value: impl AsRef<OsStr>) -> Result<(), String> {
-        if self.has(key) { Ok(()) } else { self.set(key, value) }
+        if self.has(key) {
+            Ok(())
+        } else {
+            self.set(key, value)
+        }
     }
 }
 
@@ -201,7 +205,12 @@ fn name_of(p: &str) -> &str {
 /// The names in a folder ending in `suffix` (Path.glob("*<suffix>")), sorted; none when it's missing.
 fn glob(dir: &str, suffix: &str) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
-        .map(|rd| rd.filter_map(Result::ok).map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(suffix)).collect())
+        .map(|rd| {
+            rd.filter_map(Result::ok)
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| n.ends_with(suffix))
+                .collect()
+        })
         .unwrap_or_default();
     names.sort();
     names.into_iter().map(|n| py::join(dir, &n)).collect()
@@ -209,7 +218,11 @@ fn glob(dir: &str, suffix: &str) -> Vec<String> {
 
 /// The ASCII digits of str.isdigit() and an int() that fits.
 fn small_int(s: &str) -> Option<u64> {
-    if py::isdigit(s) { Some(s.parse().unwrap_or(u64::MAX)) } else { None }
+    if py::isdigit(s) {
+        Some(s.parse().unwrap_or(u64::MAX))
+    } else {
+        None
+    }
 }
 
 fn pe_machine(path: &str) -> Option<u32> {
@@ -281,7 +294,9 @@ fn run_capture(argv: &[&str], env: &[(OsString, OsString)], timeout: Duration) -
 
 /// The decoded text of a helper's output, as text=True decodes it (\r\n read as \n).
 fn text(out: Vec<u8>) -> Result<String, String> {
-    String::from_utf8(out).map(|s| s.replace("\r\n", "\n").replace('\r', "\n")).map_err(|_| "'utf-8' codec can't decode the output".into())
+    String::from_utf8(out)
+        .map(|s| s.replace("\r\n", "\n").replace('\r', "\n"))
+        .map_err(|_| "'utf-8' codec can't decode the output".into())
 }
 
 pub struct Launch {
@@ -424,7 +439,9 @@ fn yaml_dsp_path(line: &str) -> Option<&str> {
 /// `^/.*/lib(64)?/wine/`.
 fn builtin_link(target: &str) -> bool {
     target.starts_with('/')
-        && ["/lib/wine/", "/lib64/wine/"].iter().any(|pat| target.match_indices(pat).any(|(i, _)| i >= 1 && !target[1..i].contains('\n')))
+        && ["/lib/wine/", "/lib64/wine/"]
+            .iter()
+            .any(|pat| target.match_indices(pat).any(|(i, _)| i >= 1 && !target[1..i].contains('\n')))
 }
 
 /// A setting's text: str(settings.get(key, "") or "").strip().
@@ -485,13 +502,18 @@ impl Launch {
 
     fn cache_home(&self) -> String {
         let cache = self.env.get_or("XDG_CACHE_HOME");
-        if cache.starts_with('/') { py::pathlib(&cache) } else { py::pjoin(&self.home(), ".cache") }
+        if cache.starts_with('/') {
+            py::pathlib(&cache)
+        } else {
+            py::pjoin(&self.home(), ".cache")
+        }
     }
 
     fn proton_dir(&self, args: &[OsString]) -> Option<String> {
         // STEAM_COMPAT_TOOL_PATHS lists every tool in the chain (runtime and Proton); the Proton
         // is the one with `files/`. argv carries the same path when the variable is missing.
-        let mut candidates: Vec<String> = self.env.get_or("STEAM_COMPAT_TOOL_PATHS").split(':').map(String::from).collect();
+        let mut candidates: Vec<String> =
+            self.env.get_or("STEAM_COMPAT_TOOL_PATHS").split(':').map(String::from).collect();
         for a in args {
             let p = py::pathlib(&a.to_string_lossy());
             if matches!(name_of(&p), "proton" | "steamling-proton") {
@@ -602,7 +624,8 @@ impl Launch {
         if let Some(Lit::Dict(entry)) = table.get(sid) {
             for (k, v) in entry {
                 if let Lit::Dict(inner) = v {
-                    let values: Map<String, Value> = inner.iter().map(|(a, b)| (a.str(), Value::String(b.str()))).collect();
+                    let values: Map<String, Value> =
+                        inner.iter().map(|(a, b)| (a.str(), Value::String(b.str()))).collect();
                     out.insert(k.str(), Value::Object(values));
                 }
             }
@@ -668,7 +691,13 @@ impl Launch {
         Ok(())
     }
 
-    fn apply_fex(&mut self, settings: &Map<String, Value>, game_id: Option<&str>, profiles: &Map<String, Value>, tool: Option<&str>) -> Result<(), String> {
+    fn apply_fex(
+        &mut self,
+        settings: &Map<String, Value>,
+        game_id: Option<&str>,
+        profiles: &Map<String, Value>,
+        tool: Option<&str>,
+    ) -> Result<(), String> {
         let (profile, is_default) = match settings.get("fexProfile") {
             Some(Value::String(id)) if profiles.contains_key(id) => (&profiles[id], id == "default"),
             _ => (&profiles["default"], true),
@@ -771,29 +800,44 @@ impl Launch {
         }
         let flavor = if is_arm(tool) { "arm" } else { "x86" };
         if arch.is_some_and(|a| a != flavor) {
-            self.log(&format!("mesa pick {value} is {} but this Proton is {flavor}, using default driver", arch.unwrap()));
+            self.log(&format!(
+                "mesa pick {value} is {} but this Proton is {flavor}, using default driver",
+                arch.unwrap()
+            ));
             return Ok(());
         }
         let base = if flavor == "arm" { self.sys.turnip_arm.clone() } else { self.sys.turnip_x86.clone() };
         let base_name = name_of(&base).to_string();
         let mut installed: Vec<String> = fs::read_dir(&base)
-            .map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| is_file(&py::join(&base, &format!("{n}/icd.json")))).collect())
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .filter(|n| is_file(&py::join(&base, &format!("{n}/icd.json"))))
+                    .collect()
+            })
             .unwrap_or_default();
         installed.sort();
-        let mut candidates: Vec<&String> = installed.iter().filter(|n| *n == version || n.starts_with(&format!("{version}."))).collect();
+        let mut candidates: Vec<&String> =
+            installed.iter().filter(|n| *n == version || n.starts_with(&format!("{version}."))).collect();
         if candidates.is_empty() {
             // A pin to a series that is no longer shipped takes the oldest release series newer
             // than it, the nearest to what was picked, rather than jumping all the way to the
             // system driver. Never a main snapshot or a release candidate: nobody picked those.
             let series_of = |v: &str| version_key(v).into_iter().take(2).collect::<Vec<_>>();
             let want = series_of(version);
-            let newer: Vec<&String> = installed.iter().filter(|n| series_of(n) > want && n.bytes().all(|b| b.is_ascii_digit() || b == b'.') && !n.is_empty()).collect();
+            let newer: Vec<&String> = installed
+                .iter()
+                .filter(|n| series_of(n) > want && n.bytes().all(|b| b.is_ascii_digit() || b == b'.') && !n.is_empty())
+                .collect();
             let Some(series) = newer.iter().map(|n| series_of(n)).min() else {
                 self.log(&format!("no {base_name} turnip payload for mesa {version}, using default driver"));
                 return Ok(());
             };
             candidates = newer.into_iter().filter(|n| series_of(n) == series).collect();
-            self.log(&format!("no {base_name} turnip payload for mesa {version} any more, using the nearest newer series {}", key_text(&series)));
+            self.log(&format!(
+                "no {base_name} turnip payload for mesa {version} any more, using the nearest newer series {}",
+                key_text(&series)
+            ));
         }
         // max() keeps the first of equal keys
         let picked = candidates.iter().fold(None::<&String>, |best, n| match best {
@@ -838,7 +882,9 @@ impl Launch {
 
     fn pin_defaults(&self) -> Result<Map<String, Value>, String> {
         let env = [(OsString::from("PATH"), OsString::from("/usr/bin:/bin"))];
-        let Ok(out) = run_capture(&["/bin/sh", "-c", PIN_ENV_SNIPPET], &env, Duration::from_secs(5)) else { return Ok(Map::new()) };
+        let Ok(out) = run_capture(&["/bin/sh", "-c", PIN_ENV_SNIPPET], &env, Duration::from_secs(5)) else {
+            return Ok(Map::new());
+        };
         let mut found = Map::new();
         for line in py::splitlines(&text(out)?) {
             let (k, v) = line.split_once('=').unwrap_or((line, ""));
@@ -858,7 +904,11 @@ impl Launch {
             return Ok(());
         }
         let Ok(tokens) = py::shlex_split(raw) else { return Ok(()) };
-        let defaults = if tokens.iter().any(|t| PIN_KEYS.contains(&t.split('=').next().unwrap_or(""))) { self.pin_defaults()? } else { Map::new() };
+        let defaults = if tokens.iter().any(|t| PIN_KEYS.contains(&t.split('=').next().unwrap_or(""))) {
+            self.pin_defaults()?
+        } else {
+            Map::new()
+        };
         for token in &tokens {
             let Some((key, value)) = token.split_once('=') else { continue };
             if !py::is_identifier(key) {
@@ -926,7 +976,11 @@ impl Launch {
         for e in fs::read_dir(base).at(base).map_err(|e| e.to_string())?.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
             let old = py::pjoin(base, &name);
-            if is_dir(&old) && name != version && !NS_CACHE_KEEP.contains(&name.as_str()) && mtime(&old).map_err(|e| e.to_string())? < now() - 86400.0 {
+            if is_dir(&old)
+                && name != version
+                && !NS_CACHE_KEEP.contains(&name.as_str())
+                && mtime(&old).map_err(|e| e.to_string())? < now() - 86400.0
+            {
                 let _ = py::rmtree(&old);
             }
         }
@@ -965,7 +1019,10 @@ impl Launch {
             if !is_file(&src) {
                 continue;
             }
-            if is_symlink(&dst) || !is_file(&dst) || fs::read(&dst).at(&dst).map_err(err)? != fs::read(&src).at(&src).map_err(err)? {
+            if is_symlink(&dst)
+                || !is_file(&dst)
+                || fs::read(&dst).at(&dst).map_err(err)? != fs::read(&src).at(&src).map_err(err)?
+            {
                 py::unlink_missing_ok(&dst).map_err(err)?;
                 py::copyfile(&src, &dst).map_err(err)?;
             }
@@ -1006,7 +1063,10 @@ impl Launch {
         // (Governor checks the same files before it offers the NPU).
         let qnn = py::pjoin(&self.home(), ".local/share/neuralscale/qnn");
         let cdsprpc = self.sys.ns_cdsprpc.clone();
-        if !is_file(&cdsprpc) || !is_file(&py::join(&qnn, "libQnnHtp.so")) || !is_file(&py::join(&qnn, "adsp/libQnnHtpV73Skel.so")) {
+        if !is_file(&cdsprpc)
+            || !is_file(&py::join(&qnn, "libQnnHtp.so"))
+            || !is_file(&py::join(&qnn, "adsp/libQnnHtpV73Skel.so"))
+        {
             self.log("upscaler: the NPU needs fastrpc, and a QNN runtime with its adsp/libQnnHtpV73Skel.so in ~/.local/share/neuralscale/qnn");
             return Ok(());
         }
@@ -1031,7 +1091,11 @@ impl Launch {
             py::unlink_missing_ok(&link).map_err(err)?;
             std::os::unix::fs::symlink(format!("host/{}", name_of(&cdsprpc)), &link).at(&link).map_err(err)?;
         }
-        let out = text(run_capture(&["ldd", &cdsprpc, &py::join(&qnn, "libQnnSystem.so")], &self.env.0, Duration::from_secs(5))?)?;
+        let out = text(run_capture(
+            &["ldd", &cdsprpc, &py::join(&qnn, "libQnnSystem.so")],
+            &self.env.0,
+            Duration::from_secs(5),
+        )?)?;
         for line in out.split('\n') {
             if let Some((name, path)) = ldd_line(line) {
                 if !NS_GLIBC_LIBS.iter().any(|g| name.starts_with(g)) {
@@ -1088,7 +1152,9 @@ impl Launch {
             _ => Map::new(),
         };
         let entry = cache.get(id).and_then(Value::as_object);
-        let same = entry.is_some_and(|e| e.get("path") == Some(&Value::from(install)) && e.get("build") == Some(&Value::from(build.as_str())));
+        let same = entry.is_some_and(|e| {
+            e.get("path") == Some(&Value::from(install)) && e.get("build") == Some(&Value::from(build.as_str()))
+        });
         if same {
             if let Some(Value::Bool(b)) = entry.unwrap().get("dlss") {
                 return Ok(Some(*b));
@@ -1106,7 +1172,9 @@ impl Launch {
         let found = (self.find_dlss)(&root, Instant::now() + Duration::from_secs_f64(NS_DLSS_SECONDS));
         let record = match found {
             None => {
-                self.log("upscaler: the game's folder took too long to look through for DLSS; trying again next launch");
+                self.log(
+                    "upscaler: the game's folder took too long to look through for DLSS; trying again next launch",
+                );
                 json!({"path": install, "build": build, "dlss": null, "tries": tries + 1})
             }
             Some(f) => json!({"path": install, "build": build, "dlss": f}),
@@ -1187,7 +1255,12 @@ impl Launch {
         (merged, from)
     }
 
-    fn apply_upscaler(&mut self, settings: &Map<String, Value>, game_id: Option<&str>, tool: Option<&str>) -> Result<(), String> {
+    fn apply_upscaler(
+        &mut self,
+        settings: &Map<String, Value>,
+        game_id: Option<&str>,
+        tool: Option<&str>,
+    ) -> Result<(), String> {
         // NeuralScale: the layer runs the game's DLSS request through FSR 4, FSR 3 or SGSR 2. It
         // reports an RTX card so the game offers DLSS; the nvngx.dll bridge catches DLSS and
         // hands the frame to the layer.
@@ -1245,7 +1318,8 @@ impl Launch {
         let body = ns_ctrl_text(&backend, &sharpness) + if from_launch_options { NS_FROM_LAUNCH_OPTIONS } else { "" };
         fs::write(&tmp, body).at(&tmp).map_err(err)?;
         fs::rename(&tmp, &ctrl_file).map_err(|e| py::oserr(e, &tmp, Some(&ctrl_file)).to_string())?;
-        let mut layers: Vec<String> = self.env.get_or("VK_INSTANCE_LAYERS").split(':').filter(|x| !x.is_empty()).map(String::from).collect();
+        let mut layers: Vec<String> =
+            self.env.get_or("VK_INSTANCE_LAYERS").split(':').filter(|x| !x.is_empty()).map(String::from).collect();
         if !layers.iter().any(|l| l == NS_LAYER) {
             layers.push(NS_LAYER.into());
             self.env.set("VK_INSTANCE_LAYERS", layers.join(":"))?;
@@ -1294,7 +1368,8 @@ impl Launch {
             return Ok(());
         }
         let prefix = py::pjoin(&compat, "pfx");
-        let templates: Vec<String> = ["default_pfx", "default_pfx_arm64"].iter().map(|n| py::pjoin(tool, &format!("files/share/{n}"))).collect();
+        let templates: Vec<String> =
+            ["default_pfx", "default_pfx_arm64"].iter().map(|n| py::pjoin(tool, &format!("files/share/{n}"))).collect();
         if !templates.iter().any(|t| is_dir(t)) {
             return Ok(()); // Proton builds its template on first run; until then its builtins are unknown
         }
@@ -1355,7 +1430,8 @@ impl Launch {
         for name in CRT_HEAL_DLLS {
             let target = py::join(&system32, name);
             let builtin = py::join(&builtin_dir, name);
-            if !(is_file(&builtin) && is_file(&target) && !is_symlink(&target)) || pe_machine(&target) != Some(PE_AMD64) {
+            if !(is_file(&builtin) && is_file(&target) && !is_symlink(&target)) || pe_machine(&target) != Some(PE_AMD64)
+            {
                 continue;
             }
             let bak = format!("{target}.amd64.bak");
@@ -1424,8 +1500,11 @@ impl Launch {
             1
         };
         let cstr = |b: &[u8]| CString::new(b).map_err(|_| "embedded null byte".to_string());
-        let Ok(argv) = args.iter().map(|a| cstr(a.as_bytes())).collect::<Result<Vec<_>, _>>() else { return fail("embedded null byte".into()) };
-        let envp: Vec<CString> = self.env.0.iter().filter_map(|(k, v)| cstr(&[k.as_bytes(), b"=", v.as_bytes()].concat()).ok()).collect();
+        let Ok(argv) = args.iter().map(|a| cstr(a.as_bytes())).collect::<Result<Vec<_>, _>>() else {
+            return fail("embedded null byte".into());
+        };
+        let envp: Vec<CString> =
+            self.env.0.iter().filter_map(|(k, v)| cstr(&[k.as_bytes(), b"=", v.as_bytes()].concat()).ok()).collect();
         let mut argp: Vec<*const libc::c_char> = argv.iter().map(|a| a.as_ptr()).collect();
         argp.push(std::ptr::null());
         let mut envpp: Vec<*const libc::c_char> = envp.iter().map(|e| e.as_ptr()).collect();
@@ -1456,7 +1535,13 @@ impl Launch {
         let path = self.env.raw("PATH").map_or(b"/bin:/usr/bin".to_vec(), |p| p.as_bytes().to_vec());
         let (mut saved, mut last) = (None, None);
         for dir in path.split(|&b| b == b':') {
-            let full = if dir.is_empty() { file.to_vec() } else if dir.ends_with(b"/") { [dir, file].concat() } else { [dir, b"/", file].concat() };
+            let full = if dir.is_empty() {
+                file.to_vec()
+            } else if dir.ends_with(b"/") {
+                [dir, file].concat()
+            } else {
+                [dir, b"/", file].concat()
+            };
             let e = try_exec(&full);
             if !matches!(e.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR)) && saved.is_none() {
                 saved = Some(io::Error::from_raw_os_error(e.raw_os_error().unwrap_or(0)));
@@ -1575,7 +1660,10 @@ mod tests {
     fn protons_own_fex_fixes_are_read_from_the_running_proton() {
         let t = Tmp::new("fexoverrides");
         let tool = arm_proton(&t);
-        assert_eq!(Value::Object(Launch::proton_fex_overrides(Some(&tool), Some("292030"))), json!({"setup*": {"X87ReducedPrecision": "0"}}));
+        assert_eq!(
+            Value::Object(Launch::proton_fex_overrides(Some(&tool), Some("292030"))),
+            json!({"setup*": {"X87ReducedPrecision": "0"}})
+        );
         assert!(Launch::proton_fex_overrides(Some(&tool), Some("613830")).is_empty());
         fs::write(py::pjoin(&tool, "proton"), "this is not python (").unwrap();
         assert!(Launch::proton_fex_overrides(Some(&tool), Some("292030")).is_empty());
@@ -1623,7 +1711,12 @@ mod tests {
         let shader = t.p("sdcard/steamapps/shadercache/613830");
         let (dxvk, compat) = (format!("{shader}/DXVK_state_cache"), t.p("sdcard/steamapps/compatdata/613830"));
         t.mkdir("home");
-        let mut env = vec![("STEAM_COMPAT_SHADER_PATH", shader.as_str()), ("MESA_SHADER_CACHE_DIR", shader.as_str()), ("DXVK_STATE_CACHE_PATH", dxvk.as_str()), ("STEAM_COMPAT_DATA_PATH", compat.as_str())];
+        let mut env = vec![
+            ("STEAM_COMPAT_SHADER_PATH", shader.as_str()),
+            ("MESA_SHADER_CACHE_DIR", shader.as_str()),
+            ("DXVK_STATE_CACHE_PATH", dxvk.as_str()),
+            ("STEAM_COMPAT_DATA_PATH", compat.as_str()),
+        ];
         env.extend_from_slice(extra);
         let mut l = launch(t, &env);
         l.same_drive = if other_drive { |_, _| Ok(false) } else { |_, _| Ok(true) };
@@ -1678,16 +1771,24 @@ mod tests {
         let t = Tmp::new("oldcaches");
         t.write("home/.cache/steamling-fex-cache/613830/DiskCache/abc/RWCacheDB.foz", "x");
         let base = t.p("home/.cache/steamling-steam-cache");
-        let (old, recent, stale_fex) = (format!("{base}/100"), format!("{base}/200"), t.p("home/.cache/steamling-fex-cache/300"));
+        let (old, recent, stale_fex) =
+            (format!("{base}/100"), format!("{base}/200"), t.p("home/.cache/steamling-fex-cache/300"));
         for d in [&old, &recent, &stale_fex] {
             fs::create_dir_all(format!("{d}/x")).unwrap();
         }
         let long_ago = std::time::SystemTime::now() - Duration::from_secs(90 * 86400);
         for d in [&old, &stale_fex] {
-            fs::File::open(d).unwrap().set_times(fs::FileTimes::new().set_modified(long_ago).set_accessed(long_ago)).unwrap();
+            fs::File::open(d)
+                .unwrap()
+                .set_times(fs::FileTimes::new().set_modified(long_ago).set_accessed(long_ago))
+                .unwrap();
         }
         relocate(&t, true, &[]);
-        assert_eq!(fs::read_to_string(t.p("home/.cache/steamling-steam-cache/613830/fex-emu/DiskCache/abc/RWCacheDB.foz")).unwrap(), "x");
+        assert_eq!(
+            fs::read_to_string(t.p("home/.cache/steamling-steam-cache/613830/fex-emu/DiskCache/abc/RWCacheDB.foz"))
+                .unwrap(),
+            "x"
+        );
         assert!(!Path::new(&old).exists() && !Path::new(&stale_fex).exists() && Path::new(&recent).exists());
     }
 
@@ -1718,7 +1819,8 @@ mod tests {
             fs::create_dir_all(format!("{tool}/files/share/default_pfx_arm64/drive_c/windows/system32")).unwrap();
             fs::write(format!("{tool}/proton"), "").unwrap();
         }
-        fs::write(format!("{current}/files/share/default_pfx_arm64/drive_c/windows/system32/kernel32.dll"), "").unwrap();
+        fs::write(format!("{current}/files/share/default_pfx_arm64/drive_c/windows/system32/kernel32.dll"), "")
+            .unwrap();
         let compat = t.p("compatdata");
         let sys32 = format!("{compat}/pfx/drive_c/windows/system32");
         fs::create_dir_all(format!("{sys32}/drivers")).unwrap();
@@ -1767,7 +1869,11 @@ mod tests {
     fn the_prefix_is_walked_only_when_the_proton_changed() {
         let x = links();
         x.run(Some(&x.current));
-        std::os::unix::fs::symlink(x.t.p("third/files/lib/wine/aarch64-windows/x.dll"), format!("{}/late.dll", x.sys32)).unwrap();
+        std::os::unix::fs::symlink(
+            x.t.p("third/files/lib/wine/aarch64-windows/x.dll"),
+            format!("{}/late.dll", x.sys32),
+        )
+        .unwrap();
         x.run(Some(&x.current));
         assert!(x.present("late.dll"));
         x.run(Some(&x.other));
@@ -1786,7 +1892,10 @@ mod tests {
         let x = links();
         fs::remove_dir_all(format!("{}/pfx", x.compat)).unwrap();
         x.run(Some(&x.current));
-        assert_eq!(py::strip(&fs::read_to_string(format!("{}/.steamling-last-proton", x.compat)).unwrap()), py::realpath(&x.current));
+        assert_eq!(
+            py::strip(&fs::read_to_string(format!("{}/.steamling-last-proton", x.compat)).unwrap()),
+            py::realpath(&x.current)
+        );
     }
 
     // ------------------------------------------------------------------ NeuralScale
@@ -1804,7 +1913,10 @@ mod tests {
         let game = t.mkdir("library/steamapps/common/Some Game");
         t.mkdir("library/steamapps/common/Some Game/Engine/Binaries/ThirdParty/NVIDIA/NGX/Win64");
         t.write("library/steamapps/common/Some Game/Game.exe", "");
-        let manifest = t.write("library/steamapps/appmanifest_1091500.acf", "\"AppState\"\n{\n\t\"appid\"\t\t\"1091500\"\n\t\"buildid\"\t\t\"100\"\n}\n");
+        let manifest = t.write(
+            "library/steamapps/appmanifest_1091500.acf",
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"1091500\"\n\t\"buildid\"\t\t\"100\"\n}\n",
+        );
         // an ARM Proton with NeuralScale installed
         let tool = t.mkdir("Proton 11.0 (ARM64)");
         t.mkdir("Proton 11.0 (ARM64)/files/lib/wine/aarch64-windows");
@@ -1856,7 +1968,9 @@ mod tests {
         assert_eq!(l.ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), Some(true));
         let saved = read_json(&format!("{}/dlss.json", x.cache)).unwrap();
         assert_eq!(saved["1091500"], json!({"path": x.game, "build": "100", "dlss": true}));
-        assert!(fs::read_to_string(format!("{}/dlss.json", x.cache)).unwrap().starts_with("{\n \"1091500\": {\n  \"build\""));
+        assert!(fs::read_to_string(format!("{}/dlss.json", x.cache))
+            .unwrap()
+            .starts_with("{\n \"1091500\": {\n  \"build\""));
     }
 
     #[test]
@@ -1876,7 +1990,10 @@ mod tests {
         fs::remove_file(&x.manifest).unwrap();
         x.ship_dlss("nvngx_dlss.dll");
         assert_eq!(x.launch(&[]).ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), None);
-        assert_eq!(x.launch(&[("STEAM_COMPAT_INSTALL_PATH", "")]).ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), None);
+        assert_eq!(
+            x.launch(&[("STEAM_COMPAT_INSTALL_PATH", "")]).ns_ships_dlss(Some("1091500"), &x.cache).unwrap(),
+            None
+        );
     }
 
     thread_local! {
@@ -1904,9 +2021,14 @@ mod tests {
         let l = x.run(json!({"upscalerAuto": "fsr4_1_lite_gpu"}), &[]);
         assert_eq!(env_of(&l, "NEURALSCALE").as_deref(), Some("fsr4_1_lite_gpu"));
         assert!(env_of(&l, "VK_INSTANCE_LAYERS").unwrap().contains(NS_LAYER));
-        assert!(fs::read_to_string(format!("{}/ctrl/1091500.txt", x.cache)).unwrap().contains("backend=fsr4_1_lite_gpu"));
+        assert!(fs::read_to_string(format!("{}/ctrl/1091500.txt", x.cache))
+            .unwrap()
+            .contains("backend=fsr4_1_lite_gpu"));
         assert_eq!(env_of(&l, "NEURALSCALE_DIR").unwrap(), format!("{}/20261207-1", x.cache));
-        assert!(is_file(&format!("{}/20261207-1/.complete", x.cache)) && is_file(&format!("{}/20261207-1/VERSION", x.cache)));
+        assert!(
+            is_file(&format!("{}/20261207-1/.complete", x.cache))
+                && is_file(&format!("{}/20261207-1/VERSION", x.cache))
+        );
         // not in a game without DLSS
         let y = ns();
         let l = y.run(json!({"upscalerAuto": "fsr4_1_lite_gpu"}), &[]);
@@ -1918,8 +2040,13 @@ mod tests {
         let x = ns();
         x.ship_dlss("nvngx_dlss.dll");
         assert!(env_of(&x.run(json!({"upscalerAuto": "fsr3", "upscaler": ""}), &[]), "NEURALSCALE").is_none());
-        assert_eq!(env_of(&x.run(json!({"upscalerAuto": "fsr3", "upscaler": "sgsr2"}), &[]), "NEURALSCALE").as_deref(), Some("sgsr2"));
-        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr3"}), &[("NEURALSCALE", "off")]), "VK_INSTANCE_LAYERS").is_none());
+        assert_eq!(
+            env_of(&x.run(json!({"upscalerAuto": "fsr3", "upscaler": "sgsr2"}), &[]), "NEURALSCALE").as_deref(),
+            Some("sgsr2")
+        );
+        assert!(
+            env_of(&x.run(json!({"upscalerAuto": "fsr3"}), &[("NEURALSCALE", "off")]), "VK_INSTANCE_LAYERS").is_none()
+        );
     }
 
     #[test]
@@ -1950,7 +2077,10 @@ mod tests {
             assert!(is_file(&format!("{target}/npu/{file}")), "{file}");
         }
         // what the library links comes along, but the C library has to be the container's own
-        let host: Vec<String> = fs::read_dir(format!("{target}/npu/host")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        let host: Vec<String> = fs::read_dir(format!("{target}/npu/host"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
         assert!(!host.iter().any(|n| NS_GLIBC_LIBS.iter().any(|g| n.starts_with(g))), "{host:?}");
         assert_eq!(env_of(&l, "ADSP_LIBRARY_PATH").unwrap(), format!("{target}/npu/adsp"));
     }
@@ -1959,8 +2089,14 @@ mod tests {
     #[test]
     fn ctrl_text_matches_governor() {
         for backend in ["", "fsr3", "sgsr2"] {
-            for (sharpness, value) in [("", "0.55"), ("0", "0.00"), ("40", "0.40"), ("100", "1.00"), ("250", "0.55"), ("x", "0.55")] {
-                let want = if backend.is_empty() { format!("enabled=0\nsharpness={value}\n") } else { format!("enabled=1\nbackend={backend}\nsharpness={value}\n") };
+            for (sharpness, value) in
+                [("", "0.55"), ("0", "0.00"), ("40", "0.40"), ("100", "1.00"), ("250", "0.55"), ("x", "0.55")]
+            {
+                let want = if backend.is_empty() {
+                    format!("enabled=0\nsharpness={value}\n")
+                } else {
+                    format!("enabled=1\nbackend={backend}\nsharpness={value}\n")
+                };
                 assert_eq!(ns_ctrl_text(backend, sharpness), want);
             }
         }
@@ -1971,7 +2107,10 @@ mod tests {
         let t = Tmp::new("nsopts");
         let saved = settings(json!({"upscaler": "fsr3", "upscalerSharpness": "40"}));
         let (s, from) = launch(&t, &[("NEURALSCALE", "sgsr2"), ("NEURALSCALE_COLOR", "pq")]).ns_launch_options(&saved);
-        assert_eq!((Value::Object(s), from), (json!({"upscaler": "sgsr2", "upscalerSharpness": "40", "upscalerColor": "pq"}), true));
+        assert_eq!(
+            (Value::Object(s), from),
+            (json!({"upscaler": "sgsr2", "upscalerSharpness": "40", "upscalerColor": "pq"}), true)
+        );
         assert_eq!(launch(&t, &[("NEURALSCALE", "off")]).ns_launch_options(&saved).0["upscaler"], "");
         assert_eq!(launch(&t, &[]).ns_launch_options(&saved), (saved, false));
     }
@@ -1980,7 +2119,11 @@ mod tests {
     fn the_full_fsr4_became_the_lite_one() {
         let x = ns();
         x.ship_dlss("nvngx_dlss.dll");
-        for (saved, env) in [(json!({"upscaler": "fsr4_1_full_gpu"}), vec![]), (json!({"upscalerAuto": "fsr4_1_full_gpu"}), vec![]), (json!({}), vec![("NEURALSCALE", "fsr4_1_full_gpu")])] {
+        for (saved, env) in [
+            (json!({"upscaler": "fsr4_1_full_gpu"}), vec![]),
+            (json!({"upscalerAuto": "fsr4_1_full_gpu"}), vec![]),
+            (json!({}), vec![("NEURALSCALE", "fsr4_1_full_gpu")]),
+        ] {
             assert_eq!(env_of(&x.run(saved, &env), "NEURALSCALE").as_deref(), Some("fsr4_1_lite_gpu"));
         }
     }
@@ -2015,8 +2158,14 @@ mod tests {
         l.apply_audio_latency(&s).unwrap();
         l.apply_env_vars(&s).unwrap();
         l.apply_xalia(&s).unwrap();
-        assert_eq!((env_of(&l, "A"), env_of(&l, "B"), env_of(&l, "1X")), (Some("launch-option".into()), Some("two words".into()), None));
-        assert_eq!((env_of(&l, "PULSE_LATENCY_MSEC").as_deref(), env_of(&l, "PROTON_USE_XALIA").as_deref()), (Some("60"), Some("1")));
+        assert_eq!(
+            (env_of(&l, "A"), env_of(&l, "B"), env_of(&l, "1X")),
+            (Some("launch-option".into()), Some("two words".into()), None)
+        );
+        assert_eq!(
+            (env_of(&l, "PULSE_LATENCY_MSEC").as_deref(), env_of(&l, "PROTON_USE_XALIA").as_deref()),
+            (Some("60"), Some("1"))
+        );
         assert!(!Launch::merged_settings(&tweaks, Some("6")).unwrap().contains_key("envVars"));
     }
 
@@ -2035,7 +2184,10 @@ mod tests {
         assert_eq!(pick("25.2").0.as_deref(), Some("25.2.10"));
         assert_eq!(pick("arm:25.1").0.as_deref(), Some("25.1.4"));
         let (got, logs) = pick("24.3");
-        assert_eq!((got.as_deref(), logs[0].as_str()), (Some("25.1.4"), "no vk-arm turnip payload for mesa 24.3 any more, using the nearest newer series 25.1"));
+        assert_eq!(
+            (got.as_deref(), logs[0].as_str()),
+            (Some("25.1.4"), "no vk-arm turnip payload for mesa 24.3 any more, using the nearest newer series 25.1")
+        );
         assert_eq!(pick("x86:25.2").0, None);
         assert_eq!(pick("27.0").0, None);
         assert_eq!(pick("25.2rc").0, None);

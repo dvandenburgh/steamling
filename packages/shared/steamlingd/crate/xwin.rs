@@ -10,8 +10,17 @@ type Display = c_void;
 type OpenDisplay = unsafe extern "C" fn(*const c_char) -> *mut Display;
 type DefaultScreen = unsafe extern "C" fn(*mut Display) -> c_int;
 type DisplaySize = unsafe extern "C" fn(*mut Display, c_int) -> c_int;
-type GetGeometry = unsafe extern "C" fn(*mut Display, c_ulong, *mut c_ulong, *mut c_int, *mut c_int,
-                                        *mut c_uint, *mut c_uint, *mut c_uint, *mut c_uint) -> c_int;
+type GetGeometry = unsafe extern "C" fn(
+    *mut Display,
+    c_ulong,
+    *mut c_ulong,
+    *mut c_int,
+    *mut c_int,
+    *mut c_uint,
+    *mut c_uint,
+    *mut c_uint,
+    *mut c_uint,
+) -> c_int;
 type Sync = unsafe extern "C" fn(*mut Display, c_int) -> c_int;
 type CloseDisplay = unsafe extern "C" fn(*mut Display) -> c_int;
 type ErrorHandler = unsafe extern "C" fn(*mut Display, *mut c_void) -> c_int;
@@ -124,7 +133,9 @@ pub mod tests {
         unsafe { libc::pipe(fds.as_mut_ptr()) };
         let child = Command::new("Xvfb")
             .args(["-displayfd", &fds[1].to_string(), "-screen", "0", "1920x1080x24", "-nolisten", "tcp"])
-            .stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
         // SAFETY: our ends of the pipe, each closed once.
         let number = unsafe {
             libc::close(fds[1]);
@@ -151,7 +162,17 @@ pub mod tests {
         let Some((mut xvfb, display)) = xvfb() else { return };
         std::env::set_var("DISPLAY", display);
         // Two windows of our own, made through the same libX11.
-        type Create = unsafe extern "C" fn(*mut Display, c_ulong, c_int, c_int, c_uint, c_uint, c_uint, c_ulong, c_ulong) -> c_ulong;
+        type Create = unsafe extern "C" fn(
+            *mut Display,
+            c_ulong,
+            c_int,
+            c_int,
+            c_uint,
+            c_uint,
+            c_uint,
+            c_ulong,
+            c_ulong,
+        ) -> c_ulong;
         type Root = unsafe extern "C" fn(*mut Display) -> c_ulong;
         type Flush = unsafe extern "C" fn(*mut Display) -> c_int;
         // SAFETY: as in X11::load.

@@ -17,26 +17,71 @@ use std::path::{Path, PathBuf};
 /// ES-DE's own folder names. A folder only gives you a labelled place to put games: ES-DE still
 /// shows a system once it has one.
 const SYSTEMS: [&str; 44] = [
-    "nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds",
-    "genesis", "megadrive", "mastersystem", "gamegear", "segacd", "sega32x", "saturn", "dreamcast",
-    "tg16", "tg-cd", "pcengine", "neogeo", "ngp", "ngpc", "cps1", "cps2", "cps3", "arcade", "mame",
-    "atari2600", "atari7800", "atarilynx", "atarijaguar", "wonderswan", "wonderswancolor", "virtualboy",
-    "psx", "ps2", "ps3", "psp", "psvita",
-    "gc", "wii", "wiiu", "switch", "xbox",
+    "nes",
+    "snes",
+    "n64",
+    "gb",
+    "gbc",
+    "gba",
+    "nds",
+    "n3ds",
+    "genesis",
+    "megadrive",
+    "mastersystem",
+    "gamegear",
+    "segacd",
+    "sega32x",
+    "saturn",
+    "dreamcast",
+    "tg16",
+    "tg-cd",
+    "pcengine",
+    "neogeo",
+    "ngp",
+    "ngpc",
+    "cps1",
+    "cps2",
+    "cps3",
+    "arcade",
+    "mame",
+    "atari2600",
+    "atari7800",
+    "atarilynx",
+    "atarijaguar",
+    "wonderswan",
+    "wonderswancolor",
+    "virtualboy",
+    "psx",
+    "ps2",
+    "ps3",
+    "psp",
+    "psvita",
+    "gc",
+    "wii",
+    "wiiu",
+    "switch",
+    "xbox",
 ];
 
 /// The mount points in a mountinfo file, with its octal escapes (\040 for a space) resolved.
 fn mount_points(mountinfo: &[u8]) -> HashSet<PathBuf> {
-    mountinfo.split(|&b| b == b'\n').filter_map(|l| l.split(|&b| b == b' ').nth(4)).map(|raw| {
-        let (mut out, mut i) = (Vec::with_capacity(raw.len()), 0);
-        while i < raw.len() {
-            let octal = (raw[i] == b'\\').then(|| raw.get(i + 1..i + 4)).flatten()
-                .and_then(|d| std::str::from_utf8(d).ok()).and_then(|d| u8::from_str_radix(d, 8).ok());
-            out.push(octal.unwrap_or(raw[i]));
-            i += if octal.is_some() { 4 } else { 1 };
-        }
-        PathBuf::from(OsString::from_vec(out))
-    }).collect()
+    mountinfo
+        .split(|&b| b == b'\n')
+        .filter_map(|l| l.split(|&b| b == b' ').nth(4))
+        .map(|raw| {
+            let (mut out, mut i) = (Vec::with_capacity(raw.len()), 0);
+            while i < raw.len() {
+                let octal = (raw[i] == b'\\')
+                    .then(|| raw.get(i + 1..i + 4))
+                    .flatten()
+                    .and_then(|d| std::str::from_utf8(d).ok())
+                    .and_then(|d| u8::from_str_radix(d, 8).ok());
+                out.push(octal.unwrap_or(raw[i]));
+                i += if octal.is_some() { 4 } else { 1 };
+            }
+            PathBuf::from(OsString::from_vec(out))
+        })
+        .collect()
 }
 
 fn hidden(name: &OsStr) -> bool {
@@ -45,7 +90,8 @@ fn hidden(name: &OsStr) -> bool {
 
 /// The names in a folder that aren't hidden, sorted.
 fn names(dir: &Path) -> Vec<OsString> {
-    let mut v: Vec<OsString> = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name()).filter(|n| !hidden(n)).collect();
+    let mut v: Vec<OsString> =
+        fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name()).filter(|n| !hidden(n)).collect();
     v.sort();
     v
 }
@@ -57,12 +103,16 @@ type Game = (OsString, OsString);
 /// per game, "<system>/<name><TAB><where it was on the card>"; a game leaves the list once its card is
 /// back in or the handheld has a copy.
 fn read_away(path: &Path) -> BTreeMap<Game, PathBuf> {
-    fs::read(path).unwrap_or_default().split(|&b| b == b'\n').filter_map(|l| {
-        let tab = l.iter().position(|&b| b == b'\t')?;
-        let slash = l[..tab].iter().position(|&b| b == b'/')?;
-        let os = |b: &[u8]| OsString::from_vec(b.to_vec());
-        Some(((os(&l[..slash]), os(&l[slash + 1..tab])), PathBuf::from(os(&l[tab + 1..]))))
-    }).collect()
+    fs::read(path)
+        .unwrap_or_default()
+        .split(|&b| b == b'\n')
+        .filter_map(|l| {
+            let tab = l.iter().position(|&b| b == b'\t')?;
+            let slash = l[..tab].iter().position(|&b| b == b'/')?;
+            let os = |b: &[u8]| OsString::from_vec(b.to_vec());
+            Some(((os(&l[..slash]), os(&l[slash + 1..tab])), PathBuf::from(os(&l[tab + 1..]))))
+        })
+        .collect()
 }
 
 fn sync(emu: &Path, cards: &Path, mounts: &HashSet<PathBuf>) -> std::io::Result<()> {
@@ -70,7 +120,8 @@ fn sync(emu: &Path, cards: &Path, mounts: &HashSet<PathBuf>) -> std::io::Result<
     // Sources, highest priority first: the handheld, then each mounted card. A read-only card still
     // gets what is on it listed.
     let mut sources = vec![local.clone()];
-    let mounted: Vec<PathBuf> = names(cards).into_iter().map(|n| cards.join(n)).filter(|d| mounts.contains(d)).collect();
+    let mounted: Vec<PathBuf> =
+        names(cards).into_iter().map(|n| cards.join(n)).filter(|d| mounts.contains(d)).collect();
     for card in &mounted {
         let roms = card.join("Emulation/ROMs");
         if fs::create_dir_all(&roms).is_ok() || roms.is_dir() {
@@ -116,7 +167,11 @@ fn sync(emu: &Path, cards: &Path, mounts: &HashSet<PathBuf>) -> std::io::Result<
         let ours = fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir());
         for entry in entries.flatten() {
             let name = entry.file_name();
-            let target = if ours && entry.file_type().is_ok_and(|t| t.is_symlink()) { fs::read_link(entry.path()).ok() } else { None };
+            let target = if ours && entry.file_type().is_ok_and(|t| t.is_symlink()) {
+                fs::read_link(entry.path()).ok()
+            } else {
+                None
+            };
             let Some(target) = target else {
                 there.insert(name);
                 continue;
@@ -232,7 +287,11 @@ mod tests {
         w.put("Emulation/Library/snes/Real.sfc");
         w.sync();
         assert_eq!(w.link("snes/A b [!].sfc").as_deref(), Some("Emulation/ROMs/snes/A b [!].sfc"));
-        assert_eq!(w.link("snes/Both.sfc").as_deref(), Some("Emulation/ROMs/snes/Both.sfc"), "the handheld's copy wins");
+        assert_eq!(
+            w.link("snes/Both.sfc").as_deref(),
+            Some("Emulation/ROMs/snes/Both.sfc"),
+            "the handheld's copy wins"
+        );
         assert_eq!(w.link("snes/Tab\there.sfc").as_deref(), Some("media/card/Emulation/ROMs/snes/Tab\there.sfc"));
         assert_eq!(w.link("homebrew/Own.bin").as_deref(), Some("media/card/Emulation/ROMs/homebrew/Own.bin"));
         assert!(w.link("snes/.hidden").is_none());
@@ -253,7 +312,10 @@ mod tests {
         assert!(w.link("gba/Card.gba").is_none() && w.link("homebrew/Own.bin").is_none());
         assert!(w.link("gba/Local.gba").is_some());
         let card = w.cards.join("card/Emulation/ROMs");
-        assert_eq!(w.away(), format!("gba/Card.gba\t{0}/gba/Card.gba\nhomebrew/Own.bin\t{0}/homebrew/Own.bin\n", card.display()));
+        assert_eq!(
+            w.away(),
+            format!("gba/Card.gba\t{0}/gba/Card.gba\nhomebrew/Own.bin\t{0}/homebrew/Own.bin\n", card.display())
+        );
         // still out: the list stays, and the file isn't written again
         let before = fs::metadata(w.emu.join("Library/.away")).unwrap().modified().unwrap();
         w.sync();
@@ -292,7 +354,9 @@ mod tests {
 
     #[test]
     fn mount_points_with_spaces() {
-        let m = mount_points(b"36 35 179:1 / /run/media/deck/My\\040Card rw - exfat /dev/x rw\n22 1 0:5 / /dev rw - devtmpfs d rw\n");
+        let m = mount_points(
+            b"36 35 179:1 / /run/media/deck/My\\040Card rw - exfat /dev/x rw\n22 1 0:5 / /dev rw - devtmpfs d rw\n",
+        );
         assert!(m.contains(Path::new("/run/media/deck/My Card")) && m.contains(Path::new("/dev")));
     }
 }

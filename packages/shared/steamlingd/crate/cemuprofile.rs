@@ -47,13 +47,19 @@ fn joysticks() -> Vec<(String, String)> {
         if init(SDL_INIT_JOYSTICK) != 0 {
             return Vec::new();
         }
-        let found = (0..count()).map(|i| {
-            // SDL_JoystickGetGUIDString's own spelling: the 16 bytes in lower-case hex
-            let guid: String = guid_of(i).0.iter().map(|b| format!("{b:02x}")).collect();
-            let name = name_of(i);
-            let name = if name.is_null() { "Controller".to_string() } else { CStr::from_ptr(name).to_string_lossy().into_owned() };
-            (guid, name)
-        }).collect();
+        let found = (0..count())
+            .map(|i| {
+                // SDL_JoystickGetGUIDString's own spelling: the 16 bytes in lower-case hex
+                let guid: String = guid_of(i).0.iter().map(|b| format!("{b:02x}")).collect();
+                let name = name_of(i);
+                let name = if name.is_null() {
+                    "Controller".to_string()
+                } else {
+                    CStr::from_ptr(name).to_string_lossy().into_owned()
+                };
+                (guid, name)
+            })
+            .collect();
         quit();
         numbered(found)
     }
@@ -61,12 +67,14 @@ fn joysticks() -> Vec<(String, String)> {
 
 fn numbered(pads: Vec<(String, String)>) -> Vec<(String, String)> {
     let mut seen: HashMap<String, u32> = HashMap::new();
-    pads.into_iter().map(|(guid, name)| {
-        let n = seen.entry(guid.clone()).or_default();
-        let id = format!("{n}_{guid}");
-        *n += 1;
-        (id, name)
-    }).collect()
+    pads.into_iter()
+        .map(|(guid, name)| {
+            let n = seen.entry(guid.clone()).or_default();
+            let id = format!("{n}_{guid}");
+            *n += 1;
+            (id, name)
+        })
+        .collect()
 }
 
 fn is_dsu(c: &Element) -> bool {
@@ -160,10 +168,13 @@ mod tests {
 
     #[test]
     fn only_the_binding_moves_to_the_new_pad() {
-        let old = "<emulated_controller><type>Wii U GamePad</type><controller><api>SDLController</api><uuid>0_old</uuid>\
+        let old =
+            "<emulated_controller><type>Wii U GamePad</type><controller><api>SDLController</api><uuid>0_old</uuid>\
                    <rumble>0.5</rumble></controller></emulated_controller>";
         let text = updated(Some(old), Some(TEMPLATE), &pads(&[("new", "Pad é")])).unwrap();
-        assert!(text.starts_with("<?xml version='1.0' encoding='UTF-8'?>\n<emulated_controller><type>Wii U GamePad</type>"));
+        assert!(
+            text.starts_with("<?xml version='1.0' encoding='UTF-8'?>\n<emulated_controller><type>Wii U GamePad</type>")
+        );
         assert!(text.contains("<uuid>0_new</uuid><rumble>0.5</rumble><display_name>Pad é</display_name>"));
         assert!(text.contains("DSUController"), "the motion sensor is added");
         // a profile bound to any connected pad keeps its binding, and only gains the sensor

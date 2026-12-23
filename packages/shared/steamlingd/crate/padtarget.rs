@@ -38,8 +38,18 @@ const MENU_ACTIVE: &str = "/run/steamling/gamepad-menu";
 const SHORTCUT_PROFILE: &str = "/etc/steamling/gamepad-shortcut-profile.json";
 const SHORTCUT_ACTIVE: &str = "/run/steamling/gamepad-shortcut";
 
-const PAD_KINDS: [&str; 10] =
-    ["deck", "deck-uhid", "xb360", "xbox-elite", "xbox-series", "ds5", "ds5-edge", "horipad-steam", "gamepad", "steam-deck"];
+const PAD_KINDS: [&str; 10] = [
+    "deck",
+    "deck-uhid",
+    "xb360",
+    "xbox-elite",
+    "xbox-series",
+    "ds5",
+    "ds5-edge",
+    "horipad-steam",
+    "gamepad",
+    "steam-deck",
+];
 
 fn is_pad_kind(kind: &str) -> bool {
     PAD_KINDS.contains(&kind)
@@ -87,13 +97,20 @@ impl Bus {
 
     /// The composite devices, from InputPlumber's object tree.
     async fn composites(&self) -> Vec<String> {
-        let Ok(p) = zbus::fdo::IntrospectableProxy::builder(&self.conn).destination(SERVICE)
-            .and_then(|b| b.path(ROOT)) else { return Vec::new() };
+        let Ok(p) = zbus::fdo::IntrospectableProxy::builder(&self.conn).destination(SERVICE).and_then(|b| b.path(ROOT))
+        else {
+            return Vec::new();
+        };
         let Ok(p) = p.build().await else { return Vec::new() };
         let xml = p.introspect().await.unwrap_or_default();
-        let mut out: Vec<String> = xml.split("<node name=\"").skip(1)
+        let mut out: Vec<String> = xml
+            .split("<node name=\"")
+            .skip(1)
             .filter_map(|rest| rest.split('"').next())
-            .filter(|n| n.strip_prefix("CompositeDevice").is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())))
+            .filter(|n| {
+                n.strip_prefix("CompositeDevice")
+                    .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+            })
             .map(|n| format!("{ROOT}/{n}"))
             .collect();
         out.sort();
@@ -164,13 +181,15 @@ impl Bus {
 /// device number, carries the properties `udevadm info` prints.
 fn is_joystick(node: &Path) -> bool {
     let dev = sys::read_or(node.join("dev"), "");
-    !dev.is_empty() && fs::read_to_string(format!("/run/udev/data/c{dev}"))
-        .is_ok_and(|t| t.lines().any(|l| l == "E:ID_INPUT_JOYSTICK=1"))
+    !dev.is_empty()
+        && fs::read_to_string(format!("/run/udev/data/c{dev}"))
+            .is_ok_and(|t| t.lines().any(|l| l == "E:ID_INPUT_JOYSTICK=1"))
 }
 
 /// Any display other than the built-in panel (DSI, or eDP on a few boards) lit up.
 fn external_display() -> bool {
-    sys::list("/sys/class/drm").into_iter()
+    sys::list("/sys/class/drm")
+        .into_iter()
         .filter(|n| n.starts_with("card") && n.contains('-'))
         .filter(|n| !n.contains("-DSI-") && !n.contains("-eDP-") && !n.contains("-Writeback-"))
         .any(|n| sys::read_or(Path::new("/sys/class/drm").join(n).join("status"), "") == "connected")

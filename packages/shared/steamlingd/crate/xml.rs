@@ -82,7 +82,11 @@ fn unescape(s: &str) -> Result<String, String> {
         let end = rest[i..].find(';').ok_or("undefined entity")?;
         let name = &rest[i + 1..i + end];
         out.push_str(&entity(name).ok_or_else(|| {
-            if name.starts_with('#') { "reference to invalid character number".to_string() } else { format!("undefined entity &{name};") }
+            if name.starts_with('#') {
+                "reference to invalid character number".to_string()
+            } else {
+                format!("undefined entity &{name};")
+            }
         })?);
         rest = &rest[i + end + 1..];
     }
@@ -138,11 +142,12 @@ impl Parser<'_> {
         }
         if self.rest().starts_with("<!DOCTYPE") {
             // No internal subset in any file this reads; up to the closing bracket or '>'.
-            let end = if let Some(b) = self.rest().find('[').filter(|&b| b < self.rest().find('>').unwrap_or(usize::MAX)) {
-                self.rest()[b..].find("]>").map(|e| b + e + 2)
-            } else {
-                self.rest().find('>').map(|e| e + 1)
-            };
+            let end =
+                if let Some(b) = self.rest().find('[').filter(|&b| b < self.rest().find('>').unwrap_or(usize::MAX)) {
+                    self.rest()[b..].find("]>").map(|e| b + e + 2)
+                } else {
+                    self.rest().find('>').map(|e| e + 1)
+                };
             match end {
                 Some(e) => self.pos += e,
                 None => return self.err("unclosed token"),

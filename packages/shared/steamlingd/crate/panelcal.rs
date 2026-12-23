@@ -56,16 +56,21 @@ fn read_attr(dev: &Path, rate: i64) -> io::Result<i64> {
 type Saved = BTreeMap<String, i64>;
 
 fn load(conf: &Path) -> Saved {
-    fs::read_to_string(conf).unwrap_or_default().lines().filter_map(|l| {
-        let (k, v) = l.trim().split_once('=')?;
-        (k.contains("frame_len_") && !k.starts_with('#')).then_some(())?;
-        Some((k.to_string(), number(v)?))
-    }).collect()
+    fs::read_to_string(conf)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| {
+            let (k, v) = l.trim().split_once('=')?;
+            (k.contains("frame_len_") && !k.starts_with('#')).then_some(())?;
+            Some((k.to_string(), number(v)?))
+        })
+        .collect()
 }
 
 /// (rate, value) for the keys restore writes.
 fn applied(saved: &Saved) -> Vec<(i64, i64)> {
-    let mut out: Vec<_> = saved.iter().filter_map(|(k, &v)| Some((k.strip_prefix("frame_len_")?.parse().ok()?, v))).collect();
+    let mut out: Vec<_> =
+        saved.iter().filter_map(|(k, &v)| Some((k.strip_prefix("frame_len_")?.parse().ok()?, v))).collect();
     out.sort();
     out
 }
@@ -163,7 +168,10 @@ fn open(card: &str) -> io::Result<File> {
 }
 
 fn panel_connectors() -> Vec<String> {
-    sys::list("/sys/class/drm").into_iter().filter(|n| n.starts_with("card") && n.ends_with(&format!("-{PANEL_CONNECTOR}"))).collect()
+    sys::list("/sys/class/drm")
+        .into_iter()
+        .filter(|n| n.starts_with("card") && n.ends_with(&format!("-{PANEL_CONNECTOR}")))
+        .collect()
 }
 
 /// The CRTC index driving a connector, so a docked handheld measures its own panel and not the TV.
@@ -181,7 +189,8 @@ fn connector_pipe(name: &str) -> io::Result<(File, u32)> {
     let mut crtcs = vec![0u32; r.count_crtcs as usize];
     let mut r = GetResources { crtcs: crtcs.as_mut_ptr() as u64, count_crtcs: r.count_crtcs, ..Default::default() };
     ioctl(&card, 0xa0, &mut r)?;
-    let pipe = crtcs.iter().position(|&c| c != 0 && c == e.crtc).ok_or_else(|| io::Error::other("connector off"))? as u32;
+    let pipe =
+        crtcs.iter().position(|&c| c != 0 && c == e.crtc).ok_or_else(|| io::Error::other("connector off"))? as u32;
     wait(&card, pipe)?;
     Ok((card, pipe))
 }
@@ -228,8 +237,13 @@ struct Calibrated {
 
 /// Nudges the frame length until the measured rate settles just at or above the nominal one. The
 /// panel's own value goes back if it never does. `now` and `sleep` are the clock.
-fn calibrate(rate: i64, start: i64, mut write: impl FnMut(i64) -> io::Result<()>, mut measure: impl FnMut() -> io::Result<f64>,
-             now: impl Fn() -> Duration) -> Option<Calibrated> {
+fn calibrate(
+    rate: i64,
+    start: i64,
+    mut write: impl FnMut(i64) -> io::Result<()>,
+    mut measure: impl FnMut() -> io::Result<f64>,
+    now: impl Fn() -> Duration,
+) -> Option<Calibrated> {
     // How far above nominal a calibrated rate may land, and the error that takes a double step.
     let (tolerance, big_error) = if rate == 60 { (0.05, 0.1) } else { (0.2, 0.4) };
     let mut attempt = || -> io::Result<Option<Calibrated>> {
@@ -268,7 +282,9 @@ fn run_calibration(dev: &Path, conf: &Path) -> Result<Value, String> {
     let (card, pipe) = find_crtc()?;
     let text = |e: io::Error| e.to_string();
     let measured = measure(&card, pipe).map_err(text)?;
-    let rate = rates(dev).into_iter().min_by(|a, b| (*a as f64 - measured).abs().total_cmp(&(*b as f64 - measured).abs()))
+    let rate = rates(dev)
+        .into_iter()
+        .min_by(|a, b| (*a as f64 - measured).abs().total_cmp(&(*b as f64 - measured).abs()))
         .ok_or("the panel has no frame lengths")?;
     if (rate as f64 - measured).abs() > 5.0 {
         return Err(format!("running at {measured:.2} Hz, no frame_len for it"));
@@ -290,7 +306,9 @@ fn run_calibration(dev: &Path, conf: &Path) -> Result<Value, String> {
 }
 
 fn status(dev: Option<&Path>, conf: &Path) -> Value {
-    let map = |v: Vec<(i64, i64)>| Value::Object(v.into_iter().map(|(k, v)| (k.to_string(), v.into())).collect::<Map<_, _>>());
+    let map = |v: Vec<(i64, i64)>| {
+        Value::Object(v.into_iter().map(|(k, v)| (k.to_string(), v.into())).collect::<Map<_, _>>())
+    };
     let Some(dev) = dev else { return json!({"available": false, "rates": [], "current": {}, "saved": {}}) };
     let rates = rates(dev);
     let current = rates.iter().filter_map(|&r| Some((r, read_attr(dev, r).ok()?))).collect();
@@ -299,7 +317,8 @@ fn status(dev: Option<&Path>, conf: &Path) -> Value {
 
 fn reset(dev: &Path, conf: &Path) -> io::Result<()> {
     let saved = load(conf);
-    let own: Vec<_> = rates(dev).into_iter().filter_map(|r| Some((r, *saved.get(&format!("default_frame_len_{r}"))?))).collect();
+    let own: Vec<_> =
+        rates(dev).into_iter().filter_map(|r| Some((r, *saved.get(&format!("default_frame_len_{r}"))?))).collect();
     write_all(dev, &own);
     fs::remove_file(conf).or_else(|e| if e.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
 }
@@ -372,9 +391,12 @@ mod tests {
     fn saves_restores_and_resets() {
         let d = device("conf");
         let (dev, conf) = (panel(&d.join("devices")).unwrap(), d.join("conf"));
-        assert_eq!(status(Some(&dev), &conf).to_string(),
-            r#"{"available":true,"rates":[60,120],"current":{"60":2400,"120":2400},"saved":{}}"#);
-        store(&conf, &BTreeMap::from([("frame_len_120".into(), 2412), ("default_frame_len_120".into(), 2400)])).unwrap();
+        assert_eq!(
+            status(Some(&dev), &conf).to_string(),
+            r#"{"available":true,"rates":[60,120],"current":{"60":2400,"120":2400},"saved":{}}"#
+        );
+        store(&conf, &BTreeMap::from([("frame_len_120".into(), 2412), ("default_frame_len_120".into(), 2400)]))
+            .unwrap();
         write_all(&dev, &applied(&load(&conf)));
         assert_eq!(read_attr(&dev, 120).unwrap(), 2412);
         assert_eq!(status(Some(&dev), &conf)["saved"], json!({"120": 2412}));
@@ -388,10 +410,20 @@ mod tests {
     /// A pretend panel whose rate follows its frame length, on a clock the calls move along.
     fn simulate(true_len_for_120: f64, start: i64) -> (Option<(i64, f64)>, i64) {
         let (clock, len) = (Cell::new(0.0f64), Cell::new(start));
-        let done = calibrate(120, start,
-            |v| { len.set(v); clock.set(clock.get() + 0.5); Ok(()) },
-            || { clock.set(clock.get() + 0.5); Ok(120.0 * true_len_for_120 / len.get() as f64) },
-            || Duration::from_secs_f64(clock.get()));
+        let done = calibrate(
+            120,
+            start,
+            |v| {
+                len.set(v);
+                clock.set(clock.get() + 0.5);
+                Ok(())
+            },
+            || {
+                clock.set(clock.get() + 0.5);
+                Ok(120.0 * true_len_for_120 / len.get() as f64)
+            },
+            || Duration::from_secs_f64(clock.get()),
+        );
         (done.map(|c| (c.to, c.after)), len.get())
     }
 
@@ -409,9 +441,22 @@ mod tests {
     #[test]
     fn a_panel_that_stops_answering_gets_its_value_back() {
         let len = Cell::new(2400);
-        let done = calibrate(60, 2400, |v| { len.set(v); Ok(()) }, || {
-            if len.get() == 2400 { Ok(61.0) } else { Err(io::Error::other("gone")) }
-        }, || Duration::ZERO);
+        let done = calibrate(
+            60,
+            2400,
+            |v| {
+                len.set(v);
+                Ok(())
+            },
+            || {
+                if len.get() == 2400 {
+                    Ok(61.0)
+                } else {
+                    Err(io::Error::other("gone"))
+                }
+            },
+            || Duration::ZERO,
+        );
         assert!(done.is_none() && len.get() == 2400);
     }
 }

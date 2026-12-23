@@ -72,7 +72,11 @@ impl Curve {
 /// The mean of the readable sensors in millidegC, 0 if none.
 fn average(sensors: &[PathBuf]) -> i64 {
     let temps: Vec<i64> = sensors.iter().filter_map(|s| fs::read_to_string(s).ok()?.trim().parse().ok()).collect();
-    if temps.is_empty() { 0 } else { temps.iter().sum::<i64>() / temps.len() as i64 }
+    if temps.is_empty() {
+        0
+    } else {
+        temps.iter().sum::<i64>() / temps.len() as i64
+    }
 }
 
 fn pid_alive(pid: &str) -> bool {
@@ -80,7 +84,8 @@ fn pid_alive(pid: &str) -> bool {
 }
 
 pub fn run() -> Result<()> {
-    let Some(pwm) = sys::list("/sys/class/hwmon").into_iter()
+    let Some(pwm) = sys::list("/sys/class/hwmon")
+        .into_iter()
         .map(|h| Path::new("/sys/class/hwmon").join(h).join("pwm1"))
         .find(|p| p.exists())
     else {
@@ -90,7 +95,9 @@ pub fn run() -> Result<()> {
     // gpu*: sm8550 names its GPU zones gpuss-N-thermal.
     let sensors: Vec<PathBuf> = sys::list_paths("/sys/devices/virtual/thermal", |n| n.starts_with("thermal_zone"))
         .into_iter()
-        .filter(|z| sys::read_or(z.join("type"), "").starts_with("cpu") || sys::read_or(z.join("type"), "").starts_with("gpu"))
+        .filter(|z| {
+            sys::read_or(z.join("type"), "").starts_with("cpu") || sys::read_or(z.join("type"), "").starts_with("gpu")
+        })
         .map(|z| z.join("temp"))
         .collect();
     if sensors.is_empty() {
@@ -121,8 +128,11 @@ pub fn run() -> Result<()> {
     // device heats. pwm1_enable 0 is no way out: the hwmon ABI calls it full speed, but pwm-fan,
     // the driver behind every fan Steamling supports, switches the fan off. A shutdown leaves the
     // fan as it is, so powering off doesn't spin it up for its last second.
-    let state = std::process::Command::new("systemctl").arg("is-system-running").output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let state = std::process::Command::new("systemctl")
+        .arg("is-system-running")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
     if state != "stopping" {
         let _ = fs::write(&pwm, "255\n");
     }
@@ -152,7 +162,7 @@ mod tests {
         assert_eq!(c.pick("", 78000), (153, false)); // under it, within 5000
         assert_eq!(c.pick("", 75500), (153, false));
         assert_eq!(c.pick("", 74000), (102, true)); // 5000+ below: drops to the step for 74000
-        // a mode change skips the hold
+                                                    // a mode change skips the hold
         let mut m = Curve::default();
         m.pick("performance", 81000);
         assert_eq!(m.pick("", 79000), (119, true));

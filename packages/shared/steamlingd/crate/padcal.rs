@@ -13,25 +13,29 @@ const DEFAULTS: &str = "/run/steamling/gamepad-calibration.defaults";
 
 /// The parameters of a driver that can be calibrated.
 fn driver(modules: &Path) -> Option<PathBuf> {
-    crate::sys::list(modules).into_iter().map(|m| modules.join(m).join("parameters"))
+    crate::sys::list(modules)
+        .into_iter()
+        .map(|m| modules.join(m).join("parameters"))
         .find(|p| p.join("axis_leftx_max").exists() && p.join("update_params").exists())
 }
 
 /// key=number lines, in order, as Governor reads them: a comment or a value that isn't a number is
 /// skipped. Plain parameter names only: a key with a path in it would write anywhere root can.
 fn values(text: &str) -> Vec<(String, i64)> {
-    text.lines().filter_map(|l| {
-        let (k, v) = l.split_once('=')?;
-        let (k, v) = (k.trim(), v.trim());
-        let plain = !k.is_empty() && k.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
-        if !plain {
-            if !k.starts_with('#') {
-                eprintln!("ignoring malformed key {k}");
+    text.lines()
+        .filter_map(|l| {
+            let (k, v) = l.split_once('=')?;
+            let (k, v) = (k.trim(), v.trim());
+            let plain = !k.is_empty() && k.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+            if !plain {
+                if !k.starts_with('#') {
+                    eprintln!("ignoring malformed key {k}");
+                }
+                return None;
             }
-            return None;
-        }
-        v.parse().ok().map(|n| (k.to_string(), n))
-    }).collect()
+            v.parse().ok().map(|n| (k.to_string(), n))
+        })
+        .collect()
 }
 
 fn read(path: &Path) -> Vec<(String, i64)> {
@@ -39,10 +43,15 @@ fn read(path: &Path) -> Vec<(String, i64)> {
 }
 
 fn save_defaults(params: &Path, path: &Path) -> std::io::Result<()> {
-    let kept = |n: &str| (n.starts_with("axis_") || n.starts_with("trigger_"))
-        && ["_max", "_min", "_center", "_deadzone", "_antideadzone"].iter().any(|s| n.ends_with(s));
-    let text: String = crate::sys::list(params).iter().filter(|n| kept(n))
-        .filter_map(|n| Some(format!("{n}={}\n", crate::sys::read(params.join(n)).ok()?))).collect();
+    let kept = |n: &str| {
+        (n.starts_with("axis_") || n.starts_with("trigger_"))
+            && ["_max", "_min", "_center", "_deadzone", "_antideadzone"].iter().any(|s| n.ends_with(s))
+    };
+    let text: String = crate::sys::list(params)
+        .iter()
+        .filter(|n| kept(n))
+        .filter_map(|n| Some(format!("{n}={}\n", crate::sys::read(params.join(n)).ok()?)))
+        .collect();
     crate::sys::atomic_write(path, &text)
 }
 
@@ -142,8 +151,16 @@ mod tests {
             let p = d.join("module/rsinput/parameters");
             fs::create_dir_all(&p).unwrap();
             fs::create_dir_all(d.join("module/other/parameters")).unwrap();
-            for (k, v) in [("axis_leftx_max", 1000), ("axis_leftx_min", -1000), ("axis_leftx_deadzone", 100), ("axis_leftx_antideadzone", 80),
-                           ("axis_leftx_center", 3), ("trigger_left_max", 900), ("debug", 1), ("update_params", 0)] {
+            for (k, v) in [
+                ("axis_leftx_max", 1000),
+                ("axis_leftx_min", -1000),
+                ("axis_leftx_deadzone", 100),
+                ("axis_leftx_antideadzone", 80),
+                ("axis_leftx_center", 3),
+                ("trigger_left_max", 900),
+                ("debug", 1),
+                ("update_params", 0),
+            ] {
                 fs::write(p.join(k), v.to_string()).unwrap();
             }
             Pad(d)
@@ -154,7 +171,8 @@ mod tests {
         fn run(&self, tuning_only: bool) {
             let params = driver(&self.0.join("module")).unwrap();
             fs::write(params.join("update_params"), "0").unwrap();
-            restore(&params, &self.0.join("conf"), &self.0.join("tuning"), &self.0.join("defaults"), tuning_only).unwrap();
+            restore(&params, &self.0.join("conf"), &self.0.join("tuning"), &self.0.join("defaults"), tuning_only)
+                .unwrap();
         }
         fn get(&self, key: &str) -> i64 {
             crate::sys::read_int(self.0.join("module/rsinput/parameters").join(key), i64::MIN)
@@ -170,7 +188,10 @@ mod tests {
     #[test]
     fn replays_the_calibration_and_the_stick_response() {
         let p = Pad::new("replay");
-        p.file("conf", "# Written by Governor\naxis_leftx_max=1200\n../../evil=1\ntrigger_left_max=850\nnope=3\nbad=x\n");
+        p.file(
+            "conf",
+            "# Written by Governor\naxis_leftx_max=1200\n../../evil=1\ntrigger_left_max=850\nnope=3\nbad=x\n",
+        );
         p.file("tuning", "left_deadzone=150\nleft_outer=90\nright_deadzone=9999\n");
         p.run(false);
         assert_eq!((p.get("axis_leftx_max"), p.get("axis_leftx_min")), (1080, -900));

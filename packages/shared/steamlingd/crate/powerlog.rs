@@ -18,9 +18,7 @@ const LOG_DIR: &str = "/var/log/steamling/power";
 const FLUSH_EVERY: u32 = 6; // lines: one write a minute, not one every sample
 
 fn battery() -> Option<PathBuf> {
-    sys::list_paths("/sys/class/power_supply", |_| true)
-        .into_iter()
-        .find(|d| read_or(d.join("type"), "") == "Battery")
+    sys::list_paths("/sys/class/power_supply", |_| true).into_iter().find(|d| read_or(d.join("type"), "") == "Battery")
 }
 
 fn zones() -> (Vec<PathBuf>, Vec<PathBuf>) {
@@ -81,8 +79,13 @@ fn prune() {
 }
 
 /// The busiest process since the last sample and its share of one CPU, in percent.
-pub fn top(prev: &HashMap<i32, (String, u64)>, cur: &HashMap<i32, (String, u64)>, me: i32,
-           hz: f64, elapsed: f64) -> (String, i64) {
+pub fn top(
+    prev: &HashMap<i32, (String, u64)>,
+    cur: &HashMap<i32, (String, u64)>,
+    me: i32,
+    hz: f64,
+    elapsed: f64,
+) -> (String, i64) {
     let (mut top, mut top_ticks) = ("-".to_string(), 0u64);
     // Ties go to the lowest pid, so the pick doesn't depend on the map's order.
     let mut pids: Vec<&i32> = cur.keys().collect();
@@ -114,7 +117,8 @@ pub fn run() -> Result<()> {
     // SAFETY: sysconf takes no pointers.
     let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as f64;
     let me = std::process::id() as i32;
-    let maxes: Vec<String> = pols.iter().map(|p| (read_int(p.join("cpuinfo_max_freq"), 0) / 1000).to_string()).collect();
+    let maxes: Vec<String> =
+        pols.iter().map(|p| (read_int(p.join("cpuinfo_max_freq"), 0) / 1000).to_string()).collect();
     let header = format!(
         "# boot {} kernel {} cluster_max_mhz {}\n# time\tstatus\tmA\tmV\tcpu_c\tgpu_c\tcluster_mhz\tgpu_mhz\ttop\ttop_pct\n",
         read_or("/proc/sys/kernel/random/boot_id", ""), sys::kernel_release(), maxes.join(","));
@@ -143,8 +147,9 @@ pub fn run() -> Result<()> {
             day = today;
             // every file this boot opens starts with the boot's header: a new day, or the first
             // line after a reboot into a day that already has a file
-            let mut f = BufWriter::new(OpenOptions::new().create(true).append(true)
-                .open(Path::new(LOG_DIR).join(format!("{day}.tsv")))?);
+            let mut f = BufWriter::new(
+                OpenOptions::new().create(true).append(true).open(Path::new(LOG_DIR).join(format!("{day}.tsv")))?,
+            );
             f.write_all(header.as_bytes())?;
             out = Some(f);
             pending = 0;
@@ -155,17 +160,32 @@ pub fn run() -> Result<()> {
         prev_t = cur_t;
         // div_euclid floors as Python's // did: the current is negative while discharging.
         let (status, ma, mv) = match &bat {
-            Some(b) => (read_or(b.join("status"), "-"), read_int(b.join("current_now"), 0).div_euclid(1000),
-                        read_int(b.join("voltage_now"), 0).div_euclid(1000)),
+            Some(b) => (
+                read_or(b.join("status"), "-"),
+                read_int(b.join("current_now"), 0).div_euclid(1000),
+                read_int(b.join("voltage_now"), 0).div_euclid(1000),
+            ),
             None => ("-".to_string(), 0, 0),
         };
         let hottest = |zs: &[PathBuf]| zs.iter().map(|z| read_int(z, 0)).max().unwrap_or(0).div_euclid(1000);
-        let clusters: Vec<String> = pols.iter()
-            .map(|p| read_int(p.join("scaling_cur_freq"), 0).div_euclid(1000).to_string()).collect();
+        let clusters: Vec<String> =
+            pols.iter().map(|p| read_int(p.join("scaling_cur_freq"), 0).div_euclid(1000).to_string()).collect();
         let gpu_mhz = gpu.as_ref().map(|g| read_int(g.join("cur_freq"), 0).div_euclid(1_000_000)).unwrap_or(0);
         let f = out.as_mut().expect("opened above");
-        writeln!(f, "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", now as i64, status, ma, mv,
-                 hottest(&cpu_zones), hottest(&gpu_zones), clusters.join(","), gpu_mhz, top_comm, top_pct)?;
+        writeln!(
+            f,
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            now as i64,
+            status,
+            ma,
+            mv,
+            hottest(&cpu_zones),
+            hottest(&gpu_zones),
+            clusters.join(","),
+            gpu_mhz,
+            top_comm,
+            top_pct
+        )?;
         pending += 1;
         if pending >= FLUSH_EVERY {
             f.flush()?;

@@ -164,15 +164,21 @@ fn rom_dir(home: &str) -> String {
     if let Some(r) = val.strip_prefix('~') {
         val = format!("{home}{r}");
     }
-    if val.is_empty() { format!("{home}/ROMs") } else { val }
+    if val.is_empty() {
+        format!("{home}/ROMs")
+    } else {
+        val
+    }
 }
 
 /// Games steamling-roms-sync took out of the library because their microSD card is out, as
 /// "<system>/<name>" (its ~/Emulation/Library/.away).
 fn away_games(roms: &str) -> Vec<String> {
-    fs::read_to_string(format!("{roms}/.away")).map(|t| {
-        t.lines().filter(|l| l.contains('\t')).map(|l| l.split('\t').next().unwrap_or("").to_string()).collect()
-    }).unwrap_or_default()
+    fs::read_to_string(format!("{roms}/.away"))
+        .map(|t| {
+            t.lines().filter(|l| l.contains('\t')).map(|l| l.split('\t').next().unwrap_or("").to_string()).collect()
+        })
+        .unwrap_or_default()
 }
 
 /// os.path.normpath for absolute paths.
@@ -205,7 +211,8 @@ fn favorites(home: &str) -> Vec<Vdf> {
     let away = away_games(&roms);
     let gamelists = format!("{home}/ES-DE/gamelists");
     let mut found: Vec<(String, String, String)> = Vec::new();
-    let mut lists: Vec<PathBuf> = crate::sys::list(&gamelists).into_iter()
+    let mut lists: Vec<PathBuf> = crate::sys::list(&gamelists)
+        .into_iter()
         .map(|s| Path::new(&gamelists).join(s).join("gamelist.xml"))
         .filter(|p| p.is_file())
         .collect();
@@ -262,12 +269,15 @@ fn favorites(home: &str) -> Vec<Vdf> {
     // their artwork and play time. Those get their system in the name; the rest keep theirs, so
     // existing shortcuts keep their appids.
     let count = |n: &str| found.iter().filter(|(_, m, _)| m == n).count();
-    found.iter().map(|(system, name, path)| {
-        let title = if count(name) > 1 { format!("{name} ({system})") } else { name.clone() };
-        // Steam hands the launch options to a shell, so the path is quoted for one: inside plain
-        // double quotes a "$" or a backtick in a ROM's name was expanded and the ROM not found.
-        make_entry(home, &title, &format!("\"{PLAY}\""), &format!("{LAUNCH} {system} {}", shell_quote(path)))
-    }).collect()
+    found
+        .iter()
+        .map(|(system, name, path)| {
+            let title = if count(name) > 1 { format!("{name} ({system})") } else { name.clone() };
+            // Steam hands the launch options to a shell, so the path is quoted for one: inside plain
+            // double quotes a "$" or a backtick in a ROM's name was expanded and the ROM not found.
+            make_entry(home, &title, &format!("\"{PLAY}\""), &format!("{LAUNCH} {system} {}", shell_quote(path)))
+        })
+        .collect()
 }
 
 fn sync(cfgdir: &Path, desired: &[Vdf]) -> std::io::Result<()> {
@@ -292,7 +302,9 @@ fn sync(cfgdir: &Path, desired: &[Vdf]) -> std::io::Result<()> {
         }
     }
     // legacy ES-DE entries carry no DevkitGameID, so they are matched by appname instead.
-    let kept: Vec<Vdf> = shortcuts.iter().map(|(_, v)| v.clone())
+    let kept: Vec<Vdf> = shortcuts
+        .iter()
+        .map(|(_, v)| v.clone())
         .filter(|v| matches!(v, Vdf::Map(_)))
         .filter(|v| !matches!(v.get("DevkitGameID"), Some(Vdf::Str(s)) if s == OWNER))
         .filter(|v| {
@@ -304,7 +316,8 @@ fn sync(cfgdir: &Path, desired: &[Vdf]) -> std::io::Result<()> {
             name.to_lowercase() != "es-de"
         })
         .collect();
-    let merged: Vec<(String, Vdf)> = kept.iter().chain(desired).cloned().enumerate().map(|(i, e)| (i.to_string(), e)).collect();
+    let merged: Vec<(String, Vdf)> =
+        kept.iter().chain(desired).cloned().enumerate().map(|(i, e)| (i.to_string(), e)).collect();
     let mut blob = vec![TYPE_MAP];
     blob.extend_from_slice(b"shortcuts\0");
     dump_map(&merged, &mut blob);
@@ -322,7 +335,8 @@ fn sync(cfgdir: &Path, desired: &[Vdf]) -> std::io::Result<()> {
 }
 
 fn flatpak_installed(home: &str, app: &str) -> bool {
-    ["/var/lib/flatpak".to_string(), format!("{home}/.local/share/flatpak")].iter()
+    ["/var/lib/flatpak".to_string(), format!("{home}/.local/share/flatpak")]
+        .iter()
         .any(|root| Path::new(root).join("app").join(app).join("current").is_dir())
 }
 
@@ -364,7 +378,10 @@ mod tests {
 
     #[test]
     fn quoting_like_shlex() {
-        assert_eq!(shell_quote("/home/deck/Emulation/Library/snes/Mario.sfc"), "/home/deck/Emulation/Library/snes/Mario.sfc");
+        assert_eq!(
+            shell_quote("/home/deck/Emulation/Library/snes/Mario.sfc"),
+            "/home/deck/Emulation/Library/snes/Mario.sfc"
+        );
         assert_eq!(shell_quote("a b"), "'a b'");
         assert_eq!(shell_quote("it's $5"), "'it'\"'\"'s $5'");
         assert_eq!(shell_quote(""), "''");

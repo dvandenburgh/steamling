@@ -60,7 +60,9 @@ pub fn parse(text: &str) -> Result<Ini, String> {
                 cur = Some(None);
             } else {
                 if ini.sections.iter().any(|(n, _)| n == name) {
-                    return Err(format!("While reading from '<string>' [line {lineno:2}]: section '{name}' already exists"));
+                    return Err(format!(
+                        "While reading from '<string>' [line {lineno:2}]: section '{name}' already exists"
+                    ));
                 }
                 ini.sections.push((name.to_string(), Vec::new()));
                 cur = Some(Some(ini.sections.len() - 1));
@@ -85,7 +87,9 @@ pub fn parse(text: &str) -> Result<Ini, String> {
         };
         if entries.iter().any(|(k, _)| *k == key) {
             let sname = sec.map(|s| ini.sections[s].0.clone()).unwrap_or_else(|| "DEFAULT".into());
-            return Err(format!("While reading from '<string>' [line {lineno:2}]: option '{key}' in section '{sname}' already exists"));
+            return Err(format!(
+                "While reading from '<string>' [line {lineno:2}]: option '{key}' in section '{sname}' already exists"
+            ));
         }
         let entries = match sec {
             None => &mut ini.defaults,

@@ -39,8 +39,7 @@ impl Dev {
 
     /// Whether the device can send any of `codes` (EVIOCGBIT(EV_KEY)).
     pub fn has_any_key(&self, codes: &[u16]) -> bool {
-        self.ioctl_bits(eviocg(0x20 + EV_KEY as u32, KEY_BYTES))
-            .is_some_and(|b| codes.iter().any(|&c| bit(&b, c)))
+        self.ioctl_bits(eviocg(0x20 + EV_KEY as u32, KEY_BYTES)).is_some_and(|b| codes.iter().any(|&c| bit(&b, c)))
     }
 
     /// Whether `code` is down now (EVIOCGKEY); None if the device has gone.
