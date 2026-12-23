@@ -62,6 +62,26 @@ copy_abl_kit() {
   rsync -a "${kit}" "${mnt}/"
 }
 
+# What belongs to one machine only, and was made on this one. The keyring's secret key above all:
+# pacman trusts it fully, so with it in a public image anyone could sign packages for every
+# handheld. steamling-keyring makes each its own a minute after its first boot; until then the
+# public half still checks signatures. The machine id and the random seed are made at boot.
+drop_build_secrets() {
+  local root="$1" ring="$1/etc/pacman.d/gnupg"
+  [ -s "${ring}/pubring.gpg" ] || [ -s "${ring}/pubring.kbx" ] \
+    || die "the image has no pacman keyring at /etc/pacman.d/gnupg, so it could never update"
+  [ -x "${root}/usr/lib/steamling/steamling-keyring" ] \
+    || die "steamling-keyring is not in the rootfs (rebuild steamling-base), so handhelds would never get a pacman key of their own"
+  find "${ring}/private-keys-v1.d" "${ring}/openpgp-revocs.d" -type f -delete 2>/dev/null || true
+  rm -f "${ring}"/S.* "${ring}/secring.gpg" "${ring}/steamling-own-key" \
+    "${root}"/etc/ssh/ssh_host_*_key{,.pub} \
+    "${root}/var/lib/systemd/random-seed" "${root}/var/lib/systemd/credential.secret" \
+    "${root}/var/lib/NetworkManager/secret_key"
+  : > "${root}/etc/machine-id"
+  # Checked, not assumed: this can't be taken back once an image is out.
+  [ -z "$(find "${ring}" -name '*.key' -print -quit)" ] \
+    || die "a secret pacman key is still in the image's /etc/pacman.d/gnupg"
+}
 
 firstboot_config() {
   local root="$1"
@@ -285,6 +305,7 @@ main() {
   # one on first -Sy, so pacman keeps it and pairs it with the live .sig = "signature is invalid".
   rm -f "${MNT}/var/lib/pacman/sync/"*.db "${MNT}/var/lib/pacman/sync/"*.db.sig
   firstboot_config "${MNT}"
+  drop_build_secrets "${MNT}"
   # Ownership gate: a host->rootfs copy without --chown leaks uid 1000 and silently breaks
   # capability-bounded services. Each subvol is its own st_dev, so -xdev needs every one
   # listed; @home is skipped on purpose.
