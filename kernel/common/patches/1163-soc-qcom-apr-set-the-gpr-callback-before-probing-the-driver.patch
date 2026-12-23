@@ -1,48 +1,94 @@
-From: David J. Vandenburgh <david@vandenburgh.co>
-Subject: [PATCH] soc: qcom: apr: set the GPR callback before probing the driver
+From c12be8fcd6ca53fa923d514a3c88aa69e66be540 Mon Sep 17 00:00:00 2001
+From: Lorenzo Golluscio <gollusciolorenzo@gmail.com>
+Date: Sun, 13 Dec 2026 14:22:09 +0100
+Subject: [PATCH] soc: qcom: apr: Install GPR callback before client probe
 
-apr_device_probe() only stores the driver's gpr_callback in the service
-once the driver's probe has returned, and gpr_do_rx_callback() silently
-drops a packet for a service whose callback is not set. A response to
-anything a driver sends from its own probe can therefore never arrive.
+apr_device_probe() currently sets adev->svc.callback only after
+adrv->probe() returns. A GPR client driver can send synchronous commands
+during probe: for example, q6apm queries the SPF state via
+q6apm_get_apm_state() and populates child devices that map shared memory
+before apm_probe() completes. Responses arriving before probe returns
+find svc->callback unset and are silently dropped, causing 5-second
+command timeouts.
 
-q6apm does exactly that: apm_probe() sends APM_CMD_GET_SPF_STATE and
-waits 5 seconds for the response. Every boot of an AudioReach device
-logs
+Install adev->svc.callback under apr->svcs_lock before calling
+adrv->probe(), and snapshot svc->callback and svc->priv under
+gpr->svcs_lock in gpr_do_rx_callback(). Legacy APR drivers leave
+adrv->gpr_callback NULL, so no router-type check is needed.
 
-  qcom-apm gprsvc:service:2:1: CMD timeout for [1001021] opcode
+Both GPR client callbacks (apm_callback() and prm_callback()) already
+ignore packets while drvdata is NULL. If adrv->probe() fails after
+setting drvdata (such as prm_probe() returning -EPROBE_DEFER), clear
+adev->svc.callback under apr->svcs_lock and flush apr->rxwq so any
+in-flight RX callback finishes before driver core unwinds devres
+allocations.
 
-5 seconds into that probe, and the sound card is registered 5 seconds
-late. On a Retroid Pocket 6 the ADSP is up at 3.3 s and the card
-appeared at 10 s. Asking again every 250 ms for those 5 seconds never
-got an answer either, while the same query from q6prm's probe, once
-q6apm's had returned, was answered at once.
-
-Set the callback before calling probe, and clear it again if probe
-fails.
-
-Signed-off-by: David J. Vandenburgh <david@vandenburgh.co>
+Fixes: ec1471a898cc ("soc: qcom: apr: Add GPR support")
+Cc: stable@vger.kernel.org
+Signed-off-by: Lorenzo Golluscio <gollusciolorenzo@gmail.com>
+Link: https://patch.msgid.link/20261213-apr-gpr-callback-races-v1-1-64cd546c3a65@gmail.com
+Signed-off-by: Bjorn Andersson <andersson@kernel.org>
 ---
+ drivers/soc/qcom/apr.c | 26 ++++++++++++++++++++------
+ 1 file changed, 20 insertions(+), 6 deletions(-)
+
 diff --git a/drivers/soc/qcom/apr.c b/drivers/soc/qcom/apr.c
-index ea7f839..f0cb1ed 100644
+index aba7321c61b6..46ba768b70e6 100644
 --- a/drivers/soc/qcom/apr.c
 +++ b/drivers/soc/qcom/apr.c
-@@ -367,9 +367,16 @@ static int apr_device_probe(struct device *dev)
+@@ -276,6 +276,8 @@ static int gpr_do_rx_callback(struct packet_router *gpr, struct apr_rx_buf *abuf
+ 	unsigned long flags;
+ 	void *buf = abuf->buf;
+ 	int len = abuf->len;
++	gpr_port_cb callback;
++	void *priv;
+ 
+ 	hdr = buf;
+ 	ver = hdr->version;
+@@ -307,16 +309,18 @@ static int gpr_do_rx_callback(struct packet_router *gpr, struct apr_rx_buf *abuf
+ 
+ 	spin_lock_irqsave(&gpr->svcs_lock, flags);
+ 	svc = idr_find(&gpr->svcs_idr, hdr->dest_port);
+-	spin_unlock_irqrestore(&gpr->svcs_lock, flags);
+-
+ 	if (!svc) {
++		spin_unlock_irqrestore(&gpr->svcs_lock, flags);
+ 		dev_err(gpr->dev, "GPR: Port(%x) is not registered\n",
+ 			hdr->dest_port);
+ 		return -EINVAL;
+ 	}
++	callback = svc->callback;
++	priv = svc->priv;
++	spin_unlock_irqrestore(&gpr->svcs_lock, flags);
+ 
+-	if (svc->callback)
+-		svc->callback(&resp, svc->priv, 0);
++	if (callback)
++		callback(&resp, priv, 0);
+ 
+ 	return 0;
+ }
+@@ -351,11 +355,21 @@ static int apr_device_probe(struct device *dev)
+ {
+ 	struct apr_device *adev = to_apr_device(dev);
  	struct apr_driver *adrv = to_apr_driver(dev->driver);
++	struct packet_router *apr = adev->svc.pr;
++	unsigned long flags;
  	int ret;
  
-+	/*
-+	 * The callback has to be in place before probe runs: a driver that
-+	 * sends a command from its probe and waits for the response (q6apm
-+	 * asks for the APM state) would otherwise never see it, because
-+	 * gpr_do_rx_callback() drops packets for a service with no callback.
-+	 */
++	spin_lock_irqsave(&apr->svcs_lock, flags);
 +	adev->svc.callback = adrv->gpr_callback;
++	spin_unlock_irqrestore(&apr->svcs_lock, flags);
++
  	ret = adrv->probe(adev);
 -	if (!ret)
 -		adev->svc.callback = adrv->gpr_callback;
-+	if (ret)
++	if (ret) {
++		spin_lock_irqsave(&apr->svcs_lock, flags);
 +		adev->svc.callback = NULL;
++		spin_unlock_irqrestore(&apr->svcs_lock, flags);
++		flush_workqueue(apr->rxwq);
++	}
  
  	return ret;
  }
