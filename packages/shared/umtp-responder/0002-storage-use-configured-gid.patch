@@ -1,8 +1,8 @@
 diff --git a/src/mtp_helpers.c b/src/mtp_helpers.c
-index e3447f9..d5b889a 100644
+index 9e43075..7e7cfba 100644
 --- a/src/mtp_helpers.c
 +++ b/src/mtp_helpers.c
-@@ -414,7 +414,7 @@ int set_storage_giduid(mtp_ctx * ctx,uint32_t storage_id)
+@@ -415,7 +415,7 @@ int set_storage_giduid(mtp_ctx * ctx,uint32_t storage_id)
  			uid = ctx->storages[i].uid;
  
  		if(ctx->storages[i].gid != -1)

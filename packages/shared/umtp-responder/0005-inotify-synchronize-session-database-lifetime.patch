@@ -1,5 +1,5 @@
 diff --git a/src/inotify.c b/src/inotify.c
-index 8f56637..80abefc 100644
+index f1b1752..1cbfd6f 100644
 --- a/src/inotify.c
 +++ b/src/inotify.c
 @@ -97,7 +97,8 @@ static void *inotify_gotsig(int sig, siginfo_t *info, void *ucontext)
@@ -12,15 +12,15 @@ index 8f56637..80abefc 100644
  	int send_event_flag;
  	fs_entry * entry;
  	fs_entry * deleted_entry;
-@@ -106,6 +107,7 @@ static void* inotify_thread(void* arg)
- 	fs_entry * old_entry;
+@@ -107,6 +108,7 @@ static void* inotify_thread(void* arg)
  	filefoundinfo fileinfo;
+ 	char * path;
  	uint32_t handle[3];
 +	uint32_t event_handles[MAX_STORAGE_NB];
  	char inotify_buffer[INOTIFY_RD_BUF_SIZE] __attribute__ ((aligned(__alignof__(struct inotify_event))));
  	const struct inotify_event *event;
  	struct sigaction sa;
-@@ -148,16 +150,16 @@ static void* inotify_thread(void* arg)
+@@ -149,16 +151,16 @@ static void* inotify_thread(void* arg)
  					if ( ( event->mask & IN_CREATE ) || ( event->mask & IN_MOVED_TO ) )
  					{
  						entry = NULL;
@@ -43,7 +43,7 @@ index 8f56637..80abefc 100644
  							entry = get_entry_by_wd( ctx->fs_db, event->wd, entry );
  							if ( get_file_info( ctx, event, entry, &fileinfo, 0 ) )
  							{
-@@ -194,34 +196,36 @@ static void* inotify_thread(void* arg)
+@@ -195,34 +197,36 @@ static void* inotify_thread(void* arg)
  								entry = entry->next;
  							}
  
@@ -93,7 +93,7 @@ index 8f56637..80abefc 100644
  							entry = get_entry_by_wd( ctx->fs_db, event->wd, entry );
  							if ( get_file_info( ctx, event, entry, &fileinfo, 1 ) )
  							{
-@@ -245,34 +249,36 @@ static void* inotify_thread(void* arg)
+@@ -255,34 +259,36 @@ static void* inotify_thread(void* arg)
  								entry = entry->next;
  							}
  
@@ -143,7 +143,7 @@ index 8f56637..80abefc 100644
  							entry = get_entry_by_wd( ctx->fs_db, event->wd, entry );
  							if ( get_file_info( ctx, event, entry, &fileinfo, 1 ) )
  							{
-@@ -303,17 +309,19 @@ static void* inotify_thread(void* arg)
+@@ -313,17 +319,19 @@ static void* inotify_thread(void* arg)
  								entry = entry->next;
  							}
  
@@ -171,7 +171,7 @@ index 8f56637..80abefc 100644
  				}
  
 diff --git a/src/mtp_operations/mtp_op_closesession.c b/src/mtp_operations/mtp_op_closesession.c
-index cb11c81..d0c90d5 100644
+index ab39a14..4aec0be 100644
 --- a/src/mtp_operations/mtp_op_closesession.c
 +++ b/src/mtp_operations/mtp_op_closesession.c
 @@ -37,12 +37,19 @@
@@ -196,7 +196,7 @@ index cb11c81..d0c90d5 100644
  	return MTP_RESPONSE_OK;
  }
 diff --git a/src/mtp_operations/mtp_op_opensession.c b/src/mtp_operations/mtp_op_opensession.c
-index 97e3514..775095f 100644
+index 6180e2a..5472600 100644
 --- a/src/mtp_operations/mtp_op_opensession.c
 +++ b/src/mtp_operations/mtp_op_opensession.c
 @@ -47,10 +47,14 @@ uint32_t mtp_op_OpenSession(mtp_ctx * ctx,MTP_PACKET_HEADER * mtp_packet_hdr, in
@@ -241,7 +241,7 @@ index 97e3514..775095f 100644
  
  	return MTP_RESPONSE_OK;
 diff --git a/src/umtprd.c b/src/umtprd.c
-index 93fb167..fe6f465 100644
+index 1fbf104..03f92be 100644
 --- a/src/umtprd.c
 +++ b/src/umtprd.c
 @@ -132,8 +132,12 @@ static int main_thread(const char *conffile)
