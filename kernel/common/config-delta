@@ -53,11 +53,14 @@
 --disable ARM64_PA_BITS_52
 --enable ARM64_PA_BITS_48
 
-# Zeroing every kernel stack frame on entry is hardening against leaks of uninitialized stack
-# data, paid on every syscall and interrupt. FEX and Wine make syscalls by the hundred thousand
-# a second, so a handheld that runs nothing untrusted in the kernel's way takes the speed.
---disable INIT_STACK_ALL_ZERO
---enable INIT_STACK_NONE
+# Kernel variables start out as zero, Linux's own default wherever the compiler can do it, and so
+# what nearly every kernel out there runs with. Without it, code that forgets to set one works or
+# not depending on what was on the stack before, and only here: nobody else sees the bug. One of
+# those hung a kernel before it could draw anything. In QEMU it takes 0 to 1% more instructions for
+# the futexes, page faults and small syscalls games live on, and up to 10% for the ones with big
+# buffers of their own, like poll. config-assert holds it on.
+--disable INIT_STACK_NONE
+--enable INIT_STACK_ALL_ZERO
 
 # No audit. journald switches kernel auditing on at boot, and from then on every task takes the
 # slow syscall entry and exit path so audit can look at each call, with nothing reading the

@@ -30,3 +30,5 @@ FUSE_FS
 SQUASHFS
 SQUASHFS_ZSTD
 SQUASHFS_DECOMP_MULTI_PERCPU
+# Forgotten variables read as zero, as on every other kernel, not as whatever was on the stack.
+INIT_STACK_ALL_ZERO
