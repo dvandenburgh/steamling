@@ -6,7 +6,7 @@
 pkgname=gamescope
 epoch=1
 pkgver=3.17.1.rocknix.20261203.1058731
-pkgrel=9
+pkgrel=10
 _commit=1058731efb46f634d3cec0b354aa2d40ad85b5df   # 3.17.1
 install=gamescope.install
 pkgdesc="SteamOS session compositing WM — patched (for msm handhelds)"
@@ -100,8 +100,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # no more focus loop in Steam after Exit game (upstream)
         '0065-steamcompmgr-avoid-stale-XSetInputFocus-on-subwindow-focus.patch'
         # Steam isn't told an old window size while it starts, which 0061 could do (upstream)
-        '0066-steamcompmgr-query-live-geometry-before-synthetic-ConfigureNotify.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0066-steamcompmgr-query-live-geometry-before-synthetic-ConfigureNotify.patch'
+        # each cursor change gives its image's memory back at once, not when the session ends (RetroForge 0063)
+        '0067-wlserver-release-a-cursor-surface-s-commit-at-once.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope

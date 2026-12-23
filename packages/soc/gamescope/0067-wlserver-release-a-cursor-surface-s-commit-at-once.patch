@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: sunshineinabox <aqemail@gmail.com>
+Date: Fri, 4 Dec 2026 10:20:00 -0800
+Subject: [PATCH] wlserver: release a cursor surface's commit at once
+
+Every commit on a surface that is not (yet) an X11 or xdg window is kept
+in g_PendingCommits with its buffer locked, until the surface is matched
+to a window or destroyed. A wl_pointer cursor surface is neither: it
+lives as long as the client and gamescope never uses its contents, as
+the cursor image comes from XFixes.
+
+Xwayland attaches a new shm buffer for every cursor change and frees it
+only when the compositor releases it, so each change kept a 4 KiB memfd
+open in both Xwayland and gamescope until the session ended, a few more
+with every game.
+
+Release the buffer, and discard the commit's feedback, when the surface
+has the cursor role.
+---
+ src/wlserver.cpp | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/src/wlserver.cpp b/src/wlserver.cpp
+index b0a7fdf..af2f02e 100644
+--- a/src/wlserver.cpp
++++ b/src/wlserver.cpp
+@@ -289,6 +289,16 @@ void xwayland_surface_commit(struct wlr_surface *wlr_surface) {
+ 		}
+ 		nudge_steamcompmgr();
+ 	}
++	else if ( wlr_surface->role && wlr_surface->role->name &&
++	          strcmp( wlr_surface->role->name, "wl_pointer-cursor" ) == 0 )
++	{
++		// Cursor surfaces never become windows (we take the cursor from XFixes),
++		// so a commit queued here would hold its buffer until the client exits.
++		// Xwayland uses a new buffer for every cursor change: drop the lock now.
++		wlserver_present_timing_discard( entry.present_timing );
++		wlserver_presentation_feedback_discard( entry.presentation_feedbacks );
++		wlr_buffer_unlock( entry.buf );
++	}
+ 	else
+ 	{
+ 		g_PendingCommits.emplace_back( std::move( entry ) );
