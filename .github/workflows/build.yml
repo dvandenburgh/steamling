@@ -1,56 +1,86 @@
-# CI: fast checks on every push/PR; the heavy package/kernel build is manual
-# (workflow_dispatch) until it has had a supervised first run — the full build
-# needs an ALARM chroot + loop devices + ~1h of kernel compile, all of which the
-# aarch64 ubuntu-24.04-arm hosted runners CAN do, but which is wasteful to run
-# blind on every push. Signing/publishing NEVER happens in CI (the GPG key stays
-# on the build VM).
+# Checks on every push and pull request; building everything is started by hand. Signing and
+# publishing never happen here: the key that signs packages stays on the build machine.
 name: build
 on:
   push:
-    branches: [main, refactor]
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
       full_build:
-        description: "Run the full packages+kernel build (aarch64, ~1-2h)"
+        description: "Build the kernel and every package (aarch64)"
         type: boolean
         default: false
+
+# The jobs only read the repo, so the token they get can't do more.
+permissions:
+  contents: read
+
+# A newer push makes the run before it pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Shell syntax (bash -n) for every script + PKGBUILD
+      - name: Shell syntax of every PKGBUILD
+        run: find packages devices -name PKGBUILD -print0 | xargs -0 -n1 bash -n
+      # Ubuntu blocks unprivileged user namespaces, and the tests of the scripts that wipe and
+      # flash a handheld run in one: without this they would all be skipped.
+      - name: Let the device script tests run
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: make check
         run: |
-          set -e
-          for f in scripts/*.sh; do bash -n "$f"; done
-          find packages devices -name PKGBUILD -print0 | xargs -0 -n1 bash -n
-          echo "syntax OK"
-      - name: shellcheck (warning level, the same run make check makes)
-        run: |
-          sudo apt-get install -y -qq shellcheck >/dev/null
-          shellcheck -S warning scripts/*.sh
-      - name: make check (every SoC family, perfd profiles, package placement)
-        run: bash scripts/check.sh
+          sudo apt-get install -y -qq shellcheck jq >/dev/null
+          bash scripts/check.sh
 
-  full-build:
-    # aarch64 hosted runner: native chroot + makepkg + kernel build, no qemu.
-    # First runs will need iteration (chroot bootstrap inside the runner) — treat
-    # this job as scaffolding to be hardened on its first supervised run.
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_build }}
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 300
+  steamlingd:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/shared/steamlingd
     steps:
       - uses: actions/checkout@v7
-      - name: Host deps (the build bootstraps its own ALARM chroot)
-        run: sudo apt-get install -y -qq libarchive-tools curl rsync flex bison bc python3 git
-      - name: Bootstrap + packages + kernel
+      # The version the package is built with, so a new Rust release can't fail an old commit.
+      - name: Rust from the PKGBUILD
         run: |
-          sudo make bootstrap
-          sudo make kernel
-          sudo make packages
-      - name: Upload localrepo as artifact (unsigned — sign locally with make publish)
+          v="$(sed -n 's/^_rustver=//p' PKGBUILD)"
+          rustup toolchain install "$v" --profile minimal -c clippy -c rustfmt
+          rustup default "$v"
+      - run: cargo fmt --check
+      - run: cargo clippy --release --all-targets --locked -- -D warnings
+
+  governor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/shared/steamling-decky/steamling-control
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npx tsc --noEmit
+      # dist/ is committed and packaged as it is, so it has to be what these sources build.
+      - name: The committed bundle is the one these sources build
+        run: |
+          npm run build
+          git diff --exit-code --stat -- dist
+
+  full-build:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_build }}
+    # An aarch64 machine: the kernel, the chroot and every compiler run natively, no qemu.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # a package's file times come from its last commit
+      - run: make host-setup
+      - run: sudo make kernel
+      - run: sudo make packages
+      - name: Keep the packages (unsigned; make publish signs them on the build machine)
         uses: actions/upload-artifact@v7
         with:
           name: localrepo
