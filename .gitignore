@@ -13,7 +13,7 @@
 # the makepkg srcdir rule above must not swallow the plugin's TypeScript sources
 !/packages/shared/steamling-decky/steamling-control/src/
 
-# decky plugin frontend build deps (dist/ IS committed — built on the dev Mac, needed by PKGBUILD)
+# decky plugin frontend build deps (dist/ IS committed: the PKGBUILD packages it, so a package build needs no Node)
 /packages/shared/steamling-decky/steamling-control/node_modules/
 
 # your own build settings (config/local.conf.example explains them)
