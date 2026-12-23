@@ -1,0 +1,44 @@
+From f5cbf7b4fdcbb2f9ad6726ab1be95924ea214aea Mon Sep 17 00:00:00 2001
+From: Ulf Hansson <ulf.hansson@oss.qualcomm.com>
+Date: Wed, 9 Dec 2026 14:25:24 +0100
+Subject: [PATCH] driver core: Fix race between sync_list flush and driver
+ cleanup
+
+The device_links_flush_sync_list() operates on the transient sync_list and
+without holding the device_links_lock. In parallel, it's perfectly possible
+that device_links_driver_cleanup() unlinks a device from the transient
+sync_list, while the flusher may be iterating over it, because the
+dev->links.defer_sync node is being used for both the deferred_sync list
+and the transient sync_list.
+
+In this scenario, the flusher would typically fail to drop the reference to
+the device that was bumped earlier by __device_links_queue_sync_state().
+More importantly, if the unlinked device happens to be the entry that the
+flusher has already cached as the next one, the transient list would become
+corrupted, leading to even worse problems.
+
+Let's fix this by removing a device only if it's on the deferred_sync list
+in device_links_driver_cleanup().
+
+Cc: stable@vger.kernel.org
+Fixes: 26e77708fdc2 ("driver core: Allow device link operations inside sync_state()")
+Signed-off-by: Ulf Hansson <ulf.hansson@oss.qualcomm.com>
+Link: https://patch.msgid.link/20261209132530.168320-2-ulf.hansson@oss.qualcomm.com
+Signed-off-by: Danilo Krummrich <dakr@kernel.org>
+---
+ drivers/base/core.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/base/core.c b/drivers/base/core.c
+index a900497938bb..d7fd464d58c2 100644
+--- a/drivers/base/core.c
++++ b/drivers/base/core.c
+@@ -1599,7 +1599,7 @@ void device_links_driver_cleanup(struct device *dev)
+ 		WRITE_ONCE(link->status, DL_STATE_DORMANT);
+ 	}
+ 
+-	list_del_init(&dev->links.defer_sync);
++	device_links_remove_deferred_sync(dev);
+ 	__device_links_no_driver(dev);
+ 
+ 	device_links_write_unlock();
