@@ -470,8 +470,13 @@ main() {
   # Per-SoC and device packages build only into the CURRENT SoC's repo: device packages by
   # their profile's SOC, packages/soc by ./socs. PKG= names and STEAMLING_FORCE_REBUILD=1 force
   # past the up-to-date skip.
-  for pkgdir in "${PACKAGES_DIR}"/shared/*/ "${PACKAGES_DIR}"/soc/*/ "${STEAMLING_ROOT}"/devices/*/packages/*/; do
-    [ -f "${pkgdir}/PKGBUILD" ] || continue
+  # What a package compiles against builds first (Mesa before MangoHud, NeuralScale before the x86
+  # image that bakes it in), so nothing is built against the copy an earlier run left behind.
+  local -a order=()
+  mapfile -t order < <(printf '%s\n' "${PACKAGES_DIR}"/shared/*/ "${PACKAGES_DIR}"/soc/*/ \
+      "${STEAMLING_ROOT}"/devices/*/packages/*/ \
+    | while IFS= read -r pkgdir; do [ ! -f "${pkgdir}PKGBUILD" ] || printf '%s\n' "${pkgdir}"; done | build_order)
+  for pkgdir in "${order[@]}"; do
     name="$(pkg_name "${pkgdir}")"
     # Opt-in packages (lib.sh pkg_opted_out) build when their switch is on or PKG= names them.
     if pkg_opted_out "${pkgdir}"; then
@@ -499,10 +504,9 @@ main() {
     try_build "${pkgdir}" "${force}" || failed+=("${pkgdir}")
   done
 
-  # Dependency order != alphabetical: a package can depend on a sibling the glob builds LATER,
-  # so its first `makepkg -s` aborts with "target not found". Retry failures: once a dep lands
-  # in its repo the dependent builds. Loop until a full pass makes no progress (then they're
-  # real failures).
+  # Try whatever failed again: a download that dropped, or a compiler qemu crashed, works the
+  # second time, and so does a package whose dependency only built on the retry. Loop until a full
+  # pass makes no progress (then they're real failures).
   while [ "${#failed[@]}" -gt 0 ]; do
     local -a retry=("${failed[@]}"); failed=(); local progress=0
     for pkgdir in "${retry[@]}"; do

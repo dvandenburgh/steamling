@@ -485,6 +485,40 @@ local_artifacts() {
   done
 }
 
+# Package dirs, one per line on stdin and out, each after the ones that build what it needs.
+# Ties keep the order they came in. A dependency loop is broken where it closes, with a warning;
+# build-packages.sh retries failures, so a loop still builds.
+build_order() {
+  local d
+  while IFS= read -r d; do
+    d="${d%/}"
+    # shellcheck disable=SC2034,SC2154  # the sourced PKGBUILD sets the arrays
+    (
+      eval "export $(pkg_env "${d}")"
+      cd "${d}" && set +eu && startdir="${PWD}" && source ./PKGBUILD >/dev/null 2>&1
+      [ -f nodeps ] && depends=()   # built with makepkg -d: only what it compiles against counts
+      case "${d}" in */devices/*/packages/*) depends=() ;; esac
+      printf 'D %s\n' "${d}"
+      printf 'P %s\n' "${pkgname[@]}" "${provides[@]}"
+      printf 'N %s\n' "${depends[@]}" "${makedepends[@]}"
+    )
+  done | awk '
+    { name = $2; sub(/[<>=:].*/, "", name) }
+    $1 == "D" { dir[++n] = $2; next }
+    $1 == "P" && name != "" && !(name in from) { from[name] = n }
+    $1 == "N" && name != "" { need[n] = need[n] " " name }
+    function visit(i,   k, w, c) {
+      if (state[i] == 2) return
+      if (state[i] == 1) { print "build order: " dir[i] " depends on itself through another package" > "/dev/stderr"; return }
+      state[i] = 1
+      c = split(need[i], w, " ")
+      for (k = 1; k <= c; k++) if ((w[k] in from) && from[w[k]] != i) visit(from[w[k]])
+      state[i] = 2
+      print dir[i]
+    }
+    END { for (i = 1; i <= n; i++) visit(i) }'
+}
+
 # The file in <repo-dir> for <name-version-arch>, never a signature or a partial download.
 artifact_file() {  # <repo-dir> <name-version-arch>
   local f
