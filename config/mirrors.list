@@ -34,9 +34,11 @@ plasma-mobile.git           https://invent.kde.org/plasma/plasma-mobile.git     
 plasma-workspace.git        https://invent.kde.org/plasma/plasma-workspace.git              full
 kwin.git                    https://invent.kde.org/plasma/kwin.git                          full
 # Other SM8550 trees: armada (RP6 and Nova support, the cDSP runtime), PortareOS (Nova only),
-# and OpenABL, the bootloader.
+# RetroForge (other Qualcomm handhelds, on the same Turnip, video and audio drivers), and OpenABL,
+# the bootloader.
 armada.git                  https://github.com/armada-os/armada.git                         blobless
 portareos.git               https://github.com/portare-ch/portareos.git                     blobless
+retroforge.git              https://github.com/retroforge-linux/os-build.git               blobless
 OpenABL.git                 https://github.com/OpenHandheldCollective/OpenABL.git           blobless
 # drm/msm: Adreno and display fixes land on msm-next / msm-fixes well before mainline.
 linux.git:msm               https://gitlab.freedesktop.org/drm/msm.git                      blobless
