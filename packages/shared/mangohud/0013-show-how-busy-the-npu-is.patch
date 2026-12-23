@@ -5,10 +5,11 @@ UPSTREAM STATUS: not for upstream; it reads NeuralScale's status file.
 
 WHY: the Hexagon NPU has no load counter Linux can read. NeuralScale, the only thing that uses it,
 writes down how long each frame took there and how many frames it has done. The share of the time
-those frames took is the NPU's load. The line only shows while a game uses the NPU.
+those frames took is the NPU's load. The line shows wherever the runtime that games need for the NPU
+is installed, at 0% while no game uses it, so an idle NPU and a broken overlay don't look the same.
 
 diff --git a/src/hud_elements.cpp b/src/hud_elements.cpp
-index 34a1e49..0b3bfe3 100644
+index 34a1e49..7702107 100644
 --- a/src/hud_elements.cpp
 +++ b/src/hud_elements.cpp
 @@ -9,6 +9,9 @@
@@ -26,8 +27,8 @@ index 34a1e49..0b3bfe3 100644
                  ImGui::TableNextRow();
          }
 +#ifdef __linux__
-+        // only while a game keeps the NPU busy
-+        if (npu_info.active) {
++        // where games can use the NPU; 0% while none does
++        if (npu_info.usable) {
 +            if (HUDElements.params->enabled[OVERLAY_PARAM_ENABLED_horizontal])
 +                horizontal_separator(*HUDElements.params);
 +            ImguiNextColumnFirstItem();
@@ -64,10 +65,10 @@ index 9534a18..b19960c 100644
      'net.cpp',
 diff --git a/src/npu.cpp b/src/npu.cpp
 new file mode 100644
-index 0000000..54534e3
+index 0000000..45b350a
 --- /dev/null
 +++ b/src/npu.cpp
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,101 @@
 +// The NPU has no load counter to read, but NeuralScale, the only thing that uses it, says in its
 +// status file how long each frame took there and how many frames it has done.
 +#include "npu.h"
@@ -110,12 +111,27 @@ index 0000000..54534e3
 +    const char* cache = getenv("XDG_CACHE_HOME");
 +    return (cache && *cache ? std::string(cache) : get_home_dir() + "/.cache") + "/steamling-neuralscale/status";
 +}
++
++// The same files steamling-game-launch and Governor look for before a game may use the NPU.
++bool runtime_installed() {
++    static const std::string qnn = get_home_dir() + "/.local/share/neuralscale/qnn/";
++    return file_exists("/usr/lib/libcdsprpc.so.1") && file_exists(qnn + "libQnnHtp.so") && file_exists(qnn + "adsp/libQnnHtpV73Skel.so");
++}
++
++void idle() {
++    npu_info.load = 0;
++    npu_info.ms = 0.f;
++}
 +}
 +
 +void update_npu() {
 +    static const std::string dir = status_dir();
 +    static std::string last_path;
 +    static status last;
++
++    npu_info.usable = runtime_installed();
++    if (!npu_info.usable)
++        return;
 +
 +    // There's one file for each game. The one written last is from the game that runs.
 +    std::string path;
@@ -136,7 +152,7 @@ index 0000000..54534e3
 +    // It's written four times a second for as long as the game draws.
 +    auto clock = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 +    if (!now.npu || clock - now.ts_ms > 3000) {
-+        npu_info.active = false;
++        idle();
 +        last_path.clear();
 +        return;
 +    }
@@ -144,7 +160,7 @@ index 0000000..54534e3
 +        // a first look has nothing to compare with
 +        last_path = path;
 +        last = now;
-+        npu_info.active = false;
++        idle();
 +        return;
 +    }
 +    if (now.ts_ms == last.ts_ms)
@@ -152,23 +168,22 @@ index 0000000..54534e3
 +    auto busy = 100.0 * now.us * (now.frames - last.frames) / (1000.0 * (now.ts_ms - last.ts_ms));
 +    npu_info.load = std::clamp(static_cast<int>(busy + 0.5), 0, 100);
 +    npu_info.ms = now.us / 1000.f;
-+    npu_info.active = true;
 +    last = now;
 +}
 diff --git a/src/npu.h b/src/npu.h
 new file mode 100644
-index 0000000..f65d54b
+index 0000000..d291914
 --- /dev/null
 +++ b/src/npu.h
 @@ -0,0 +1,12 @@
 +#pragma once
 +#include <atomic>
 +
-+// How busy NeuralScale keeps the NPU in the running game.
++// How busy NeuralScale keeps the NPU. Both are 0 while no game uses it.
 +struct npu_stats {
-+    std::atomic<bool> active {false};
-+    std::atomic<int> load {0};     // percent of the time
-+    std::atomic<float> ms {0.f};   // for one frame
++    std::atomic<bool> usable {false};   // the runtime the NPU needs is installed
++    std::atomic<int> load {0};          // percent of the time
++    std::atomic<float> ms {0.f};        // for one frame
 +};
 +
 +extern npu_stats npu_info;

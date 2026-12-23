@@ -238,8 +238,9 @@ Leave the value empty to turn it off, or write `Balanced`. Then run
 | **Detailed** | Adds clock speeds, temperatures and power draw |
 | **Everything** | All of it |
 
-While a game runs **FSR 4 Lite on the NPU**, every level but **FPS only** also shows how busy the NPU
-is. **Detailed** and **Everything** add how long it takes for each frame.
+With [Qualcomm's NPU runtime](npu.md) installed, every level but **FPS only** also shows how busy the
+NPU is. It stays at 0% unless a game runs **FSR 4 Lite on the NPU**, the only thing that uses it.
+**Detailed** and **Everything** add how long the NPU takes for each frame.
 
 It's the same overlay as Steam's own **Performance Overlay** setting, so changing one changes the
 other. The level you pick here stays from game to game; Steam's resets with every game.
