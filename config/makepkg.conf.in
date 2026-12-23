@@ -4,6 +4,7 @@
 # /etc/makepkg.conf.d/steamling.conf, which makepkg reads after Arch Linux ARM's own makepkg.conf.
 # The CPU itself is in devices/<soc>/tuning.conf; pkg_env in scripts/lib.sh passes it in.
 
+PACKAGER="@PACKAGER@"
 MAKEFLAGS="-j$(nproc)"
 
 # zstd, not Arch Linux ARM's single-threaded xz, which takes longer than most compiles under qemu.

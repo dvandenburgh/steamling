@@ -227,9 +227,10 @@ setup_chroot() {
     [ -x "${BROOT}/usr/bin/ccache" ] && buildenv=ccache
   fi
 
-  # The compiler flags and packing every build uses.
+  # The compiler flags, packing and packager every build uses.
   install -d "${BROOT}/etc/makepkg.conf.d"
-  sed -e "s|@CCACHE@|${buildenv}|" -e "s|@CCACHE_SIZE@|${STEAMLING_CCACHE_SIZE}|" \
+  sed -e "s|@PACKAGER@|${STEAMLING_PACKAGER}|" -e "s|@CCACHE@|${buildenv}|" \
+      -e "s|@CCACHE_SIZE@|${STEAMLING_CCACHE_SIZE}|" \
     "${CONFIG_DIR}/makepkg.conf.in" > "${BROOT}/etc/makepkg.conf.d/steamling.conf"
 
   # Local [steamling] repo so a package can depend on another locally-built one. Points at
