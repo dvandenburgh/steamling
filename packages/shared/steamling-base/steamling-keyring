@@ -1,0 +1,90 @@
+#!/bin/bash
+# steamling-keyring - give this handheld a pacman signing key of its own.
+#
+# pacman's keyring has a secret master key that vouches for every other key in it. Images used to
+# carry the one made on the build machine, the same in every download, so anyone could take it out
+# of an image and sign packages that every Steamling handheld would install. This builds a fresh
+# keyring with a new master key, moves over the keys the old one vouched for, and swaps the two in
+# one step. It runs once: steamling-keyring.timer tries until the mark below exists.
+set -euo pipefail
+# shellcheck source=log.sh
+. /usr/lib/steamling/log.sh
+
+RING=/etc/pacman.d/gnupg
+NEW=/etc/pacman.d/gnupg.steamling-new
+MARK=steamling-own-key
+REPO_KEY=/usr/share/steamling/steamling-repo.gpg
+LOCK=/var/lib/pacman/db.lck
+
+later() { echo "steamling-keyring: $1, trying again later"; exit 0; }
+
+[ -e "${RING}/${MARK}" ] && exit 0
+[ -d "${RING}" ] || later "no pacman keyring at ${RING}"
+[ ! -e "${LOCK}" ] || later "pacman is busy"
+# A key can't be vouched for before it was made, and until the first network time a handheld's
+# clock can sit months in the past.
+newest=0
+for f in "${REPO_KEY}" /usr/share/pacman/keyrings/*.gpg; do
+  [ -s "${f}" ] || continue
+  made="$(gpg --show-keys --with-colons "${f}" 2>/dev/null | awk -F: '$1 == "pub" && $6 > m { m = $6 } END { print m + 0 }')"
+  [ "${made}" -le "${newest}" ] || newest="${made}"
+done
+[ "$(date +%s)" -gt "${newest}" ] || later "the clock isn't set yet"
+
+drop_new() {
+  gpgconf --homedir "${NEW}" --kill all >/dev/null 2>&1 || true
+  rm -rf "${NEW}"
+}
+drop_new
+trap drop_new EXIT
+install -d -m 755 "${NEW}"
+
+new_key() { pacman-key --gpgdir "${NEW}" "$@" >/dev/null 2>&1; }
+valid() {  # <keyring> <fingerprint>: does that keyring's own master key vouch for it?
+  gpg --homedir "$1" --no-permission-warning --with-colons --list-keys "$2" 2>/dev/null \
+    | awk -F: '$1 == "pub" { v = $2 } END { exit v != "f" }'
+}
+
+echo "steamling-keyring: making this handheld's own pacman key"
+new_key --init
+# The keyrings the old one was filled from: archlinuxarm, and any the owner added. Arch's own is
+# installed too, but nothing on an Arch Linux ARM system is signed with it.
+for f in /usr/share/pacman/keyrings/*.gpg; do
+  name="$(basename "${f}" .gpg)"
+  fpr="$(cut -d: -f1 "${f%.gpg}-trusted" 2>/dev/null | head -n 1)"
+  if [ "${name}" = archlinuxarm ] || { [ -n "${fpr}" ] && valid "${RING}" "${fpr}"; }; then
+    new_key --populate "${name}"
+  fi
+done
+ours=""
+if [ -s "${REPO_KEY}" ]; then
+  ours="$(gpg --show-keys --with-colons "${REPO_KEY}" 2>/dev/null | awk -F: '/^fpr/ { print $10; exit }')"
+  new_key --add "${REPO_KEY}"
+  new_key --lsign-key "${ours}"
+fi
+# Whatever else the owner had trusted (another repo's key, say) keeps its place.
+while read -r fpr; do
+  if ! valid "${NEW}" "${fpr}"; then
+    gpg --homedir "${RING}" --no-permission-warning --export "${fpr}" 2>/dev/null > "${NEW}/carry.gpg"
+    new_key --add "${NEW}/carry.gpg"
+    new_key --lsign-key "${fpr}"
+    rm -f "${NEW}/carry.gpg"
+    echo "steamling-keyring: kept ${fpr}"
+  fi
+done < <(gpg --homedir "${RING}" --no-permission-warning --with-colons --list-keys 2>/dev/null \
+           | awk -F: '$1 == "pub" { full = ($2 == "f") } $1 == "fpr" && full { print $10; full = 0 }')
+
+# The new keyring has to vouch for what every update is signed with, or it doesn't go in.
+for fpr in ${ours} $(cut -d: -f1 /usr/share/pacman/keyrings/archlinuxarm-trusted); do
+  valid "${NEW}" "${fpr}" || { echo "steamling-keyring: the new keyring doesn't trust ${fpr}; keeping the old one" >&2; exit 1; }
+done
+gpgconf --homedir "${NEW}" --kill all >/dev/null 2>&1 || true
+date -u +%FT%TZ > "${NEW}/${MARK}"
+sync -f "${NEW}"
+# pacman may have started meanwhile, perhaps to update the very keys just copied.
+[ ! -e "${LOCK}" ] || later "pacman is busy"
+mv --exchange --no-target-directory "${NEW}" "${RING}"
+# gpg-agent still runs for the old folder, which now carries the other name
+gpgconf --homedir "${RING}" --kill all >/dev/null 2>&1 || true
+echo "steamling-keyring: done; the key the image came with is gone"
+try systemctl stop steamling-keyring.timer

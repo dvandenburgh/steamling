@@ -1,0 +1,12 @@
+# A pacman signing key of this handheld's own, in place of the one its image came with.
+# steamling-keyring.timer starts it; the script says why.
+[Unit]
+Description=Steamling: make this handheld's own pacman key
+ConditionPathExists=!/etc/pacman.d/gnupg/steamling-own-key
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/steamling/steamling-keyring
+Nice=19
+IOSchedulingClass=idle

@@ -1,0 +1,12 @@
+# A minute after boot, so it stays out of the way of game mode starting, and every ten minutes
+# until it has worked: pacman may be busy, or the clock not set until Wi-Fi connects.
+[Unit]
+Description=Steamling: make this handheld's own pacman key
+ConditionPathExists=!/etc/pacman.d/gnupg/steamling-own-key
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

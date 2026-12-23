@@ -1,8 +1,8 @@
 # steamling-base — base-mode tooling for locked devices: the locked<->rolling
-# switch and the desktop updater.
+# switch, the desktop updater and the handheld's own pacman key.
 pkgname=steamling-base
 pkgver=0.2.0
-pkgrel=6.19
+pkgrel=6.20
 pkgdesc="Locked/rolling base mode switch, desktop updater and pacman cache trim for steamling"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -20,8 +20,9 @@ source=('steamling-base'
         '95-steamling-paccache.hook'
         'steamling-repo.gpg'
         'retired-packages' 'steamling-retire' 'steamling-retire.service'
+        'steamling-keyring' 'steamling-keyring.service' 'steamling-keyring.timer'
         'log.sh')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-base" "${pkgdir}/usr/bin/steamling-base"
@@ -52,6 +53,15 @@ package() {
     "${pkgdir}/usr/lib/systemd/system/steamling-retire.service"
   ln -s ../steamling-retire.service \
     "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-retire.service"
+  # A pacman key made on the handheld, in place of the one every image shared. Enabled the same way.
+  install -Dm755 "${srcdir}/steamling-keyring" "${pkgdir}/usr/lib/steamling/steamling-keyring"
+  install -Dm644 "${srcdir}/steamling-keyring.service" \
+    "${pkgdir}/usr/lib/systemd/system/steamling-keyring.service"
+  install -Dm644 "${srcdir}/steamling-keyring.timer" \
+    "${pkgdir}/usr/lib/systemd/system/steamling-keyring.timer"
+  install -d "${pkgdir}/usr/lib/systemd/system/timers.target.wants"
+  ln -s ../steamling-keyring.timer \
+    "${pkgdir}/usr/lib/systemd/system/timers.target.wants/steamling-keyring.timer"
   # The package repo's address (STEAMLING_REPO_URL from the build, empty while there's none) and
   # its signing key: the install scriptlet adds the repos to a device that was flashed without
   # them, so it starts updating from them.
