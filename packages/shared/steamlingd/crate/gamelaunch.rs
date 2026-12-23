@@ -1558,6 +1558,13 @@ pub fn run(args: &[OsString]) -> i32 {
         return 1;
     }
     let mut launch = Launch::new(Env::from_process(), Sys::real());
+    // An error costs one setting (prepare); a crash in one would cost the game, since this binary
+    // aborts on a panic. The hook runs before that and starts the game as Steam asked for it.
+    let (spare, game) = (Launch::new(launch.env.clone(), Sys::real()), args.to_vec());
+    std::panic::set_hook(Box::new(move |why| {
+        eprintln!("steamling-game-launch: {why}; starting the game without its settings");
+        spare.exec(&game);
+    }));
     launch.prepare(args);
     launch.exec(args)
 }
