@@ -1,0 +1,33 @@
+# How files here are laid out, for editors that read this (VS Code needs the EditorConfig extension).
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.{py,rs}]
+indent_size = 4
+
+[Makefile]
+indent_style = tab
+
+[*.{dts,dtsi}]
+indent_style = tab
+indent_size = 8
+
+# Two spaces at the end of a line are a line break in Markdown.
+[*.md]
+trim_trailing_whitespace = false
+
+# A patch keeps its exact bytes.
+[*.{patch,disabled}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
