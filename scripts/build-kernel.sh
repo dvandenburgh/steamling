@@ -69,6 +69,12 @@ BINDGEN_BIN="$( { compgen -c bindgen-0. || true; } | sort -uV | tail -n 1)"
 [ -n "${RUSTC_BIN}" ] && [ -n "${BINDGEN_BIN}" ] \
   || die "no Rust toolchain for the kernel (rustc ${RUSTC_BIN:-missing}, bindgen ${BINDGEN_BIN:-missing}): run make host-setup"
 KMAKE_ARGS+=("RUSTC=${RUSTC_BIN}" "BINDGEN=${BINDGEN_BIN}")
+# What /proc/version says about where a kernel came from: Steamling, this package release and when
+# the kernel was last changed in git, instead of the login, computer name and clock of whoever
+# compiled it. With uncommitted changes the time is the clock's.
+export KBUILD_BUILD_USER=steamling KBUILD_BUILD_HOST=steamling KBUILD_BUILD_VERSION="${KERNEL_PKGREL}"
+_when="$(sources_time "${KERNEL_DIR}" "${STEAMLING_ROOT}/kernel/common" "${STEAMLING_ROOT}/scripts/build-kernel.sh")"
+[ -z "${_when}" ] || { KBUILD_BUILD_TIMESTAMP="$(LC_ALL=C date -u -d "@${_when}")"; export KBUILD_BUILD_TIMESTAMP; }
 kmake() { make -C "${KSRC}" "${KMAKE_ARGS[@]}" "$@"; }
 
 # Everything the boot image is built from: kernel/<soc>/, this script, the profile values it bakes
