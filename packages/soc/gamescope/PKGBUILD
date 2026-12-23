@@ -6,7 +6,7 @@
 pkgname=gamescope
 epoch=1
 pkgver=3.17.1.rocknix.20261203.1058731
-pkgrel=8
+pkgrel=9
 _commit=1058731efb46f634d3cec0b354aa2d40ad85b5df   # 3.17.1
 install=gamescope.install
 pkgdesc="SteamOS session compositing WM — patched (for msm handhelds)"
@@ -98,8 +98,10 @@ source=("gamescope::git+https://github.com/ValveSoftware/gamescope.git#commit=${
         # minimizing the only window no longer freezes RPG Maker and NW.js games (upstream)
         '0064-steamcompmgr-refuse-minimizing-the-sole-focused-window.patch'
         # no more focus loop in Steam after Exit game (upstream)
-        '0065-steamcompmgr-avoid-stale-XSetInputFocus-on-subwindow-focus.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '0065-steamcompmgr-avoid-stale-XSetInputFocus-on-subwindow-focus.patch'
+        # Steam isn't told an old window size while it starts, which 0061 could do (upstream)
+        '0066-steamcompmgr-query-live-geometry-before-synthetic-ConfigureNotify.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd gamescope
