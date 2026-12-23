@@ -1,0 +1,324 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: sunshineinabox <aqemail@gmail.com>
+Date: Sun, 29 Nov 2026 23:35:24 -0800
+Subject: [PATCH] media: iris: decoder fixes for Steam's Chromium, and a safe
+ session close
+
+Keep the m2m context until the session is closed.
+
+iris_close() released the m2m context, which frees it, before it closed
+the session with the firmware, and the instance stayed on the core's list
+until the end of the close. A firmware event for the session in that
+time is handled through inst->m2m_ctx. After a firmware crash the reloaded
+firmware answers the close with HFI_ERR_SESSION_INVALID_SESSION_ID, and
+the session error path's iris_vb2_queue_error() woke the freed queues:
+
+  qcom-iris 5a00000.video-codec: sys error (type: 1, session id:ff,
+  data1:1, data2:deadbead)
+  qcom-iris 5a00000.video-codec: session error for command: 0, event
+  id:1004, session id:29496000
+  Unable to handle kernel NULL pointer dereference at virtual address
+  0000000000000000
+  pc : __wake_up_common+0x48/0xe8
+  Call trace:
+   __wake_up_common+0x48/0xe8 (P)
+   __wake_up+0x4c/0x80
+   vb2_queue_error+0x34/0x48
+   iris_vb2_queue_error+0x2c/0x50 [qcom_iris]
+   iris_hfi_gen1_response_handler+0xdfc/0xec0 [qcom_iris]
+   iris_hfi_isr_handler+0x68/0xc0 [qcom_iris]
+
+The IRQ thread died with the instance lock held: the closing process
+never finished, every later session failed to open, and the system hung
+on reboot.
+
+Stop both queues first with v4l2_m2m_streamoff(), which cancels the m2m
+job and calls stop_streaming() as v4l2_m2m_ctx_release() did, so the
+firmware still stops the session while it can answer. Release the m2m
+context and device only after iris_remove_session(), when no firmware
+event can reach the instance any more.
+
+Seen on a MANGMI Air X (SM6115, gen1 firmware) when Steam's web helper
+was stopped right after it played a video. Tested there with the same
+trigger: the firmware crash and the ten invalid-session errors for the
+closing session now leave the kernel running, and the next session
+decodes; fifteen ffmpeg decodes killed mid-stream close without a kernel
+message.
+
+Treat a coded size beyond the decoder's limits as unset.
+
+Chromium sets the OUTPUT (bitstream) format of a stateful V4L2 decoder
+before it knows the stream's size; the Chromium 126 in the Steam client
+asks for 2048x2048. iris keeps that size in fmt_src, and at REQBUFS
+iris_check_session_supported() counts it against the platform's frame
+limit. On AR50_LITE (QCM2290, SM6115), whose limit is 8160 macroblocks
+(1920x1088), 2048x2048 is 16384, so every session is refused:
+
+  qcom-iris 5a00000.video-codec: current session not supported(-12)
+
+and Chromium never uses the hardware decoder.
+
+The coded size of the OUTPUT format is optional: the decoder learns the
+real one from the bitstream, and iris already replaces an unset (0x0)
+size with a placeholder. Treat a size beyond the frame limits the same
+way. A size within them is still checked as before, so a stream that
+states a size the hardware cannot decode (1920x1200 on AR50_LITE, which
+the gen1 firmware crashes on) is still refused at REQBUFS.
+
+Tested on a MANGMI Air X (SM6115) with Steam's own startup_machine.webm
+(1080p VP9) in the Steam client: Chromium now picks V4L2VideoDecoder.
+
+Return no picture for a frame the gen1 firmware drops.
+
+For a frame that is decoded but not shown, such as a VP9 alt-ref frame
+packed in a superframe, the gen1 firmware returns the OUTPUT2 buffer with
+HFI_BUFFERFLAG_DROP_FRAME and the filled length of a whole picture
+(3133440 bytes at 1080p). iris flagged the buffer V4L2_BUF_FLAG_ERROR
+but kept that length and the timestamp. Chromium's stateful decoder
+outputs every CAPTURE buffer whose bytesused is not zero and does not
+look at the error flag.
+
+venus returns such a buffer with no payload and no timestamp, and
+msm_vidc with no payload. Do the same. Valve's startup_machine.webm, a
+clip the Steam client plays, has 11 hidden frames in 94 packets.
+
+Keep a gen1 decoder session across a seek.
+
+When a video loops or seeks, Chromium drains the decoder (DEC_CMD_STOP,
+the LAST buffer, DEC_CMD_START), restarts both queues (it does that
+after every drain, for venus), and for the seek stops and starts both
+queues again. With the CAPTURE queue already stopped, iris's gen1 stop
+sent HFI STOP and RELEASE_RESOURCES, and the next STREAMON rebuilt the
+session: properties, internal buffers, LOAD_RESOURCES, START.
+
+AR50_LITE's firmware does not decode again after that. With the input
+internal buffers set a second time beside the ones it still held it
+crashed (session error 0x1004, then a sys error); with them released
+first it accepted buffers and never parsed another frame. The video in
+the Steam client stopped after its first pass, at 94 of 300 frames.
+
+Do as venus and msm_vidc do:
+ - on stop, flush a loaded session and keep it, and release it (STOP,
+   RELEASE_RESOURCES) at close;
+ - on STREAMON of the input queue, only resume such a session;
+ - when its CAPTURE queue restarts, send SESSION_CONTINUE before the DPB
+   buffers are queued, as venus's vdec_start_capture() does;
+ - give gen1 a session_resume_drain, SESSION_CONTINUE, so DEC_CMD_START
+   after a drain resumes the firmware (msm_vidc sends it on every start).
+
+Only gen1 sets IRIS_INST_SUB_LOAD_RESOURCES, so gen2 is unchanged.
+
+Tested on a MANGMI Air X (SM6115, venus-6.0) in the Steam client with
+startup_machine.webm (1080p VP9) looping: 282-296 of 300 frames in 10 s,
+0-2 dropped, no firmware errors, against 300 in software; the web
+helper used 92-99% of a core against 120-128% in software. ffmpeg
+decodes H.264, HEVC and VP9 bit-exact. SM8250 takes the same path: on a
+Retroid Pocket 5 the same clip loops in the Steam client at 298-300 of 300.
+
+7.3.8 bump (2026-12-06): stable 7.3.6 da146dab51d1 (upstream af5f7df6c8b3,
+"reference count video instances") frees the instance through
+iris_inst_put() at the end of iris_close(). The m2m context and device are
+still released after iris_remove_session(), now just before that put.
+
+Signed-off-by: sunshineinabox <aqemail@gmail.com>
+
+[steamling: from RetroForge (retroforge-linux/os-build cc41988), kernel/patches/1200, verbatim]
+---
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+index f6e9cbf..3688361 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+@@ -143,6 +143,23 @@ static int iris_hfi_gen1_session_close(struct iris_inst *inst)
+ {
+ 	struct hfi_session_pkt packet;
+ 
++	if (inst->domain == DECODER &&
++	    inst->sub_state & IRIS_INST_SUB_LOAD_RESOURCES) {
++		reinit_completion(&inst->completion);
++		iris_hfi_gen1_packet_session_cmd(inst, &packet, HFI_CMD_SESSION_STOP);
++		if (!iris_hfi_queue_cmd_write(inst->core, &packet, packet.shdr.hdr.size))
++			iris_wait_for_session_response(inst, false);
++
++		reinit_completion(&inst->completion);
++		iris_hfi_gen1_packet_session_cmd(inst, &packet,
++						 HFI_CMD_SESSION_RELEASE_RESOURCES);
++		if (!iris_hfi_queue_cmd_write(inst->core, &packet, packet.shdr.hdr.size))
++			iris_wait_for_session_response(inst, false);
++
++		iris_inst_change_sub_state(inst, IRIS_INST_SUB_LOAD_RESOURCES, 0);
++		reinit_completion(&inst->completion);
++	}
++
+ 	iris_hfi_gen1_packet_session_cmd(inst, &packet, HFI_CMD_SYS_SESSION_END);
+ 
+ 	return iris_hfi_queue_cmd_write(inst->core, &packet, packet.shdr.hdr.size);
+@@ -194,7 +211,14 @@ static int iris_hfi_gen1_session_stop(struct iris_inst *inst, u32 plane)
+ 	int ret = 0;
+ 
+ 	if (inst->domain == DECODER) {
+-		if (inst->state == IRIS_INST_STREAMING) {
++		/*
++		 * Keep a loaded session across a stop of both queues (a seek), as
++		 * venus and msm_vidc do: flush it. A session stopped and released
++		 * here does not decode again after LOAD_RESOURCES and START on
++		 * AR50_LITE's gen1 firmware; it is released at close instead.
++		 */
++		if (inst->state == IRIS_INST_STREAMING ||
++		    inst->sub_state & IRIS_INST_SUB_LOAD_RESOURCES) {
+ 			if (V4L2_TYPE_IS_OUTPUT(plane))
+ 				flush_type = HFI_FLUSH_ALL;
+ 			else if (V4L2_TYPE_IS_CAPTURE(plane))
+@@ -212,26 +236,6 @@ static int iris_hfi_gen1_session_stop(struct iris_inst *inst, u32 plane)
+ 				inst->flush_responses_pending++;
+ 				ret = iris_wait_for_session_response(inst, true);
+ 			}
+-		} else if (inst->sub_state & IRIS_INST_SUB_LOAD_RESOURCES) {
+-			reinit_completion(&inst->completion);
+-			iris_hfi_gen1_packet_session_cmd(inst, &pkt, HFI_CMD_SESSION_STOP);
+-			ret = iris_hfi_queue_cmd_write(core, &pkt, pkt.shdr.hdr.size);
+-			if (!ret)
+-				ret = iris_wait_for_session_response(inst, false);
+-
+-			reinit_completion(&inst->completion);
+-			iris_hfi_gen1_packet_session_cmd(inst, &pkt,
+-							 HFI_CMD_SESSION_RELEASE_RESOURCES);
+-			ret = iris_hfi_queue_cmd_write(core, &pkt, pkt.shdr.hdr.size);
+-			if (!ret)
+-				ret = iris_wait_for_session_response(inst, false);
+-
+-			iris_inst_change_sub_state(inst, IRIS_INST_SUB_LOAD_RESOURCES, 0);
+-
+-			iris_helper_buffers_done(inst, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE,
+-						 VB2_BUF_STATE_ERROR);
+-			iris_helper_buffers_done(inst, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE,
+-						 VB2_BUF_STATE_ERROR);
+ 		}
+ 	} else {
+ 		if (inst->state == IRIS_INST_STREAMING ||
+@@ -1128,6 +1132,7 @@ static const struct iris_hfi_session_ops iris_hfi_gen1_session_ops = {
+ 	.session_queue_buf = iris_hfi_gen1_session_queue_buffer,
+ 	.session_release_buf = iris_hfi_gen1_session_unset_buffers,
+ 	.session_resume_drc = iris_hfi_gen1_session_continue,
++	.session_resume_drain = iris_hfi_gen1_session_continue,
+ 	.session_stop = iris_hfi_gen1_session_stop,
+ 	.session_drain = iris_hfi_gen1_session_drain,
+ 	.session_close = iris_hfi_gen1_session_close,
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
+index e2b95c2..214ed2d 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
+@@ -519,8 +519,12 @@ static void iris_hfi_gen1_session_ftb_done(struct iris_inst *inst, void *packet)
+ 	if (hfi_flags & HFI_BUFFERFLAG_DATACORRUPT)
+ 		flags |= V4L2_BUF_FLAG_ERROR;
+ 
+-	if (hfi_flags & HFI_BUFFERFLAG_DROP_FRAME)
++	/* A frame not to be shown (VP9 hidden frame): no picture, as on venus */
++	if (hfi_flags & HFI_BUFFERFLAG_DROP_FRAME) {
+ 		flags |= V4L2_BUF_FLAG_ERROR;
++		buf->data_size = 0;
++		buf->timestamp = 0;
++	}
+ 
+ 	buf->flags |= flags;
+ 
+diff --git a/drivers/media/platform/qcom/iris/iris_vdec.c b/drivers/media/platform/qcom/iris/iris_vdec.c
+index 7f89e74..90564eb 100644
+--- a/drivers/media/platform/qcom/iris/iris_vdec.c
++++ b/drivers/media/platform/qcom/iris/iris_vdec.c
+@@ -196,6 +196,7 @@ int iris_vdec_try_fmt(struct iris_inst *inst, struct v4l2_format *f)
+ 
+ int iris_vdec_s_fmt(struct iris_inst *inst, struct v4l2_format *f)
+ {
++	struct platform_inst_caps *caps = inst->core->iris_platform_data->inst_caps;
+ 	struct v4l2_format *fmt, *output_fmt;
+ 	struct vb2_queue *q;
+ 	u32 codec_align;
+@@ -206,9 +207,14 @@ int iris_vdec_s_fmt(struct iris_inst *inst, struct v4l2_format *f)
+ 		return -EBUSY;
+ 
+ 	/* Width and height are optional, so fall back to a valid placeholder
+-	 * resolution until the real one is decoded from the bitstream.
++	 * resolution until the real one is decoded from the bitstream. A coded
++	 * size beyond the frame limits is a client's upper bound, not the
++	 * stream's (Chromium asks for 2048x2048): treat it as unset too.
+ 	 */
+-	if (f->fmt.pix_mp.width == 0 && f->fmt.pix_mp.height == 0) {
++	if ((f->fmt.pix_mp.width == 0 && f->fmt.pix_mp.height == 0) ||
++	    (V4L2_TYPE_IS_OUTPUT(f->type) &&
++	     (f->fmt.pix_mp.width > caps->max_frame_width ||
++	      f->fmt.pix_mp.height > caps->max_frame_height))) {
+ 		f->fmt.pix_mp.width = DEFAULT_WIDTH;
+ 		f->fmt.pix_mp.height = DEFAULT_HEIGHT;
+ 	}
+@@ -352,6 +358,12 @@ int iris_vdec_streamon_input(struct iris_inst *inst)
+ {
+ 	int ret;
+ 
++	/* A session kept loaded across a seek (gen1) only resumes */
++	if (inst->sub_state & IRIS_INST_SUB_LOAD_RESOURCES) {
++		inst->frame_counter = 0;
++		return iris_process_streamon_input(inst);
++	}
++
+ 	ret = iris_set_properties(inst, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE);
+ 	if (ret)
+ 		return ret;
+@@ -382,6 +394,7 @@ int iris_vdec_streamon_input(struct iris_inst *inst)
+ int iris_vdec_streamon_output(struct iris_inst *inst)
+ {
+ 	const struct iris_hfi_session_ops *hfi_ops = inst->hfi_session_ops;
++	bool resume;
+ 	int ret;
+ 
+ 	ret = hfi_ops->session_set_config_params(inst, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
+@@ -398,10 +411,20 @@ int iris_vdec_streamon_output(struct iris_inst *inst)
+ 	if (ret)
+ 		return ret;
+ 
++	resume = inst->sub_state & IRIS_INST_SUB_LOAD_RESOURCES &&
++		 !(inst->sub_state & (IRIS_INST_SUB_FIRST_IPSC | IRIS_INST_SUB_DRC));
++
+ 	ret = iris_process_streamon_output(inst);
+ 	if (ret)
+ 		goto error;
+ 
++	/* A gen1 session kept across a seek resumes before it gets its DPB, as on venus */
++	if (resume) {
++		ret = hfi_ops->session_resume_drc(inst, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
++		if (ret)
++			goto error;
++	}
++
+ 	ret = iris_queue_internal_buffers(inst, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
+ 	if (ret)
+ 		goto error;
+diff --git a/drivers/media/platform/qcom/iris/iris_vidc.c b/drivers/media/platform/qcom/iris/iris_vidc.c
+index 63c1611..1836ee2 100644
+--- a/drivers/media/platform/qcom/iris/iris_vidc.c
++++ b/drivers/media/platform/qcom/iris/iris_vidc.c
+@@ -310,8 +310,14 @@ int iris_close(struct file *filp)
+ 	struct iris_inst *inst = iris_get_inst(filp);
+ 
+ 	v4l2_ctrl_handler_free(&inst->ctrl_handler);
+-	v4l2_m2m_ctx_release(inst->m2m_ctx);
+-	v4l2_m2m_release(inst->m2m_dev);
++	/*
++	 * Stop both queues while the firmware can still answer, but keep the m2m
++	 * context until the session is off the core's list: a firmware event for
++	 * this session up to then (a restarted firmware's "invalid session" for the
++	 * close below) is handled through inst->m2m_ctx.
++	 */
++	v4l2_m2m_streamoff(filp, inst->m2m_ctx, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
++	v4l2_m2m_streamoff(filp, inst->m2m_ctx, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE);
+ 	mutex_lock(&inst->lock);
+ 	iris_session_close(inst);
+ 	iris_inst_change_state(inst, IRIS_INST_DEINIT);
+@@ -322,6 +328,8 @@ int iris_close(struct file *filp)
+ 	iris_check_num_queued_internal_buffers(inst, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
+ 	iris_remove_session(inst);
+ 	mutex_unlock(&inst->lock);
++	v4l2_m2m_ctx_release(inst->m2m_ctx);
++	v4l2_m2m_release(inst->m2m_dev);
+ 	iris_inst_put(inst);
+ 
+ 	return 0;

@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Joonhoe Kim <26rote@gmail.com>
+Date: Mon, 30 Nov 2026 12:00:00 +0000
+Subject: [PATCH] media: iris: leave powered-off hardware alone in the IRQ
+ thread
+
+iris_vpu_power_off() disables the IRQ without waiting for the threaded
+handler, since its callers hold core->lock and the handler takes it
+too. A handler that was already waiting for core->lock then runs after
+power off and clears the interrupt on hardware that is off.
+
+Track the power state under core->lock and let the handler skip the
+hardware when it is off. It then only undoes the disable_irq_nosync()
+of iris_hfi_isr(); the disable from power off stays until
+iris_vpu_power_on() enables the IRQ again, so the disable depth does not
+change. iris_core_deinit() calls synchronize_irq() after it drops the
+lock, so remove still waits for the handler before it tears down.
+
+[split from "media: iris: don't wait for the threaded IRQ handler under
+ core->lock": its disable_irq_nosync() change is carried separately]
+
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+
+[steamling: from RetroForge (retroforge-linux/os-build cc41988), kernel/patches/1315, verbatim]
+---
+diff --git a/drivers/media/platform/qcom/iris/iris_core.c b/drivers/media/platform/qcom/iris/iris_core.c
+index d558475..32b7639 100644
+--- a/drivers/media/platform/qcom/iris/iris_core.c
++++ b/drivers/media/platform/qcom/iris/iris_core.c
+@@ -29,6 +29,9 @@ void iris_core_deinit(struct iris_core *core)
+ 	}
+ 	mutex_unlock(&core->lock);
+ 
++	/* let a handler that was waiting for core->lock finish */
++	synchronize_irq(core->irq);
++
+ 	if (!ret)
+ 		pm_runtime_put_sync(core->dev);
+ }
+diff --git a/drivers/media/platform/qcom/iris/iris_core.h b/drivers/media/platform/qcom/iris/iris_core.h
+index 3e4cf65..d0d208f 100644
+--- a/drivers/media/platform/qcom/iris/iris_core.h
++++ b/drivers/media/platform/qcom/iris/iris_core.h
+@@ -42,6 +42,7 @@ struct qcom_ubwc_cfg_data;
+  * @dev: reference to device structure
+  * @reg_base: IO memory base address
+  * @irq: iris irq
++ * @hw_powered: the hardware is powered on, protected by @lock
+  * @v4l2_dev: a holder for v4l2 device structure
+  * @vdev_dec: iris video device structure for decoder
+  * @vdev_enc: iris video device structure for encoder
+@@ -88,6 +89,7 @@ struct iris_core {
+ 	struct device				*dev;
+ 	void __iomem				*reg_base;
+ 	int					irq;
++	bool					hw_powered;
+ 	struct v4l2_device			v4l2_dev;
+ 	struct video_device			*vdev_dec;
+ 	struct video_device			*vdev_enc;
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_common.c b/drivers/media/platform/qcom/iris/iris_hfi_common.c
+index dad906d..5fad26c 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_common.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_common.c
+@@ -105,6 +105,12 @@ irqreturn_t iris_hfi_isr_handler(int irq, void *data)
+ 		return IRQ_NONE;
+ 
+ 	mutex_lock(&core->lock);
++	if (!core->hw_powered) {
++		/* powered off meanwhile: undo only iris_hfi_isr()'s disable */
++		mutex_unlock(&core->lock);
++		enable_irq(irq);
++		return IRQ_HANDLED;
++	}
+ 	pm_runtime_mark_last_busy(core->dev);
+ 	iris_vpu_clear_interrupt(core);
+ 	mutex_unlock(&core->lock);
+diff --git a/drivers/media/platform/qcom/iris/iris_vpu_common.c b/drivers/media/platform/qcom/iris/iris_vpu_common.c
+index 1e183fc..c97098b 100644
+--- a/drivers/media/platform/qcom/iris/iris_vpu_common.c
++++ b/drivers/media/platform/qcom/iris/iris_vpu_common.c
+@@ -239,6 +239,8 @@ void iris_vpu_power_off(struct iris_core *core)
+ 	core->iris_platform_data->vpu_ops->power_off_controller(core);
+ 	iris_unset_icc_bw(core);
+ 
++	/* a threaded handler waiting for core->lock must not touch the hardware now */
++	core->hw_powered = false;
+ 	if (!iris_vpu_watchdog(core, core->intr_status))
+ 		disable_irq_nosync(core->irq);
+ }
+@@ -521,6 +523,7 @@ int iris_vpu_power_on(struct iris_core *core)
+ 
+ 	core->iris_platform_data->vpu_ops->interrupt_init(core);
+ 	core->intr_status = 0;
++	core->hw_powered = true;
+ 	enable_irq(core->irq);
+ 
+ 	return 0;
