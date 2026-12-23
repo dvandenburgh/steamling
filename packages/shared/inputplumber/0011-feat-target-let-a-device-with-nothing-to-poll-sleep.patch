@@ -1,0 +1,76 @@
+From: Steamling
+Subject: [PATCH] feat(target): let a target device with nothing to poll sleep
+
+Every target driver ran its loop on an interval, 8 ms for the virtual keyboard, although the
+keyboard has no output to read back, repeats nothing and gets its input over the command channel,
+which wakes the driver by itself. So it woke 125 times a second for as long as the handheld was on.
+A target output device can now say it needs no polling, and its driver then waits for commands
+alone, unless events are scheduled for later. The keyboard says so; every other target is
+unchanged. The interval skips the ticks it missed, so a driver that starts polling again after a
+long rest doesn't run through all of them at once, and keeps its rate as before.
+---
+diff --git a/src/input/target/keyboard.rs b/src/input/target/keyboard.rs
+index 0c5d686..4a97a0b 100644
+--- a/src/input/target/keyboard.rs
++++ b/src/input/target/keyboard.rs
+@@ -431,4 +431,8 @@ impl TargetInputDevice for KeyboardDevice {
+     }
+ }
+ 
+-impl TargetOutputDevice for KeyboardDevice {}
++impl TargetOutputDevice for KeyboardDevice {
++    fn needs_polling(&self) -> bool {
++        false
++    }
++}
+diff --git a/src/input/target/mod.rs b/src/input/target/mod.rs
+index 5f04c15..17c3787 100644
+--- a/src/input/target/mod.rs
++++ b/src/input/target/mod.rs
+@@ -414,6 +414,13 @@ pub trait TargetOutputDevice {
+         Ok(vec![])
+     }
+ 
++    /// Whether the driver has to call [TargetOutputDevice::poll] at its poll rate. A device
++    /// with nothing to read back and nothing to repeat only acts on what it is sent, so its
++    /// driver can sleep until then.
++    fn needs_polling(&self) -> bool {
++        true
++    }
++
+     /// Returns the possible output events this device is capable of emitting
+     #[allow(dead_code)]
+     fn get_output_capabilities(&self) -> Result<Vec<OutputCapability>, OutputError> {
+@@ -524,6 +531,8 @@ impl<T: TargetInputDevice + TargetOutputDevice + Send + 'static> TargetDriver<T>
+ 
+                 log::debug!("Target device running: {}", self.dbus.path());
+                 let mut interval = tokio::time::interval(self.options.poll_rate);
++                // A driver that went without polling must not make up for the ticks it missed
++                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                 loop {
+                     // Find any scheduled events that are ready to be sent
+                     let mut ready_events = vec![];
+@@ -592,9 +601,12 @@ impl<T: TargetInputDevice + TargetOutputDevice + Send + 'static> TargetDriver<T>
+                         }
+                     }
+ 
+-                    // Sleep for the configured duration or until a command is sent
++                    // Sleep for the configured duration or until a command is sent. Without
++                    // anything to poll or any event scheduled for later, only a command counts.
++                    let polling = !self.scheduled_events.is_empty()
++                        || self.implementation.lock().unwrap().needs_polling();
+                     tokio::select! {
+-                        _ = interval.tick() => (),
++                        _ = interval.tick(), if polling => (),
+                         Some(cmd) = rx.recv() => {
+                             let mut implementation = self.implementation.lock().unwrap();
+                             let result = Self::process_command(&self.type_id, &mut composite_device, &metrics_tx, &mut implementation, cmd);
+@@ -603,6 +615,8 @@ impl<T: TargetInputDevice + TargetOutputDevice + Send + 'static> TargetDriver<T>
+                                 break;
+                             }
+                         }
++                        // Nobody is left to send a command, and there is nothing to poll
++                        else => break,
+                     }
+                 }
+ 

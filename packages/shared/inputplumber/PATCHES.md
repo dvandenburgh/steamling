@@ -37,3 +37,8 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
   the wait can run to 100 ms at idle. A test checks a client command wakes the wait. The FastRPC IMU
   source still polls: its samples arrive through the GLib loop it pumps from poll(). Goes upstream
   with 0009.
+- `0011-feat-target-let-a-device-with-nothing-to-poll-sleep.patch` (ours): the other side of 0009. The
+  virtual keyboard's driver ran every 8 ms for nothing, 125 wake-ups a second for as long as the
+  handheld is on; it now waits for a key to send. The controller target keeps its 250 reports a
+  second, which Steam expects of a Steam Deck. The idea is RetroForge's (their 0005, which does the
+  same for targets not used here). Goes upstream with 0009.
