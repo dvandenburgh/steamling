@@ -44,6 +44,17 @@ pub fn monotonic() -> Duration {
     Duration::new(ts.tv_sec as u64, ts.tv_nsec as u32)
 }
 
+/// Ends this process if it is still running after `limit`. A D-Bus call here waits for its answer
+/// as long as it takes (zbus's own limit doesn't cover calls through a proxy), so one service that
+/// hangs would hang whoever runs this too, game mode's start among them.
+pub fn give_up_after(limit: Duration, name: &'static str) {
+    std::thread::spawn(move || {
+        std::thread::sleep(limit);
+        eprintln!("{name}: still no answer after {} s, giving up", limit.as_secs());
+        std::process::exit(1);
+    });
+}
+
 static STOP: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn on_stop(_: libc::c_int) {

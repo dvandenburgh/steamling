@@ -38,6 +38,9 @@ const MENU_ACTIVE: &str = "/run/steamling/gamepad-menu";
 const SHORTCUT_PROFILE: &str = "/etc/steamling/gamepad-shortcut-profile.json";
 const SHORTCUT_ACTIVE: &str = "/run/steamling/gamepad-shortcut";
 
+/// Longer than an InputPlumber that is still starting takes (its waits below come to 13 s).
+const LIMIT: Duration = Duration::from_secs(20);
+
 const PAD_KINDS: [&str; 10] = [
     "deck",
     "deck-uhid",
@@ -332,6 +335,7 @@ pub fn run(args: &[&str]) -> i32 {
     if first.is_empty() || (first.starts_with('-') && first != "--apply" && first != "--dock") {
         return usage();
     }
+    sys::give_up_after(LIMIT, "steamling-gamepad-target");
     zbus::block_on(async {
         // Without InputPlumber on the bus there is nothing to switch, as when busctl failed.
         let Ok(conn) = Connection::system().await else {

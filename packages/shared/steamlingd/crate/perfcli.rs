@@ -76,6 +76,7 @@ pub fn run(args: &[&str]) -> i32 {
         eprintln!("{USAGE}");
         return 1;
     }
+    crate::sys::give_up_after(std::time::Duration::from_secs(25), "steamling-perf");
     match zbus::block_on(run_async(args)) {
         Ok(Some(out)) => {
             println!("{out}");
