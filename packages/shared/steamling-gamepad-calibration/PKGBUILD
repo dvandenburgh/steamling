@@ -3,7 +3,7 @@
 # this package keeps its name and its unit.
 pkgname=steamling-gamepad-calibration
 pkgver=0.2.1
-pkgrel=2
+pkgrel=3
 pkgdesc="steamling gamepad calibration: replays the saved stick/trigger calibration at boot"
 arch=('any')
 url="https://github.com/Steamling/steamling"

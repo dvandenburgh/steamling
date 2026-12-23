@@ -7,6 +7,8 @@ Before=inputplumber.service
 
 [Service]
 Type=oneshot
+# The controller, and game mode with it, waits for this one, and a oneshot has no time limit of its own.
+TimeoutStartSec=15
 RemainAfterExit=yes
 ExecStart=/usr/bin/steamling-gamepad-calibration-restore
 

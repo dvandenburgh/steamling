@@ -8,6 +8,8 @@ Before=steamling-session.service
 
 [Service]
 Type=oneshot
+# Game mode waits for this one, and a oneshot has no time limit of its own.
+TimeoutStartSec=15
 RemainAfterExit=yes
 ExecStart=/usr/lib/steamling/steamling-panel-calibration restore
 
