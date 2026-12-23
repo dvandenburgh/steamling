@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: sunshineinabox <aqemail@gmail.com>
+Date: Tue, 22 Dec 2026 12:00:00 -0800
+Subject: [PATCH] drm/msm: sync cached buffers when their pages come and go
+
+get_pages() and put_pages() only do cache maintenance for write-combined
+buffers. The GPU does not snoop the CPU cache for MSM_BO_CACHED buffers
+either: userspace flushes and invalidates them itself, but it cannot know
+when the kernel swaps their pages. Swapping one out could store stale
+cache lines instead of what the GPU wrote, and after swapping it in the
+GPU could read memory that the data had not reached yet.
+
+Clean the cache when an MSM_BO_CACHED buffer gets its pages. When it
+loses them, write back what the CPU wrote and then invalidate, so that
+the CPU reads what is in memory. Skip that when the buffer is being
+freed, as nothing reads its pages then. Turnip uses these buffers for host
+cached memory that is not coherent, the only cached kind an A610 has.
+
+[steamling: from RetroForge (retroforge-linux/os-build cc41988), kernel/patches/0235, verbatim]
+---
+diff --git a/drivers/gpu/drm/msm/msm_gem.c b/drivers/gpu/drm/msm/msm_gem.c
+index fc6cdbf..999995c 100644
+--- a/drivers/gpu/drm/msm/msm_gem.c
++++ b/drivers/gpu/drm/msm/msm_gem.c
+@@ -118,7 +118,9 @@ void msm_gem_vma_put(struct drm_gem_object *obj)
+  * Cache sync.. this is a bit over-complicated, to fit dma-mapping
+  * API.  Really GPU cache is out of scope here (handled on cmdstream)
+  * and all we need to do is invalidate newly allocated pages before
+- * mapping to CPU as uncached/writecombine.
++ * mapping to CPU as uncached/writecombine, and to keep the CPU cache out
++ * of the way when the pages of a buffer the GPU does not snoop go to swap
++ * or come back from it.
+  *
+  * On top of this, we have the added headache, that depending on
+  * display generation, the display's iommu may be wired up to either
+@@ -128,6 +130,12 @@ void msm_gem_vma_put(struct drm_gem_object *obj)
+  * Let this be a cautionary tail of abstraction gone wrong.
+  */
+ 
++/* Does the GPU access the pages without snooping the CPU cache? */
++static bool needs_sync(struct msm_gem_object *msm_obj)
++{
++	return msm_obj->flags & (MSM_BO_WC | MSM_BO_CACHED);
++}
++
+ static void sync_for_device(struct msm_gem_object *msm_obj)
+ {
+ 	struct device *dev = msm_obj->base.dev->dev;
+@@ -138,8 +146,22 @@ static void sync_for_device(struct msm_gem_object *msm_obj)
+ static void sync_for_cpu(struct msm_gem_object *msm_obj)
+ {
+ 	struct device *dev = msm_obj->base.dev->dev;
++	unsigned long attrs = 0;
++
++	/*
++	 * The CPU may have written to a cached buffer, so write that back
++	 * before the unmap invalidates the cache.  Nothing reads the pages
++	 * of a buffer that is being freed, so leave the cache alone then.
++	 */
++	if (msm_obj->flags & MSM_BO_CACHED) {
++		if (kref_read(&msm_obj->base.refcount))
++			dma_sync_sgtable_for_device(dev, msm_obj->sgt,
++						    DMA_BIDIRECTIONAL);
++		else
++			attrs = DMA_ATTR_SKIP_CPU_SYNC;
++	}
+ 
+-	dma_unmap_sgtable(dev, msm_obj->sgt, DMA_BIDIRECTIONAL, 0);
++	dma_unmap_sgtable(dev, msm_obj->sgt, DMA_BIDIRECTIONAL, attrs);
+ }
+ 
+ static void update_lru_active(struct drm_gem_object *obj)
+@@ -217,10 +239,10 @@ static struct page **get_pages(struct drm_gem_object *obj)
+ 			return ptr;
+ 		}
+ 
+-		/* For non-cached buffers, ensure the new pages are clean
++		/* For non-coherent buffers, ensure the new pages are clean
+ 		 * because display controller, GPU, etc. are not coherent:
+ 		 */
+-		if (msm_obj->flags & MSM_BO_WC)
++		if (needs_sync(msm_obj))
+ 			sync_for_device(msm_obj);
+ 
+ 		update_lru(obj);
+@@ -242,11 +264,11 @@ static void put_pages(struct drm_gem_object *obj)
+ 
+ 	if (msm_obj->pages) {
+ 		if (msm_obj->sgt) {
+-			/* For non-cached buffers, ensure the new
+-			 * pages are clean because display controller,
++			/* For non-coherent buffers, ensure the CPU sees
++			 * what is in memory, because display controller,
+ 			 * GPU, etc. are not coherent:
+ 			 */
+-			if (msm_obj->flags & MSM_BO_WC)
++			if (needs_sync(msm_obj))
+ 				sync_for_cpu(msm_obj);
+ 
+ 			sg_free_table(msm_obj->sgt);

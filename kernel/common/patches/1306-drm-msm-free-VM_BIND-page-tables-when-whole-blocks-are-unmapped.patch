@@ -1,0 +1,122 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: sunshineinabox <aqemail@gmail.com>
+Date: Wed, 16 Dec 2026 12:00:00 -0800
+Subject: [PATCH] drm/msm: free VM_BIND page tables when whole blocks are
+ unmapped
+
+A VM_BIND pagetable is mapped one page at a time, and since io-pgtable
+is given PAGE_SIZE as its only page size, msm_iommu_pagetable_unmap()
+unmaps it one page at a time too. io-pgtable-arm frees a lower level
+table only when an unmap at that level's block size reaches the table
+entry, so the last level tables of a VM_BIND VM are never freed: every
+2M of address space that was ever mapped keeps its table until the VM
+is destroyed. That is 2M of page tables per GiB, and userspace that
+NULL-maps large sparse ranges keeps them however often it unmaps.
+
+Keep mapping single pages, but leave io-pgtable the larger page sizes
+and unmap at the largest size the alignment and length of the range
+allow, as is already done for kernel managed VMs. A 2M or 1G block the
+range covers entirely is then unmapped as that block: io-pgtable clears
+its table entry, flushes the walk cache and frees the tables below it.
+Nothing outside the range is touched, and no block mapping is ever
+split since none are made. The partial head and tail of the range are
+still unmapped page by page.
+
+A block with no table below it has nothing mapped in it, so it is
+skipped instead of being counted as an error.
+
+[steamling: from RetroForge (retroforge-linux/os-build cc41988), kernel/patches/0231, verbatim]
+---
+diff --git a/drivers/gpu/drm/msm/msm_iommu.c b/drivers/gpu/drm/msm/msm_iommu.c
+index da6782f..a3bc6c7 100644
+--- a/drivers/gpu/drm/msm/msm_iommu.c
++++ b/drivers/gpu/drm/msm/msm_iommu.c
+@@ -40,6 +40,7 @@ struct msm_iommu_pagetable {
+ 	const struct iommu_flush_ops *tlb;
+ 	struct device *iommu_dev;
+ 	unsigned long pgsize_bitmap;	/* Bitmap of page sizes in use */
++	unsigned long map_pgsize_bitmap; /* Bitmap of page sizes to map with */
+ 	phys_addr_t ttbr;
+ 	u32 asid;
+ 
+@@ -52,7 +53,7 @@ static struct msm_iommu_pagetable *to_pagetable(struct msm_mmu *mmu)
+ }
+ 
+ /* based on iommu_pgsize() in iommu.c: */
+-static size_t calc_pgsize(struct msm_iommu_pagetable *pagetable,
++static size_t calc_pgsize(unsigned long pgsize_bitmap,
+ 			   unsigned long iova, phys_addr_t paddr,
+ 			   size_t size, size_t *count)
+ {
+@@ -62,7 +63,7 @@ static size_t calc_pgsize(struct msm_iommu_pagetable *pagetable,
+ 	unsigned long addr_merge = paddr | iova;
+ 
+ 	/* Page sizes supported by the hardware and small enough for @size */
+-	pgsizes = pagetable->pgsize_bitmap & GENMASK(__fls(size), 0);
++	pgsizes = pgsize_bitmap & GENMASK(__fls(size), 0);
+ 
+ 	/* Constrain the page sizes further based on the maximum alignment */
+ 	if (likely(addr_merge))
+@@ -78,7 +79,7 @@ static size_t calc_pgsize(struct msm_iommu_pagetable *pagetable,
+ 		return pgsize;
+ 
+ 	/* Find the next biggest support page size, if it exists */
+-	pgsizes = pagetable->pgsize_bitmap & ~GENMASK(pgsize_idx, 0);
++	pgsizes = pgsize_bitmap & ~GENMASK(pgsize_idx, 0);
+ 	if (!pgsizes)
+ 		goto out_set_count;
+ 
+@@ -118,10 +119,18 @@ static int msm_iommu_pagetable_unmap(struct msm_mmu *mmu, u64 iova,
+ 		size_t pgsize, count;
+ 		ssize_t unmapped;
+ 
+-		pgsize = calc_pgsize(pagetable, iova, iova, size, &count);
++		pgsize = calc_pgsize(pagetable->pgsize_bitmap,
++				     iova, iova, size, &count);
+ 
+ 		unmapped = ops->unmap_pages(ops, iova, pgsize, count, NULL);
+-		if (unmapped <= 0) {
++		if (unmapped <= 0 && !(pgsize & pagetable->map_pgsize_bitmap)) {
++			/*
++			 * Nothing is mapped at this size, only pages in a
++			 * table below it.  No table means the block is
++			 * already unmapped.
++			 */
++			unmapped = pgsize;
++		} else if (unmapped <= 0) {
+ 			ret = -EINVAL;
+ 			/*
+ 			 * Continue attempting to unamp the remained of the
+@@ -204,7 +213,8 @@ static int msm_iommu_pagetable_map(struct msm_mmu *mmu, u64 iova,
+ 			size_t pgsize, count, mapped = 0;
+ 			int ret;
+ 
+-			pgsize = calc_pgsize(pagetable, addr, phys, size, &count);
++			pgsize = calc_pgsize(pagetable->map_pgsize_bitmap,
++					     addr, phys, size, &count);
+ 
+ 			ret = ops->map_pages(ops, addr, phys, pgsize, count,
+ 					     prot, GFP_KERNEL, &mapped);
+@@ -571,9 +581,12 @@ struct msm_mmu *msm_iommu_pagetable_create(struct msm_mmu *parent, bool kernel_m
+ 		 * Remove split on unmap behavior)" this was handled in
+ 		 * io-pgtable-arm.  But this apparently does not work
+ 		 * correctly on SMMUv3.
++		 *
++		 * Only mappings are restricted: io-pgtable keeps the larger
++		 * sizes, so that a range covering a whole block is unmapped
++		 * as that block, which frees the page tables below it.
+ 		 */
+ 		WARN_ON(!(ttbr0_cfg.pgsize_bitmap & PAGE_SIZE));
+-		ttbr0_cfg.pgsize_bitmap = PAGE_SIZE;
+ 	}
+ 
+ 	pagetable->iommu_dev = ttbr1_cfg->iommu_dev;
+@@ -625,6 +638,8 @@ struct msm_mmu *msm_iommu_pagetable_create(struct msm_mmu *parent, bool kernel_m
+ 	pagetable->parent = parent;
+ 	pagetable->tlb = ttbr1_cfg->tlb;
+ 	pagetable->pgsize_bitmap = ttbr0_cfg.pgsize_bitmap;
++	pagetable->map_pgsize_bitmap = kernel_managed ?
++		ttbr0_cfg.pgsize_bitmap : PAGE_SIZE;
+ 	pagetable->ttbr = ttbr0_cfg.arm_lpae_s1_cfg.ttbr;
+ 
+ 	/*

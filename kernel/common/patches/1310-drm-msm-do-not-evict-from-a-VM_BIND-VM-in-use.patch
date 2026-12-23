@@ -1,0 +1,141 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: sunshineinabox <aqemail@gmail.com>
+Date: Tue, 22 Dec 2026 12:00:00 -0800
+Subject: [PATCH] drm/msm: do not evict from a VM_BIND VM in use
+
+A submit on a VM_BIND VM needs everything the VM maps to be resident,
+whether it uses it or not. The buffers of a running game are idle
+whenever the GPU has caught up, so under memory pressure the shrinker
+would evict them between two frames, and the next submit would have to
+bring all of them back.
+
+Remember when a VM_BIND VM was last used by a submit or a VM_BIND, and
+only evict from it once that is vm_idle_ms ago, 2 seconds by default. The
+check comes before the wait for the GPU, which would otherwise be done
+for each buffer of a busy VM. Buffers marked DONTNEED are still purged at
+any time.
+
+[steamling: from RetroForge (retroforge-linux/os-build cc41988), kernel/patches/0236;
+ rebased by hand onto 7.4's shrinker, whose callbacks take no ticket]
+---
+diff --git a/drivers/gpu/drm/msm/msm_gem.h b/drivers/gpu/drm/msm/msm_gem.h
+index d8ec696..8cbc4e9 100644
+--- a/drivers/gpu/drm/msm/msm_gem.h
++++ b/drivers/gpu/drm/msm/msm_gem.h
+@@ -122,6 +122,14 @@ struct msm_gem_vm {
+ 	/** @last_fence: Fence for last pending work scheduled on the VM */
+ 	struct dma_fence *last_fence;
+ 
++	/**
++	 * @last_used: When the last submit or VM_BIND used the VM, in jiffies
++	 *
++	 * Only used for user managed VMs, to keep the shrinker from evicting
++	 * from a VM that is in use.  Written with the VM's resv held.
++	 */
++	unsigned long last_used;
++
+ 	/** @log: A log of recent VM updates */
+ 	struct msm_gem_vm_log_entry *log;
+ 
+diff --git a/drivers/gpu/drm/msm/msm_gem_shrinker.c b/drivers/gpu/drm/msm/msm_gem_shrinker.c
+index 52a8f5f..d67da6b 100644
+--- a/drivers/gpu/drm/msm/msm_gem_shrinker.c
++++ b/drivers/gpu/drm/msm/msm_gem_shrinker.c
+@@ -23,6 +23,10 @@ static bool eviction_can_block = true;
+ MODULE_PARM_DESC(eviction_can_block, "Enable blocking for GEM buffer to become idle for eviction");
+ module_param(eviction_can_block, bool, 0600);
+ 
++static uint vm_idle_ms = 2000;
++MODULE_PARM_DESC(vm_idle_ms, "How long a VM_BIND VM must be unused before its GEM buffers are evicted, in ms");
++module_param(vm_idle_ms, uint, 0600);
++
+ static bool can_swap(void)
+ {
+ 	return enable_eviction && get_nr_swap_pages() > 0;
+@@ -120,12 +124,41 @@ purge(struct drm_gem_object *obj)
+ 	return with_vm_locks(msm_gem_purge, obj);
+ }
+ 
++/*
++ * A submit needs everything that its VM_BIND VM maps, whether it uses it or
++ * not.  So evicting from a VM that is in use frees nothing for long, and the
++ * next submit has to wait for the pages to come back.
++ */
++static bool
++vm_in_use(struct drm_gem_object *obj)
++{
++	unsigned long idle = msecs_to_jiffies(READ_ONCE(vm_idle_ms));
++	struct drm_gpuvm_bo *vm_bo;
++
++	msm_gem_assert_locked(obj);
++
++	drm_gem_for_each_gpuvm_bo (vm_bo, obj) {
++		struct msm_gem_vm *vm = to_msm_vm(vm_bo->vm);
++
++		if (vm->managed)
++			continue;
++
++		if (time_before(jiffies, READ_ONCE(vm->last_used) + idle))
++			return true;
++	}
++
++	return false;
++}
++
+ static bool
+ evict(struct drm_gem_object *obj)
+ {
+ 	if (is_unevictable(to_msm_bo(obj)))
+ 		return false;
+ 
++	if (vm_in_use(obj))
++		return false;
++
+ 	if (msm_gem_active(obj))
+ 		return false;
+ 
+@@ -151,6 +184,10 @@ active_purge(struct drm_gem_object *obj)
+ static bool
+ active_evict(struct drm_gem_object *obj)
+ {
++	/* Checked again in evict(), but don't wait for the GPU in vain: */
++	if (vm_in_use(obj))
++		return false;
++
+ 	if (!wait_for_idle(obj))
+ 		return false;
+ 
+diff --git a/drivers/gpu/drm/msm/msm_gem_submit.c b/drivers/gpu/drm/msm/msm_gem_submit.c
+index 92910a1..4fa1c66 100644
+--- a/drivers/gpu/drm/msm/msm_gem_submit.c
++++ b/drivers/gpu/drm/msm/msm_gem_submit.c
+@@ -699,6 +699,8 @@ int msm_ioctl_gem_submit(struct drm_device *dev, void *data,
+ 		 * VM: a job that fails here is never pushed, so its fence would
+ 		 * never signal, and every later wait on the VM would hang.
+ 		 */
++		WRITE_ONCE(to_msm_vm(submit->vm)->last_used, jiffies);
++
+ 		ret = drm_gpuvm_validate(submit->vm, &submit->exec);
+ 		if (ret)
+ 			goto out;
+diff --git a/drivers/gpu/drm/msm/msm_gem_vma.c b/drivers/gpu/drm/msm/msm_gem_vma.c
+index a8469eb..9b282f2 100644
+--- a/drivers/gpu/drm/msm/msm_gem_vma.c
++++ b/drivers/gpu/drm/msm/msm_gem_vma.c
+@@ -919,6 +919,7 @@ msm_gem_vm_create(struct drm_device *drm, struct msm_mmu *mmu, const char *name,
+ 	vm->mmu = mmu;
+ 	mutex_init(&vm->mmu_lock);
+ 	vm->managed = managed;
++	vm->last_used = jiffies;
+ 
+ 	drm_mm_init(&vm->mm, va_start, va_size);
+ 
+@@ -1620,6 +1621,8 @@ msm_ioctl_vm_bind(struct drm_device *dev, void *data, struct drm_file *file)
+ 	if (ret)
+ 		goto out;
+ 
++	WRITE_ONCE(to_msm_vm(vm)->last_used, jiffies);
++
+ 	ret = vm_bind_job_pin_objects(job);
+ 	if (ret)
+ 		goto out;

@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: sunshineinabox <aqemail@gmail.com>
+Date: Wed, 16 Dec 2026 12:00:00 -0800
+Subject: [PATCH] drm/msm: validate a VM_BIND VM before arming the submit
+
+A VM_BIND submit arms its job, adds the job's fence to the VM's
+reservation object and to the VM's last fence, and only then validates
+the VM. When the validation fails, the submit returns an error without
+pushing the job, so its fence never signals. It stays in the VM's
+reservation, which every VM-private buffer shares, so the shrinker
+waits on those buffers in vain, and msm_gem_vm_close() waits on the
+VM's last fence forever when the file is closed, leaving the process
+unkillable.
+
+Validate the VM right after the submit's objects are locked and before
+the job is armed, so that a submit which fails validation leaves
+nothing behind. The locks are held across both, so nothing can be
+evicted in between.
+
+[steamling: from RetroForge (retroforge-linux/os-build cc41988), kernel/patches/0230, verbatim]
+---
+diff --git a/drivers/gpu/drm/msm/msm_gem_submit.c b/drivers/gpu/drm/msm/msm_gem_submit.c
+index c03410c..92910a1 100644
+--- a/drivers/gpu/drm/msm/msm_gem_submit.c
++++ b/drivers/gpu/drm/msm/msm_gem_submit.c
+@@ -688,6 +688,22 @@ int msm_ioctl_gem_submit(struct drm_device *dev, void *data,
+ 	if (ret)
+ 		goto out;
+ 
++	if (msm_context_is_vmbind(ctx)) {
++		/*
++		 * If we are not using VM_BIND, submit_pin_vmas() will validate
++		 * just the BOs attached to the submit.  In that case we don't
++		 * need to validate the _entire_ vm, because userspace tracked
++		 * what BOs are associated with the submit.
++		 *
++		 * Validate before the job is armed and its fence added to the
++		 * VM: a job that fails here is never pushed, so its fence would
++		 * never signal, and every later wait on the VM would hang.
++		 */
++		ret = drm_gpuvm_validate(submit->vm, &submit->exec);
++		if (ret)
++			goto out;
++	}
++
+ 	cmds_to_parse = msm_context_is_vmbind(ctx) ? 0 : args->nr_cmds;
+ 
+ 	for (i = 0; i < cmds_to_parse; i++) {
+@@ -787,18 +803,6 @@ int msm_ioctl_gem_submit(struct drm_device *dev, void *data,
+ 
+ 	submit_attach_object_fences(submit);
+ 
+-	if (msm_context_is_vmbind(ctx)) {
+-		/*
+-		 * If we are not using VM_BIND, submit_pin_vmas() will validate
+-		 * just the BOs attached to the submit.  In that case we don't
+-		 * need to validate the _entire_ vm, because userspace tracked
+-		 * what BOs are associated with the submit.
+-		 */
+-		ret = drm_gpuvm_validate(submit->vm, &submit->exec);
+-		if (ret)
+-			goto out;
+-	}
+-
+ 	/* The scheduler owns a ref now: */
+ 	msm_gem_submit_get(submit);
+ 
