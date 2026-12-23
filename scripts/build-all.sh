@@ -78,7 +78,11 @@ while [ "$#" -gt 0 ]; do
     *) [ "${inline}" = 0 ] || bad "${opt} takes no value" ;;
   esac
   case "${opt}" in
-    --as-root) as_root=1 ;;   # internal: the root half, re-run under sudo
+    --as-root)   # internal: the root half, re-run under sudo with the settings file it reads once
+      as_root=1
+      [ -f "${2:-}" ] || bad "--as-root is build-all.sh's own"
+      # shellcheck source=/dev/null
+      source "$2"; rm -f "$2"; shift ;;
     --ssh) export SSH=on ;;
     --no-ssh) export SSH=off ;;
     --password) export SD_ROOT_PASSWORD="${val}" ;;
@@ -331,8 +335,10 @@ root_phase() {
 # A failure or Ctrl-C in either half marks the status file (once this run owns it: a run refused
 # because another is going must leave that one's alone); the user half also takes the bar down.
 OWN_STATUS="${as_root}"
+settings=""
 on_exit() {
   local rc=$? state=failed
+  [ -z "${settings}" ] || rm -f "${settings}"
   [ "${rc}" -ne 0 ] || return 0
   [ "${rc}" -ne 130 ] || state=interrupted
   [ "${OWN_STATUS}" = 1 ] || return 0
@@ -421,14 +427,16 @@ done
 if [ "$(id -u)" -eq 0 ]; then
   root_phase
 else
-  # sudo resets the environment, so pass on what shapes the build (DEVICE=, SD_SSH=, ...).
-  fwd=()
-  while IFS= read -r v; do fwd+=("${v}=${!v}"); done < <(compgen -e | grep -E \
+  # sudo resets the environment, so what shapes the build (DEVICE=, SD_SSH=, ...) is passed on. In
+  # a file only you can read, not on the command line: sudo writes that to the system log, and the
+  # Wi-Fi password and the image's own may be among it.
+  settings="$(mktemp)"
+  while IFS= read -r v; do printf 'export %s=%q\n' "${v}" "${!v}"; done < <(compgen -e | grep -E \
     '^(DEVICE|JOBS|CROSS_COMPILE|SSH|(DISTRIBUTION|BUILD|CACHE|PKG_CACHE|VENDOR|ROOTFS|LOCALREPO|LOCALREPO_SHARED|IMAGE|PROGRESS)_DIR|(SD|STEAMLING|ROCKNIX|KERNEL|ALARM)_[A-Z0-9_]+)$' \
-    || true)
+    || true) > "${settings}"
   echo
   log "the steps from here on need root: asking sudo once"
-  sudo env "${fwd[@]}" "${S}/build-all.sh" --as-root
+  sudo "${S}/build-all.sh" --as-root "${settings}"
 fi
 
 progress_set P_STATE "done" P_ENDED "$(now_s)" P_DETAIL ""
