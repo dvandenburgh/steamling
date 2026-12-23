@@ -91,6 +91,8 @@ if [ "$(uname -s)" = "Linux" ]; then
       note "qemu aarch64 binfmt" "$(sed -n 's/^flags: //p' "${bf}") lacks C (makepkg's sudo fails in the chroot)"
     fi
   fi
+  have qemu-system-aarch64 && note "kernel boot test" "qemu-system-aarch64 ok" \
+    || note "kernel boot test" "MISSING qemu-system-aarch64 (make kernel)"
   # A Windows drive under WSL (9p) or another non-POSIX fs can't hold the chroots' owners and modes.
   fs="$(stat -f -c %T "${STEAMLING_ROOT}" 2>/dev/null || true)"
   case "${fs}" in

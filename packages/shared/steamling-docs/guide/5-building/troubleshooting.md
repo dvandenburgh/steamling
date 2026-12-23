@@ -71,6 +71,16 @@ rustc, the Rust library source and bindgen.
 [linux-host.md](linux-host.md#1-host-packages). To see exactly what the kernel objects to:
 `make -C build/kernel/sm8550/linux-src O=../linux-obj ARCH=arm64 rustavailable`.
 
+### `this kernel failed its boot test`
+
+**Cause:** Before a kernel is packaged, `make kernel` starts it in a virtual machine with the
+handheld's own boot options and loads its modules. This one hung, crashed or had a module that
+doesn't fit it. On a handheld it would have stopped at the maker's logo. The last lines it printed
+are above the error, and the kernel is kept in `build/kernel/<soc>/out.failed`.
+
+**Fix:** Undo the last change under `kernel/` and build again. To run the test on its own:
+`scripts/test-kernel.sh IMAGE "BOOT OPTIONS"`.
+
 ### `checkout filesystem v9fs: build from a Linux filesystem instead`
 
 Shown by `make check`; the filesystem name varies.

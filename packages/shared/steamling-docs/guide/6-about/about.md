@@ -25,6 +25,7 @@ love too.
 | **[OpenABL](https://github.com/OpenHandheldCollective/OpenABL)** by the Open Handheld Collective | The bootloader Steamling installs today, carrying the ROCKNIX ABL on |
 | **[armada](https://github.com/armada-os/armada)** | HDR and color work, suspend fixes, gamescope and MangoHud patches, RP6 firmware, many kernel fixes, and the Retroid Pocket Nova port (kernel, device tree, controls and audio) |
 | **[PortareOS](https://github.com/portare-ch/portareos)** | SM8550 kernel fixes from its Nova work, with the measurements behind them |
+| **[RetroForge](https://github.com/retroforge-linux/os-build)** | Kernel fixes for the GPU driver, video decoding, storage and audio, some of them carried on from Kettle Linux |
 | **[thorch](https://github.com/thorch-os/thorch)** | Power and suspend work shared with armada |
 | **[Arch Linux ARM](https://archlinuxarm.org/)** | The base everything sits on |
 | **Valve** | SteamOS, the ARM Steam client, [gamescope](https://github.com/ValveSoftware/gamescope), [steamos-manager](https://gitlab.steamos.cloud/holo/steamos-manager), the Steam Frame kernel and packaging sources behind several fixes, and showing what a handheld PC should feel like |

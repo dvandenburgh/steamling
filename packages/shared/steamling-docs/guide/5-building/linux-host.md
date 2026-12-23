@@ -20,7 +20,7 @@ when needed. To install by hand:
 ```sh
 sudo apt install build-essential bc flex bison python3 git rsync patch dwarves libssl-dev libelf-dev \
   cpio zstd xz-utils curl libarchive-tools parted gdisk dosfstools btrfs-progs ccache jq shellcheck \
-  gcc-aarch64-linux-gnu qemu-user-static rustc-1.97 rust-1.97-src bindgen-0.71 libclang-dev
+  gcc-aarch64-linux-gnu qemu-user-static qemu-system-arm rustc-1.97 rust-1.97-src bindgen-0.71 libclang-dev
 ```
 
 **Fedora:**
@@ -28,7 +28,7 @@ sudo apt install build-essential bc flex bison python3 git rsync patch dwarves l
 ```sh
 sudo dnf install make gcc bc flex bison python3 git rsync patch dwarves openssl-devel elfutils-libelf-devel \
   cpio zstd xz curl bsdtar parted gdisk dosfstools btrfs-progs ccache jq ShellCheck \
-  gcc-aarch64-linux-gnu qemu-user-static-aarch64 rust rust-src bindgen-cli clang-devel
+  gcc-aarch64-linux-gnu qemu-user-static-aarch64 qemu-system-aarch64-core rust rust-src bindgen-cli clang-devel
 ```
 
 **Arch Linux:**
@@ -36,7 +36,7 @@ sudo dnf install make gcc bc flex bison python3 git rsync patch dwarves openssl-
 ```sh
 sudo pacman -S --needed base-devel bc python git rsync pahole cpio zstd xz curl libarchive \
   parted gptfdisk dosfstools btrfs-progs ccache jq shellcheck aarch64-linux-gnu-gcc qemu-user-static qemu-user-static-binfmt \
-  rust rust-src rust-bindgen clang
+  qemu-system-aarch64 rust rust-src rust-bindgen clang
 ```
 
 **Notes by distro and host:**
@@ -46,7 +46,8 @@ sudo pacman -S --needed base-devel bc python git rsync pahole cpio zstd xz curl 
 | **Rust (all)** | The kernel needs Rust for Waydroid's binder driver: any rustc from 1.85 and bindgen from 0.71. |
 | **Ubuntu 24.04** | Its plain `rustc` and `bindgen` are too old, so the command uses the versioned packages. If apt can't find them, `apt search rustc-1.` lists what your release has. |
 | **Ubuntu 26.04 and later** | There's no versioned bindgen: use `bindgen` in place of `bindgen-0.71`. `qemu-user-static` is only a placeholder there: use `qemu-user-binfmt`. |
-| **aarch64 hosts** | Leave out the cross compiler and qemu; everything runs natively. |
+| **aarch64 hosts** | Leave out the cross compiler and the `qemu-user` packages; everything runs natively. |
+| **`qemu-system` (all)** | `make kernel` starts every kernel once in a virtual machine and won't package one that doesn't start. |
 | **Optional** | `ccache` makes `make kernel` recompile only what changed. `jq` and `shellcheck` are only for `make check`, which skips their tests without them. |
 
 `make host-setup` handles all of these cases for you.
@@ -63,6 +64,7 @@ Besides checking the tree, it reports what an image build needs from this host:
   host arch                                    x86_64 (kernel cross-compiles, chroots run under qemu-user)
   cross compiler                               aarch64-linux-gnu-gcc ok
   qemu aarch64 binfmt                          POCF ok
+  kernel boot test                             qemu-system-aarch64 ok
   checkout filesystem                          ext2/ext3 ok
   btrfs (make sd-image)                        ok
 ```

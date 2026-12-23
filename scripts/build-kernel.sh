@@ -46,6 +46,11 @@ else
   have "${CROSS}gcc" || die "cross-building on $(uname -m): need ${CROSS}gcc (or set CROSS_COMPILE)"
   log "cross-compiling with ${CROSS}"
 fi
+# Every kernel is started in a virtual machine before it can be packaged (boot_test).
+# KERNEL_BOOT_TEST=0 leaves that out, for a host whose qemu can't do it.
+: "${KERNEL_BOOT_TEST:=1}"
+[ "${KERNEL_BOOT_TEST}" = 0 ] || have qemu-system-aarch64 \
+  || die "no qemu-system-aarch64, which starts the finished kernel once before it is packaged: run make host-setup"
 KMAKE_ARGS=(ARCH=arm64 O="${KOBJ}")
 [ -z "${CROSS}" ] || KMAKE_ARGS+=("CROSS_COMPILE=${CROSS}")
 # linux-obj keeps a build's objects for the next one; ccache keeps them past what that can't: a
@@ -375,6 +380,22 @@ stage() {
   ok "kernel $(cat "${KBUILD}/out/kernelrelease") staged ($(ls "${KBUILD}/out/dtbs" | wc -l | tr -d ' ') dtbs)"
 }
 
+# A kernel that hangs before it can draw anything leaves the handheld on its maker's logo with no
+# message, so it is started here first, with the boot options it will get there. One that fails is
+# set aside under another name: nothing packages what isn't in out/.
+boot_test() {
+  if [ "${KERNEL_BOOT_TEST}" = 0 ]; then
+    warn "KERNEL_BOOT_TEST=0: this kernel was not started once before packaging"
+    return 0
+  fi
+  local modules=("${KBUILD}"/out/modroot/lib/modules/*/)
+  CROSS="${CROSS}" bash "${STEAMLING_ROOT}/scripts/test-kernel.sh" \
+    "${KBUILD}/out/Image" "${KERNEL_CMDLINE}" "${modules[0]%/}" && return 0
+  rm -rf "${KBUILD}/out.failed"
+  mv "${KBUILD}/out" "${KBUILD}/out.failed"
+  die "the kernel is in ${KBUILD#"${STEAMLING_ROOT}/"}/out.failed"
+}
+
 fetch_mkbootimg() {
   MKBOOTIMG="${KBUILD}/mkbootimg/mkbootimg.py"
   [ -f "${MKBOOTIMG}" ] && return 0
@@ -423,6 +444,8 @@ main() {
   build_kernel
   progress_detail "staging the boot image"
   stage
+  progress_detail "starting the kernel once"
+  boot_test
   assemble_bootimg "$@"
   # Stage the on-device boot-image rebuild inputs into out/ for the linux-steamling-<soc>
   # package: the mkbootimg tool, so the package's alpm hook can rebuild /flash/KERNEL on the

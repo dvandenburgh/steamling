@@ -186,7 +186,7 @@ step_target() {
 # Only the host lines count here: a fresh checkout fails make check's layout lines until make sync.
 host_problems() {
   "${S}/check.sh" 2>&1 \
-    | grep -E '^  (host tool|cross compiler|qemu aarch64 binfmt|checkout filesystem|btrfs)' \
+    | grep -E '^  (host tool|cross compiler|qemu aarch64 binfmt|kernel boot test|checkout filesystem|btrfs)' \
     | grep -Ev ' ok$' || true
 }
 step_host() {
