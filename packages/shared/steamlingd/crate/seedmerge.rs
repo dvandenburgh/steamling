@@ -298,8 +298,9 @@ impl LineDoc {
     }
 
     fn index(&mut self) {
-        let (mut keys, mut section_of, mut section_end): (Vec<(String, Vec<usize>)>, Vec<(String, Option<String>)>, Vec<(Option<String>, usize)>) =
-            (Vec::new(), Vec::new(), Vec::new());
+        let mut keys: Vec<(String, Vec<usize>)> = Vec::new();
+        let mut section_of: Vec<(String, Option<String>)> = Vec::new();
+        let mut section_end: Vec<(Option<String>, usize)> = Vec::new();
         let set_end = |ends: &mut Vec<(Option<String>, usize)>, sec: &Option<String>, i: usize| {
             match ends.iter_mut().find(|(s, _)| s == sec) {
                 Some(e) => e.1 = i,

@@ -235,6 +235,8 @@ fn rep(inner: &Node, min: usize, max: usize, lazy: bool, done: usize, seq: &[Nod
         })
     };
     let stop = done >= min;
+    // Both arms try the same two things; which one first is what lazy means.
+    #[allow(clippy::if_same_then_else)]
     if lazy {
         (stop && m(seq, k + 1, s, i, cont)) || more(cont)
     } else {

@@ -445,7 +445,7 @@ fn mesa_pick(value: &str) -> Option<(Option<&str>, &str)> {
     }
     let num = b.iter().take_while(|c| c.is_ascii_digit() || **c == b'.').count();
     let rest = &version[num..];
-    let ok = rest.is_empty() || rest.strip_prefix("rc").is_some_and(|d| py::isdigit(d));
+    let ok = rest.is_empty() || rest.strip_prefix("rc").is_some_and(py::isdigit);
     ok.then_some((arch, version))
 }
 
@@ -1397,7 +1397,8 @@ impl Launch {
                 self.log(&format!("failed to apply FEX config: {e}"));
             }
         }
-        let steps: [&dyn Fn(&mut Launch) -> Result<(), String>; 10] = [
+        type Step<'a> = &'a dyn Fn(&mut Launch) -> Result<(), String>;
+        let steps: [Step; 10] = [
             &|l| l.apply_audio_latency(&settings),
             &|l| l.apply_mesa_version(&settings, tool),
             &|l| l.apply_env_vars(&settings),
