@@ -18,6 +18,10 @@ export CCACHE_DIR=/build/ccache CCACHE_MAXSIZE=@CCACHE_SIZE@ CCACHE_COMPRESS=1
 for _f in -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -Wp,-D_GLIBCXX_ASSERTIONS; do
   CFLAGS="${CFLAGS//${_f}/}"; CXXFLAGS="${CXXFLAGS//${_f}/}"
 done; unset _f
+# -O3, as CachyOS builds everything. CMake's release builds add it themselves, but Meson puts its
+# own -O3 in front of these flags, so an -O2 here wins there, and plain Makefiles never ask.
+CFLAGS="${CFLAGS/-O2/-O3}"
+CXXFLAGS="${CXXFLAGS/-O2/-O3}"
 
 # Shared packages: the chip tuning in place of the generic -march (packages/soc add it themselves).
 if [ -n "${STEAMLING_TUNE_SHARED:-}" ] && [ -n "${STEAMLING_TUNE_CFLAGS:-}" ]; then
