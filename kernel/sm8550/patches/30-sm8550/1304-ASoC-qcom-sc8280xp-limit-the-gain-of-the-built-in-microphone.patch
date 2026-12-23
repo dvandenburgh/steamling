@@ -1,0 +1,29 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] ASoC: qcom: sc8280xp: limit the gain of the built-in microphone
+
+The volume of the TX decimator goes up to +40 dB. A sound server takes
+the top of the range for 100%, which is also where a source starts, and
+on the Retroid Pocket 6 that distorts anything loud: a beep from its own
+speaker clips from +21 dB on.
+
+Stop at +18 dB, which is what LineageOS's mixer paths for these handhelds
+use for an unprocessed recording. The headset microphone goes through
+the same decimator at +12 dB, so it isn't affected.
+
+---
+--- a/sound/soc/qcom/sc8280xp.c
++++ b/sound/soc/qcom/sc8280xp.c
+@@ -254,6 +254,13 @@
+ 		snd_soc_limit_volume(card, "SpkrLeft PA Volume", 17);
+ 		snd_soc_limit_volume(card, "SpkrRight PA Volume", 17);
+ 		break;
++	case TX_CODEC_DMA_TX_3:
++		/*
++		 * Sound servers record at the highest volume there is, and
++		 * +40 dB distorts. LineageOS's raw recordings use +18 dB.
++		 */
++		snd_soc_limit_volume(card, "TX_DEC0 Volume", 102);
++		break;
+ 	case DISPLAY_PORT_RX_0:
+ 		/* DISPLAY_PORT dai ids are not contiguous */
+ 		dp_pcm_id = 0;
