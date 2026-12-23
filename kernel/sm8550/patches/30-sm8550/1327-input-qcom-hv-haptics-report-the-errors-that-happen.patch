@@ -1,0 +1,37 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] input: qcom-hv-haptics: report the errors that happen
+
+A failure to switch the boost supply off after a sweep was printed with a
+placeholder and no value for it, so the message showed whatever was on the
+stack.
+
+platform_get_irq_byname() returns a negative error, never 0, so a missing
+fifo-empty interrupt went unnoticed here and came out later as a failure to
+request interrupt -6. Check for it, and pass on the error, -EPROBE_DEFER
+included.
+
+[steamling: ours, found by building the patched files with format checks on]
+---
+--- a/drivers/input/misc/qcom-hv-haptics.c
++++ b/drivers/input/misc/qcom-hv-haptics.c
+@@ -4788,9 +4788,9 @@
+ 	}
+ 
+ 	chip->fifo_empty_irq = platform_get_irq_byname(pdev, "fifo-empty");
+-	if (!chip->fifo_empty_irq) {
++	if (chip->fifo_empty_irq < 0) {
+ 		dev_err(chip->dev, "Get fifo-empty IRQ failed\n");
+-		rc = -EINVAL;
++		rc = chip->fifo_empty_irq;
+ 		goto free_pbs;
+ 	}
+ 
+@@ -5774,7 +5774,7 @@
+ 
+ 	rc = haptics_enable_hpwr_vreg(chip, false);
+ 	if (rc < 0)
+-		dev_err(chip->dev, "disable hpwr_vreg failed, rc=%d\n");
++		dev_err(chip->dev, "disable hpwr_vreg failed, rc=%d\n", rc);
+ 
+ 	return count;
+ }
