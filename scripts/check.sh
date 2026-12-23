@@ -5,6 +5,9 @@ source "$(dirname "$0")/lib.sh"
 
 fail=0
 note() { printf '  %-44s %s\n' "$1" "$2"; }
+# A check this machine can't run is only noted here, but fails on GitHub (which sets CI), where
+# nobody would see that it never ran.
+skipped() { note "$1" "skipped ($2)"; [ -z "${CI:-}" ] || fail=1; }
 
 log "steamling preflight"
 
@@ -125,7 +128,7 @@ else note "power profiles" "BROKEN"; printf '%s\n' "${out}" | sed 's/^/    /'; f
 # Optional: needs cargo (Ubuntu's versioned cargo-1.NN lives in /usr/lib/rust-1.NN/bin). The crates
 # download on the first run.
 _cargo="$(command -v cargo || { ls -d /usr/lib/rust-*/bin/cargo 2>/dev/null || true; } | sort -V | tail -n 1)"
-if [ -z "${_cargo}" ]; then note "steamlingd tests" "skipped (no cargo)"
+if [ -z "${_cargo}" ]; then skipped "steamlingd tests" "no cargo"
 else
   _ct="${STEAMLING_ROOT}/build/cache/steamlingd-test"
   mkdir -p "${_ct}" 2>/dev/null && [ -w "${_ct}" ] || _ct="${TMPDIR:-/tmp}/steamlingd-test-$(id -u)"
@@ -175,7 +178,7 @@ if command -v python3 >/dev/null; then
     note "Governor unit tests" "FAILED"; printf '%s\n' "${_out}" | tail -20 | sed 's/^/    /'; fail=1
   fi
 else
-  note "Governor unit tests" "skipped (no python3)"
+  skipped "Governor unit tests" "no python3"
 fi
 
 # The handheld scripts that wipe, flash, switch roots or run the session (factory reset, install to
@@ -183,13 +186,13 @@ fi
 if command -v python3 >/dev/null; then
   if bg_result device_tests; then
     _n="$(grep -o 'Ran [0-9]* tests' <<< "${_out}" | grep -o '[0-9]*')"
-    if grep -q 'skipped=' <<< "${_out}"; then note "device script tests" "skipped (no unprivileged user namespaces here)"
+    if grep -q 'skipped=' <<< "${_out}"; then skipped "device script tests" "no unprivileged user namespaces here"
     else note "device script tests" "ok (${_n})"; fi
   else
     note "device script tests" "FAILED"; printf '%s\n' "${_out}" | tail -30 | sed 's/^/    /'; fail=1
   fi
 else
-  note "device script tests" "skipped (no python3)"
+  skipped "device script tests" "no python3"
 fi
 
 # steamling-decky ships the committed dist/index.js, so a src/ change nobody rebuilt would never
@@ -210,7 +213,7 @@ if have shellcheck; then
     note "shellcheck scripts/" "WARNINGS"; printf '%s\n' "${_out}" | grep -E '^In |SC[0-9]{4}' | head -20 | sed 's/^/    /'; fail=1
   fi
 else
-  note "shellcheck scripts/" "skipped (not installed)"
+  skipped "shellcheck scripts/" "not installed"
 fi
 
 # Package scripts (started at the top).
@@ -221,7 +224,7 @@ if have shellcheck; then
     note "shellcheck packages/" "WARNINGS"; printf '%s\n' "${_out}" | grep -E '^In |SC[0-9]{4}' | head -20 | sed 's/^/    /'; fail=1
   fi
 else
-  note "shellcheck packages/" "skipped (not installed)"
+  skipped "shellcheck packages/" "not installed"
 fi
 
 # Docs name only what the tree has; structural READMEs follow their dirs and keep no versions.
