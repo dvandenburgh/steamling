@@ -56,7 +56,7 @@ an issue first so we can agree on the shape before you spend the time.
 | `kernel/common/patches/` | Our SoC-neutral kernel patches, applied to every SoC. |
 | `scripts/` | The build harness (`build-*.sh`, `lib.sh`, `stage-repo.sh`, ...). |
 | `overlay/` | Image-only seeds no package can own: the deck user's home files and `/etc/plymouth/plymouthd.conf` (plymouth's own file). Programs, units, hooks and system config go in a package. |
-| `config/` | Global build config: `steamling.conf`, base package lists (`config/packages/`). |
+| `config/` | Global build config: `steamling.conf`, the compiler flags every package gets (`makepkg.conf.in`), base package lists (`config/packages/`). |
 | `tests/` | Tests `scripts/check.sh` runs. `tests/device/` runs the handheld scripts that wipe or flash against a fake system; a change to one of those comes with a test there. |
 | `docs/` | User-facing guides. |
 | `recovery/` | Ready-made recovery files the guides link to, such as the OpenABL 1.2 kit in `docs/recovering-the-bootloader.md`; each is reproducible from a script in `scripts/`. |
@@ -230,9 +230,9 @@ Rollback: `pacman -U steamling-decky-<old>.pkg.tar.*` (the package I was on befo
     brings it) goes in `config/packages/depends-ok.list` with its reason.
   - A gap whose fix would force a long rebuild can wait in `config/packages/depends-pending.list`
     until the package is rebuilt anyway; `make check` says when.
-- **A `SKIP` source needs its pin in the saved file name** (`name-${_commit:0:12}.zip::https://...`).
-  The download cache reuses files by name, so without the pin a new commit is never downloaded.
-  `make check` catches it.
+- **A download has a checksum, or a full commit in its address.** With a commit and `SKIP`, the
+  saved file name carries the pin too (`name-${_commit:0:12}.zip::https://...`): the download cache
+  reuses files by name, so without it a new commit is never downloaded. `make check` catches both.
 - **Committed build output must be reproducible.**
   `packages/shared/steamling-decky/steamling-control/dist/` is committed, and I rebuild it from
   your sources in review; it must come out byte-identical with the pinned toolchain
@@ -296,15 +296,17 @@ base.
   commit hash or date, and no pointer outside the repo. An exception whose number or path *is* the
   mechanism goes in `scripts/check-comments.allow` (`<glob> :: <regex>` or
   `<glob> :: <kind> :: <regex>`, one per line).
-- **CI must be green.** The `lint` job runs `bash -n` over every script and `PKGBUILD`, resolves
-  each device profile chain, checks the kernel cmdline lives only in `profile.conf`, and checks:
-  - the docs against the tree (`scripts/check-docs.sh`): every path and `make` target they name
-    exists, layout blocks match their dirs, and structural READMEs carry no versions or counts (a
-    line that must keep one carries `docs-check: allow`);
-  - the code comments (`scripts/check-comments.py`, above).
+- **CI must be green.** Three quick jobs run on every push:
 
-  A doc describing what you changed moves in the same PR. The job is fast; there's no excuse for a
-  red PR.
+  | Job | Checks | Same thing on your machine |
+  |---|---|---|
+  | `lint` | The docs and comments against the tree, every package, board and device script | `make check` |
+  | `steamlingd` | Rust formatting, and no linter warnings | `cargo fmt` and `cargo clippy` in `packages/shared/steamlingd` |
+  | `governor` | Types, and that `dist/` is what the sources build | `npx tsc --noEmit` and `npm run build` |
+
+  In the docs, every path and `make` target named has to exist, layout blocks match their dirs, and
+  structural READMEs carry no versions or counts (a line that must keep one carries
+  `docs-check: allow`). A doc describing what you changed moves in the same PR.
 - **No unrelated reformatting.** It makes the real change unreviewable.
 
 ## AI assistance

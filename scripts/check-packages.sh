@@ -134,7 +134,8 @@ done < "${CONFIG_DIR}/packages/depends-pending.list"
 if [ -z "${_pend}" ]; then note "pending depends" "ok"
 else note "pending depends" "DUE"; printf '%s' "${_pend}" | sed 's/^/    /'; fail=1; fi
 
-# --- downloads the source cache could mix up ----------------------------------------------
+# --- downloads nothing vouches for, or the source cache could mix up ----------------------
+# A download needs a checksum, or a full commit in its address, which always names the same file.
 # build-packages.sh keeps every download in one cache and reuses a file by name. A source with
 # no checksum (SKIP) whose name doesn't carry its pin is never fetched again when the pin moves:
 # the old Stella core kept shipping that way after its pin was changed.
@@ -146,6 +147,7 @@ for _f in "${STEAMLING_ROOT}"/packages/*/*/PKGBUILD "${STEAMLING_ROOT}"/devices/
       s="${source[$i]}"; [ "${sums[$i]:-}" = SKIP ] || continue
       case "$s" in *::git+*|*::svn+*|*::hg+*|git+*|svn+*|hg+*|*"://"*"#commit="*) continue ;; *"://"*) ;; *) continue ;; esac
       url="${s#*::}"; name="${s%%::*}"; [ "$name" != "$s" ] || name="${url##*/}"
+      grep -qE "[0-9a-f]{40}" <<< "$url" || { printf "%s: %s has no checksum, and no full commit in its address\n" "${PWD##*/}" "$url"; continue; }
       for pin in $(grep -oE "[0-9a-f]{7,40}" <<< "$url" | sort -u); do
         [[ "$name" == *"${pin:0:7}"* ]] || { printf "%s: %s is saved as %s, without its pin %s\n" "${PWD##*/}" "$url" "$name" "${pin:0:12}"; break; }
       done
@@ -153,7 +155,7 @@ for _f in "${STEAMLING_ROOT}"/packages/*/*/PKGBUILD "${STEAMLING_ROOT}"/devices/
 done
 _cache="$(sed '/^$/d' <<< "${_cache}")"
 if [ -z "${_cache}" ]; then note "cached downloads" "ok"
-else note "cached downloads" "STALE RISK"; printf '%s\n' "${_cache}" | sed 's/^/    /'; fail=1; fi
+else note "cached downloads" "UNCHECKED OR STALE"; printf '%s\n' "${_cache}" | sed 's/^/    /'; fail=1; fi
 
 # fex-rootfs bakes neuralscale's x86 layer into its image, so a neuralscale bump has to come
 # with a fex-rootfs rebuild, or x86 games keep the old layer next to the new assets.
