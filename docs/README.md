@@ -22,6 +22,8 @@ offline.
 - [Governor](governor.md) - Steamling's menu in Steam: per-game settings, performance and fan
   modes, upscalers, controller and screen calibration, file sharing, save sync, remote access and
   updates
+- [Heavy PC games](heavy-games.md) - what to change so a big game runs, what to expect, and which
+  ones can't
 - [Emulation](emulation-setup.md) - which consoles work, where your games and BIOS files go, and
   how to change emulator settings
 - [Heroic Games Launcher](heroic.md) - Epic, GOG and Amazon games

@@ -115,6 +115,7 @@ what to report.
 |---|---|
 | [Install](docs/install.md) | Writing the SD card, the bootloader and the first start |
 | [Governor](docs/governor.md) | Steamling's menu in Steam |
+| [Heavy PC games](docs/heavy-games.md) | What to change so a big game runs, and which ones can't |
 | [Emulation](docs/emulation-setup.md) | Where your games and BIOS files go |
 | [Updating](docs/updating.md) | System updates and rollback |
 | [Known issues](docs/known-issues.md) | What doesn't work yet |

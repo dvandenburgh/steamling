@@ -62,6 +62,7 @@ apply at once.
 | Made with **Unreal Engine** | The most: smaller and fewer shadows, simpler lighting and fog, less foliage, a shorter view distance and smaller textures, below what the game's own menu offers. **Lowest** also turns off Lumen, Unreal Engine 5's costly lighting, which can leave some places darker or flatter. |
 | Any other Windows game | A little: no ray tracing, and less tessellation. **Lowest** also turns off anti-aliasing and texture filtering in DirectX 9 to 11 games. Use the game's own menu for the rest. |
 
+- [Heavy PC games](heavy-games.md) says what else to change, game by game.
 - Start the game once before you turn it on, then again to see it.
 - Set the game's own menu to Low as well.
 - **Off** puts everything back. Your own changes to the game's `Engine.ini` are kept, and win.

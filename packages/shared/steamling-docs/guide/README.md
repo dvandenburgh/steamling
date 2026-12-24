@@ -16,9 +16,10 @@ Putting Steamling on a handheld, and which handhelds it runs on.
 
 ## Playing and everyday use
 
-Governor, emulation, other game stores, game streaming, Android apps and the desktop.
+Governor, heavy games, emulation, other game stores, game streaming, Android apps and the desktop.
 
 - [Governor](2-playing/governor.md): Steamling's menu in Steam: per-game settings, performance and fan modes, upscalers, controller and screen calibration, file sharing, save sync, remote access and updates
+- [Heavy PC games](2-playing/heavy-games.md): what to change so a big game runs, what to expect, and which ones can't
 - [Qualcomm's NPU runtime](2-playing/npu.md): fetch the runtime that Governor's FSR 4 Lite on the NPU upscaler needs
 - [Emulation](2-playing/emulation-setup.md): which consoles work, where your games and BIOS files go, and how to change emulator settings
 - [Heroic Games Launcher](2-playing/heroic.md): Epic, GOG and Amazon games
