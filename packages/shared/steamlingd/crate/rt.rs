@@ -4,6 +4,7 @@
 // appear once the ADSP has booted, and a new irq thread sets itself FIFO 50 on its first run,
 // overwriting an earlier setting: so every pass re-applies, for the whole window, with no early
 // exit. irq work goes to the small cores, the ones games are not pinned to.
+use crate::board::Board;
 use crate::sys::{self, Result};
 use std::fs;
 use std::time::Duration;
@@ -49,12 +50,9 @@ fn pass(small: &str) {
 }
 
 pub fn run() -> Result<()> {
-    // The board's small cores, as cores.sh reads them for the game and emulator pins too.
-    let small = std::process::Command::new("sh")
-        .args(["-c", ". /usr/lib/steamling/cores.sh; steamling_small_cores"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
+    // The board's small cores, the ones the game and emulator pins leave out.
+    let small = Board::read().small_cores();
+    let small = small.iter().map(usize::to_string).collect::<Vec<_>>().join(",");
     sys::catch_stop();
     for _ in 0..PASSES {
         if sys::stopping() {

@@ -23,6 +23,7 @@
 //   steamling-game-launch      the launch-option prefix Governor puts before every Steam game
 // They were Python daemons, the first four about 65 MB between them; the shared binary's pages
 // count once.
+mod board;
 mod cemuprofile;
 mod dsu;
 mod evdev;
