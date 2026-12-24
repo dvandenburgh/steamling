@@ -6,9 +6,9 @@
 # other package.
 pkgname=steamlingd
 pkgver=0.1.0
-pkgrel=11
+pkgrel=12
 _rustver=1.99.0
-pkgdesc="Steamling's resident helpers: the power log, the motion server for emulators, the volume rocker, the power profiles daemon, the power button in game mode, the fan curve, the scx_lavd supervisor, game mode's splash and helpers, the emulator games list and config merge, and the stick and panel calibration"
+pkgdesc="Steamling's resident helpers: the power log, the motion server for emulators, the volume rocker, the power profiles daemon, the power button in game mode, the fan curve, the scx_lavd supervisor, game mode's splash and helpers, the emulators' launches, games list and config merge, and the stick and panel calibration"
 arch=('aarch64')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')

@@ -55,6 +55,85 @@ pub fn give_up_after(limit: Duration, name: &'static str) {
     });
 }
 
+/// Runs `part` in a process of its own for at most `limit`. A crash, a hang or anything it changes
+/// about its process (the environment, a library it loads) stays there. For a program that is still
+/// on its one thread; what's wrong otherwise reads after the part's name.
+pub fn apart(limit: Duration, part: impl FnOnce() -> bool) -> std::result::Result<(), String> {
+    // SAFETY: the child only runs `part` and _exit; with one thread, no lock can be held by another.
+    let pid = unsafe { libc::fork() };
+    if pid < 0 {
+        return if part() { Ok(()) } else { Err("failed".into()) };
+    }
+    if pid == 0 {
+        let ok = part();
+        // SAFETY: ends the child without running the parent's exit handlers.
+        unsafe { libc::_exit(if ok { 0 } else { 1 }) };
+    }
+    let deadline = monotonic() + limit;
+    // SAFETY: pidfd_open takes a pid and flags; poll gets one pollfd; the fd is closed once.
+    unsafe {
+        let fd = libc::syscall(libc::SYS_pidfd_open, pid, 0) as libc::c_int;
+        let mut p = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+        while fd >= 0 && p.revents == 0 {
+            let left = deadline.saturating_sub(monotonic());
+            if left.is_zero() {
+                break;
+            }
+            libc::poll(&mut p, 1, left.as_millis().clamp(1, i32::MAX as u128) as libc::c_int);
+        }
+        if fd >= 0 {
+            libc::close(fd);
+        }
+        let mut status = 0;
+        let ended = fd < 0 || p.revents != 0;
+        if !ended {
+            // Not waited for: a part stuck in the kernel can't end until the kernel lets it.
+            libc::kill(pid, libc::SIGKILL);
+            libc::waitpid(pid, &mut status, libc::WNOHANG);
+            return Err(format!("was still not done after {} s", limit.as_secs()));
+        }
+        libc::waitpid(pid, &mut status, 0);
+        match status {
+            0 => Ok(()),
+            s if libc::WIFSIGNALED(s) => Err(format!("crashed (signal {})", libc::WTERMSIG(s))),
+            _ => Err("failed".into()),
+        }
+    }
+}
+
+/// Whether whoever started this ignores SIGPIPE. Rust ignores it before main(), so it's noted first.
+static SIGPIPE_IGNORED: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn note_sigpipe() {
+    // SAFETY: sigaction with no new action only fills the struct it is handed.
+    unsafe {
+        let mut sa: libc::sigaction = std::mem::zeroed();
+        libc::sigaction(libc::SIGPIPE, std::ptr::null(), &mut sa);
+        SIGPIPE_IGNORED.store(sa.sa_sigaction == libc::SIG_IGN, Ordering::Relaxed);
+    }
+}
+
+// SAFETY: the C library calls what's in .init_array before main(), and note_sigpipe needs nothing set up.
+#[used]
+#[link_section = ".init_array"]
+static NOTE_SIGPIPE: extern "C" fn() = note_sigpipe;
+
+/// Becomes the command, with SIGPIPE as this process was handed it, as a shell's exec leaves it.
+/// Returns only if that failed.
+pub fn exec(command: &mut std::process::Command) -> io::Error {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: signal() is async-signal-safe, and nothing else runs in between.
+    unsafe {
+        command.pre_exec(|| {
+            if SIGPIPE_IGNORED.load(Ordering::Relaxed) {
+                libc::signal(libc::SIGPIPE, libc::SIG_IGN);
+            }
+            Ok(())
+        });
+    }
+    command.exec()
+}
+
 static STOP: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn on_stop(_: libc::c_int) {
@@ -102,16 +181,27 @@ pub fn kernel_release() -> String {
     }
 }
 
-/// Local date of a Unix time, YYYY-MM-DD, by the system's time zone.
-pub fn local_date(t: i64) -> String {
+fn local(t: i64) -> libc::tm {
     // SAFETY: localtime_r fills tm from t; tzset reads the zone once.
     unsafe {
         libc::tzset();
         let tt = t as libc::time_t;
         let mut tm: libc::tm = std::mem::zeroed();
         libc::localtime_r(&tt, &mut tm);
-        format!("{:04}-{:02}-{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday)
+        tm
     }
+}
+
+/// Local date of a Unix time, YYYY-MM-DD, by the system's time zone.
+pub fn local_date(t: i64) -> String {
+    let tm = local(t);
+    format!("{:04}-{:02}-{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday)
+}
+
+/// Local date and time of a Unix time, YYYY-MM-DD HH:MM:SS.
+pub fn local_time(t: i64) -> String {
+    let tm = local(t);
+    format!("{} {:02}:{:02}:{:02}", local_date(t), tm.tm_hour, tm.tm_min, tm.tm_sec)
 }
 
 pub fn unix_now() -> f64 {
@@ -152,4 +242,34 @@ pub fn atomic_write(path: &Path, text: &str) -> io::Result<()> {
     fs::rename(&tmp, path).inspect_err(|_| {
         let _ = fs::remove_file(&tmp);
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_part_that_hangs_or_crashes_stays_apart() {
+        let long = Duration::from_secs(20);
+        assert_eq!(apart(long, || true), Ok(()));
+        assert_eq!(apart(long, || false), Err("failed".into()));
+        let crash = apart(long, || {
+            // SAFETY: raises a signal in the child only.
+            unsafe { libc::raise(libc::SIGKILL) };
+            true
+        });
+        assert_eq!(crash, Err("crashed (signal 9)".into()));
+        let start = monotonic();
+        let hang = apart(Duration::from_millis(1100), || loop {
+            std::thread::sleep(Duration::from_secs(60));
+        });
+        assert_eq!(hang, Err("was still not done after 1 s".into()));
+        assert!(monotonic() - start < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn local_times() {
+        let t = local_time(1_700_000_000);
+        assert_eq!((t.len(), &t[..10], &t[10..11], &t[17..]), (19, &*local_date(1_700_000_000), " ", "20"));
+    }
 }

@@ -1,4 +1,4 @@
-// steamling-cemu-profile, run before each Cemu launch. Cemu binds its controller profile to one SDL
+// Cemu's controller profile, looked at before each start of it (emulaunch.rs). Cemu binds it to one SDL
 // GUID, and the pad differs per session: game mode gets Steam Input's virtual pad, desktop mode
 // InputPlumber's xb360. This asks the SDL that Cemu links (GUIDs vary by SDL version) and rewrites
 // only uuid and display_name, never the mappings. The profile's second controller is the handheld's
@@ -129,7 +129,7 @@ pub fn run() -> i32 {
     let profile = fs::read_to_string(&path).ok();
     if let Some(text) = updated(profile.as_deref(), fs::read_to_string(TEMPLATE).ok().as_deref(), &pads) {
         if let Err(e) = crate::sys::atomic_write(&path, &text) {
-            eprintln!("steamling-cemu-profile: {}: {e}", path.display());
+            eprintln!("steamling: {}: {e}", path.display());
             return 1;
         }
     }

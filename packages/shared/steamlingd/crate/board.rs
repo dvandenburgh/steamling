@@ -170,6 +170,22 @@ impl Board {
     }
 }
 
+/// Keeps this process, and whatever it becomes, on these cores. Nothing changes for an empty list
+/// or one the kernel refuses.
+pub fn pin(cores: &[usize]) {
+    if cores.is_empty() {
+        return;
+    }
+    // SAFETY: a zeroed cpu_set_t is an empty one, and CPU_SET stays inside it.
+    unsafe {
+        let mut set: libc::cpu_set_t = std::mem::zeroed();
+        for &n in cores.iter().filter(|&&n| n < libc::CPU_SETSIZE as usize) {
+            libc::CPU_SET(n, &mut set);
+        }
+        libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -16,7 +16,7 @@
 //   steamling-steam-sync       ES-DE, its favorites and the streaming apps as Steam shortcuts
 //   steamling-seed-merge       emulator config seeds merged into the user's files
 //   steamling-roms-sync        one games list for ES-DE from the handheld and any microSD card
-//   steamling-cemu-profile     Cemu's controller profile, bound to the pad that's connected
+//   steamling-play, es-*       emulated games, from a Steam shortcut and from ES-DE
 //   steamling-gamepad-calibration-restore   the saved stick calibration and response, at boot
 //   steamling-panel-calibration             the panel's refresh rate, trimmed to its nominal one
 //   steamling-steam-splash     game mode's splash, and Steam's parent under gamescope
@@ -26,6 +26,7 @@
 mod board;
 mod cemuprofile;
 mod dsu;
+mod emulaunch;
 mod evdev;
 mod fan;
 mod gamelaunch;
@@ -55,14 +56,13 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
-const APPLETS: [(&str, &str); 9] = [
+const APPLETS: [(&str, &str); 8] = [
     ("steamling-gamepad-target", "gamepad-target"),
     ("steamling-perf", "perf"),
     ("steamling-x-window-size", "x-window-size"),
     ("steamling-steam-sync", "steam-sync"),
     ("steamling-seed-merge", "seed-merge"),
     ("steamling-roms-sync", "roms-sync"),
-    ("steamling-cemu-profile", "cemu-profile"),
     ("steamling-gamepad-calibration-restore", "gamepad-calibration"),
     ("steamling-panel-calibration", "panel-calibration"),
 ];
@@ -71,9 +71,14 @@ fn main() -> ExitCode {
     let raw: Vec<std::ffi::OsString> = std::env::args_os().collect();
     // A command line to run may hold any bytes, so the launchers get theirs as it came.
     let argv0 = raw.first().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
-    match (argv0.rsplit('/').next(), raw.get(1).and_then(|a| a.to_str())) {
+    let (name, rest) = (argv0.rsplit('/').next().unwrap_or(""), raw.get(1..).unwrap_or(&[]));
+    if let Some(code) = emulaunch::wrapper(name, rest) {
+        return ExitCode::from(code as u8);
+    }
+    match (Some(name), raw.get(1).and_then(|a| a.to_str())) {
         (Some("steamling-game-launch"), _) => return ExitCode::from(gamelaunch::run(&raw[1..]) as u8),
         (Some("steamling-steam-splash"), _) => return ExitCode::from(steamsplash::run(&raw[1..]) as u8),
+        (Some("steamling-play"), _) => return ExitCode::from(emulaunch::play(rest) as u8),
         (_, Some("game-launch")) => return ExitCode::from(gamelaunch::run(&raw[2..]) as u8),
         (_, Some("steam-splash")) => return ExitCode::from(steamsplash::run(&raw[2..]) as u8),
         _ => {}
@@ -91,7 +96,7 @@ fn main() -> ExitCode {
         ["steam-sync", rest @ ..] => return ExitCode::from(steamsync::run(rest) as u8),
         ["seed-merge", rest @ ..] => return ExitCode::from(seedmerge::run(rest) as u8),
         ["roms-sync", rest @ ..] => return ExitCode::from(romsync::run(rest) as u8),
-        ["cemu-profile"] => return ExitCode::from(cemuprofile::run() as u8),
+        ["emulators"] => return ExitCode::from(emulaunch::list() as u8),
         ["gamepad-calibration", rest @ ..] => return ExitCode::from(padcal::run(rest) as u8),
         ["panel-calibration", rest @ ..] => return ExitCode::from(panelcal::run(rest) as u8),
         ["rt-ladder"] => rt::run(),
