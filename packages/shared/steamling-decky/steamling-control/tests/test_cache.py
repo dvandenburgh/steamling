@@ -19,6 +19,15 @@ class CacheTest(TempDirCase):
         self.assertFalse((self.tmp / "a/steamapps/shadercache/42").exists())
         self.assertTrue((self.tmp / "a/steamapps/shadercache/7/keep.bin").exists())
 
+    def test_the_cache_of_a_game_on_a_card(self):
+        moved = self.tmp / "moved"
+        self.write("moved/42/fex-emu/DiskCache/code.foz", "c" * 200)
+        self.write("moved/7/keep.bin", "z" * 10)
+        self.assertEqual(cache.cache_info("42", self.libs, moved)["bytes"], 1700)
+        self.assertEqual(cache.clear_cache("42", None, self.libs, moved)["bytes"], 0)
+        self.assertFalse((moved / "42").exists())
+        self.assertTrue((moved / "7/keep.bin").exists())
+
     def test_running_game_is_refused(self):
         with self.assertRaises(RuntimeError):
             cache.clear_cache("42", "42", self.libs)
