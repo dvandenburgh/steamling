@@ -269,13 +269,14 @@ impl Launch {
     fn needs_gl(&self, core: &OsStr) -> bool {
         let name = Path::new(core).file_name().unwrap_or_default().to_string_lossy();
         let name = name.strip_suffix(".so").unwrap_or(&name);
-        // The N64 core's info lists OpenGL alone, but ParaLLEl-RDP, which it's set to, draws with
-        // Vulkan; only GLideN64 needs OpenGL.
+        // The N64 core's info lists OpenGL alone, but that's only GLideN64. ParaLLEl-RDP, which we set
+        // it to, draws with Vulkan, so its own options decide.
         if name == "mupen64plus_next_libretro" {
             let opt = self.home.join(".config/retroarch/config/Mupen64Plus-Next/Mupen64Plus-Next.opt");
             let opt = fs::read(opt).unwrap_or_default();
-            if String::from_utf8_lossy(&opt).lines().any(|l| l == "mupen64plus-rdp-plugin = \"gliden64\"") {
-                return true;
+            let opt = String::from_utf8_lossy(&opt);
+            if let Some(plugin) = opt.lines().find_map(|l| l.strip_prefix("mupen64plus-rdp-plugin = ")) {
+                return plugin == "\"gliden64\"";
             }
         }
         let info = fs::read(self.core_info.join(format!("{name}.info"))).unwrap_or_default();
@@ -589,6 +590,14 @@ mod tests {
         assert_eq!(l.pacing(None, 120), plain);
         assert!(of("flycast", 30).contains("video_swap_interval = \"1\""));
         assert!(of("melonds", 120).starts_with("video_driver = \"glcore\"\nvideo_vsync = \"false\""));
+        // The N64 goes by its options, and by the core's info only without them.
+        d.write("info/mupen64plus_next_libretro.info", "required_hw_api = \"OpenGL Core >= 3.3\"\n", 0o644);
+        assert!(of("mupen64plus_next", 120).contains("\"glcore\""));
+        for (plugin, driver) in [("parallel", "\"vulkan\""), ("gliden64", "\"glcore\""), ("angrylion", "\"vulkan\"")] {
+            let opt = "home/.config/retroarch/config/Mupen64Plus-Next/Mupen64Plus-Next.opt";
+            d.write(opt, &format!("mupen64plus-rdp-plugin = \"{plugin}\"\n"), 0o644);
+            assert!(of("mupen64plus_next", 120).contains(driver), "{plugin}");
+        }
         // Black frame insertion brings vsync back, except for a core that needs OpenGL.
         d.write("home/.config/retroarch/retroarch.cfg", "video_black_frame_insertion = \"1\"\n", 0o644);
         let bfi = of("flycast", 120);
