@@ -1,0 +1,150 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] arm64: unaligned atomics: spin for the split lock, don't sleep
+
+With PR_ARM64_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS an atomic that crosses 16
+bytes is done under one lock, a semaphore. It is held for a few loads and
+stores, but whoever finds it taken goes to sleep and has to be woken.
+
+Use a mutex, which spins while the holder is running. Lockdep can follow it
+too, where it doesn't see a semaphore at all.
+
+In QEMU, for one 64-bit add across 16 bytes, with the lock and without:
+
+                                 semaphore    mutex    no lock
+  one thread (instructions)            950      839        805
+  two threads on one address      46604 ns  2551 ns    2850 ns
+  four threads on one address     70369 ns  4969 ns    3515 ns
+
+[steamling: ours, on top of 1062 and 1067]
+---
+--- a/arch/arm64/kernel/unaligned_atomic.c
++++ b/arch/arm64/kernel/unaligned_atomic.c
+@@ -2,9 +2,9 @@
+ 
+ #include <linux/compiler.h>
+ #include <linux/errno.h>
+-#include <linux/semaphore.h>
+ #include <linux/kernel.h>
+ #include <linux/init.h>
++#include <linux/mutex.h>
+ #include <linux/uaccess.h>
+ 
+ #include <asm/asm-extable.h>
+@@ -82,7 +82,8 @@
+ #define GetReg(GPRs, Reg) (Reg == 31 ? 0 : GPRs[Reg])
+ #define SetReg(GPRs, Reg, Val) do { if (Reg != 31) GPRs[Reg] = Val; } while (0)
+ 
+-static DEFINE_SEMAPHORE(buslock_sem, 1);
++// Held for a few loads and stores at a time: a mutex, so that whoever waits spins, not sleeps
++static DEFINE_MUTEX(buslock);
+ 
+ static struct fault_info LoadAcquire128(u64 Addr, u128* Result) {
+   u64 OrigAddr = Addr;
+@@ -644,7 +645,7 @@
+     // Check for Split lock across a cacheline
+     if ((Addr & 63) > 56) {
+       if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS)) {
+-        down(&buslock_sem);
++        mutex_lock(&buslock);
+         SplitLockMutexLocked = true;
+       }
+     }
+@@ -652,7 +653,7 @@
+     u64 AlignmentMask = 0b1111;
+     if ((Addr & AlignmentMask) > 8) {
+       if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS) && !SplitLockMutexLocked) {
+-        down(&buslock_sem);
++        mutex_lock(&buslock);
+         SplitLockMutexLocked = true;
+       }
+ 
+@@ -827,7 +828,7 @@
+   fi = (struct fault_info) {0};
+ unlock_fault:
+   if (SplitLockMutexLocked) {
+-    up(&buslock_sem);
++    mutex_unlock(&buslock);
+   }
+   return fi;
+ }
+@@ -854,7 +855,7 @@
+ 
+   if ((Addr & 63) == 63) {
+     if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS)) {
+-      down(&buslock_sem);
++      mutex_lock(&buslock);
+       SplitLockMutexLocked = true;
+     }
+   }
+@@ -863,7 +864,7 @@
+   u64 AlignmentMask = 0b1111;
+   if ((Addr & AlignmentMask) == 15) {
+     if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS) && !SplitLockMutexLocked) {
+-      down(&buslock_sem);
++      mutex_lock(&buslock);
+       SplitLockMutexLocked = true;
+     }
+ 
+@@ -1159,7 +1160,7 @@
+   fi = (struct fault_info) {0};
+ unlock_fault:
+   if (SplitLockMutexLocked) {
+-    up(&buslock_sem);
++    mutex_unlock(&buslock);
+   }
+   return fi;
+ }
+@@ -1175,7 +1176,7 @@
+ 
+   if ((Addr & 63) > 60) {
+     if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS)) {
+-      down(&buslock_sem);
++      mutex_lock(&buslock);
+       SplitLockMutexLocked = true;
+     }
+   }
+@@ -1184,7 +1185,7 @@
+   u64 AlignmentMask = 0b1111;
+   if ((Addr & AlignmentMask) > 12) {
+     if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS) && !SplitLockMutexLocked) {
+-      down(&buslock_sem);
++      mutex_lock(&buslock);
+       SplitLockMutexLocked = true;
+     }
+ 
+@@ -1439,7 +1440,7 @@
+   fi = (struct fault_info) {0};
+ unlock_fault:
+   if (SplitLockMutexLocked) {
+-    up(&buslock_sem);
++    mutex_unlock(&buslock);
+   }
+   return fi;
+ }
+@@ -1455,7 +1456,7 @@
+ 
+   if ((Addr & 63) > 56) {
+     if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS)) {
+-      down(&buslock_sem);
++      mutex_lock(&buslock);
+       SplitLockMutexLocked = true;
+     }
+   }
+@@ -1464,7 +1465,7 @@
+   u64 AlignmentMask = 0b1111;
+   if ((Addr & AlignmentMask) > 8) {
+     if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS) && !SplitLockMutexLocked) {
+-      down(&buslock_sem);
++      mutex_lock(&buslock);
+       SplitLockMutexLocked = true;
+     }
+ 
+@@ -1644,7 +1645,7 @@
+   fi = (struct fault_info) {0};
+ unlock_fault:
+   if (SplitLockMutexLocked) {
+-    up(&buslock_sem);
++    mutex_unlock(&buslock);
+   }
+   return fi;
+ }
