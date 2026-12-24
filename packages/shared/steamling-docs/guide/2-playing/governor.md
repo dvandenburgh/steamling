@@ -37,6 +37,8 @@ apply at once.
 | Tweak | Choices | What it does |
 |---|---|---|
 | **Proton Version** *(per game)* | Installed Proton versions | The compatibility tool the game runs with. Same as **Properties → Compatibility**. |
+| **Lower Graphics** *(per game)* | **Off** (default), **Low**, **Lowest** | For games too heavy for the handheld, much like a console port turns things down. See [below](#lower-graphics). |
+| **Game Resolution** *(per game)* | **Default**, **1280x720**, **960x540** | The size the game draws at; the screen is filled either way. Same as **Properties → Game Resolution**. **Lower Graphics** moves it to 720p and back for you. Leave it on **Default** with NeuralScale. |
 | **FEX Preset** | **Default**, **Fast**, **Compatible** | How FEX translates PC code. **Fast** trades accuracy for frame rate. **Compatible** is more careful: try it when a game crashes or has odd physics or sound. **Default** follows Proton, including Valve's per-game FEX settings. |
 | **Mesa Version** *(per game)* | Installed Turnip builds | Runs the game on another GPU driver build, when more than one is installed. |
 | **Audio Buffer** | **Default**, **60**, **90**, **120 ms** | A bigger buffer stops crackling in busy scenes; 120 ms clears it in most games. Keep it low for rhythm and fighting games. |
@@ -44,6 +46,18 @@ apply at once.
 | **Touchscreen** | On (default), off | Off turns touch off everywhere while the game runs, so a resting thumb can't tap. Works for every game, emulators included. |
 | **Xalia** | Off (default), on | Xalia is Proton's controller-navigation helper. It costs CPU in every game, so turn it on only for a game that needs it. |
 | **Environment Variables** | Text | Extra settings passed to the game at launch, like a Steam launch option. For advanced users. |
+
+#### Lower Graphics
+
+| The game | What it does |
+|---|---|
+| Made with **Unreal Engine** | The most: smaller and fewer shadows, simpler lighting and fog, less foliage, a shorter view distance and smaller textures, below what the game's own menu offers. **Lowest** also turns off Lumen, Unreal Engine 5's costly lighting, which can leave some places darker or flatter. |
+| Any other Windows game | A little: no ray tracing, and less tessellation. **Lowest** also turns off anti-aliasing and texture filtering in DirectX 9 to 11 games. Use the game's own menu for the rest. |
+
+- Start the game once before you turn it on, then again to see it.
+- Set the game's own menu to Low as well.
+- **Off** puts everything back. Your own changes to the game's `Engine.ini` are kept, and win.
+- As a Steam launch option it's `STEAMLING_GRAPHICS=low`, `lowest` or `off`, before `%command%`.
 
 **Performance** *(per game)*: the CPU and fan modes while this game runs. **Don't change** keeps the
 ones from the [Performance](#performance) tab.
@@ -74,7 +88,7 @@ handhelds. To add your own, create `/etc/steamling/game-suggestions.json`:
 | Field | Meaning |
 |---|---|
 | The number | The game's Steam app ID, from its store page address |
-| `settings` | The per-game tweak names: `fexProfile` (`default`, `fast`, `compatible`), `audioLatency` (`60`, `90`, `120`), `mesaVersion`, `fanMode`, `lavdMode`, `gamepadType`, `disableXalia`, `touchDisabled`, `envVars` |
+| `settings` | The per-game tweak names: `lowerGraphics` (`low`, `lowest`), `fexProfile` (`default`, `fast`, `compatible`), `audioLatency` (`60`, `90`, `120`), `mesaVersion`, `fanMode`, `lavdMode`, `gamepadType`, `disableXalia`, `touchDisabled`, `envVars` |
 | `proton` | Optional Proton version |
 
 Found a setup that works well? Share it in an issue so it can join the shipped list

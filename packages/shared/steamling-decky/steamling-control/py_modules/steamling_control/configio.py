@@ -17,7 +17,7 @@ MAX_IMPORT_BYTES = 512 * 1024
 MAX_FIELD_LEN = 4096
 
 GAME_KEYS = ("fexProfile", "audioLatency", "mesaVersion", "envVars", "lavdMode", "gamepadType",
-             "upscaler", "upscalerSharpness", "upscalerPower", "upscalerColor", "upscalerVramMb")
+             "lowerGraphics", "upscaler", "upscalerSharpness", "upscalerPower", "upscalerColor", "upscalerVramMb")
 # Booleans travel as-is: the string filter below would drop an explicit False.
 GAME_BOOL_KEYS = ("disableXalia", "touchDisabled", "upscalerAutoExposure", "upscalerNoDisplayMv",
                   "upscalerRdr2")

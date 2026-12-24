@@ -2,6 +2,8 @@ import { ButtonItem, ConfirmModal, PanelSectionRow, TextField, ToggleField, show
 import { useEffect, useState } from "react";
 import { availableCompatTools, registerForCompatTool, setCompatTool } from "../lib/compat";
 import type { CompatTool } from "../lib/compat";
+import { automaticUpscaler } from "../lib/neuralscale";
+import { registerForResolution, resolutionFor, resolutionOptions, setResolution } from "../lib/resolution";
 import { t } from "../i18n";
 import { SelectEdit } from "./widgets";
 import type { Config } from "../types";
@@ -13,6 +15,13 @@ export const audioLatencyOptions = [
   { data: "60", label: t("60 ms") },
   { data: "90", label: t("90 ms") },
   { data: "120", label: t("120 ms") },
+];
+
+/** steamling-game-launch turns the game's graphics down below what its menu offers. */
+export const graphicsOptions = [
+  { data: "", label: t("Off") },
+  { data: "low", label: t("Low") },
+  { data: "lowest", label: t("Lowest") },
 ];
 
 export const fanOptions = [
@@ -143,9 +152,63 @@ function GamepadTypeField({ values, patch }: { values: Record<string, any>; patc
   );
 }
 
+/** Lower Graphics and Steam's Game Resolution, which goes down and up along with it. Both are one
+ * game's choice. */
+function GraphicsFields({ config, appid, values, patch }: {
+  config: Config;
+  appid: string;
+  values: Record<string, any>;
+  patch: (patch: Record<string, any>) => void;
+}) {
+  const [resolution, showResolution] = useState("");
+  useEffect(() => {
+    showResolution("");
+    let live = true;
+    const unregister = registerForResolution(appid, (current) => {
+      if (live) showResolution(current);
+    });
+    return () => {
+      live = false;
+      unregister();
+    };
+  }, [appid]);
+  const screen = hw(config).screen;
+  const pickResolution = (size: string) => {
+    showResolution(size);
+    setResolution(appid, size);
+  };
+  const stored = String(values.lowerGraphics ?? "");
+  const level = graphicsOptions.some((option) => option.data === stored) ? stored : "";
+  const upscaled = Boolean(values.upscaler ?? automaticUpscaler(config.tweaks.global));
+  return (
+    <>
+      <SelectEdit
+        label={t("Lower Graphics")}
+        description={t("For games that are too heavy. Goes below the game's own Low, most of all in Unreal Engine games.")}
+        value={level}
+        options={graphicsOptions}
+        onChange={(next) => {
+          patch({ lowerGraphics: next });
+          const size = resolutionFor(String(next), screen, resolution, upscaled);
+          if (size) pickResolution(size);
+        }}
+      />
+      {resolution ? (
+        <SelectEdit
+          label={t("Game Resolution")}
+          description={t("Steam's own setting. A smaller size runs faster. Leave it on Default with NeuralScale.")}
+          value={resolution}
+          options={resolutionOptions(screen, resolution, t("Default"))}
+          onChange={(size) => pickResolution(String(size))}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
- * is the Default every game starts from: the Proton pick, Mesa pin and controller type are a
- * single game's choices, so only the rest show there. */
+ * is the Default every game starts from: the Proton pick, graphics, Mesa pin and controller type are
+ * a single game's choices, so only the rest show there. */
 export function TweakFields({ config, appid, values, patch }: {
   config: Config;
   appid: string;
@@ -201,6 +264,7 @@ export function TweakFields({ config, appid, values, patch }: {
           }}
         />
       ) : null}
+      {appid ? <GraphicsFields config={config} appid={appid} values={values} patch={patch} /> : null}
       <SelectEdit
         label={t("FEX Preset")}
         value={fexValue}

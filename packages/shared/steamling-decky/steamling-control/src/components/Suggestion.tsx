@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import type { Config, GameSuggestion } from "../types";
 import { upscalerOptions } from "../lib/neuralscale";
 import { Note } from "./widgets";
-import { audioLatencyOptions, fanOptions, gamepadTypeOptions, hw, lavdOptions } from "./GameFields";
+import { audioLatencyOptions, fanOptions, gamepadTypeOptions, graphicsOptions, hw, lavdOptions } from "./GameFields";
 
 // A suggestion made on another handheld can name a fan or scheduler this one doesn't have.
 function usable(config: Config, settings: Record<string, any>): Record<string, any> {
@@ -27,6 +27,7 @@ function describe(config: Config, suggestion: GameSuggestion): string[] {
   const pick = (options: { data: string; label: string }[], value: any) =>
     options.find((o) => o.data === String(value))?.label || String(value);
   if (suggestion.proton) lines.push(t("Proton: {tool}", { tool: suggestion.proton }));
+  if (s.lowerGraphics) lines.push(t("Lower Graphics: {value}", { value: pick(graphicsOptions, s.lowerGraphics) }));
   if (s.fexProfile) lines.push(t("FEX Preset: {value}", { value: config.fexProfiles?.[s.fexProfile]?.label || s.fexProfile }));
   if (s.audioLatency !== undefined) lines.push(t("Audio Buffer: {value}", { value: pick(audioLatencyOptions, s.audioLatency) }));
   if (s.mesaVersion) lines.push(t("Mesa Version: {value}", { value: s.mesaVersion }));

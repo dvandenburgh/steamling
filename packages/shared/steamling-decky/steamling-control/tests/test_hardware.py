@@ -24,6 +24,14 @@ class HardwareTest(TempDirCase):
         self.assertEqual(hardware.memory_mb(meminfo), 11439)
         self.assertEqual(hardware.memory_mb(self.tmp / "missing"), 0)
 
+    def test_screen_the_way_it_is_held(self):
+        conf = self.write("device.conf", "STEAMLING_PANEL_W=1080\nSTEAMLING_PANEL_H=1920\n")
+        self.assertEqual(hardware.screen((conf,)), [1920, 1080])
+        mine = self.write("mine.conf", "STEAMLING_PANEL_W=1280\nSTEAMLING_PANEL_H=960\n")
+        self.assertEqual(hardware.screen((conf, mine)), [1280, 960])
+        self.assertEqual(hardware.screen((self.tmp / "missing",)), [])
+        self.assertEqual(hardware.screen((self.write("odd.conf", "STEAMLING_PANEL_W=wide\n"),)), [])
+
     def test_npu_upscaler_needs_the_package_fastrpc_the_dsp_and_a_runtime(self):
         data, fastrpc, runtime = self.tmp / "VERSION", self.tmp / "libcdsprpc.so.1", self.tmp / "libQnnHtp.so"
         node = self.tmp / "fastrpc-cdsp"

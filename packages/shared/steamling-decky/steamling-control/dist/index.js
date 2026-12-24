@@ -126,7 +126,7 @@ const WIDTHS = { standard: 0, wide: 100, wider: 200 };
 // to Wide once; whatever is picked after that sticks.
 const KEY = "steamling-control.menu-width.v2";
 const OLD_KEY = "steamling-control.menu-width";
-const DEFAULT = "wide";
+const DEFAULT$1 = "wide";
 const listeners$1 = new Set();
 function getMenuWidth() {
     try {
@@ -137,7 +137,7 @@ function getMenuWidth() {
     }
     catch (error) {
     }
-    return DEFAULT;
+    return DEFAULT$1;
 }
 function setMenuWidth(width) {
     try {
@@ -645,6 +645,155 @@ function resolveCompatTool(wanted, tools) {
     return { tool: fallback?.name || "", fallback: true };
 }
 
+// NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
+// steamling-game-launch hands each one to the layer as a NEURALSCALE_* variable.
+/** What runs on the GPU when the game asks for DLSS, FSR or XeSS. For DLSS it's told it has an RTX
+ * card. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
+ * left out: it always picks FSR 3. */
+const upscalerOptions = (npu) => [
+    { data: "", label: t("Off") },
+    { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
+    { data: "fsr3", label: t("FSR 3") },
+    { data: "sgsr2", label: t("Snapdragon GSR 2") },
+    { data: "ssr", label: t("Steamling SR") },
+    ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite (NPU)") }] : []),
+];
+/** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS, FSR or XeSS
+ * and has no Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
+const autoOptions = [
+    { data: "", label: t("Off") },
+    { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
+    { data: "fsr3", label: t("FSR 3") },
+    { data: "sgsr2", label: t("Snapdragon GSR 2") },
+    { data: "ssr", label: t("Steamling SR") },
+];
+/** The Upscaler list's entry for "no pick of its own": the setting is left out of the game's
+ * settings, so Automatic decides. */
+const AUTOMATIC = "automatic";
+/** The automatic upscaler set for every game, or "" when there is none. */
+const automaticUpscaler = (globalSettings) => pick(autoOptions, globalSettings.upscalerAuto);
+const sharpnessOptions = [
+    { data: "", label: t("Default") },
+    { data: "0", label: t("Off") },
+    { data: "25", label: "25%" },
+    { data: "50", label: "50%" },
+    { data: "75", label: "75%" },
+    { data: "100", label: "100%" },
+];
+/** How hard the NPU may clock. Without one of these the layer finds the slowest that keeps up. */
+const powerOptions = [
+    { data: "", label: t("Balanced") },
+    { data: "turbo", label: t("Turbo") },
+    { data: "burst", label: t("Maximum") },
+];
+/** For a game whose colors come out wrong: its frames aren't the linear HDR FSR expects. */
+const colorOptions = [
+    { data: "", label: t("Off") },
+    { data: "srgb", label: t("Standard (sRGB)") },
+    { data: "pq", label: t("HDR (PQ)") },
+];
+/** The GPU memory the game is told it has; the handheld's GPU shares the system RAM. */
+const vramOptions = [
+    { data: "", label: t("Default") },
+    { data: "4096", label: "4 GB" },
+    { data: "6144", label: "6 GB" },
+    { data: "8192", label: "8 GB" },
+];
+/** The sizes this handheld can back: the GPU shares its RAM, so only those below it, plus one
+ * already saved, so the list shows what the game gets. All of them when the RAM isn't known. */
+function vramOptionsFor(memoryMb, stored) {
+    return vramOptions.filter((option) => !option.data || !memoryMb || Number(option.data) < memoryMb || option.data === String(stored ?? ""));
+}
+/** Red Dead Redemption 2 on Steam; the layer only patches a process it knows is RDR2. */
+const RDR2_APPID = "1174180";
+const isNpuBackend = (backend) => backend.endsWith("_npu");
+/** Why the GPU does the NPU's part, from the layer's status file. "" when it doesn't have to. */
+function npuNote(reason) {
+    if (reason === "npu_starting")
+        return t("The NPU is getting ready, which takes longer the first time. Until then the GPU does its part.");
+    if (reason.startsWith("npu_"))
+        return t("The NPU doesn't work in this game, so the GPU does its part ({reason}).", { reason });
+    return "";
+}
+/** One of `options`' values, or "" when the stored one isn't (any more). */
+function pick(options, stored) {
+    const value = String(stored ?? "");
+    return options.some((option) => option.data === value) ? value : "";
+}
+/** The settings as Steam launch options, read by steamling-game-launch. Off still says so, to
+ * turn off an upscaler Governor has on for the game. */
+function launchTokens(values) {
+    const backend = String(values.upscaler ?? "");
+    if (!backend)
+        return ["NEURALSCALE=off"];
+    const tokens = [`NEURALSCALE=${backend}`];
+    const add = (name, value) => {
+        if (value)
+            tokens.push(`${name}=${value}`);
+    };
+    add("NEURALSCALE_SHARPNESS", pick(sharpnessOptions, values.upscalerSharpness));
+    if (isNpuBackend(backend))
+        add("NEURALSCALE_POWER", pick(powerOptions, values.upscalerPower));
+    add("NEURALSCALE_COLOR", pick(colorOptions, values.upscalerColor));
+    if (values.upscalerAutoExposure === true)
+        tokens.push("NEURALSCALE_AUTO_EXPOSURE=1");
+    if (values.upscalerNoDisplayMv === true)
+        tokens.push("NEURALSCALE_NO_DISPLAY_MV=1");
+    add("NEURALSCALE_VRAM_MB", pick(vramOptions, values.upscalerVramMb));
+    if (values.upscalerRdr2 === true)
+        tokens.push("NEURALSCALE_RDR2=1");
+    if (values.upscalerLog === true)
+        tokens.push("NEURALSCALE_LOG=2");
+    return tokens;
+}
+
+// Steam's per-game Game Resolution (Properties → General), read live and written straight back, so
+// the two never disagree. The game draws at that size and gamescope fills the screen with it.
+const DEFAULT = "Default";
+/** Sizes worth offering for this screen: 720 lines and half the screen, in its own shape. */
+function sizes(screen) {
+    const [width, height] = screen?.length === 2 ? screen : [1920, 1080];
+    const even = (n) => Math.round(n / 2) * 2;
+    return [720, height / 2]
+        .filter((lines) => lines < height)
+        .map((lines) => `${even((width * lines) / height)}x${even(lines)}`);
+}
+function resolutionOptions(screen, current, defaultLabel) {
+    const options = [DEFAULT, ...sizes(screen)];
+    // one picked in Steam that isn't in our short list
+    if (current && !options.includes(current))
+        options.push(current);
+    return options.map((data) => ({ data, label: data === DEFAULT ? defaultLabel : data }));
+}
+/** Live view of the game's resolution; fires again when it changes anywhere (Steam's UI too).
+ * Never fires on a Steam that doesn't have the setting. */
+function registerForResolution(appid, onChange) {
+    const apps = window.SteamClient?.Apps;
+    if (!apps?.RegisterForAppDetails || !apps?.SetAppResolutionOverride)
+        return () => { };
+    const registration = apps.RegisterForAppDetails(Number(appid), (details) => {
+        if (typeof details?.strResolutionOverride === "string")
+            onChange(details.strResolutionOverride || DEFAULT);
+    });
+    return () => registration?.unregister?.();
+}
+function setResolution(appid, resolution) {
+    window.SteamClient?.Apps?.SetAppResolutionOverride?.(Number(appid), resolution);
+}
+/** What the resolution becomes when Lower Graphics changes to `level`, or null to leave it. It goes
+ * down along with the graphics, and back up, unless a size was picked by hand or an upscaler
+ * already draws the game small and needs the full size to fill. */
+function resolutionFor(level, screen, current, upscaled) {
+    const [small] = sizes(screen);
+    if (!small || !current)
+        return null;
+    if (level && current === DEFAULT && !upscaled)
+        return small;
+    if (!level && current === small)
+        return DEFAULT;
+    return null;
+}
+
 // Audio buffer (PULSE_LATENCY_MSEC): absorbs FEX-mixer overruns (SFX-burst crackle) at the
 // cost of audio latency — keep rhythm games on Default.
 const audioLatencyOptions = [
@@ -652,6 +801,12 @@ const audioLatencyOptions = [
     { data: "60", label: t("60 ms") },
     { data: "90", label: t("90 ms") },
     { data: "120", label: t("120 ms") },
+];
+/** steamling-game-launch turns the game's graphics down below what its menu offers. */
+const graphicsOptions = [
+    { data: "", label: t("Off") },
+    { data: "low", label: t("Low") },
+    { data: "lowest", label: t("Lowest") },
 ];
 const fanOptions = [
     { data: "quiet", label: t("Quiet") },
@@ -714,9 +869,40 @@ function GamepadTypeField({ values, patch }) {
     const value = options.some((option) => option.data === stored) ? stored : "";
     return (SP_JSX.jsx(SelectEdit, { label: t("Controller Type"), description: t("What the game sees when Steam Input is off for it. Applies at once."), value: value, options: options, onChange: (id) => patch({ gamepadType: id }) }));
 }
+/** Lower Graphics and Steam's Game Resolution, which goes down and up along with it. Both are one
+ * game's choice. */
+function GraphicsFields({ config, appid, values, patch }) {
+    const [resolution, showResolution] = SP_REACT.useState("");
+    SP_REACT.useEffect(() => {
+        showResolution("");
+        let live = true;
+        const unregister = registerForResolution(appid, (current) => {
+            if (live)
+                showResolution(current);
+        });
+        return () => {
+            live = false;
+            unregister();
+        };
+    }, [appid]);
+    const screen = hw(config).screen;
+    const pickResolution = (size) => {
+        showResolution(size);
+        setResolution(appid, size);
+    };
+    const stored = String(values.lowerGraphics ?? "");
+    const level = graphicsOptions.some((option) => option.data === stored) ? stored : "";
+    const upscaled = Boolean(values.upscaler ?? automaticUpscaler(config.tweaks.global));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Lower Graphics"), description: t("For games that are too heavy. Goes below the game's own Low, most of all in Unreal Engine games."), value: level, options: graphicsOptions, onChange: (next) => {
+                    patch({ lowerGraphics: next });
+                    const size = resolutionFor(String(next), screen, resolution, upscaled);
+                    if (size)
+                        pickResolution(size);
+                } }), resolution ? (SP_JSX.jsx(SelectEdit, { label: t("Game Resolution"), description: t("Steam's own setting. A smaller size runs faster. Leave it on Default with NeuralScale."), value: resolution, options: resolutionOptions(screen, resolution, t("Default")), onChange: (size) => pickResolution(String(size)) })) : null] }));
+}
 /** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
- * is the Default every game starts from: the Proton pick, Mesa pin and controller type are a
- * single game's choices, so only the rest show there. */
+ * is the Default every game starts from: the Proton pick, graphics, Mesa pin and controller type are
+ * a single game's choices, so only the rest show there. */
 function TweakFields({ config, appid, values, patch }) {
     // Proton pick is Steam's own per-game compat setting (see lib/compat.ts) — read live and
     // written straight back to Steam, so it mirrors the game-properties dropdown both ways.
@@ -758,7 +944,7 @@ function TweakFields({ config, appid, values, patch }) {
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [appid ? (SP_JSX.jsx(SelectEdit, { label: t("Proton Version"), value: compatValue, options: compatOptions, onChange: (name) => {
                     setCurrentTool(String(name));
                     setCompatTool(appid, String(name));
-                } })) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
+                } })) : null, appid ? SP_JSX.jsx(GraphicsFields, { config: config, appid: appid, values: values, patch: patch }) : null, SP_JSX.jsx(SelectEdit, { label: t("FEX Preset"), value: fexValue, options: fexOptions, onChange: (id) => patch({ fexProfile: id }) }), appid && (config.mesaVersions || []).length > 0 ? (SP_JSX.jsx(SelectEdit, { label: t("Mesa Version"), value: mesaValue, options: mesaOptions, onChange: (id) => patch({ mesaVersion: id }) })) : null, SP_JSX.jsx(SelectEdit, { label: t("Audio Buffer"), value: audioValue, options: audioLatencyOptions, onChange: (id) => patch({ audioLatency: id }) }), appid && hw(config).padSwitch ? SP_JSX.jsx(GamepadTypeField, { values: values, patch: patch }) : null, hw(config).touchscreen ? SP_JSX.jsx(TouchField, { values: values, patch: patch }) : null, SP_JSX.jsx(XaliaToggle, { values: values, patch: patch }), SP_JSX.jsx(EnvVarsButton, { value: String(values.envVars ?? ""), onSave: (next) => patch({ envVars: next }) })] }));
 }
 
 function gameDisplayName(game) {
@@ -1879,108 +2065,6 @@ async function copyText(text, doc = document) {
     }
 }
 
-// NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
-// steamling-game-launch hands each one to the layer as a NEURALSCALE_* variable.
-/** What runs on the GPU when the game asks for DLSS, FSR or XeSS. For DLSS it's told it has an RTX
- * card. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
- * left out: it always picks FSR 3. */
-const upscalerOptions = (npu) => [
-    { data: "", label: t("Off") },
-    { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
-    { data: "fsr3", label: t("FSR 3") },
-    { data: "sgsr2", label: t("Snapdragon GSR 2") },
-    { data: "ssr", label: t("Steamling SR") },
-    ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite (NPU)") }] : []),
-];
-/** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS, FSR or XeSS
- * and has no Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
-const autoOptions = [
-    { data: "", label: t("Off") },
-    { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
-    { data: "fsr3", label: t("FSR 3") },
-    { data: "sgsr2", label: t("Snapdragon GSR 2") },
-    { data: "ssr", label: t("Steamling SR") },
-];
-/** The Upscaler list's entry for "no pick of its own": the setting is left out of the game's
- * settings, so Automatic decides. */
-const AUTOMATIC = "automatic";
-/** The automatic upscaler set for every game, or "" when there is none. */
-const automaticUpscaler = (globalSettings) => pick(autoOptions, globalSettings.upscalerAuto);
-const sharpnessOptions = [
-    { data: "", label: t("Default") },
-    { data: "0", label: t("Off") },
-    { data: "25", label: "25%" },
-    { data: "50", label: "50%" },
-    { data: "75", label: "75%" },
-    { data: "100", label: "100%" },
-];
-/** How hard the NPU may clock. Without one of these the layer finds the slowest that keeps up. */
-const powerOptions = [
-    { data: "", label: t("Balanced") },
-    { data: "turbo", label: t("Turbo") },
-    { data: "burst", label: t("Maximum") },
-];
-/** For a game whose colors come out wrong: its frames aren't the linear HDR FSR expects. */
-const colorOptions = [
-    { data: "", label: t("Off") },
-    { data: "srgb", label: t("Standard (sRGB)") },
-    { data: "pq", label: t("HDR (PQ)") },
-];
-/** The GPU memory the game is told it has; the handheld's GPU shares the system RAM. */
-const vramOptions = [
-    { data: "", label: t("Default") },
-    { data: "4096", label: "4 GB" },
-    { data: "6144", label: "6 GB" },
-    { data: "8192", label: "8 GB" },
-];
-/** The sizes this handheld can back: the GPU shares its RAM, so only those below it, plus one
- * already saved, so the list shows what the game gets. All of them when the RAM isn't known. */
-function vramOptionsFor(memoryMb, stored) {
-    return vramOptions.filter((option) => !option.data || !memoryMb || Number(option.data) < memoryMb || option.data === String(stored ?? ""));
-}
-/** Red Dead Redemption 2 on Steam; the layer only patches a process it knows is RDR2. */
-const RDR2_APPID = "1174180";
-const isNpuBackend = (backend) => backend.endsWith("_npu");
-/** Why the GPU does the NPU's part, from the layer's status file. "" when it doesn't have to. */
-function npuNote(reason) {
-    if (reason === "npu_starting")
-        return t("The NPU is getting ready, which takes longer the first time. Until then the GPU does its part.");
-    if (reason.startsWith("npu_"))
-        return t("The NPU doesn't work in this game, so the GPU does its part ({reason}).", { reason });
-    return "";
-}
-/** One of `options`' values, or "" when the stored one isn't (any more). */
-function pick(options, stored) {
-    const value = String(stored ?? "");
-    return options.some((option) => option.data === value) ? value : "";
-}
-/** The settings as Steam launch options, read by steamling-game-launch. Off still says so, to
- * turn off an upscaler Governor has on for the game. */
-function launchTokens(values) {
-    const backend = String(values.upscaler ?? "");
-    if (!backend)
-        return ["NEURALSCALE=off"];
-    const tokens = [`NEURALSCALE=${backend}`];
-    const add = (name, value) => {
-        if (value)
-            tokens.push(`${name}=${value}`);
-    };
-    add("NEURALSCALE_SHARPNESS", pick(sharpnessOptions, values.upscalerSharpness));
-    if (isNpuBackend(backend))
-        add("NEURALSCALE_POWER", pick(powerOptions, values.upscalerPower));
-    add("NEURALSCALE_COLOR", pick(colorOptions, values.upscalerColor));
-    if (values.upscalerAutoExposure === true)
-        tokens.push("NEURALSCALE_AUTO_EXPOSURE=1");
-    if (values.upscalerNoDisplayMv === true)
-        tokens.push("NEURALSCALE_NO_DISPLAY_MV=1");
-    add("NEURALSCALE_VRAM_MB", pick(vramOptions, values.upscalerVramMb));
-    if (values.upscalerRdr2 === true)
-        tokens.push("NEURALSCALE_RDR2=1");
-    if (values.upscalerLog === true)
-        tokens.push("NEURALSCALE_LOG=2");
-    return tokens;
-}
-
 /** The automatic upscaler, when it applies to these settings: one is set for every game, and the
  * game has no Upscaler pick of its own. */
 function automaticFor({ config, values, automatic = true }) {
@@ -2808,6 +2892,8 @@ function describe(config, suggestion) {
     const pick = (options, value) => options.find((o) => o.data === String(value))?.label || String(value);
     if (suggestion.proton)
         lines.push(t("Proton: {tool}", { tool: suggestion.proton }));
+    if (s.lowerGraphics)
+        lines.push(t("Lower Graphics: {value}", { value: pick(graphicsOptions, s.lowerGraphics) }));
     if (s.fexProfile)
         lines.push(t("FEX Preset: {value}", { value: config.fexProfiles?.[s.fexProfile]?.label || s.fexProfile }));
     if (s.audioLatency !== undefined)

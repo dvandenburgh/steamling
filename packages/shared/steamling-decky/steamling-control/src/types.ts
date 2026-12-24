@@ -18,6 +18,8 @@ interface GameTweak {
   touchDisabled?: boolean;
   /** Virtual pad while this game runs (steamling_control/gamepad.py); "" = game mode's Steam Deck pad. */
   gamepadType?: string;
+  /** Graphics turned down below the game's own menu at launch: "low", "lowest"; "" = off. */
+  lowerGraphics?: string;
   /** NeuralScale backend that takes over the game's DLSS, FSR or XeSS; "" = off, absent =
    * Automatic decides. */
   upscaler?: string;
@@ -86,6 +88,8 @@ export interface Config {
     npuUpscaler?: boolean;
     /** The RAM the system sees, in MB; 0 when unknown. */
     memoryMb?: number;
+    /** The built-in screen as it's held, [width, height]; empty when unknown. */
+    screen?: number[];
   };
   game?: GameRef | null;
   selectedGame?: GameRef | null;

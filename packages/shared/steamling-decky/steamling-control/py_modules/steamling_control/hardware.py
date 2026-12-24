@@ -1,5 +1,7 @@
+from functools import lru_cache
 from pathlib import Path
 
+from .system import run_cmd
 from .touch import touchscreens
 
 # What this handheld actually has, so the panel only offers controls that do something here.
@@ -15,6 +17,7 @@ CDSPRPC = Path("/usr/lib/libcdsprpc.so.1")
 CDSP_NODE = Path("/dev/fastrpc-cdsp")
 QNN_RUNTIME = Path("/home/deck/.local/share/neuralscale/qnn/libQnnHtp.so")
 MEMINFO = Path("/proc/meminfo")
+DEVICE_CONF = (Path("/usr/lib/steamling/device.conf"), Path("/etc/steamling/device.conf"))
 
 
 def has_fan(hwmon=HWMON):
@@ -59,6 +62,19 @@ def memory_mb(meminfo=MEMINFO):
     return 0
 
 
+@lru_cache(maxsize=1)
+def screen(paths=DEVICE_CONF):
+    # The built-in screen the way it's held, as [width, height]; [] when the board doesn't say. A
+    # portrait panel is mounted sideways.
+    script = ('for f in "$@"; do [ -r "$f" ] && . "$f" >/dev/null 2>&1; done; '
+              'echo "${STEAMLING_PANEL_W} ${STEAMLING_PANEL_H}"')
+    proc = run_cmd(["sh", "-c", script, "sh", *map(str, paths)])
+    sides = proc.stdout.split() if proc is not None and proc.returncode == 0 else []
+    if len(sides) != 2 or not all(side.isdigit() and int(side) for side in sides):
+        return []
+    return sorted(map(int, sides), reverse=True)
+
+
 def hardware():
     return {
         "fan": has_fan(),
@@ -68,4 +84,5 @@ def hardware():
         "upscaler": has_upscaler(),
         "npuUpscaler": has_npu_upscaler(),
         "memoryMb": memory_mb(),
+        "screen": screen(),
     }
