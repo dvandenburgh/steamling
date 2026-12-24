@@ -48,7 +48,8 @@ trim() {  # $1 mount point, $2 the partition's size in bytes
 # ext4 is all the automount takes; a system that runs from its card is btrfs, and in the fstab
 findmnt -rno SOURCE,UUID,TARGET -t ext4 -O rw | while read -r source uuid target; do
   dev="${source#/dev/}"
-  [[ "${dev}" == mmcblk* ]] || continue
+  # a second mount of a folder on it has that folder in brackets
+  [[ "${dev}" == mmcblk* && "${dev}" != *"["* ]] || continue
   # 0 for a card that can't
   [ "$(cat "/sys/block/${dev%p*}/queue/discard_max_bytes" 2>/dev/null || echo 0)" -gt 0 ] || continue
   stamp="${STAMPS}/${uuid}"

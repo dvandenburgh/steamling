@@ -1,0 +1,8 @@
+[Unit]
+Description=Keep a microSD card's Windows folders on the handheld (%i)
+
+[Service]
+User=deck
+ExecStart=/usr/lib/steamling/steamling-card-prefixes settle /home/deck/.local/share/steamling/cards/%i
+Nice=19
+IOSchedulingClass=idle

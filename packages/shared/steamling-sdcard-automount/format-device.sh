@@ -65,7 +65,8 @@ echo "format-device.sh: formatting $DISK (partition $PART, label '${LABEL}', own
 
 # parted/mkfs fail on a busy device, and our automount likely has p1 mounted.
 for mp in $(lsblk -nro NAME "$DISK" | tail -n +2); do
-    umount -l "/dev/${mp}" 2>/dev/null || true
+    # -A: the card's Windows folders are a second mount of it (sdcard-mount.sh)
+    umount -A -l "/dev/${mp}" 2>/dev/null || true
 done
 
 # A service in a private mount ns (e.g. Decky's loader) keeps an inherited copy of the mount and
@@ -81,6 +82,9 @@ for proc in /proc/[0-9]*; do
     done
 done
 
+# What the games on it keep on the handheld goes with it (sdcard-mount.sh).
+UUID="$(blkid -s UUID -o value "$PART" 2>/dev/null || true)"
+
 wipefs -a "$DISK" >/dev/null 2>&1 || true
 dd if=/dev/zero of="$DISK" bs=1M count=8 conv=fsync 2>/dev/null || die "failed to clear $DISK"
 
@@ -95,6 +99,9 @@ for _ in $(seq 1 20); do [[ -b "$PART" ]] && break; sleep 0.25; done
 MKFS_OPTS=(-F -m 0 -O casefold -E "root_owner=${STEAMOS_UID}:${STEAMOS_UID}")
 [[ -n "$LABEL" ]] && MKFS_OPTS+=(-L "$LABEL")
 mkfs.ext4 "${MKFS_OPTS[@]}" "$PART" || die "mkfs.ext4 failed on $PART"
+if [[ "$UUID" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f-]{27}$ ]]; then
+    rm -rf -- "/home/deck/.local/share/steamling/cards/${UUID}"
+fi
 
 # mkfs emits no add uevent, so the automount rule needs a manual re-trigger.
 udevadm trigger --action=add "$PART" 2>/dev/null || true

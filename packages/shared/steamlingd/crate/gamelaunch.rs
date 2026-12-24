@@ -118,6 +118,9 @@ pub struct Sys {
     ns_cdsprpc: String,
     ns_dsp_base: String,
     model: String,
+    /// Where microSD cards are mounted.
+    cards: String,
+    systemctl: String,
 }
 
 impl Sys {
@@ -135,6 +138,8 @@ impl Sys {
             ns_cdsprpc: "/usr/lib/libcdsprpc.so.1".into(),
             ns_dsp_base: "/usr/share/hexagon-dsp".into(),
             model: "/proc/device-tree/model".into(),
+            cards: "/run/media/".into(),
+            systemctl: "/usr/bin/systemctl".into(),
         }
     }
 }
@@ -734,6 +739,24 @@ impl Launch {
             }
         }
         Ok(())
+    }
+
+    /// A game on a microSD card whose Windows folder is on the handheld (cardprefix.rs): when it
+    /// closes, its saves go to the card. That can't happen in here. Steam takes the game for running
+    /// as long as anything it started does.
+    fn copy_saves_after(&mut self, game_id: Option<&str>) -> Result<(), String> {
+        let compat = self.env.get_or("STEAM_COMPAT_DATA_PATH");
+        let compat = py::strip(&compat);
+        let Some(id) = game_id.filter(|_| compat.starts_with(&self.sys.cards)) else { return Ok(()) };
+        if is_symlink(compat) || !(self.same_drive)(compat, &self.home()).map_err(|e| e.to_string())? {
+            return Ok(());
+        }
+        let unit = format!("steamling-card-saves@{id}.service");
+        let runtime = self.env.get_or("XDG_RUNTIME_DIR");
+        // nothing else of Steam's: systemctl would load its libraries
+        let env = [("PATH", "/usr/bin:/bin"), ("XDG_RUNTIME_DIR", runtime.as_str())].map(|(k, v)| (k.into(), v.into()));
+        let start = [self.sys.systemctl.as_str(), "--user", "start", "--no-block", unit.as_str()];
+        run_capture(&start, &env, Duration::from_secs(3)).map(drop)
     }
 
     fn apply_fex(
@@ -1611,7 +1634,7 @@ impl Launch {
             }
         }
         type Step<'a> = &'a dyn Fn(&mut Launch) -> Result<(), String>;
-        let steps: [Step; 10] = [
+        let steps: [Step; 11] = [
             &|l| l.apply_audio_latency(&settings),
             &|l| l.apply_mesa_version(&settings, tool),
             &|l| l.apply_env_vars(&settings),
@@ -1622,6 +1645,7 @@ impl Launch {
             &|l| l.apply_x86_code_cache(tool),
             &|l| l.drop_foreign_builtin_links(tool),
             &|l| l.heal_arm_prefix(tool),
+            &|l| l.copy_saves_after(game_id),
         ];
         for step in steps {
             if let Err(e) = step(self) {
@@ -1758,6 +1782,8 @@ mod tests {
             ns_cdsprpc: t.p("lib/libcdsprpc.so.1"),
             ns_dsp_base: t.p("hexagon-dsp"),
             model: t.p("model"),
+            cards: t.p("cards/"),
+            systemctl: t.p("systemctl"),
         }
     }
 
@@ -1908,6 +1934,42 @@ mod tests {
         let mut l = relocate(&t, true, &[]);
         l.apply_x86_code_cache(Some(&x86)).unwrap();
         assert_eq!(env_of(&l, "FEX_DISKCACHEPATH").unwrap(), t.p("home/.cache/steamling-steam-cache/613830/fex-x86/"));
+    }
+
+    #[test]
+    fn a_card_games_saves_are_copied_when_its_prefix_is_here() {
+        let t = Tmp::new("cardsaves");
+        let compat = t.p("cards/SD/steamapps/compatdata/613830");
+        fs::create_dir_all(&compat).unwrap();
+        t.write(
+            "systemctl",
+            &format!("#!/bin/sh\necho \"$* $XDG_RUNTIME_DIR ${{LD_LIBRARY_PATH-none}}\" >> {}\n", t.p("calls")),
+        );
+        fs::set_permissions(t.p("systemctl"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let run = |compat: &str, here: bool| {
+            let all = [
+                ("STEAM_COMPAT_DATA_PATH", compat),
+                ("XDG_RUNTIME_DIR", "/run/user/1001"),
+                ("LD_LIBRARY_PATH", "/steam"),
+            ];
+            let mut l = launch(&t, &all);
+            l.same_drive = if here { |_, _| Ok(true) } else { |_, _| Ok(false) };
+            l.copy_saves_after(Some("613830")).unwrap();
+            let calls = fs::read_to_string(t.p("calls")).unwrap_or_default();
+            let _ = fs::remove_file(t.p("calls"));
+            calls
+        };
+        assert_eq!(
+            run(&compat, true),
+            "--user start --no-block steamling-card-saves@613830.service /run/user/1001 none\n"
+        );
+        // on the card itself, or not a card's at all
+        assert_eq!(run(&compat, false), "");
+        assert_eq!(run(&t.p("home/compatdata/613830"), true), "");
+        // one that hasn't been moved is a link
+        let link = t.p("cards/SD/steamapps/compatdata/7");
+        std::os::unix::fs::symlink(&compat, &link).unwrap();
+        assert_eq!(run(&link, true), "");
     }
 
     #[test]

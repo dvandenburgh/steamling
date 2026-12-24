@@ -4,15 +4,16 @@
 # without it the kernel refuses to mount a SteamOS-formatted card, which carries the ext4 `casefold` feature.
 pkgname=steamling-sdcard-automount
 pkgver=0.2.2
-pkgrel=2
+pkgrel=3
 pkgdesc="SteamOS-style microSD automount, format, weekly trim and Steam library registration for the gamescope session"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
-depends=('steamling-base' 'jq' 'util-linux' 'systemd' 'parted' 'e2fsprogs')
+depends=('steamling-base' 'steamlingd>=0.1.0-20' 'jq' 'util-linux' 'systemd' 'parted' 'e2fsprogs')
 source=('sdcard-mount.sh' 'format-device.sh' '99-steamling-sdcard-automount.rules'
-        'steamling-card-trim' 'steamling-card-trim.service' 'steamling-card-trim.timer')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'steamling-card-trim' 'steamling-card-trim.service' 'steamling-card-trim.timer'
+        'steamling-card-prefixes@.service' 'steamling-card-saves@.service')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/sdcard-mount.sh" "${pkgdir}/usr/lib/hwsupport/sdcard-mount.sh"
@@ -22,7 +23,11 @@ package() {
     "${pkgdir}/usr/lib/udev/rules.d/99-steamling-sdcard-automount.rules"
   install -Dm755 "${srcdir}/steamling-card-trim" "${pkgdir}/usr/lib/steamling/steamling-card-trim"
   install -Dm644 "${srcdir}/steamling-card-trim.service" "${srcdir}/steamling-card-trim.timer" \
+    "${srcdir}/steamling-card-prefixes@.service" \
     -t "${pkgdir}/usr/lib/systemd/system"
   install -d "${pkgdir}/usr/lib/systemd/system/timers.target.wants"
   ln -s ../steamling-card-trim.timer "${pkgdir}/usr/lib/systemd/system/timers.target.wants/steamling-card-trim.timer"
+  # the games' Windows folders, kept off the card
+  ln -s steamlingd "${pkgdir}/usr/lib/steamling/steamling-card-prefixes"
+  install -Dm644 "${srcdir}/steamling-card-saves@.service" -t "${pkgdir}/usr/lib/systemd/user"
 }

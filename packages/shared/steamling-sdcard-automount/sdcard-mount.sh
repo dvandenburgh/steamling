@@ -7,7 +7,7 @@
 
 usage()
 {
-    echo "Usage: $0 {add|remove} device_name (e.g. mmcblk0p1)"
+    echo "Usage: $0 {add|remove|folders} device_name (e.g. mmcblk0p1)"
     exit 1
 }
 
@@ -28,7 +28,7 @@ STEAM_CLIENT_DIR="${STEAM_HOME}/.local/share/Steam/steamrtarm64"
 STEAM_LDLP="${STEAM_CLIENT_DIR}:${STEAM_HOME}/.local/share/Steam/lib/aarch64-linux-gnu"
 
 # findmnt, not a parse of `mount`: a label with a space in it splits there.
-MOUNT_POINT=$(findmnt -n -o TARGET --source "${DEVICE}" 2>/dev/null | head -n 1)
+MOUNT_POINT=$(findmnt -nl -o TARGET --source "${DEVICE}" 2>/dev/null | head -n 1)
 
 urlencode()
 {
@@ -64,6 +64,62 @@ sync_roms()
     # at login (steamling-roms-init) covers it then, so only a running manager is asked.
     if [[ -S /run/user/${STEAM_UID}/bus ]]; then
         try systemctl -M "${STEAM_UID}@" --user start --no-block steamling-roms-sync.service
+    fi
+}
+
+# Each game's Windows folder (steamapps/compatdata/<id>) runs from the handheld, where its small
+# files don't wait for the card; steamling-card-prefixes moves them and keeps the card's saves up to
+# date. Here the handheld's folder goes over the card's, which stays reachable next to it. That one
+# has to come after the card in the alphabet: Steam takes a drive's first mount point for its own.
+CARD_CONF=/etc/steamling/card.conf
+CARD_STORES=${STEAM_HOME}/.local/share/steamling/cards
+CARD_PREFIXES=/usr/lib/steamling/steamling-card-prefixes
+
+as_deck()
+{
+    setpriv --reuid "${STEAM_UID}" --regid "${STEAM_UID}" --init-groups env HOME="${STEAM_HOME}" "$@"
+}
+
+bind_folders()
+{
+    local apps="${MOUNT_POINT}/steamapps" uuid store
+    [[ -x ${CARD_PREFIXES} && -d ${apps} ]] || return 0
+    uuid=$(lsblk -no UUID -- "${DEVICE}")
+    [[ ${uuid} =~ ^[0-9A-Fa-f-]+$ ]] || return 0
+    /usr/bin/mountpoint -q -- "${apps}/compatdata" && return 0
+    # A card that's in at boot can be quicker than /home.
+    for _ in $(seq 30); do
+        [[ -d ${STEAM_HOME} ]] && break
+        sleep 1
+    done
+    store=${CARD_STORES}/${uuid}
+    # Turned off, the ones that are still here have to be seen until they're back on the card.
+    if grep -qsE '^WINDOWS_FOLDERS="?card"?$' "${CARD_CONF}" \
+        && [[ -z $(find "${store}/prefixes" -mindepth 1 -maxdepth 1 -type d -print -quit 2>/dev/null) ]]; then
+        return 0
+    fi
+    as_deck mkdir -p -- "${apps}/compatdata" "${apps}/compatdata.card" "${store}/prefixes" || return 0
+    /bin/mount --bind -- "${apps}/compatdata" "${apps}/compatdata.card" || return 0
+    if as_deck "${CARD_PREFIXES}" prepare "${apps}/compatdata.card" "${store}" \
+        && /bin/mount --bind -- "${store}/prefixes" "${apps}/compatdata"; then
+        systemctl start --no-block "steamling-card-prefixes@${uuid}.service"
+    else
+        echo "The Windows folders stay on the card"
+        /bin/umount -- "${apps}/compatdata.card"
+    fi
+}
+
+# The switch in Governor was used.
+do_folders()
+{
+    local uuid
+    [[ -n ${MOUNT_POINT} ]] || return 0
+    uuid=$(lsblk -no UUID -- "${DEVICE}")
+    if /usr/bin/mountpoint -q -- "${MOUNT_POINT}/steamapps/compatdata"; then
+        systemctl restart --no-block "steamling-card-prefixes@${uuid}.service"
+    elif ! pgrep -f 'SteamLaunch AppId=' > /dev/null; then
+        # under a running game it waits for the next restart
+        bind_folders
     fi
 }
 
@@ -116,8 +172,16 @@ do_mount()
 
     echo "**** Mounted ${DEVICE} at ${MOUNT_POINT} ****"
 
+    bind_folders
     notify_steam addlibraryfolder "$(urlencode "${MOUNT_POINT}")"
     sync_roms
+    # Steam makes its folder on a card that was just formatted, and the first game may come right after.
+    if [[ ! -d ${MOUNT_POINT}/steamapps ]] && pgrep -x steam > /dev/null; then
+        for _ in $(seq 60); do
+            sleep 1
+            [[ -d ${MOUNT_POINT}/steamapps ]] && { bind_folders; break; }
+        done
+    fi
 }
 
 do_unmount()
@@ -126,7 +190,8 @@ do_unmount()
         echo "Warning: ${DEVICE} is not mounted"
     else
         notify_steam removelibraryfolder "$(urlencode "${MOUNT_POINT}")"
-        /bin/umount -l -- "${DEVICE}"
+        # by its folder: the card is mounted in two places, and what's mounted on it goes along
+        /bin/umount -l -- "${MOUNT_POINT}"
         echo "**** Unmounted ${DEVICE}"
     fi
 
@@ -148,6 +213,9 @@ case "${ACTION}" in
         ;;
     remove)
         do_unmount
+        ;;
+    folders)
+        do_folders
         ;;
     *)
         usage

@@ -64,7 +64,7 @@ const SYSTEMS: [&str; 44] = [
 ];
 
 /// The mount points in a mountinfo file, with its octal escapes (\040 for a space) resolved.
-fn mount_points(mountinfo: &[u8]) -> HashSet<PathBuf> {
+pub fn mount_points(mountinfo: &[u8]) -> HashSet<PathBuf> {
     mountinfo
         .split(|&b| b == b'\n')
         .filter_map(|l| l.split(|&b| b == b' ').nth(4))

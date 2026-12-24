@@ -1,0 +1,6 @@
+[Unit]
+Description=Copy a game's saves to the microSD card when it closes (%i)
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/steamling/steamling-card-prefixes watch %i
