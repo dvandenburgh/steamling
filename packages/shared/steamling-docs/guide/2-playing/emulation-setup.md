@@ -94,7 +94,8 @@ card in and Steamling makes `Emulation/ROMs/` on it, with the same system folder
 - A game in both places is listed once, and the handheld's copy plays.
 - `Library` only holds links, remade when a card goes in or out and when ES-DE starts. Don't copy
   games into it.
-- The card can be formatted by Steam, or as exFAT on a PC.
+- The card has to be ext4, which is how Steam and Governor format it. Game mode doesn't pick up an
+  exFAT card from a PC.
 
 Older installs move ES-DE to `Library` at the next login. If you pointed ES-DE elsewhere yourself,
 that's kept; to switch, set **ES-DE Menu → Other Settings → ROM directory** to
