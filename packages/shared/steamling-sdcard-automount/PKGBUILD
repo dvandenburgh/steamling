@@ -1,17 +1,18 @@
 # steamling-sdcard-automount — the userspace half of SteamOS-style microSD support: a udev rule,
-# the mount helper that registers the card with the running Steam client, and the Storage-UI
-# formatter. The kernel half is CONFIG_UNICODE (in scripts/build-kernel.sh): without it the
-# kernel refuses to mount a SteamOS-formatted card, which carries the ext4 `casefold` feature.
+# the mount helper that registers the card with the running Steam client, the Storage-UI
+# formatter, and the weekly trim. The kernel half is CONFIG_UNICODE (in scripts/build-kernel.sh):
+# without it the kernel refuses to mount a SteamOS-formatted card, which carries the ext4 `casefold` feature.
 pkgname=steamling-sdcard-automount
 pkgver=0.2.2
-pkgrel=1
-pkgdesc="SteamOS-style microSD automount + format + Steam library registration for the gamescope session"
+pkgrel=2
+pkgdesc="SteamOS-style microSD automount, format, weekly trim and Steam library registration for the gamescope session"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 depends=('steamling-base' 'jq' 'util-linux' 'systemd' 'parted' 'e2fsprogs')
-source=('sdcard-mount.sh' 'format-device.sh' '99-steamling-sdcard-automount.rules')
-sha256sums=('SKIP' 'SKIP' 'SKIP')
+source=('sdcard-mount.sh' 'format-device.sh' '99-steamling-sdcard-automount.rules'
+        'steamling-card-trim' 'steamling-card-trim.service' 'steamling-card-trim.timer')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/sdcard-mount.sh" "${pkgdir}/usr/lib/hwsupport/sdcard-mount.sh"
@@ -19,4 +20,9 @@ package() {
   install -Dm755 "${srcdir}/format-device.sh" "${pkgdir}/usr/lib/hwsupport/format-device.sh"
   install -Dm644 "${srcdir}/99-steamling-sdcard-automount.rules" \
     "${pkgdir}/usr/lib/udev/rules.d/99-steamling-sdcard-automount.rules"
+  install -Dm755 "${srcdir}/steamling-card-trim" "${pkgdir}/usr/lib/steamling/steamling-card-trim"
+  install -Dm644 "${srcdir}/steamling-card-trim.service" "${srcdir}/steamling-card-trim.timer" \
+    -t "${pkgdir}/usr/lib/systemd/system"
+  install -d "${pkgdir}/usr/lib/systemd/system/timers.target.wants"
+  ln -s ../steamling-card-trim.timer "${pkgdir}/usr/lib/systemd/system/timers.target.wants/steamling-card-trim.timer"
 }

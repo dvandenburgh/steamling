@@ -1,0 +1,10 @@
+[Unit]
+Description=Trim the microSD card once a week, when it isn't in use
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=1h
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,64 @@
+#!/bin/bash
+# steamling-card-trim - tells the microSD card which of its space is free, about once a week. A card
+# that never hears it takes deleted games for data it has to keep, and gets slower at writing the
+# more of it was ever used. The weekly fstrim only does the drives in /etc/fstab, and a card isn't
+# one of those. SteamOS trims cards the same way, in 1 GB steps.
+#
+# The card serves nothing else well meanwhile, so this waits for a moment when no game runs and
+# nobody is using the card, and stops when one starts. The timer asks once an hour.
+#   steamling-card-trim         any card that's due
+#   steamling-card-trim now     every card, whatever it's doing
+set -u
+export LC_ALL=C
+
+STAMPS=/var/lib/steamling/card-trim
+WEEK=$((7 * 24 * 3600))
+STEP=$((1024 * 1024 * 1024))
+now="${1:-}"
+
+game() { pgrep -f 'SteamLaunch AppId=' > /dev/null; }
+
+# more than 1 MB read or written in 10 seconds, on the disk a partition is on
+in_use() {  # $1 mmcblk0p1
+  local stat="/sys/block/${1%p*}/stat" before after
+  before="$(awk '{print $3 + $7}' "${stat}")"
+  sleep 10
+  after="$(awk '{print $3 + $7}' "${stat}")"
+  [ $((after - before)) -gt 2048 ]
+}
+
+trim() {  # $1 mount point, $2 the partition's size in bytes
+  local at=0 out freed=0 n
+  while [ "${at}" -lt "$2" ]; do
+    [ -n "${now}" ] || ! game || return 1
+    if ! out="$(fstrim -v -o "${at}" -l "${STEP}" "$1" 2>&1)"; then
+      # a filesystem smaller than its partition ends here
+      [ "${at}" -gt 0 ] && [[ "${out}" == *"Invalid argument"* ]] && break
+      echo "${out}" >&2
+      return 1
+    fi
+    n="${out##*(}"; n="${n%% bytes*}"
+    [[ "${n}" =~ ^[0-9]+$ ]] && freed=$((freed + n))
+    at=$((at + STEP))
+  done
+  echo "$1: trimmed, $((freed / 1000000000)) GB of it"
+}
+
+[ -n "${now}" ] || ! game || exit 0
+# ext4 is all the automount takes; a system that runs from its card is btrfs, and in the fstab
+findmnt -rno SOURCE,UUID,TARGET -t ext4 -O rw | while read -r source uuid target; do
+  dev="${source#/dev/}"
+  [[ "${dev}" == mmcblk* ]] || continue
+  # 0 for a card that can't
+  [ "$(cat "/sys/block/${dev%p*}/queue/discard_max_bytes" 2>/dev/null || echo 0)" -gt 0 ] || continue
+  stamp="${STAMPS}/${uuid}"
+  if [ -z "${now}" ]; then
+    last="$(stat -c %Y "${stamp}" 2>/dev/null || echo 0)"
+    [ $(($(date +%s) - last)) -ge "${WEEK}" ] || continue
+    in_use "${dev}" && continue
+  fi
+  # findmnt writes a space in the name as \x20
+  trim "$(printf '%b' "${target}")" $(($(cat "/sys/class/block/${dev}/size") * 512)) < /dev/null || continue
+  mkdir -p "${STAMPS}" && touch "${stamp}"
+done
+exit 0

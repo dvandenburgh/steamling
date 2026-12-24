@@ -1,0 +1,8 @@
+[Unit]
+Description=Tell the microSD card which of its space is free
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/steamling/steamling-card-trim
+Nice=19
+IOSchedulingClass=idle
