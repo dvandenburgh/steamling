@@ -1,7 +1,8 @@
 {
   "Config": {
     "RootFS": "/usr/share/fex-emu/RootFS/ArchLinux.sqsh",
-    "X87ReducedPrecision": "1"
+    "X87ReducedPrecision": "1",
+    "StrictInProcessSplitLocks": "1"
   },
   "ThunksDB": {
     "Vulkan": 0,
