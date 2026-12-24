@@ -20,7 +20,9 @@ _keys="$(awk -F'|' '/^\| `STEAMLING_/ { k = $2; a = $4; gsub(/^ +| +$/, "", a)
 contract_reads() {  # $@ = consumer files
   local f k
   for f in "$@"; do
-    for k in $(grep -oE '\$\{?STEAMLING_[A-Z0-9_]+' "${f}" | sed -E 's/^\$\{?//' | sort -u); do
+    # In Rust a key is read with get("KEY"); what follows the tests' marker reads made-up ones.
+    for k in $(sed '/^#\[cfg(test)\]/,$d' "${f}" | grep -oE '(\$\{?|\.get\(")STEAMLING_[A-Z0-9_]+' |
+               grep -oE 'STEAMLING_.*' | sort -u); do
       grep -qE "(^|[[:space:];])(export[[:space:]]+)?${k}=" "${f}" || echo "${k} ${f#"${STEAMLING_ROOT}"/}"
     done
   done
@@ -35,10 +37,11 @@ check_contract() {  # $1 = "<key> <kind>" lines, $2.. = consumer files
   done
 }
 
-# The consumers are whatever names device.conf or cores.sh, so a key a script starts reading
-# must get a table row saying whether every board sets it.
+# The consumers are whatever names device.conf, cores.sh or steamlingd's Board, so a key one of them
+# starts reading must get a table row saying whether every board sets it.
 mapfile -t _consumers < <(cd "${STEAMLING_ROOT}" && git grep -l -F -e /usr/lib/steamling/device.conf \
-  -e /usr/lib/steamling/cores.sh -- packages devices overlay ':!*/PKGBUILD' | sed "s|^|${STEAMLING_ROOT}/|")
+  -e /usr/lib/steamling/cores.sh -e 'board::Board' -e 'board::{self, Board}' \
+  -- packages devices overlay ':!*/PKGBUILD' | sed "s|^|${STEAMLING_ROOT}/|")
 _bad="$(check_contract "${_keys}" "${_consumers[@]}" | paste -sd ';' -)"
 if [ -z "${_bad}" ]; then note "device.conf keys vs consumers" "ok (${#_consumers[@]} consumers)"
 else note "device.conf keys vs consumers" "${_bad}"; fail=1; fi

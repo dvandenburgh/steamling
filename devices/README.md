@@ -137,9 +137,10 @@ kernel update, rollback and cmdline change. Kernel packages ship no deploy scrip
 ## The runtime contract (`/usr/lib/steamling/device.conf` -> `boards/<board>.conf`)
 
 Sourced at launch by shared scripts (`steamling-steam`, the desktop session, bsp-common's
-`cores.sh`, the emulation launchers, the install and rollback tools; the table names each);
-`/etc/steamling/device.conf` is the admin override (sourced after, wins). Every key a script
-that sources device.conf (or `cores.sh`) reads has a row, and `make check` fails on one that
+`cores.sh`, the install and rollback tools; the table names each), and read by steamlingd's
+`board.rs` for the emulator launchers, sleep and irq placement. `/etc/steamling/device.conf` is
+the admin override (read after, wins). Every key a script that sources device.conf (or
+`cores.sh`) or steamlingd reads has a row, and `make check` fails on one that
 does not. Absent = `required` means every board resolves it (`make check` fails a board that
 leaves it unset); otherwise it says what a board without the key gets. Keys:
 
@@ -154,8 +155,8 @@ leaves it unset); otherwise it says what a board without the key gets. Keys:
 | `STEAMLING_PANEL_HDR_NITS` | steamling-steam | no HDR | HDR panel's peak in nits: gamescope `--hdr-itm-target-nits` plus GAMESCOPE_EXPOSE_CLIENT_SAMPLEABLE_FORMATS=1 and, for the Steam client, STEAM_GAMESCOPE_HDR_SUPPORTED=1 (its HDR switch). Set only with a gamescope panel profile (`/usr/share/gamescope/scripts/10-steamling/displays/`, all of them shipped by steamling-bsp-common) matching the board's `STEAMLING_DEVICE` with the same peak as its `max_content_light_level`: the profile is what tells gamescope the EDID-less panel can do HDR. Absent or 0 = SDR |
 | `STEAMLING_PAD_LETTERS` | steamling-roms-init | Xbox lettering | `nintendo`: the face buttons are lettered A right, B bottom, X top, Y left, so seeds that put an action on a letter follow the print (ES-DE confirms with A and shows Switch prompts). Set only where an owner has confirmed it; a unit lettered otherwise overrides it in `/etc/steamling/device.conf` |
 | `STEAMLING_PADDLE_LEFT` / `STEAMLING_PADDLE_RIGHT` | Governor (steamling-control) | back buttons (L4/R4) | what the back paddles do until the owner picks something in Governor: `Confirm` / `Back` (whatever confirms or goes back in the app in front) or an InputPlumber button name (`South`, `LeftBumper`, ...). Governor writes them out as its profile on first start |
-| `STEAMLING_SUSPEND_SDAM` | steamling-sleep's 003-sdam-debug hooks | no breadcrumb | the PMIC nvmem (`spmi_sdam0`) whose byte 0x50 records each suspend: 0x01 going down, 0xFF back up, so a 0x01 found after a crash means the kernel never came back. Set only where that byte is known to be free scratch space |
-| `STEAMLING_BIG_CORES` | via cores.sh: steamling-steam-env (-> steamling-game-launch), steamling-rt-ladder, emulator launchers | required | cores games and emulators are pinned to; the cores left out are the small cores irq work goes to (on a SoC with no little cluster, leave two mids out) |
+| `STEAMLING_SUSPEND_SDAM` | steamling-sleep | no breadcrumb | the PMIC nvmem (`spmi_sdam0`) whose byte 0x50 records each suspend: 0x01 going down, 0xFF back up, so a 0x01 found after a crash means the kernel never came back. Set only where that byte is known to be free scratch space |
+| `STEAMLING_BIG_CORES` | via cores.sh: steamling-steam-env (-> steamling-game-launch), steamling-core-split-generator; steamlingd: irq placement, emulator launchers | required | cores games and emulators are pinned to; the cores left out are the small cores irq work goes to (on a SoC with no little cluster, leave two mids out) |
 | `STEAMLING_BOOT_STYLE` | steamling-install-internal, steamling-boot-deploy (the kernel hook, steamling-rollback, steamling-cmdline-sync) | required | qcom-abl (rendered from the profile's `BOOTLOADER`): selects the /flash kernel deploy (`steamling-build-bootimg`) |
 | `STEAMLING_BOOT_BLS` | steamling-build-bootimg, steamling-cmdline-sync (and build-sd-image.sh, from the profile) | optional, default 0 | 1 also writes the Boot Loader Spec entry OpenABL 1.3 and later boot (steamling/Image, dtbs/, loader/entries/steamling.conf; `steamling-bls`); rendered from the profile's `BOOT_BLS` |
 | `STEAMLING_INTERNAL_DISK` | steamling-install/uninstall-internal, installer-gui, steamling-tools, steamling-rollback, steamling-internal-boot-rename | required | internal disk |
