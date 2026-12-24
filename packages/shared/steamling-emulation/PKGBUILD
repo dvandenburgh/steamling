@@ -2,21 +2,19 @@
 # configs, shipped as an arch=any data/scripts package.
 pkgname=steamling-emulation
 pkgver=0.2.2
-pkgrel=1
+pkgrel=2
 pkgdesc="ES-DE + preconfigured emulators: drop ROMs into ~/Emulation and play; star -> Steam"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # Build with ./nodeps: the meta dep would drag ES-DE/RetroArch/Qt into the chroot. The meta dep
 # is the pre-meta catch-up cycle, see steamling-steam.
-# steamling-seed-merge, steamling-roms-sync and steamling-cemu-profile are steamlingd's binary
-depends=('bash' 'steamling-base' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24' 'steamlingd>=0.1.0-5')
+# steamling-seed-merge, steamling-roms-sync, steamling-play and the es-* starters are steamlingd's binary
+depends=('bash' 'steamling-base' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24' 'steamlingd>=0.1.0-12')
 install=steamling-emulation.install
-source=('steamling-roms-init' 'steamling-roms-init.service' 'steamling-play' 'steamling-roms-sync.service'
+source=('steamling-roms-init' 'steamling-roms-init.service' 'steamling-roms-sync.service'
         'steamling-sync'
-        'emu-resolve.sh' 'es-eden' 'es-ryujinx' 'es-armsx2' 'es-dolphin' 'es-psp' 'es-xemu' 'es-retroarch'
         'retroarch-SwanStation-SwanStation.opt' 'retroarch-Mupen64Plus-Next-Mupen64Plus-Next.opt'
-        'es-azahar' 'es-rpcs3' 'es-cemu' 'es-vita3k'
         'es_find_rules.xml' 'es_systems.xml' 'retroarch.cfg' 'ROMS-README.txt' 'armsx2-PCSX2.ini.in'
         'eden-qt-config.ini.in' 'ppsspp.ini.in' 'ryujinx-Config.json.in'
         'azahar-qt-config.ini.in' 'azahar-qt-config.policy'
@@ -29,30 +27,23 @@ source=('steamling-roms-init' 'steamling-roms-init.service' 'steamling-play' 'st
         # FLAT names: makepkg cannot retrieve local sources from subdirectory paths, so
         # package() maps retroarch-<Core>-<file> back into the retroarch-config/<Core>/ tree.
         'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-roms-init" "${pkgdir}/usr/bin/steamling-roms-init"
   install -d "${pkgdir}/usr/lib/steamling"
   ln -s steamlingd "${pkgdir}/usr/lib/steamling/steamling-seed-merge"
-  install -Dm755 "${srcdir}/steamling-play"      "${pkgdir}/usr/bin/steamling-play"
+  ln -s ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-play"
   ln -s ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-roms-sync"
   install -Dm755 "${srcdir}/steamling-sync"      "${pkgdir}/usr/bin/steamling-sync"
   install -Dm644 "${srcdir}/steamling-roms-sync.service" \
     "${pkgdir}/usr/lib/systemd/user/steamling-roms-sync.service"
 
-  install -Dm644 "${srcdir}/emu-resolve.sh" "${pkgdir}/usr/lib/steamling/emu-resolve.sh"
-  install -Dm755 "${srcdir}/es-eden"    "${pkgdir}/usr/lib/steamling/es-eden"
-  install -Dm755 "${srcdir}/es-ryujinx" "${pkgdir}/usr/lib/steamling/es-ryujinx"
-  install -Dm755 "${srcdir}/es-armsx2"  "${pkgdir}/usr/lib/steamling/es-armsx2"
-  install -Dm755 "${srcdir}/es-psp"     "${pkgdir}/usr/lib/steamling/es-psp"
-  install -Dm755 "${srcdir}/es-retroarch" "${pkgdir}/usr/lib/steamling/es-retroarch"
-  install -Dm755 "${srcdir}/es-xemu"    "${pkgdir}/usr/lib/steamling/es-xemu"
-  install -Dm755 "${srcdir}/es-azahar"  "${pkgdir}/usr/lib/steamling/es-azahar"
-  install -Dm755 "${srcdir}/es-rpcs3"   "${pkgdir}/usr/lib/steamling/es-rpcs3"
-  install -Dm755 "${srcdir}/es-cemu"    "${pkgdir}/usr/lib/steamling/es-cemu"
-  install -Dm755 "${srcdir}/es-vita3k"  "${pkgdir}/usr/lib/steamling/es-vita3k"
-  install -Dm755 "${srcdir}/es-dolphin" "${pkgdir}/usr/lib/steamling/es-dolphin"
+  # How ES-DE starts each emulator (es_systems.xml).
+  local es
+  for es in armsx2 azahar cemu dolphin eden psp retroarch rpcs3 ryujinx vita3k xemu; do
+    ln -s steamlingd "${pkgdir}/usr/lib/steamling/es-${es}"
+  done
 
   install -Dm644 "${srcdir}/steamling-roms-init.service" \
     "${pkgdir}/usr/lib/systemd/user/steamling-roms-init.service"
@@ -85,7 +76,6 @@ package() {
              retroarch-SwanStation retroarch-Flycast retroarch-Mupen64Plus-Next; do
     install -Dm644 "${srcdir}/${pol}.policy" "${pkgdir}/usr/share/steamling-emulation/${pol}.policy"
   done
-  ln -s steamlingd "${pkgdir}/usr/lib/steamling/steamling-cemu-profile"
   install -Dm644 "${srcdir}/cemu-settings.xml.in" \
     "${pkgdir}/usr/share/steamling-emulation/cemu-settings.xml.in"
   install -Dm644 "${srcdir}/cemu-controller0.xml.in" \

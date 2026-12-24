@@ -95,7 +95,7 @@
     </rule>
   </emulator>
 
-  <!-- Switch: not shipped; the wrappers resolve the user's drop-in build (emu-resolve.sh) -->
+  <!-- Switch: not shipped; the wrappers find the user's drop-in build -->
   <emulator name="EDEN">
     <rule type="staticpath">
       <entry>/usr/lib/steamling/es-eden</entry>

@@ -1,9 +1,0 @@
-#!/bin/bash
-# ES-DE launches through these wrappers (es_systems.xml), bypassing steamling-play, so the
-# big-core pin has to live here too, or unpinned emulator threads land on a little core
-# (chop + audio crackle). The /opt AppImages are also not in PATH, so this is ES-DE's only
-# route to them.
-. /usr/lib/steamling/emu-resolve.sh
-exe="$(emu_path armsx2)" || emu_missing armsx2
-emu_log armsx2 "${exe}" "$@"
-exec taskset -c "$(big_cores)" "${exe}" "$@"
