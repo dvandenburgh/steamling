@@ -52,8 +52,10 @@ fi
 ( cd "${root}" && find . | cpio -o -H newc --quiet ) > "${work}/initramfs"
 
 # Two processors, one with everything the Arm architecture has and one with little of it, take
-# different paths through the start of the kernel. The options go in as they are and with more
-# after them, which moves what is on the stack while they are read.
+# different paths through the start of the kernel. The options go in as they are and with one more
+# after them, which moves what is on the stack while they are read. The test's own come last: a
+# program's output goes to the last console= there is, and the handheld's (its screen, and quiet)
+# would make a kernel that starts look like one that doesn't.
 runs=(
   "max,pauth-impdef=on|${OPTIONS}"
   "cortex-a76|${OPTIONS} boot_test=1"
@@ -66,7 +68,7 @@ for run in "${runs[@]}"; do
     -nographic -nodefaults -no-reboot \
     -device virtio-serial-device -chardev stdio,id=c -device virtconsole,chardev=c \
     -kernel "${IMAGE}" -initrd "${work}/initramfs" \
-    -append "console=hvc0 panic=-1 loglevel=5 ${run#*|}" < /dev/null 2>&1 \
+    -append "${run#*|} console=hvc0 loglevel=5 panic=-1" < /dev/null 2>&1 \
     | tr -d '\r' > "${work}/log" || true
   why=""
   if ! grep -q '^boot-test: started' "${work}/log"; then why="it never got as far as running a program"
@@ -78,7 +80,8 @@ for run in "${runs[@]}"; do
   [ -n "${why}" ] || { log "  $(sed -n 's/^boot-test: modules/modules/p' "${work}/log")"; continue; }
   bad=1
   warn "the kernel failed on ${cpu%%,*}: ${why}"
-  tail -n 60 "${work}/log" >&2
+  if grep -q '[^[:space:]]' "${work}/log"; then tail -n 60 "${work}/log" >&2
+  else warn "  it said nothing at all, not even an error"; fi
 done
 [ "${bad}" = 0 ] || die "this kernel failed its boot test (scripts/test-kernel.sh), so it is not packaged"
 ok "the kernel starts with the handheld's boot options and loads its modules"
