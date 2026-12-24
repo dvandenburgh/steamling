@@ -59,27 +59,31 @@ impl Parser<'_> {
         Ok(seq)
     }
 
+    /// The {m,n} here: both numbers and where it closes. Without that form a { only means itself.
+    fn counted(&self) -> Option<(usize, usize, usize)> {
+        let open = self.i + 1;
+        let close = open + self.c.get(open..)?.iter().position(|c| !(c.is_ascii_digit() || *c == ','))?;
+        let body: String = self.c[open..close].iter().collect();
+        if self.c[close] != '}' || body.is_empty() || body.matches(',').count() > 1 {
+            return None;
+        }
+        let number = |text: &str, none| if text.is_empty() { Some(none) } else { text.parse().ok() };
+        let (min, max) = body.split_once(',').unwrap_or((&body, &body));
+        Some((number(min, 0)?, number(max, usize::MAX)?, close))
+    }
+
     fn quantified(&mut self, atom: Node) -> Result<Node, String> {
         let (min, max) = match self.peek() {
             Some('*') => (0, usize::MAX),
             Some('+') => (1, usize::MAX),
             Some('?') => (0, 1),
             Some('{') => {
-                let close = self.c[self.i..].iter().position(|&c| c == '}').map(|p| self.i + p);
-                let Some(close) = close else { return Ok(atom) };
-                let body: String = self.c[self.i + 1..close].iter().collect();
-                let (a, b) = match body.split_once(',') {
-                    Some((a, b)) => (
-                        a.parse().unwrap_or(0),
-                        if b.is_empty() { usize::MAX } else { b.parse().map_err(|_| "bad repeat".to_string())? },
-                    ),
-                    None => {
-                        let n = body.parse().map_err(|_| "bad repeat".to_string())?;
-                        (n, n)
-                    }
-                };
+                let Some((min, max, close)) = self.counted() else { return Ok(atom) };
+                if max < min {
+                    return self.err("min repeat greater than max repeat");
+                }
                 self.i = close;
-                (a, b)
+                (min, max)
             }
             _ => return Ok(atom),
         };
@@ -90,6 +94,9 @@ impl Parser<'_> {
         let lazy = self.peek() == Some('?');
         if lazy {
             self.i += 1;
+        }
+        if self.peek() == Some('{') && self.counted().is_some() {
+            return self.err("multiple repeat");
         }
         Ok(Node::Repeat(Box::new(atom), min, max, lazy))
     }
@@ -133,16 +140,19 @@ impl Parser<'_> {
                         ranges.push(('0', '9'));
                         continue;
                     }
-                    'w' | 's' => return self.err("unsupported class escape"),
                     'n' => '\n',
                     't' => '\t',
-                    c => c,
+                    c if !c.is_alphanumeric() => c,
+                    _ => return self.err("unsupported class escape"),
                 }
             } else {
                 c
             };
             if self.peek() == Some('-') && self.c.get(self.i + 1).is_some_and(|&n| n != ']') {
                 let hi = self.c[self.i + 1];
+                if hi == '\\' || hi < lo {
+                    return self.err("unsupported character range");
+                }
                 self.i += 2;
                 ranges.push((lo, hi));
             } else {
@@ -154,6 +164,9 @@ impl Parser<'_> {
 
     fn atom(&mut self) -> Result<Node, String> {
         let c = self.peek().unwrap();
+        if c == '{' && self.counted().is_some() {
+            return self.err("nothing to repeat");
+        }
         self.i += 1;
         Ok(match c {
             '.' => Node::Any,
@@ -244,8 +257,13 @@ fn rep(
     let more = |cont: &mut dyn FnMut(usize) -> bool| {
         done < max
             && m(std::slice::from_ref(inner), 0, s, i, &mut |j| {
-                // an empty step can't repeat forever
-                j != i && rep(inner, min, max, lazy, done + 1, seq, k, s, j, cont)
+                if j != i {
+                    rep(inner, min, max, lazy, done + 1, seq, k, s, j, cont)
+                } else {
+                    // An empty step could be made any number of times, so it's enough for the least
+                    // there have to be, and trying more of them would never end.
+                    done < min && m(seq, k + 1, s, i, cont)
+                }
             })
     };
     let stop = done >= min;
@@ -350,6 +368,10 @@ mod tests {
         assert!(s("^[a-c_]+$", "ab_c") && !s("^[^a-c]$", "b") && s(r"^[\d.]+$", "1.25"));
         assert!(s("^(?:x|yz)+$", "xyzx") && s("(?=foo)f", "afoo") && s(r"\w+\s\S", "ab c"));
         assert!(s("x$", "abx\n"));
+        assert!(s("^a{b{2}$", "a{bb") && !s("a{b{2}", "ab") && s("^a{}$", "a{}") && s("^a{,2}$", ""));
+        assert!(s("^(?:)+$", "") && s("^(a?){3}$", "a") && s("(){2}b", "ab"));
+        assert!(Regex::new(r"[\b]").is_err() && Regex::new(r"[a-\d]").is_err() && Regex::new("[b-a]").is_err());
+        assert!(Regex::new("{2}").is_err() && Regex::new("a{2}{3}").is_err() && Regex::new("a{3,2}").is_err());
         assert!(Regex::new("a(b").is_err() && Regex::new("*a").is_err() && Regex::new(r"\q").is_err());
     }
 
