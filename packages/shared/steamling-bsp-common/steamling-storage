@@ -17,7 +17,7 @@ DEFAULTS=/usr/share/steamling/storage.conf
 LOCAL=/etc/steamling/storage.conf
 
 load() {
-  SCHEDULER="" READAHEAD_KB="" DMA_FLUSH=""
+  SCHEDULER="" READAHEAD_KB="" DMA_FLUSH="" CARD_WRITE_BATCH=""
   # shellcheck source=/dev/null
   . "${DEFAULTS}"
   # shellcheck source=/dev/null
@@ -54,6 +54,12 @@ apply() {  # $1 disk name (sda, mmcblk0)
     try write "${q}/scheduler" "${SCHEDULER}"
   fi
   [ -z "${READAHEAD_KB}" ] || try write "${q}/read_ahead_kb" "${READAHEAD_KB}"
+  # only mq-deadline has it
+  case "$1" in mmcblk*)
+    if [ -n "${CARD_WRITE_BATCH}" ] && [ -e "${q}/iosched/fifo_batch" ]; then
+      try write "${q}/iosched/fifo_batch" "${CARD_WRITE_BATCH}"
+    fi ;;
+  esac
   # The kernel lets a controller in use go from strict to lazy, not back. The UFS's disks share
   # one controller, so all but the first find it done.
   local dma
