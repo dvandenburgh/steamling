@@ -1,0 +1,495 @@
+// Governor's Lower Graphics: what a console port of a game would turn down, done with settings.
+//
+// Unreal Engine games read them from Engine.ini in the game's Windows folder, and most of them go
+// well below what their own menu offers. steamling-game-launch writes them there before every start,
+// because some games write the file anew, and takes them out again when the setting is off. Other
+// games only get what the Direct3D translation layers can turn down for any game.
+//
+// The Unreal settings are the engine's own, from its scalability groups. The game's menu can't undo
+// them: Engine.ini counts for more than the menu's quality levels.
+use crate::sys::list;
+use std::fs;
+use std::io;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Level {
+    Low,
+    Lowest,
+}
+
+impl Level {
+    pub fn of(name: &str) -> Option<Level> {
+        match name {
+            "low" => Some(Level::Low),
+            "lowest" => Some(Level::Lowest),
+            _ => None,
+        }
+    }
+}
+
+/// Name, Low, Lowest; "" leaves it to the game. Not the render scale: that's Steam's Game
+/// Resolution's job or the upscaler's, and set here it would break the game's own upscaling.
+const UNREAL: [(&str, &str, &str); 48] = [
+    // Shadows: smaller, closer, and none for small things.
+    ("r.Shadow.MaxResolution", "1024", "512"),
+    ("r.Shadow.MaxCSMResolution", "1024", "512"),
+    ("r.Shadow.CSM.MaxCascades", "2", "1"),
+    ("r.Shadow.CSM.TransitionScale", "0", "0"),
+    ("r.Shadow.DistanceScale", "0.7", "0.4"),
+    ("r.Shadow.RadiusThreshold", "0.05", "0.08"),
+    ("r.Shadow.Virtual.Enable", "", "0"),
+    ("r.Shadow.Virtual.ResolutionLodBiasDirectional", "1", "2"),
+    ("r.Shadow.Virtual.ResolutionLodBiasLocal", "2", "3"),
+    ("r.DistanceFieldShadowing", "0", "0"),
+    ("r.ContactShadows", "0", "0"),
+    ("r.CapsuleShadows", "", "0"),
+    ("r.LightFunctionQuality", "", "0"),
+    // Lighting. Unreal Engine 5's Lumen is the most expensive thing in the games that have it. Low
+    // keeps a cheap one; without any, a game that was lit for it is darker or flatter in places.
+    ("r.Lumen.DiffuseIndirect.Allow", "", "0"),
+    ("r.Lumen.Reflections.Allow", "0", "0"),
+    ("r.Lumen.TraceMeshSDFs", "0", "0"),
+    ("r.Lumen.ScreenProbeGather.DownsampleFactor", "32", "32"),
+    ("r.Lumen.TranslucencyVolume.GridPixelSize", "64", "64"),
+    ("r.Lumen.HardwareRayTracing", "0", "0"),
+    ("r.DistanceFieldAO", "0", "0"),
+    ("r.AmbientOcclusionLevels", "1", "0"),
+    ("r.SSR.Quality", "1", "0"),
+    ("r.SSGI.Enable", "0", "0"),
+    ("r.VolumetricFog", "", "0"),
+    ("r.VolumetricFog.GridPixelSize", "16", "16"),
+    ("r.VolumetricFog.GridSizeZ", "64", "64"),
+    ("r.TranslucencyLightingVolumeDim", "32", "24"),
+    // What a camera adds.
+    ("r.MotionBlurQuality", "0", "0"),
+    ("r.LensFlareQuality", "0", "0"),
+    ("r.SceneColorFringeQuality", "0", "0"),
+    ("r.DepthOfFieldQuality", "1", "0"),
+    ("r.BloomQuality", "", "2"),
+    ("r.SSS.Quality", "0", "0"),
+    ("r.SSS.Scale", "", "0"),
+    ("r.TSR.History.ScreenPercentage", "100", "100"),
+    // How much there is to draw, which also costs the CPU.
+    ("r.ViewDistanceScale", "0.7", "0.4"),
+    ("r.StaticMeshLODDistanceScale", "1.5", "2.5"),
+    ("r.SkeletalMeshLODBias", "1", "2"),
+    ("r.Nanite.MaxPixelsPerEdge", "2", "4"),
+    ("foliage.DensityScale", "0.5", "0.2"),
+    ("grass.DensityScale", "0.5", "0.2"),
+    ("r.DetailMode", "1", "0"),
+    ("r.EmitterSpawnRateScale", "0.5", "0.25"),
+    ("r.ParticleLightQuality", "0", "0"),
+    ("fx.Niagara.QualityLevel", "1", "0"),
+    // Textures, which share the handheld's memory with everything else.
+    ("r.Streaming.PoolSize", "1500", "800"),
+    ("r.MaxAnisotropy", "2", "1"),
+    ("r.RayTracing.ForceAllRayTracingEffects", "0", "0"),
+];
+
+const SECTION: &str = "[SystemSettings]";
+const BEGIN: &str = "; Steamling: Governor's Lower Graphics. Written before every start, gone when it's off.";
+const END: &str = "; Steamling: end";
+/// Names the files that were changed, kept beside the game's Windows folder.
+pub const RECORD: &str = "steamling-lower-graphics.txt";
+const CONFIG_FOLDERS: [&str; 3] = ["Windows", "WindowsNoEditor", "WinGDK"];
+
+fn settings(level: Level) -> impl Iterator<Item = (&'static str, &'static str)> {
+    UNREAL
+        .iter()
+        .map(move |&(name, low, lowest)| (name, if level == Level::Low { low } else { lowest }))
+        .filter(|(_, v)| !v.is_empty())
+}
+
+/// How an Engine.ini is stored. Unreal writes UTF-16 once a value needs it. In the other two, bytes
+/// that aren't UTF-8 come back as they were.
+#[derive(Clone, Copy)]
+enum Stored {
+    Utf16,
+    Utf8Mark,
+    Plain,
+}
+
+const UTF8_MARK: &[u8] = b"\xef\xbb\xbf";
+
+fn read(bytes: &[u8]) -> (Vec<u8>, Stored) {
+    if let Some(rest) = bytes.strip_prefix(b"\xff\xfe") {
+        let units: Vec<u16> = rest.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        return (String::from_utf16_lossy(&units).into_bytes(), Stored::Utf16);
+    }
+    match bytes.strip_prefix(UTF8_MARK) {
+        Some(rest) => (rest.to_vec(), Stored::Utf8Mark),
+        None => (bytes.to_vec(), Stored::Plain),
+    }
+}
+
+fn stored(text: &[u8], how: Stored) -> Vec<u8> {
+    match how {
+        Stored::Plain => text.to_vec(),
+        Stored::Utf8Mark => [UTF8_MARK, text].concat(),
+        Stored::Utf16 => {
+            let text = String::from_utf8_lossy(text).into_owned();
+            [0xfeff].into_iter().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect()
+        }
+    }
+}
+
+fn is(line: &[u8], what: &str) -> bool {
+    line.trim_ascii() == what.as_bytes()
+}
+
+/// Whether a line is one of our settings with one of our values.
+fn ours(line: &[u8]) -> bool {
+    let line = line.trim_ascii();
+    let Some(at) = line.iter().position(|&b| b == b'=') else { return false };
+    let (name, value) = (line[..at].trim_ascii(), line[at + 1..].trim_ascii());
+    UNREAL.iter().any(|(n, low, lowest)| {
+        name.eq_ignore_ascii_case(n.as_bytes())
+            && !value.is_empty()
+            && [low, lowest].iter().any(|v| v.as_bytes() == value)
+    })
+}
+
+/// The file without our settings. `known`: they were in there. If they're no longer between our two
+/// comments, the game has written the file anew, with them among its own, and each line that is one
+/// of ours goes. In a file we never changed, such a line is the user's.
+fn without(text: &[u8], known: bool) -> Vec<u8> {
+    let lines: Vec<&[u8]> = text.split_inclusive(|&b| b == b'\n').collect();
+    if let Some(from) = lines.iter().position(|l| is(l, BEGIN)) {
+        // An end that is missing means somebody edited the file: only our own lines go then.
+        let to = match lines[from..].iter().position(|l| is(l, END)) {
+            Some(n) => from + n + 1,
+            None => from + 1 + lines[from + 1..].iter().take_while(|l| is(l, SECTION) || ours(l)).count(),
+        };
+        return [&lines[..from], &lines[to..]].concat().concat();
+    }
+    if !known {
+        return text.to_vec();
+    }
+    let mut kept: Vec<&[u8]> = Vec::new();
+    // where our section starts in `kept`, and whether something of ours was in it
+    let mut section = None;
+    for line in lines.into_iter().map(Some).chain([None]) {
+        if line.is_none_or(|l| l.trim_ascii().starts_with(b"[")) {
+            if let Some((at, true)) = section {
+                if kept[at + 1..].iter().all(|l| l.trim_ascii().is_empty()) {
+                    kept.truncate(at); // it held nothing else
+                }
+            }
+            section = line.filter(|l| is(l, SECTION)).map(|_| (kept.len(), false));
+        }
+        let Some(line) = line else { break };
+        match &mut section {
+            Some((_, found)) if ours(line) => *found = true,
+            _ => kept.push(line),
+        }
+    }
+    kept.concat()
+}
+
+/// The file with our settings. They go first, so a line the user or a mod has for the same thing
+/// comes later and wins.
+fn with(text: &[u8], known: bool, level: Level) -> Vec<u8> {
+    let mut out = format!("{BEGIN}\r\n{SECTION}\r\n");
+    for (name, value) in settings(level) {
+        out.push_str(&format!("{name}={value}\r\n"));
+    }
+    out.push_str(&format!("{END}\r\n"));
+    [out.as_bytes(), &without(text, known)].concat()
+}
+
+/// Writes the file whole or not at all, with the permissions it had.
+fn replace(file: &Path, content: &[u8]) -> io::Result<()> {
+    let tmp = file.with_extension("ini.steamling");
+    fs::write(&tmp, content)?;
+    if let Ok(was) = fs::metadata(file) {
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(was.permissions().mode()))?;
+    }
+    fs::rename(&tmp, file).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })
+}
+
+/// The project folder of an Unreal game: the one with the packed content, next to the engine's.
+pub fn unreal_project(install: &Path) -> Option<PathBuf> {
+    let inside = |dir: &Path| {
+        let names = list(dir);
+        names
+            .iter()
+            .any(|n| n == "Engine")
+            .then(|| names.into_iter().map(|n| dir.join(n)).find(|p| p.join("Content/Paks").is_dir()))?
+    };
+    inside(install).or_else(|| list(install).into_iter().find_map(|n| inside(&install.join(n))))
+}
+
+/// Where the game keeps its Engine.ini. `user` is the user's folder on the game's C drive.
+fn config_folders(user: &Path, install: &Path, project: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for home in ["AppData/Local", "Documents/My Games", "Documents", "Saved Games"] {
+        for game in list(user.join(home)) {
+            if !["UnrealEngine", "Unreal Engine", "CrashReportClient", "EpicGamesLauncher"].contains(&game.as_str()) {
+                let config = user.join(home).join(game).join("Saved/Config");
+                found.extend(CONFIG_FOLDERS.iter().map(|f| config.join(f)).filter(|p| p.is_dir()));
+            }
+        }
+    }
+    if found.is_empty() {
+        // Not played yet. Unreal Engine 5 looks in the first and 4 in the second.
+        let name = |p: &Path| p.file_name().unwrap_or_default().to_owned();
+        let saved = if name(project) == "End" {
+            // Final Fantasy VII Remake and Rebirth
+            user.join("Documents/My Games").join(name(install))
+        } else {
+            user.join("AppData/Local").join(name(project))
+        };
+        found.extend(CONFIG_FOLDERS[..2].iter().map(|f| saved.join("Saved/Config").join(f)));
+    }
+    found
+}
+
+/// Puts the settings in an Unreal game's Engine.ini, or takes them out with `None`. `compat` is
+/// Steam's folder for the game's Windows data. Returns what there is to say about it.
+pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result<Option<String>> {
+    let record = compat.join(RECORD);
+    let before: Vec<PathBuf> = fs::read_to_string(&record).unwrap_or_default().lines().map(PathBuf::from).collect();
+    let project = level.and_then(|_| unreal_project(install));
+    let user = compat.join("pfx/drive_c/users/steamuser");
+    let files: Vec<PathBuf> = match &project {
+        // Proton makes the folder at the first start, and has to find nothing there to do that.
+        Some(_) if !user.is_dir() => {
+            return Ok(Some("the game has to start once before its graphics can be lowered".into()))
+        }
+        Some(p) => config_folders(&user, install, p).into_iter().map(|d| d.join("Engine.ini")).collect(),
+        None => Vec::new(),
+    };
+    if before.is_empty() && files.is_empty() {
+        return Ok(None);
+    }
+    if !files.is_empty() {
+        // first, so that a file is never changed without a note of it
+        let all: Vec<&PathBuf> = before.iter().chain(files.iter().filter(|f| !before.contains(f))).collect();
+        fs::write(&record, all.iter().map(|f| format!("{}\n", f.display())).collect::<String>())?;
+    }
+    for file in before.iter().filter(|f| !files.contains(f)) {
+        let Ok(old) = fs::read(file) else { continue };
+        let (text, how) = read(&old);
+        let new = without(&text, true);
+        if new.trim_ascii().is_empty() {
+            fs::remove_file(file)?;
+        } else if new != text {
+            replace(file, &stored(&new, how))?;
+        }
+    }
+    let Some(level) = level.filter(|_| !files.is_empty()) else {
+        fs::remove_file(&record)?;
+        return Ok(None);
+    };
+    for file in &files {
+        let old = fs::read(file).unwrap_or_default();
+        let (text, how) = read(&old);
+        let new = stored(&with(&text, before.contains(file), level), how);
+        if new != old {
+            fs::create_dir_all(file.parent().unwrap_or(Path::new("/")))?;
+            replace(file, &new)?;
+        }
+    }
+    Ok(Some(format!("lowered in {} Engine.ini file(s)", files.len())))
+}
+
+/// What DXVK can turn down in any Direct3D 9, 10 or 11 game, for DXVK_CONFIG.
+pub fn dxvk(level: Level) -> &'static str {
+    match level {
+        Level::Low => "d3d11.maxTessFactor=8",
+        Level::Lowest => {
+            "d3d11.maxTessFactor=8;d3d11.samplerAnisotropy=0;d3d9.samplerAnisotropy=0;d3d11.disableMsaa=True"
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Game(PathBuf);
+
+    impl Game {
+        /// An installed Unreal game that has been started once.
+        fn new(name: &str, install: &str, project: &str) -> Game {
+            let g = Game(std::env::temp_dir().join(format!("steamling-low-{name}-{}", std::process::id())));
+            let _ = fs::remove_dir_all(&g.0);
+            for d in [
+                format!("common/{install}/Engine/Binaries"),
+                format!("common/{install}/{project}/Content/Paks"),
+                "data/pfx/drive_c/users/steamuser".into(),
+            ] {
+                fs::create_dir_all(g.0.join(d)).unwrap();
+            }
+            g
+        }
+        fn user(&self, rel: &str) -> PathBuf {
+            self.0.join("data/pfx/drive_c/users/steamuser").join(rel)
+        }
+        fn write(&self, rel: &str, text: impl AsRef<[u8]>) -> PathBuf {
+            let p = self.user(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, text).unwrap();
+            p
+        }
+        fn set(&self, install: &str, level: Option<Level>) -> Option<String> {
+            unreal(&self.0.join("data"), &self.0.join("common").join(install), level).unwrap()
+        }
+    }
+
+    impl Drop for Game {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    const INI: &str = "AppData/Local/Sandfall/Saved/Config/Windows/Engine.ini";
+
+    #[test]
+    fn every_setting_is_named_once_and_lowest_changes_all_that_low_does() {
+        for (i, (name, low, lowest)) in UNREAL.iter().enumerate() {
+            assert!(!lowest.is_empty(), "{name}");
+            assert!(!UNREAL[..i].iter().any(|(n, ..)| n.eq_ignore_ascii_case(name)), "{name} twice");
+            assert!(low.is_empty() || low.parse::<f64>().is_ok(), "{name}");
+            assert!(lowest.parse::<f64>().is_ok(), "{name}");
+        }
+    }
+
+    #[test]
+    fn turned_on_down_and_off_again() {
+        let g = Game::new("round", "Expedition 33", "Sandfall");
+        let own =
+            "[Core.System]\r\nPaths=../../../Engine/Content\r\n\r\n[SystemSettings]\r\nr.Shadow.MaxResolution=2048\r\n";
+        let ini = g.write(INI, own);
+        g.set("Expedition 33", Some(Level::Low)).unwrap();
+        let low = fs::read_to_string(&ini).unwrap();
+        assert!(
+            low.contains("\r\nr.Shadow.MaxResolution=1024\r\n") && !low.contains("r.Lumen.DiffuseIndirect.Allow"),
+            "{low}"
+        );
+        // the user's own line comes later, so it wins
+        assert!(low.find("MaxResolution=1024").unwrap() < low.find("MaxResolution=2048").unwrap());
+        g.set("Expedition 33", Some(Level::Low)).unwrap();
+        assert_eq!(fs::read_to_string(&ini).unwrap(), low, "the same again");
+        g.set("Expedition 33", Some(Level::Lowest)).unwrap();
+        let lowest = fs::read_to_string(&ini).unwrap();
+        assert!(lowest.contains("r.Lumen.DiffuseIndirect.Allow=0") && !lowest.contains("=1024\r\n"), "{lowest}");
+        assert_eq!(g.set("Expedition 33", None), None);
+        assert_eq!(fs::read_to_string(&ini).unwrap(), own);
+        assert!(!g.0.join("data").join(RECORD).exists());
+    }
+
+    #[test]
+    fn a_file_the_game_wrote_anew_is_cleaned_too() {
+        let g = Game::new("rewritten", "Expedition 33", "Sandfall");
+        let ini = g.write(INI, "");
+        g.set("Expedition 33", Some(Level::Lowest)).unwrap();
+        // comments gone, sections in its own order, ours among its own
+        let lines: String = settings(Level::Lowest).map(|(n, v)| format!("{n}={v}\r\n")).collect();
+        fs::write(
+            &ini,
+            format!(
+                "[Audio]\r\nVolume=1\r\n\r\n[SystemSettings]\r\n{lines}r.Mine=3\r\n\r\n[Other]\r\nr.SSR.Quality=0\r\n"
+            ),
+        )
+        .unwrap();
+        g.set("Expedition 33", None);
+        assert_eq!(
+            fs::read_to_string(&ini).unwrap(),
+            "[Audio]\r\nVolume=1\r\n\r\n[SystemSettings]\r\nr.Mine=3\r\n\r\n[Other]\r\nr.SSR.Quality=0\r\n"
+        );
+        fs::write(g.0.join("data").join(RECORD), format!("{}\n", ini.display())).unwrap();
+        fs::write(&ini, format!("[SystemSettings]\r\n{lines}\r\n[Audio]\r\nVolume=1\r\n")).unwrap();
+        g.set("Expedition 33", None);
+        assert_eq!(fs::read_to_string(&ini).unwrap(), "[Audio]\r\nVolume=1\r\n");
+    }
+
+    #[test]
+    fn what_the_user_had_before_comes_back() {
+        // the very lines we write, but written by the user
+        let g = Game::new("same", "Expedition 33", "Sandfall");
+        let own = "[SystemSettings]\r\nr.MotionBlurQuality=0\r\nr.SSR.Quality=0\r\n";
+        let ini = g.write(INI, own);
+        for level in [Some(Level::Lowest), Some(Level::Low), None, None] {
+            g.set("Expedition 33", level);
+        }
+        assert_eq!(fs::read_to_string(&ini).unwrap(), own);
+    }
+
+    #[test]
+    fn half_a_block_takes_nothing_of_the_games_along() {
+        let text = format!("{BEGIN}\n{SECTION}\nr.SSR.Quality=0\nr.Own=1\n[A]\nb=c\n");
+        assert_eq!(without(text.as_bytes(), true), b"r.Own=1\n[A]\nb=c\n");
+    }
+
+    #[test]
+    fn utf16_and_odd_bytes_stay_as_they_are() {
+        let g = Game::new("utf16", "Game", "Proj");
+        let wide =
+            |s: &str| [0xfeffu16].into_iter().chain(s.encode_utf16()).flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+        let ini = g.write("AppData/Local/Proj/Saved/Config/WindowsNoEditor/Engine.ini", wide("[A]\r\nName=ﾌﾞ\r\n"));
+        g.set("Game", Some(Level::Low)).unwrap();
+        let (text, _) = read(&fs::read(&ini).unwrap());
+        assert!(String::from_utf8(text).unwrap().starts_with(BEGIN));
+        g.set("Game", None);
+        assert_eq!(fs::read(&ini).unwrap(), wide("[A]\r\nName=ﾌﾞ\r\n"));
+        fs::write(&ini, b"\xef\xbb\xbf[A]\nName=\x93x\x94\n").unwrap();
+        g.set("Game", Some(Level::Low)).unwrap();
+        assert!(fs::read(&ini).unwrap().starts_with(b"\xef\xbb\xbf; Steamling"));
+        g.set("Game", None);
+        assert_eq!(fs::read(&ini).unwrap(), b"\xef\xbb\xbf[A]\nName=\x93x\x94\n");
+    }
+
+    #[test]
+    fn a_game_that_was_never_started() {
+        let g = Game::new("fresh", "Game", "Proj");
+        g.set("Game", Some(Level::Low)).unwrap();
+        let made = |f: &str| g.user(&format!("AppData/Local/Proj/Saved/Config/{f}/Engine.ini"));
+        assert!(made("Windows").is_file() && made("WindowsNoEditor").is_file());
+        g.set("Game", None);
+        assert!(!made("Windows").exists() && !made("WindowsNoEditor").exists());
+        // before Proton has made its folder, nothing is put there
+        let g = Game::new("before", "Game", "Proj");
+        fs::remove_dir_all(g.0.join("data/pfx")).unwrap();
+        assert!(g.set("Game", Some(Level::Low)).unwrap().contains("start once"));
+        assert!(!g.0.join("data/pfx").exists() && !g.0.join("data").join(RECORD).exists());
+    }
+
+    #[test]
+    fn final_fantasy_keeps_it_elsewhere() {
+        let name = "FINAL FANTASY VII REMAKE";
+        let g = Game::new("ff7", name, "End");
+        g.set(name, Some(Level::Low)).unwrap();
+        assert!(g.user(&format!("Documents/My Games/{name}/Saved/Config/WindowsNoEditor/Engine.ini")).is_file());
+        assert!(!g.user("AppData").exists());
+    }
+
+    #[test]
+    fn other_games_are_left_alone() {
+        let g = Game::new("other", "Game", "Proj");
+        fs::remove_dir_all(g.0.join("common/Game/Engine")).unwrap();
+        g.write("AppData/Local/Proj/Saved/Config/Windows/Engine.ini", "[A]\n");
+        assert_eq!(g.set("Game", Some(Level::Lowest)), None);
+        assert_eq!(unreal_project(&g.0.join("nowhere")), None);
+        // a game one folder down
+        fs::create_dir_all(g.0.join("common/Game/WindowsNoEditor/Engine")).unwrap();
+        fs::create_dir_all(g.0.join("common/Game/WindowsNoEditor/Deep/Content/Paks")).unwrap();
+        assert_eq!(unreal_project(&g.0.join("common/Game")), Some(g.0.join("common/Game/WindowsNoEditor/Deep")));
+    }
+
+    #[test]
+    fn a_locked_file_stays_locked() {
+        let g = Game::new("locked", "Expedition 33", "Sandfall");
+        let ini = g.write(INI, "[SystemSettings]\r\nr.Mine=1\r\n");
+        fs::set_permissions(&ini, fs::Permissions::from_mode(0o444)).unwrap();
+        g.set("Expedition 33", Some(Level::Low)).unwrap();
+        assert!(fs::read_to_string(&ini).unwrap().contains(BEGIN));
+        assert_eq!(fs::metadata(&ini).unwrap().permissions().mode() & 0o777, 0o444);
+        g.set("Expedition 33", None);
+        assert_eq!(fs::read_to_string(&ini).unwrap(), "[SystemSettings]\r\nr.Mine=1\r\n");
+    }
+}

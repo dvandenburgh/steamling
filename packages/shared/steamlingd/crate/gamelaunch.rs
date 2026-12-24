@@ -6,6 +6,7 @@
 // It was a Python script; this does what it did, step for step, and starts the game in about a
 // millisecond instead of the interpreter's ~60. The environment is kept as Python's os.environ
 // kept it (changed in place, new names at the end) and handed to the game with execve.
+use crate::lowgraphics::{self, Level};
 use crate::py::{self, At};
 use crate::pylit::{self, Lit};
 use serde_json::{json, Map, Value};
@@ -991,6 +992,44 @@ impl Launch {
         Ok(())
     }
 
+    /// Governor's Lower Graphics, or the launch option STEAMLING_GRAPHICS=low, lowest or off. Runs
+    /// after apply_env_vars, so what the user set for DXVK and vkd3d-proton is known and wins.
+    fn apply_low_graphics(&mut self, settings: &Map<String, Value>, tool: Option<&str>) -> Result<(), String> {
+        if tool.is_none() {
+            return Ok(());
+        }
+        let pick = self.env.get("STEAMLING_GRAPHICS").unwrap_or_else(|| text_of(settings, "lowerGraphics"));
+        let level = Level::of(&py::strip(&pick).to_lowercase());
+        let (compat, install) = (self.env.get_or("STEAM_COMPAT_DATA_PATH"), self.env.get_or("STEAM_COMPAT_INSTALL_PATH"));
+        let (compat, install) = (Path::new(&compat), Path::new(&install));
+        if compat.is_absolute() && (level.is_none() || install.is_absolute()) {
+            match lowgraphics::unreal(compat, install, level) {
+                Ok(Some(said)) => self.log(&format!("graphics: {said}")),
+                Ok(None) => {}
+                Err(e) => self.log(&format!("graphics: the game's Engine.ini can't be changed: {e}")),
+            }
+        }
+        let Some(level) = level else { return Ok(()) };
+        // The last one of a kind counts, so the user's own go after these.
+        let own = self.env.get_or("DXVK_CONFIG");
+        let ours = lowgraphics::dxvk(level);
+        self.env.set("DXVK_CONFIG", if own.is_empty() { ours.into() } else { format!("{ours};{own}") })?;
+        // No ray tracing in Direct3D 12 games: the Adreno has it, far too slow to be of use.
+        let own = self.env.get_or("VKD3D_CONFIG");
+        if !own.contains("dxr") {
+            self.env.set("VKD3D_CONFIG", if own.is_empty() { "nodxr".into() } else { format!("{own},nodxr") })?;
+        }
+        // Final Fantasy VII Remake only reads Engine.ini with FFVIIHook, a mod that comes in as this
+        // DLL. Wine would take its own instead.
+        let hook = install.join("End/Binaries/Win64/xinput1_3.dll");
+        let overrides = self.env.get_or("WINEDLLOVERRIDES");
+        if hook.is_file() && !overrides.contains("xinput1_3") {
+            let sep = if overrides.is_empty() { "" } else { ";" };
+            self.env.set("WINEDLLOVERRIDES", format!("{overrides}{sep}xinput1_3=n,b"))?;
+        }
+        Ok(())
+    }
+
     fn apply_xalia(&mut self, settings: &Map<String, Value>) -> Result<(), String> {
         // Proton starts xalia (gamepad UI helper) for every game, costing CPU inside the pinned
         // tree. Runs after apply_env_vars so launch options and envVars win.
@@ -1634,10 +1673,11 @@ impl Launch {
             }
         }
         type Step<'a> = &'a dyn Fn(&mut Launch) -> Result<(), String>;
-        let steps: [Step; 11] = [
+        let steps: [Step; 12] = [
             &|l| l.apply_audio_latency(&settings),
             &|l| l.apply_mesa_version(&settings, tool),
             &|l| l.apply_env_vars(&settings),
+            &|l| l.apply_low_graphics(&settings, tool),
             &|l| l.apply_xalia(&settings),
             &|l| l.apply_game_modes(&settings),
             &|l| l.apply_upscaler(&settings, game_id, tool),
@@ -2477,6 +2517,46 @@ mod tests {
             (Some("60"), Some("1"))
         );
         assert!(!Launch::merged_settings(&tweaks, Some("6")).unwrap().contains_key("envVars"));
+    }
+
+    #[test]
+    fn lower_graphics() {
+        let t = Tmp::new("graphics");
+        let proton = arm_proton(&t);
+        let (data, install) = (t.mkdir("data"), t.mkdir("common/FINAL FANTASY VII REMAKE"));
+        t.mkdir("common/FINAL FANTASY VII REMAKE/Engine");
+        t.mkdir("common/FINAL FANTASY VII REMAKE/End/Content/Paks");
+        t.mkdir("data/pfx/drive_c/users/steamuser");
+        let ini =
+            t.p("data/pfx/drive_c/users/steamuser/Documents/My Games/FINAL FANTASY VII REMAKE/Saved/Config/WindowsNoEditor/Engine.ini");
+        let run = |pick: &str, env: &[(&str, &str)]| {
+            let paths = [("STEAM_COMPAT_DATA_PATH", data.as_str()), ("STEAM_COMPAT_INSTALL_PATH", install.as_str())];
+            let mut l = launch(&t, &[&paths, env].concat());
+            l.apply_low_graphics(&settings(json!({"lowerGraphics": pick})), Some(&proton)).unwrap();
+            l
+        };
+        let l = run("low", &[]);
+        assert_eq!(env_of(&l, "DXVK_CONFIG").as_deref(), Some("d3d11.maxTessFactor=8"));
+        assert_eq!(env_of(&l, "VKD3D_CONFIG").as_deref(), Some("nodxr"));
+        assert!(env_of(&l, "WINEDLLOVERRIDES").is_none() && is_file(&ini));
+        // the user's own settings stay, and the mod that makes the game read the file is let in
+        t.write("common/FINAL FANTASY VII REMAKE/End/Binaries/Win64/xinput1_3.dll", "");
+        let l = run(
+            "low",
+            &[("DXVK_CONFIG", "dxgi.maxFrameRate=30"), ("VKD3D_CONFIG", "force_host_cached"), ("WINEDLLOVERRIDES", "dxgi=n,b")],
+        );
+        assert_eq!(env_of(&l, "DXVK_CONFIG").as_deref(), Some("d3d11.maxTessFactor=8;dxgi.maxFrameRate=30"));
+        assert_eq!(env_of(&l, "VKD3D_CONFIG").as_deref(), Some("force_host_cached,nodxr"));
+        assert_eq!(env_of(&l, "WINEDLLOVERRIDES").as_deref(), Some("dxgi=n,b;xinput1_3=n,b"));
+        assert_eq!(env_of(&run("low", &[("VKD3D_CONFIG", "dxr")]), "VKD3D_CONFIG").as_deref(), Some("dxr"));
+        // a launch option wins, and off takes everything back
+        let l = run("lowest", &[("STEAMLING_GRAPHICS", "off")]);
+        assert!(env_of(&l, "DXVK_CONFIG").is_none() && env_of(&l, "VKD3D_CONFIG").is_none() && !is_file(&ini));
+        assert!(env_of(&run("", &[("STEAMLING_GRAPHICS", "Lowest")]), "DXVK_CONFIG").unwrap().contains("Anisotropy"));
+        // not a Windows game
+        let mut l = launch(&t, &[]);
+        l.apply_low_graphics(&settings(json!({"lowerGraphics": "low"})), None).unwrap();
+        assert!(env_of(&l, "DXVK_CONFIG").is_none());
     }
 
     #[test]

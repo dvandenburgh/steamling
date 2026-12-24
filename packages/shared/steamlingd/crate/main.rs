@@ -36,6 +36,7 @@ mod evdev;
 mod fan;
 mod gamelaunch;
 mod lavd;
+mod lowgraphics;
 mod padcal;
 mod padtarget;
 mod panelcal;
