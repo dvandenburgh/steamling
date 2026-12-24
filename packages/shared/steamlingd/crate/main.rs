@@ -17,6 +17,7 @@
 //   steamling-seed-merge       emulator config seeds merged into the user's files
 //   steamling-roms-sync        one games list for ES-DE from the handheld and any microSD card
 //   steamling-play, es-*       emulated games, from a Steam shortcut and from ES-DE
+//   steamling-sleep            what happens around the handheld's sleep
 //   steamling-gamepad-calibration-restore   the saved stick calibration and response, at boot
 //   steamling-panel-calibration             the panel's refresh rate, trimmed to its nominal one
 //   steamling-steam-splash     game mode's splash, and Steam's parent under gamescope
@@ -44,6 +45,7 @@ mod pyre;
 mod romsync;
 mod rt;
 mod seedmerge;
+mod sleep;
 mod steamsplash;
 mod steamsync;
 mod sys;
@@ -79,6 +81,8 @@ fn main() -> ExitCode {
         (Some("steamling-game-launch"), _) => return ExitCode::from(gamelaunch::run(&raw[1..]) as u8),
         (Some("steamling-steam-splash"), _) => return ExitCode::from(steamsplash::run(&raw[1..]) as u8),
         (Some("steamling-play"), _) => return ExitCode::from(emulaunch::play(rest) as u8),
+        // By its arguments too, since systemd may run the program a hook links to under its own name.
+        (Some("steamling-sleep"), _) | (_, Some("pre" | "post")) => return ExitCode::from(sleep::run(rest) as u8),
         (_, Some("game-launch")) => return ExitCode::from(gamelaunch::run(&raw[2..]) as u8),
         (_, Some("steam-splash")) => return ExitCode::from(steamsplash::run(&raw[2..]) as u8),
         _ => {}
