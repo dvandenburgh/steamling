@@ -2,6 +2,7 @@
 // this it never spins and the device cooks. /var/lib/steamling/fan-mode is re-read every tick,
 // so switching curves is a bare file write with no service restart.
 use crate::sys::{self, Result};
+use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -16,6 +17,13 @@ const SPEEDS: [u32; 8] = [255, 204, 153, 119, 102, 77, 51, 0];
 /// A step only drops once the temp is this far (millidegC) below the threshold that chose it, so
 /// a temp hovering on a boundary can't start and stop the fan every tick.
 const HYST: i64 = 5000;
+/// The curves go by the average, but the chip slows down for its hottest spot: the kernel cuts the
+/// GPU's clock as soon as one of its eight sensors reaches its passive trip. So this close to a trip
+/// (millidegC) the fan runs at least this fast, whatever the mode.
+const NEAR_TRIP: [(i64, u32); 3] = [(3000, 255), (6000, 204), (10000, 153)];
+/// How many ticks the distance to a trip is averaged over. A CPU core gets hot for a moment all the
+/// time, and that shouldn't make the fan surge.
+const TRIP_TICKS: usize = 3;
 
 fn curve(mode: &str) -> [i64; 8] {
     match mode {
@@ -48,7 +56,7 @@ struct Curve {
 }
 
 impl Curve {
-    fn pick(&mut self, mode: &str, temp: i64) -> (u32, bool) {
+    fn pick(&mut self, mode: &str, temp: i64) -> u32 {
         let temps = curve(mode);
         let (mut speed, mut th) = (0, 0);
         if let Some(i) = temps.iter().position(|&t| temp > t) {
@@ -60,23 +68,70 @@ impl Curve {
                 (speed, th) = (last, last_th);
             }
         }
-        let changed = self.last.map(|(s, _)| s) != Some(speed);
-        if changed {
+        if self.last.map(|(s, _)| s) != Some(speed) {
             self.last = Some((speed, th));
         }
         self.last_mode = mode.to_string();
-        (speed, changed)
+        speed
     }
 }
 
-/// The mean of the readable sensors in millidegC, 0 if none.
-fn average(sensors: &[PathBuf]) -> i64 {
-    let temps: Vec<i64> = sensors.iter().filter_map(|s| fs::read_to_string(s).ok()?.trim().parse().ok()).collect();
-    if temps.is_empty() {
-        0
-    } else {
-        temps.iter().sum::<i64>() / temps.len() as i64
+/// The slowest the fan may run for the sensor closest to its trip, with the curve's hold.
+#[derive(Default)]
+struct NearTrip {
+    left: VecDeque<i64>,
+    last: Option<(i64, u32)>,
+}
+
+impl NearTrip {
+    fn pick(&mut self, left: Option<i64>) -> u32 {
+        let Some(left) = left else { return 0 };
+        self.left.push_back(left);
+        if self.left.len() > TRIP_TICKS {
+            self.left.pop_front();
+        }
+        let left = self.left.iter().sum::<i64>() / self.left.len() as i64;
+        let now = NEAR_TRIP.into_iter().find(|&(near, _)| left <= near);
+        self.last = match (now, self.last) {
+            (now, Some((near, speed))) if now.is_none_or(|(_, s)| s < speed) && left <= near + HYST => {
+                Some((near, speed))
+            }
+            (now, _) => now,
+        };
+        self.last.map_or(0, |(_, speed)| speed)
     }
+}
+
+struct Sensor {
+    temp: PathBuf,
+    /// Where the chip starts slowing down for this sensor: its lowest passive trip.
+    trip: Option<i64>,
+}
+
+fn number(path: impl AsRef<Path>) -> Option<i64> {
+    fs::read_to_string(path).ok()?.trim().parse().ok()
+}
+
+/// The CPU's and GPU's thermal zones; sm8550 names its GPU zones gpuss-N-thermal.
+fn sensors(thermal: &str) -> Vec<Sensor> {
+    let trip = |zone: &Path| {
+        let passive = |i: &usize| sys::read_or(zone.join(format!("trip_point_{i}_type")), "") == "passive";
+        let trips = (0..).take_while(|i| zone.join(format!("trip_point_{i}_type")).exists());
+        trips.filter(passive).filter_map(|i| number(zone.join(format!("trip_point_{i}_temp")))).filter(|&t| t > 0).min()
+    };
+    sys::list_paths(thermal, |n| n.starts_with("thermal_zone"))
+        .into_iter()
+        .filter(|z| ["cpu", "gpu"].iter().any(|chip| sys::read_or(z.join("type"), "").starts_with(chip)))
+        .map(|z| Sensor { temp: z.join("temp"), trip: trip(&z) })
+        .collect()
+}
+
+/// The mean of the readable sensors (0 if none), and how far the one closest to its trip is from it,
+/// both in millidegC.
+fn read(sensors: &[Sensor]) -> (i64, Option<i64>) {
+    let temps: Vec<(i64, Option<i64>)> = sensors.iter().filter_map(|s| Some((number(&s.temp)?, s.trip))).collect();
+    let mean = temps.iter().map(|(temp, _)| temp).sum::<i64>() / temps.len().max(1) as i64;
+    (mean, temps.iter().filter_map(|(temp, trip)| Some((*trip)? - temp)).min())
 }
 
 fn pid_alive(pid: &str) -> bool {
@@ -92,14 +147,7 @@ pub fn run() -> Result<()> {
         println!("steamlingd fancontrol: no hwmon pwm1 fan found, exiting");
         return Ok(());
     };
-    // gpu*: sm8550 names its GPU zones gpuss-N-thermal.
-    let sensors: Vec<PathBuf> = sys::list_paths("/sys/devices/virtual/thermal", |n| n.starts_with("thermal_zone"))
-        .into_iter()
-        .filter(|z| {
-            sys::read_or(z.join("type"), "").starts_with("cpu") || sys::read_or(z.join("type"), "").starts_with("gpu")
-        })
-        .map(|z| z.join("temp"))
-        .collect();
+    let sensors = sensors("/sys/devices/virtual/thermal");
     if sensors.is_empty() {
         println!("steamlingd fancontrol: no cpu/gpu thermal zones, exiting");
         return Ok(());
@@ -113,14 +161,16 @@ pub fn run() -> Result<()> {
         let _ = fs::write(&enable, manual);
     }
     sys::catch_stop();
-    let mut curve = Curve::default();
+    let (mut curve, mut near_trip, mut last) = (Curve::default(), NearTrip::default(), None);
     while !sys::stopping() {
         let game = fs::read_to_string(GAME_MODE_FILE).ok();
         let saved = fs::read_to_string(MODE_FILE).ok();
         let mode = effective(game.as_deref(), saved.as_deref(), pid_alive, 1);
-        let (speed, changed) = curve.pick(&mode, average(&sensors));
-        if changed {
+        let (mean, left) = read(&sensors);
+        let speed = curve.pick(&mode, mean).max(near_trip.pick(left));
+        if last != Some(speed) {
             let _ = fs::write(&pwm, format!("{speed}\n"));
+            last = Some(speed);
         }
         sys::sleep_unless_stopped(TICK);
     }
@@ -146,26 +196,81 @@ mod tests {
     #[test]
     fn steps_and_modes() {
         let mut c = Curve::default();
-        assert_eq!(c.pick("", 59000), (0, true));
-        assert_eq!(c.pick("", 61000), (51, true));
-        assert_eq!(c.pick("", 96000), (255, true));
-        let mut p = Curve::default();
-        assert_eq!(p.pick("performance", 61000), (102, true));
-        assert_eq!(p.pick("moderate", 61000), (77, true));
-        assert_eq!(p.pick("unknown", 61000), (51, true));
+        assert_eq!(c.pick("", 59000), 0);
+        assert_eq!(c.pick("", 61000), 51);
+        assert_eq!(c.pick("", 96000), 255);
+        for (mode, speed) in [("performance", 102), ("moderate", 77), ("unknown", 51)] {
+            assert_eq!(Curve::default().pick(mode, 61000), speed, "{mode}");
+        }
     }
 
     #[test]
     fn hysteresis_holds_a_step_until_well_below_it() {
         let mut c = Curve::default();
-        assert_eq!(c.pick("", 81000), (153, true)); // above 80000
-        assert_eq!(c.pick("", 78000), (153, false)); // under it, within 5000
-        assert_eq!(c.pick("", 75500), (153, false));
-        assert_eq!(c.pick("", 74000), (102, true)); // 5000+ below: drops to the step for 74000
-                                                    // a mode change skips the hold
+        assert_eq!(c.pick("", 81000), 153); // above 80000
+        assert_eq!(c.pick("", 78000), 153); // under it, within 5000
+        assert_eq!(c.pick("", 75500), 153);
+        assert_eq!(c.pick("", 74000), 102); // 5000+ below: drops to the step for 74000
+                                            // a mode change skips the hold
         let mut m = Curve::default();
         m.pick("performance", 81000);
-        assert_eq!(m.pick("", 79000), (119, true));
+        assert_eq!(m.pick("", 79000), 119);
+    }
+
+    #[test]
+    fn the_fan_speeds_up_near_a_trip() {
+        let settle = |n: &mut NearTrip, left: i64| (0..TRIP_TICKS).map(|_| n.pick(Some(left))).last().unwrap();
+        let mut n = NearTrip::default();
+        assert_eq!(settle(&mut n, 30000), 0);
+        assert_eq!(settle(&mut n, 10001), 0);
+        assert_eq!(settle(&mut n, 10000), 153);
+        assert_eq!(settle(&mut n, 6000), 204);
+        assert_eq!(settle(&mut n, 3000), 255);
+        assert_eq!(settle(&mut n, -2000), 255);
+        // held until 5 degrees past the step that chose it, then the step for that distance
+        assert_eq!(settle(&mut n, 8000), 255);
+        assert_eq!(settle(&mut n, 8001), 153);
+        assert_eq!(settle(&mut n, 15000), 153);
+        assert_eq!(settle(&mut n, 15001), 0);
+        // a sensor without a trip asks for nothing
+        assert_eq!(NearTrip::default().pick(None), 0);
+    }
+
+    #[test]
+    fn one_hot_moment_is_not_near_a_trip() {
+        let mut n = NearTrip::default();
+        for left in [25000, 25000, 25000, 4000, 25000, 25000] {
+            assert_eq!(n.pick(Some(left)), 0, "{left}");
+        }
+    }
+
+    #[test]
+    fn sensors_come_with_the_trip_the_chip_slows_down_at() {
+        let t = std::env::temp_dir().join(format!("steamlingd-fan-{}", std::process::id()));
+        let zone = |n: u32, kind: &str, temp: &str, trips: &[(&str, &str)]| {
+            let dir = t.join(format!("thermal_zone{n}"));
+            fs::create_dir_all(&dir).unwrap();
+            let write = |name: &str, value: &str| fs::write(dir.join(name), format!("{value}\n")).unwrap();
+            write("type", kind);
+            write("temp", temp);
+            for (i, (kind, temp)) in trips.iter().enumerate() {
+                write(&format!("trip_point_{i}_type"), kind);
+                write(&format!("trip_point_{i}_temp"), temp);
+            }
+        };
+        zone(0, "cpu0-thermal", "70000", &[("passive", "90000"), ("passive", "95000"), ("critical", "110000")]);
+        zone(1, "gpuss-3-thermal", "80000", &[("hot", "90000"), ("passive", "85000"), ("critical", "110000")]);
+        zone(2, "cpuss0-thermal", "72000", &[("hot", "115000"), ("critical", "125000")]);
+        zone(3, "video-thermal", "84000", &[("passive", "85000")]);
+        zone(4, "gpuss-4-thermal", "", &[("passive", "85000")]); // a sensor that can't be read now
+        let found = sensors(t.to_str().unwrap());
+        assert_eq!(found.len(), 4);
+        let mut trips: Vec<_> = found.iter().map(|s| s.trip).collect();
+        trips.sort();
+        assert_eq!(trips, [None, Some(85000), Some(85000), Some(90000)]);
+        assert_eq!(read(&found), (74000, Some(5000)));
+        assert_eq!(read(&[]), (0, None));
+        fs::remove_dir_all(&t).unwrap();
     }
 
     #[test]

@@ -6,7 +6,7 @@
 # other package.
 pkgname=steamlingd
 pkgver=0.1.0
-pkgrel=20
+pkgrel=21
 _rustver=1.99.0
 pkgdesc="Steamling's resident helpers: the power log, the motion server for emulators, the volume rocker, the power profiles daemon, the power button in game mode, the fan curve, the scx_lavd supervisor, game mode's splash and helpers, the emulators' launches, games list and config merge, what happens around sleep, and the stick and panel calibration"
 arch=('aarch64')

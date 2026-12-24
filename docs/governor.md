@@ -283,6 +283,9 @@ other. The level you pick here stays from game to game; Steam's resets with ever
 Both apply at once, everywhere. A game with its own Performance settings on [This Game](#this-game)
 uses those while it runs.
 
+Every curve also speeds the fan up when any part of the chip gets close to the temperature where it
+would slow down. Only heavy games heat the handheld that much, so **Quiet** stays quiet in the rest.
+
 ### System monitor
 
 **Show Live Readings** shows, every 2 seconds while the menu is open: CPU load and each core
