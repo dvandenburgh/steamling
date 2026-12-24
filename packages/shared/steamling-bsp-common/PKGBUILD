@@ -3,28 +3,24 @@
 # live in devices/<name>/packages/steamling-bsp-<name>, which depends on this package.
 pkgname=steamling-bsp-common
 pkgver=0.2.2
-pkgrel=1
-pkgdesc="steamling shared board support: sleep.d dispatcher, suspend hooks, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
+pkgrel=2
+pkgdesc="steamling shared board support: what happens around sleep, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # steamling-core rides along so a plain -Syu delivers the mandatory layer to devices that
 # predate it: a new package name only reaches installed devices via a dep edge.
-depends=('bash' 'sudo' 'steamling-core' 'steamlingd>=0.1.0-5' 'steamling-base' 'diffutils' 'wireplumber' 'python' 'cpio' 'zram-generator')
+depends=('bash' 'sudo' 'steamling-core' 'steamlingd>=0.1.0-13' 'steamling-base' 'diffutils' 'wireplumber' 'python' 'cpio' 'zram-generator')
 # Older kernels own the /flash deploy files: the versioned conflict makes pacman upgrade the
 # kernel in the same transaction instead of failing on file conflicts.
 conflicts=('linux-steamling-sm8550<7.2.10-3')
-optdepends=('inputplumber: the 001-inputplumber suspend hooks manage its USB/IP deck target'
+optdepends=('inputplumber: stopped around sleep while its USB/IP deck pad is attached'
             'scx-scheds: scx_lavd for steamling-lavd.service (unit self-skips without it)'
             'hexagonrpc: the gyro on boards whose firmware package ships sensor core data'
             'fastrpc: the compute DSP (NPU), whose runtime the family firmware package ships')
 install=steamling-bsp-common.install
 backup=('etc/security/limits.d/60-steamling-deck.conf')
-source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
-        'drain-log-pre' 'drain-log-post'
-        'inputplumber-sleep-pre' 'inputplumber-sleep-post'
-        'usb-role-sleep-pre' 'usb-role-sleep-post'
-        '20-steamling-powerkey.conf'
+source=('20-steamling-powerkey.conf'
         '90-steamling-backlight.rules' '60-steamling-controllers.rules' '61-steamling-dock-pads.rules'
         '10-steamling-wheel'
         'steamling-fan-mode' 'steamling-lavd-mode'
@@ -57,7 +53,7 @@ source=('steamling-sleep' 'sdam-debug-pre' 'sdam-debug-post'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -67,26 +63,9 @@ package() {
     install -Dm644 "${srcdir}/${lua}" "${pkgdir}/usr/share/gamescope/scripts/10-steamling/displays/${lua}"
   done
 
-  install -Dm755 "${srcdir}/steamling-sleep" \
-    "${pkgdir}/usr/lib/systemd/system-sleep/steamling-sleep"
-
-  # sleep.d hooks run in name order; the numeric prefixes are that ordering.
-  install -Dm755 "${srcdir}/inputplumber-sleep-pre" \
-    "${pkgdir}/usr/lib/steamling/sleep.d/pre/001-inputplumber"
-  install -Dm755 "${srcdir}/inputplumber-sleep-post" \
-    "${pkgdir}/usr/lib/steamling/sleep.d/post/001-inputplumber"
-  install -Dm755 "${srcdir}/usb-role-sleep-pre" \
-    "${pkgdir}/usr/lib/steamling/sleep.d/pre/002-usb-role"
-  install -Dm755 "${srcdir}/usb-role-sleep-post" \
-    "${pkgdir}/usr/lib/steamling/sleep.d/post/002-usb-role"
-  install -Dm755 "${srcdir}/sdam-debug-pre" \
-    "${pkgdir}/usr/lib/steamling/sleep.d/pre/003-sdam-debug"
-  install -Dm755 "${srcdir}/sdam-debug-post" \
-    "${pkgdir}/usr/lib/steamling/sleep.d/post/003-sdam-debug"
-  install -Dm755 "${srcdir}/drain-log-pre" \
-    "${pkgdir}/usr/lib/steamling/sleep.d/pre/004-drain-log"
-  install -Dm755 "${srcdir}/drain-log-post" \
-    "${pkgdir}/usr/lib/steamling/sleep.d/post/004-drain-log"
+  # What happens around sleep, then any hook of the user's own in /usr/lib/steamling/sleep.d.
+  install -d "${pkgdir}/usr/lib/systemd/system-sleep"
+  ln -s ../../steamling/steamlingd "${pkgdir}/usr/lib/systemd/system-sleep/steamling-sleep"
 
   install -Dm644 "${srcdir}/20-steamling-powerkey.conf" \
     "${pkgdir}/usr/lib/systemd/logind.conf.d/20-steamling-powerkey.conf"
