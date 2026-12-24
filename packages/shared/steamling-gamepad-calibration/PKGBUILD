@@ -2,8 +2,8 @@
 # driver's module parameters at boot, before InputPlumber claims the pad. The program is steamlingd;
 # this package keeps its name and its unit.
 pkgname=steamling-gamepad-calibration
-pkgver=0.2.1
-pkgrel=3
+pkgver=0.2.2
+pkgrel=1
 pkgdesc="steamling gamepad calibration: replays the saved stick/trigger calibration at boot"
 arch=('any')
 url="https://github.com/Steamling/steamling"

@@ -3,7 +3,7 @@
 # fs default subvolume. Every entry point no-ops when / is not btrfs (build chroot,
 # pre-snapshot ext4 installs).
 pkgname=steamling-snapshots
-pkgver=0.2.1
+pkgver=0.2.2
 pkgrel=1
 pkgdesc="steamling pre-update btrfs snapshots and rollback (subvolume set-default)"
 arch=('any')
