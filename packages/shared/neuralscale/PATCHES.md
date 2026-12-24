@@ -1,15 +1,20 @@
 # neuralscale
 
 Built from [Steamling/neuralscale](https://github.com/Steamling/neuralscale), which is our own code,
-so there are no patches. It started as michaelisomer-cyber's Winlator-NeuralScale. The shaders and
-networks still come from there; the Vulkan layer and the DLL were written again in Rust, for Linux,
-and nothing is taken from Winlator any more.
+so there are no patches. It started as michaelisomer-cyber's Winlator-NeuralScale. The FSR and SGSR 2
+shaders and the network still come from there. Steamling SR is our own, and the Vulkan layer and the
+DLL were written again in Rust, for Linux. Nothing is taken from Winlator any more.
 
 Left out on purpose:
 
 - Qualcomm's QNN runtime and Hexagon skels: Qualcomm's binaries, under Qualcomm's terms.
   `docs/npu.md` shows how to add them.
-- The DLL is only put in a prefix as `nvngx.dll` and `_nvngx.dll`. It also stands in for FSR 2, 3
-  and 4 and XeSS, but games load those from their own folder first, and Proton sets `WINEDLLPATH`
-  itself, so only a copy into the game's folder would catch them. The names they'd need are in
-  `/usr/share/neuralscale/dll`.
+
+How the DLL reaches a game (`gamelaunch.rs` in steamlingd):
+
+- For DLSS it goes in the prefix as `nvngx.dll` and `_nvngx.dll`.
+- FSR and XeSS come in the game's own folder, which stays as it is. Wine takes
+  `/usr/share/neuralscale/wine` first when `WINEDLLPATH` names it. Proton 11, GE and CachyOS pass that
+  on; Proton 10 and older put their own in its place.
+- AMD's library also has frame generation in it, so the DLL gets a copy of the game's own to pass
+  that on to. It has to be a copy: Wine sees through a link.
