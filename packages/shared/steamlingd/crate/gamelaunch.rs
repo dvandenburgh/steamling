@@ -39,7 +39,7 @@ const PIN_ENV_SNIPPET: &str = ". /usr/lib/steamling/steamling-steam-env; env";
 // Governor's upscaler.py reads NS_BACKENDS, NS_AUTO_BACKENDS and NS_FROM_LAUNCH_OPTIONS from
 // this file in its tests, so keep each on one line.
 const NS_LAYER: &str = "VK_LAYER_STEAMLING_neuralscale";
-const NS_BACKENDS: [&str; 5] = ["auto", "fsr4_1_lite_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu"];
+const NS_BACKENDS: [&str; 6] = ["auto", "fsr4_1_lite_gpu", "fsr3", "sgsr2", "ssr", "fsr4_1_lite_npu"];
 // The full FSR 4, which was too slow for any game. Settings and launch options that still name it
 // get FSR 4 Lite, here and in Governor's tweaks.py.
 const NS_RETIRED: (&str, &str) = ("fsr4_1_full_gpu", "fsr4_1_lite_gpu");
@@ -71,7 +71,7 @@ const NS_CACHE_KEEP: [&str; 3] = ["status", "ctrl", "logs"];
 // Automatic: Governor's pick for every game (upscalerAuto) turns the upscaler on by itself in a
 // game that ships DLSS, FSR or XeSS and has no Upscaler pick of its own. Only the GPU upscalers:
 // the NPU one needs a runtime the owner supplies and stays a pick per game.
-const NS_AUTO_BACKENDS: [&str; 3] = ["fsr4_1_lite_gpu", "fsr3", "sgsr2"];
+const NS_AUTO_BACKENDS: [&str; 4] = ["fsr4_1_lite_gpu", "fsr3", "sgsr2", "ssr"];
 const NS_DLSS_FILE: &str = "nvngx_dlss.dll";
 // AMD's and Intel's libraries, which a game keeps in its own folder. NeuralScale has a DLL of the
 // same name for each, and Wine takes that one when WINEDLLPATH leads to it. A game with FSR built

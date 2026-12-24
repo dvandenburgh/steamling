@@ -1856,6 +1856,7 @@ const upscalerOptions = (npu) => [
     { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
     { data: "fsr3", label: t("FSR 3") },
     { data: "sgsr2", label: t("Snapdragon GSR 2") },
+    { data: "ssr", label: t("Steamling SR") },
     ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite (NPU)") }] : []),
 ];
 /** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS, FSR or XeSS
@@ -1865,6 +1866,7 @@ const autoOptions = [
     { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
     { data: "fsr3", label: t("FSR 3") },
     { data: "sgsr2", label: t("Snapdragon GSR 2") },
+    { data: "ssr", label: t("Steamling SR") },
 ];
 /** The Upscaler list's entry for "no pick of its own": the setting is left out of the game's
  * settings, so Automatic decides. */
