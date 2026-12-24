@@ -1,6 +1,6 @@
 import { ToggleField, PanelSectionRow } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { shipsDlss, upscalerStatus } from "../backend";
+import { suitsAutomatic, upscalerStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
 import { t } from "../i18n";
 import {
@@ -41,27 +41,27 @@ export function upscalerOn(props: Props): boolean {
   return Boolean(props.values.upscaler || automaticFor(props));
 }
 
-/** What Automatic does for this game: it goes by whether the game ships DLSS, as its last launch
- * found. */
+/** What Automatic does for this game: it goes by whether the game ships DLSS, FSR or XeSS, as its
+ * last launch found. */
 function useAutomaticNote(appid: string, on: boolean): string {
-  const [dlss, setDlss] = useState<boolean | null>(null);
+  const [suits, setSuits] = useState<boolean | null>(null);
   const visible = useQamVisible();
   useEffect(() => {
-    setDlss(null);
+    setSuits(null);
     if (!appid || !visible || !on) return;
     let live = true;
-    shipsDlss(appid)
+    suitsAutomatic(appid)
       .then((found) => {
-        if (live) setDlss(found);
+        if (live) setSuits(found);
       })
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [appid, visible, on]);
-  if (dlss === true) return t("This game ships DLSS, so it gets the upscaler.");
-  if (dlss === false) return t("This game has no DLSS, so it runs without the upscaler.");
-  return t("Whether this game ships DLSS is checked the next time it starts.");
+  if (suits === true) return t("This game has an upscaler NeuralScale can take over, so it gets this one.");
+  if (suits === false) return t("NeuralScale found nothing to take over in this game, so it runs without the upscaler.");
+  return t("The game is checked for DLSS, FSR and XeSS the next time it starts.");
 }
 
 const STATUS_MS = 2000;
@@ -87,11 +87,11 @@ function UpscalerNow({ appid }: { appid: string }) {
     };
   }, [appid, visible]);
   const [value, text] = !status
-    ? [t("Not working yet"), t("It starts once the game uses DLSS, or at the next launch if the game was started with the Upscaler off.")]
+    ? [t("Not working yet"), t("It starts once the game uses DLSS, FSR or XeSS, or at the next launch if the game was started with the Upscaler off.")]
     : !status.enabled
       ? [t("Off"), t("The game gets a plain stretch.")]
       : !status.active
-        ? [t("Waiting"), t("The game isn't using DLSS yet.")]
+        ? [t("Waiting"), t("The game isn't upscaling yet.")]
         : [
           status.backend,
           t("{render} to {output}, {ms} ms a frame", { render: status.render, output: status.output, ms: status.gpuMs }),

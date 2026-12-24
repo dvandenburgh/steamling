@@ -3,8 +3,8 @@ import { t } from "../i18n";
 // NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
 // steamling-game-launch hands each one to the layer as a NEURALSCALE_* variable.
 
-/** The game is told it has an RTX card, and its DLSS setting runs one of these on the GPU
- * instead. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
+/** What runs on the GPU when the game asks for DLSS, FSR or XeSS. For DLSS it's told it has an RTX
+ * card. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
  * left out: it always picks FSR 3. */
 export const upscalerOptions = (npu: boolean) => [
   { data: "", label: t("Off") },
@@ -14,8 +14,8 @@ export const upscalerOptions = (npu: boolean) => [
   ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite (NPU)") }] : []),
 ];
 
-/** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS and has no
- * Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
+/** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS, FSR or XeSS
+ * and has no Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
 export const autoOptions = [
   { data: "", label: t("Off") },
   { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },

@@ -81,8 +81,9 @@ const overlayStatus = () => call("overlay_status");
 const setOverlay = (level) => call("set_overlay", level);
 const systemStats = () => call("system_stats");
 const upscalerStatus = (appid) => call("upscaler_status", appid);
-/** Whether the game ships DLSS, as its last launch found; null until it has been launched. */
-const shipsDlss = (appid) => call("ships_dlss", appid);
+/** Whether the game ships something Automatic can upscale with, as its last launch found; null until
+ * it has been launched. */
+const suitsAutomatic = (appid) => call("suits_automatic", appid);
 
 // One entry per language, keyed by its two-letter code ("de", "es", ...). English is the source
 // text in the code, so it needs no catalog.
@@ -1847,8 +1848,8 @@ async function copyText(text, doc = document) {
 
 // NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
 // steamling-game-launch hands each one to the layer as a NEURALSCALE_* variable.
-/** The game is told it has an RTX card, and its DLSS setting runs one of these on the GPU
- * instead. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
+/** What runs on the GPU when the game asks for DLSS, FSR or XeSS. For DLSS it's told it has an RTX
+ * card. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
  * left out: it always picks FSR 3. */
 const upscalerOptions = (npu) => [
     { data: "", label: t("Off") },
@@ -1857,8 +1858,8 @@ const upscalerOptions = (npu) => [
     { data: "sgsr2", label: t("Snapdragon GSR 2") },
     ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite (NPU)") }] : []),
 ];
-/** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS and has no
- * Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
+/** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS, FSR or XeSS
+ * and has no Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
 const autoOptions = [
     { data: "", label: t("Off") },
     { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
@@ -1954,31 +1955,31 @@ function automaticFor({ config, values, automatic = true }) {
 function upscalerOn(props) {
     return Boolean(props.values.upscaler || automaticFor(props));
 }
-/** What Automatic does for this game: it goes by whether the game ships DLSS, as its last launch
- * found. */
+/** What Automatic does for this game: it goes by whether the game ships DLSS, FSR or XeSS, as its
+ * last launch found. */
 function useAutomaticNote(appid, on) {
-    const [dlss, setDlss] = SP_REACT.useState(null);
+    const [suits, setSuits] = SP_REACT.useState(null);
     const visible = useQamVisible();
     SP_REACT.useEffect(() => {
-        setDlss(null);
+        setSuits(null);
         if (!appid || !visible || !on)
             return;
         let live = true;
-        shipsDlss(appid)
+        suitsAutomatic(appid)
             .then((found) => {
             if (live)
-                setDlss(found);
+                setSuits(found);
         })
             .catch(() => { });
         return () => {
             live = false;
         };
     }, [appid, visible, on]);
-    if (dlss === true)
-        return t("This game ships DLSS, so it gets the upscaler.");
-    if (dlss === false)
-        return t("This game has no DLSS, so it runs without the upscaler.");
-    return t("Whether this game ships DLSS is checked the next time it starts.");
+    if (suits === true)
+        return t("This game has an upscaler NeuralScale can take over, so it gets this one.");
+    if (suits === false)
+        return t("NeuralScale found nothing to take over in this game, so it runs without the upscaler.");
+    return t("The game is checked for DLSS, FSR and XeSS the next time it starts.");
 }
 const STATUS_MS = 2000;
 /** While the game runs: what the upscaler is doing, read from the layer's status file. */
@@ -2003,11 +2004,11 @@ function UpscalerNow({ appid }) {
         };
     }, [appid, visible]);
     const [value, text] = !status
-        ? [t("Not working yet"), t("It starts once the game uses DLSS, or at the next launch if the game was started with the Upscaler off.")]
+        ? [t("Not working yet"), t("It starts once the game uses DLSS, FSR or XeSS, or at the next launch if the game was started with the Upscaler off.")]
         : !status.enabled
             ? [t("Off"), t("The game gets a plain stretch.")]
             : !status.active
-                ? [t("Waiting"), t("The game isn't using DLSS yet.")]
+                ? [t("Waiting"), t("The game isn't upscaling yet.")]
                 : [
                     status.backend,
                     t("{render} to {output}, {ms} ms a frame", { render: status.render, output: status.output, ms: status.gpuMs }),
@@ -2156,7 +2157,7 @@ function useGameEditor(config, setConfig) {
     return { games, targetOptions, game, editingDefault, perGameEnabled, values, patchSettings, setPerGameEnabled, setSelectedGame };
 }
 
-// NeuralScale, the upscaler that turns a game's DLSS into FSR 4 Lite, FSR 3 or Snapdragon GSR 2. Its
+// NeuralScale, which runs an upscaler of its own when a game asks for DLSS, FSR or XeSS. Its
 // settings belong to one game, so this tab edits the game the This Game tab has picked.
 function NeuralScale({ config, setConfig }) {
     const { targetOptions, game, editingDefault, perGameEnabled, values, patchSettings, setPerGameEnabled, setSelectedGame } = useGameEditor(config, setConfig);
@@ -2199,7 +2200,7 @@ function NeuralScale({ config, setConfig }) {
             ? t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") })
             : undefined;
     // From what NeuralScale does, to what every game gets, to one game's own settings.
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { children: [SP_JSX.jsx(Note, { children: t("Turns a game's DLSS into FSR 4 Lite, FSR 3 or Snapdragon GSR 2. Pick DLSS in the game's graphics settings to use it.") }), SP_JSX.jsx(SelectEdit, { label: t("Automatic"), description: t("For every game that ships DLSS, unless you pick an upscaler for it below."), value: automaticUpscaler(config.tweaks.global), options: autoOptions, onChange: setAutomatic }), SP_JSX.jsx(Info, { label: t("FSR 4 Lite on the NPU"), value: hw(config).npuUpscaler ? t("Ready") : t("Not set up"), description: hw(config).npuUpscaler
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { children: [SP_JSX.jsx(Note, { children: t("Takes over a game's DLSS, FSR or XeSS with an upscaler made for this handheld. Turn one of them on in the game's graphics settings to use it.") }), SP_JSX.jsx(SelectEdit, { label: t("Automatic"), description: t("For every game with DLSS, and most with FSR or XeSS, unless you pick an upscaler for it below."), value: automaticUpscaler(config.tweaks.global), options: autoOptions, onChange: setAutomatic }), SP_JSX.jsx(Info, { label: t("FSR 4 Lite on the NPU"), value: hw(config).npuUpscaler ? t("Ready") : t("Not set up"), description: hw(config).npuUpscaler
                             ? t("For games that run on an ARM Proton. In other games it runs on the GPU.")
                             : t("Needs Qualcomm's NPU runtime. The NPU guide in Steamling's docs shows how.") })] }), SP_JSX.jsxs(DFL.PanelSection, { title: t("ONE GAME"), children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), description: gameNote, value: appid, options: gameOptions, onChange: setSelectedGame, placeholder: t("Pick a game") }), appid && !perGameEnabled ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: t("Turn this on to pick an upscaler for this game."), checked: false, onChange: setPerGameEnabled }) })) : null, editing ? SP_JSX.jsx(UpscalerFields, { ...fields }) : null] }), editing && upscalerOn(fields) ? (SP_JSX.jsx(DFL.PanelSection, { title: t("IF SOMETHING LOOKS WRONG"), children: SP_JSX.jsx(FixFields, { ...fields }) })) : null, SP_JSX.jsx(DFL.PanelSection, { title: t("LAUNCH OPTIONS"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: appid
                             ? t("The same settings as a line in the game's Steam launch options.")

@@ -11,9 +11,9 @@ from .tweaks import load_tweaks
 # reaches the running game straight away. The layer writes status/<appid>.txt while it works.
 BASE = Path("/home/deck/.cache/steamling-neuralscale")
 BACKENDS = ("auto", "fsr4_1_lite_gpu", "fsr3", "sgsr2", "fsr4_1_lite_npu")
-# Automatic (upscalerAuto, for every game): the upscaler a game gets by itself when it ships DLSS
-# and has no pick of its own. steamling-game-launch finds out at launch and notes the answer in
-# dlss.json, which this reads.
+# Automatic (upscalerAuto, for every game): the upscaler a game gets by itself when it ships DLSS,
+# FSR or XeSS and has no pick of its own. steamling-game-launch finds out at launch and notes the
+# answer in dlss.json, which this reads.
 AUTO_BACKENDS = ("fsr4_1_lite_gpu", "fsr3", "sgsr2")
 # The status file is rewritten at least four times a second while the game upscales.
 LIVE_SECONDS = 3
@@ -22,14 +22,17 @@ LIVE_SECONDS = 3
 FROM_LAUNCH_OPTIONS = "source=launch-options"
 
 
-def ships_dlss(appid, base=BASE):
+def suits_automatic(appid, base=BASE):
     # True or False once the game has been launched since it was installed or updated, else None.
+    # The same rule as steamling-game-launch: next to anti-cheat only DLSS counts.
     try:
         entry = json.loads((base / "dlss.json").read_text(encoding="utf-8")).get(str(appid))
     except (OSError, ValueError, AttributeError):
         return None
     dlss = entry.get("dlss") if isinstance(entry, dict) else None
-    return dlss if isinstance(dlss, bool) else None
+    if not isinstance(dlss, bool):
+        return None
+    return dlss or (bool(entry.get("others")) and entry.get("antiCheat") is not True)
 
 
 def upscaler_for(tweaks, appid, base=BASE):
@@ -43,7 +46,7 @@ def upscaler_for(tweaks, appid, base=BASE):
         backend = str(settings.get("upscaler") or "")
     else:
         auto = str(settings.get("upscalerAuto") or "")
-        backend = auto if auto in AUTO_BACKENDS and ships_dlss(appid, base) else ""
+        backend = auto if auto in AUTO_BACKENDS and suits_automatic(appid, base) else ""
     sharpness = str(settings.get("upscalerSharpness") or "")
     return (backend if backend in BACKENDS else ""), sharpness
 

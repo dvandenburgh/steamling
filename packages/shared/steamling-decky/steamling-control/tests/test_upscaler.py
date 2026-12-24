@@ -29,14 +29,22 @@ class UpscalerTest(TempDirCase):
         self.assertEqual(upscaler.upscaler_for(tweaks("fsr3", enabled=False), "5"), ("", ""))
         self.assertEqual(upscaler.upscaler_for(tweaks("dlss"), "5"), ("", ""))
 
+    def test_fsr_and_xess_count_too_but_not_next_to_anti_cheat(self):
+        self.write("dlss.json", '{"5": {"dlss": false, "others": ["/g/libxess.dll"], "antiCheat": false},'
+                   ' "6": {"dlss": false, "others": ["/g/libxess.dll"], "antiCheat": true},'
+                   ' "7": {"dlss": false, "others": []}}')
+        self.assertIs(upscaler.suits_automatic("5", base=self.tmp), True)
+        self.assertIs(upscaler.suits_automatic("6", base=self.tmp), False)
+        self.assertIs(upscaler.suits_automatic("7", base=self.tmp), False)
+
     def test_automatic_fills_in_for_a_game_with_dlss_and_no_pick(self):
         auto = {"global": {"upscalerAuto": "fsr4_1_lite_gpu"}, "games": {"5": {"enabled": True}}}
         self.assertEqual(upscaler.upscaler_for(auto, "5", base=self.tmp), ("", ""))
         self.write("dlss.json", '{"5": {"path": "/g", "build": "1", "dlss": false}, "6": {"dlss": true}}')
         self.assertEqual(upscaler.upscaler_for(auto, "5", base=self.tmp), ("", ""))
         self.assertEqual(upscaler.upscaler_for(auto, "6", base=self.tmp), ("fsr4_1_lite_gpu", ""))
-        self.assertIs(upscaler.ships_dlss("6", base=self.tmp), True)
-        self.assertIsNone(upscaler.ships_dlss("7", base=self.tmp))
+        self.assertIs(upscaler.suits_automatic("6", base=self.tmp), True)
+        self.assertIsNone(upscaler.suits_automatic("7", base=self.tmp))
         # the game's own pick wins, Off included; the NPU can't be automatic
         auto["games"]["6"] = {"enabled": True, "upscaler": ""}
         self.assertEqual(upscaler.upscaler_for(auto, "6", base=self.tmp), ("", ""))

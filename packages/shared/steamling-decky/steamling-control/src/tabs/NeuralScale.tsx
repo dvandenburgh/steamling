@@ -13,7 +13,7 @@ import { clone } from "../lib/util";
 import type { Config } from "../types";
 import { t } from "../i18n";
 
-// NeuralScale, the upscaler that turns a game's DLSS into FSR 4 Lite, FSR 3 or Snapdragon GSR 2. Its
+// NeuralScale, which runs an upscaler of its own when a game asks for DLSS, FSR or XeSS. Its
 // settings belong to one game, so this tab edits the game the This Game tab has picked.
 export function NeuralScale({ config, setConfig }: {
   config: Config;
@@ -70,11 +70,11 @@ export function NeuralScale({ config, setConfig }: {
     <>
       <PanelSection>
         <Note>
-          {t("Turns a game's DLSS into FSR 4 Lite, FSR 3 or Snapdragon GSR 2. Pick DLSS in the game's graphics settings to use it.")}
+          {t("Takes over a game's DLSS, FSR or XeSS with an upscaler made for this handheld. Turn one of them on in the game's graphics settings to use it.")}
         </Note>
         <SelectEdit
           label={t("Automatic")}
-          description={t("For every game that ships DLSS, unless you pick an upscaler for it below.")}
+          description={t("For every game with DLSS, and most with FSR or XeSS, unless you pick an upscaler for it below.")}
           value={automaticUpscaler(config.tweaks.global)}
           options={autoOptions}
           onChange={setAutomatic}

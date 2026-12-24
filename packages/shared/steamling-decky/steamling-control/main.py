@@ -35,7 +35,7 @@ from steamling_control.touch import sync_touch
 from steamling_control.tuning import set_tuning, tuning_status
 from steamling_control.tweaks import load_tweaks, save_tweaks
 from steamling_control.updates import check_updates, start_update, update_status
-from steamling_control.upscaler import ships_dlss, sync_upscaler, upscaler_status
+from steamling_control.upscaler import suits_automatic, sync_upscaler, upscaler_status
 
 
 class Plugin:
@@ -262,9 +262,10 @@ class Plugin:
     async def upscaler_status(self, appid):
         return await asyncio.to_thread(upscaler_status, str(appid))
 
-    # Whether the game ships DLSS, as its last launch found: true, false, or null if not known yet.
-    async def ships_dlss(self, appid):
-        return await asyncio.to_thread(ships_dlss, str(appid))
+    # Whether the game ships something Automatic can upscale with, as its last launch found: true,
+    # false, or null if not known yet.
+    async def suits_automatic(self, appid):
+        return await asyncio.to_thread(suits_automatic, str(appid))
 
     async def system_stats(self):
         return await asyncio.to_thread(system_stats)

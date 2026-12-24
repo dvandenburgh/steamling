@@ -65,5 +65,6 @@ export const overlayStatus = () => call<[], OverlayStatus>("overlay_status");
 export const setOverlay = (level: string) => call<[string], OverlayStatus>("set_overlay", level);
 export const systemStats = () => call<[], SystemStats>("system_stats");
 export const upscalerStatus = (appid: string) => call<[string], UpscalerStatus | null>("upscaler_status", appid);
-/** Whether the game ships DLSS, as its last launch found; null until it has been launched. */
-export const shipsDlss = (appid: string) => call<[string], boolean | null>("ships_dlss", appid);
+/** Whether the game ships something Automatic can upscale with, as its last launch found; null until
+ * it has been launched. */
+export const suitsAutomatic = (appid: string) => call<[string], boolean | null>("suits_automatic", appid);

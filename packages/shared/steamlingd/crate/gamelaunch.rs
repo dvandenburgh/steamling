@@ -68,15 +68,37 @@ const NS_LAUNCH_OPTIONS: [(&str, &str); 8] = [
 const NS_FROM_LAUNCH_OPTIONS: &str = "source=launch-options\n";
 // What lives in the cache folder besides one folder per package version.
 const NS_CACHE_KEEP: [&str; 3] = ["status", "ctrl", "logs"];
-// Automatic: Governor's "Games with DLSS" pick (upscalerAuto) turns the upscaler on by itself in
-// a game that ships NVIDIA's DLSS library and has no Upscaler pick of its own. Only the GPU
-// upscalers: the NPU one needs a runtime the owner supplies and stays a pick per game.
+// Automatic: Governor's pick for every game (upscalerAuto) turns the upscaler on by itself in a
+// game that ships DLSS, FSR or XeSS and has no Upscaler pick of its own. Only the GPU upscalers:
+// the NPU one needs a runtime the owner supplies and stays a pick per game.
 const NS_AUTO_BACKENDS: [&str; 3] = ["fsr4_1_lite_gpu", "fsr3", "sgsr2"];
 const NS_DLSS_FILE: &str = "nvngx_dlss.dll";
+// AMD's and Intel's libraries, which a game keeps in its own folder. NeuralScale has a DLL of the
+// same name for each, and Wine takes that one when WINEDLLPATH leads to it. A game with FSR built
+// into its program has none of them, and there's nothing to be done about that.
+const NS_WINE_DLLS: [&str; 8] = [
+    "libxess",
+    "ffx_fsr2_api_x64",
+    "ffx_fsr3upscaler_x64",
+    "amd_fidelityfx_dx12",
+    "amd_fidelityfx_vk",
+    "amd_fidelityfx_loader_dx12",
+    "amd_fidelityfx_upscaler_dx12",
+    "amd_fidelityfx_upscaler_vk",
+];
+const NS_WINE_DIR: &str = "wine/x86_64-windows";
+// Of those, the ones that may also have frame generation in them, which stays the game's own.
+const NS_MORE_THAN_UPSCALING: &str = "amd_fidelityfx_";
+// What anti-cheat leaves in a game's folder. It may take a library that isn't the game's own for a
+// cheat, so Automatic keeps away from FSR and XeSS there.
+const NS_ANTI_CHEAT: [&str; 4] = ["easyanticheat", "battleye", "beclient_x64.dll", "start_protected_game.exe"];
 // How long a first look through a game's folder may take before the launch goes on without it.
 // A look cut short is tried again at the next launches, a few times, then not until an update.
 const NS_DLSS_SECONDS: f64 = 1.5;
 const NS_DLSS_TRIES: i64 = 3;
+// A folder that's looked through faster than this is looked through at every launch, so an
+// upscaler that came with a mod is noticed right away.
+const NS_DLSS_QUICK: Duration = Duration::from_millis(100);
 
 /// The system files the launcher reads and writes; tests point them elsewhere.
 pub struct Sys {
@@ -304,7 +326,7 @@ pub struct Launch {
     sys: Sys,
     pid: u32,
     same_drive: fn(&str, &str) -> io::Result<bool>,
-    find_dlss: fn(&str, Instant) -> Option<bool>,
+    find_upscalers: fn(&str, Instant) -> Option<Upscalers>,
     logs: Option<Vec<String>>, // collected instead of printed, in tests
 }
 
@@ -317,10 +339,26 @@ fn same_drive(path: &str, other: &str) -> io::Result<bool> {
     Ok(fs::metadata(&p).at(&p)?.dev() == fs::metadata(other).at(other)?.dev())
 }
 
-/// True when NVIDIA's DLSS library is anywhere in the game's folder, False when it isn't, None
-/// when the look ran out of time. Linked folders aren't followed.
-fn find_dlss(root: &str, deadline: Instant) -> Option<bool> {
-    let (mut stack, mut seen) = (vec![root.to_string()], 0u64);
+/// The upscalers a game brings along.
+#[derive(Clone, Default, Debug, PartialEq)]
+struct Upscalers {
+    dlss: bool,
+    /// Where AMD's and Intel's libraries are, if there's no DLSS.
+    others: Vec<String>,
+    anti_cheat: bool,
+}
+
+impl Upscalers {
+    /// Whether Automatic turns NeuralScale on.
+    fn for_automatic(&self) -> bool {
+        self.dlss || (!self.others.is_empty() && !self.anti_cheat)
+    }
+}
+
+/// Looks for upscalers anywhere in the game's folder, or gives up when the time is over. DLSS alone
+/// is enough. Linked folders aren't followed.
+fn find_upscalers(root: &str, deadline: Instant) -> Option<Upscalers> {
+    let (mut stack, mut seen, mut found) = (vec![root.to_string()], 0u64, Upscalers::default());
     while let Some(dir) = stack.pop() {
         let Ok(entries) = fs::read_dir(&dir) else { continue };
         for entry in entries.flatten() {
@@ -328,14 +366,21 @@ fn find_dlss(root: &str, deadline: Instant) -> Option<bool> {
             if seen % 256 == 0 && Instant::now() > deadline {
                 return None;
             }
+            let path = || entry.path().to_string_lossy().into_owned();
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            found.anti_cheat |= NS_ANTI_CHEAT.iter().any(|a| name.starts_with(a));
             match entry.file_type() {
-                Ok(t) if t.is_dir() => stack.push(entry.path().to_string_lossy().into_owned()),
-                Ok(_) if entry.file_name().to_string_lossy().to_lowercase() == NS_DLSS_FILE => return Some(true),
+                Ok(t) if t.is_dir() => stack.push(path()),
+                Ok(_) if name == NS_DLSS_FILE => return Some(Upscalers { dlss: true, ..Default::default() }),
+                Ok(_) if name.strip_suffix(".dll").is_some_and(|n| NS_WINE_DLLS.contains(&n)) => {
+                    found.others.push(path())
+                }
                 _ => {}
             }
         }
     }
-    Some(false)
+    found.others.sort();
+    Some(found)
 }
 
 fn appid(args: &[OsString], env: &Env) -> Option<String> {
@@ -483,7 +528,7 @@ fn key_text(k: &[(usize, String)]) -> String {
 
 impl Launch {
     fn new(env: Env, sys: Sys) -> Launch {
-        Launch { env, sys, pid: std::process::id(), same_drive, find_dlss, logs: None }
+        Launch { env, sys, pid: std::process::id(), same_drive, find_upscalers, logs: None }
     }
 
     fn log(&mut self, msg: &str) {
@@ -957,7 +1002,7 @@ impl Launch {
         if !is_file(&py::pjoin(&target, ".complete")) {
             let tmp = py::pjoin(base, &format!(".{version}.{}", self.pid));
             let _ = py::rmtree(&tmp);
-            py::copytree(&self.sys.ns_data, &tmp, &["dll"], py::copy2, false).map_err(|e| e.to_string())?;
+            py::copytree(&self.sys.ns_data, &tmp, &["dll", "wine"], py::copy2, false).map_err(|e| e.to_string())?;
             py::touch(&py::pjoin(&tmp, ".complete")).map_err(|e| e.to_string())?;
             // A copy cut short (no .complete) goes. If another game's launch finished the same
             // copy meanwhile, its folder stays, since that game may be using it already, and ours
@@ -1137,8 +1182,8 @@ impl Launch {
         None
     }
 
-    fn ns_ships_dlss(&mut self, game_id: Option<&str>, base: &str) -> Result<Option<bool>, String> {
-        // Whether the game ships DLSS, from base/dlss.json (Governor reads it too) or a look
+    fn ns_upscalers(&mut self, game_id: Option<&str>, base: &str) -> Result<Option<Upscalers>, String> {
+        // Which upscalers the game ships, from base/dlss.json (Governor reads it too) or a look
         // through its folder, which Steam names in STEAM_COMPAT_INSTALL_PATH. None when it can't
         // be told.
         let raw = self.env.get_or("STEAM_COMPAT_INSTALL_PATH");
@@ -1155,9 +1200,14 @@ impl Launch {
         let same = entry.is_some_and(|e| {
             e.get("path") == Some(&Value::from(install)) && e.get("build") == Some(&Value::from(build.as_str()))
         });
-        if same {
-            if let Some(Value::Bool(b)) = entry.unwrap().get("dlss") {
-                return Ok(Some(*b));
+        if let Some(e) = entry.filter(|_| same) {
+            let yes = |key: &str| e.get(key) == Some(&Value::Bool(true));
+            if yes("dlss") {
+                return Ok(Some(Upscalers { dlss: true, ..Default::default() }));
+            }
+            if let (true, Some(Value::Array(others))) = (yes("slow"), e.get("others")) {
+                let others = others.iter().filter_map(Value::as_str).map(String::from).collect();
+                return Ok(Some(Upscalers { dlss: false, others, anti_cheat: yes("antiCheat") }));
             }
         }
         // isinstance(x, int) holds for true and false too
@@ -1169,23 +1219,95 @@ impl Launch {
         if tries >= NS_DLSS_TRIES {
             return Ok(None);
         }
-        let found = (self.find_dlss)(&root, Instant::now() + Duration::from_secs_f64(NS_DLSS_SECONDS));
-        let record = match found {
+        let started = Instant::now();
+        let found = (self.find_upscalers)(&root, started + Duration::from_secs_f64(NS_DLSS_SECONDS));
+        let mut record = json!({"path": install, "build": build, "dlss": found.as_ref().map(|f| f.dlss)});
+        match &found {
             None => {
                 self.log(
                     "upscaler: the game's folder took too long to look through for DLSS; trying again next launch",
                 );
-                json!({"path": install, "build": build, "dlss": null, "tries": tries + 1})
+                record["tries"] = json!(tries + 1);
             }
-            Some(f) => json!({"path": install, "build": build, "dlss": f}),
-        };
-        cache.insert(id.into(), record);
-        py::mkdir(base, 0o777, true, true).map_err(|e| e.to_string())?;
-        let tmp = py::pjoin(base, &format!(".dlss.json.{}", self.pid));
-        if fs::write(&tmp, dump(&Value::Object(cache), 1)).and_then(|()| fs::rename(&tmp, &cache_file)).is_err() {
-            let _ = py::unlink_missing_ok(&tmp);
+            Some(f) if !f.dlss => {
+                record["others"] = json!(f.others);
+                record["antiCheat"] = json!(f.anti_cheat);
+                record["slow"] = json!(started.elapsed() > NS_DLSS_QUICK);
+            }
+            Some(_) => {}
+        }
+        if cache.get(id) != Some(&record) {
+            cache.insert(id.into(), record);
+            py::mkdir(base, 0o777, true, true).map_err(|e| e.to_string())?;
+            let tmp = py::pjoin(base, &format!(".dlss.json.{}", self.pid));
+            if fs::write(&tmp, dump(&Value::Object(cache), 1)).and_then(|()| fs::rename(&tmp, &cache_file)).is_err() {
+                let _ = py::unlink_missing_ok(&tmp);
+            }
         }
         Ok(found)
+    }
+
+    /// Whether Wine gets to hear of a folder of ours. Older Protons put their own in its place.
+    fn proton_takes_our_dlls(tool: Option<&str>) -> bool {
+        tool.and_then(|t| fs::read_to_string(py::pjoin(t, "proton")).ok())
+            .is_some_and(|script| script.contains("os.environ[\"WINEDLLPATH\"]"))
+    }
+
+    /// Has Wine give the game our DLLs in place of its own FSR and XeSS libraries, whose files stay
+    /// as they are. False if there's none to give.
+    fn ns_swap(&mut self, target: &str, id: &str, others: &[String]) -> Result<bool, String> {
+        let err = |e: io::Error| e.to_string();
+        let wine = py::pjoin(target, "wine");
+        let ours = py::pjoin(target, NS_WINE_DIR);
+        let originals = py::pjoin(&py::pjoin(target, "originals"), id);
+        let mut overrides = self.env.get_or("WINEDLLOVERRIDES");
+        let taken: Vec<String> = overrides
+            .split(';')
+            .flat_map(|o| o.split('=').next().unwrap_or("").split(','))
+            .map(|n| py::strip(n).trim_start_matches('*').trim_end_matches(".dll").to_lowercase())
+            .collect();
+        let mut names: Vec<String> = Vec::new();
+        for path in others {
+            let file = path.rsplit('/').next().unwrap_or(path).to_lowercase();
+            let name = file.trim_end_matches(".dll").to_string();
+            let src = py::pjoin(&self.sys.ns_data, &format!("{NS_WINE_DIR}/{file}"));
+            // a launch option that already says which one to take has the last word
+            if names.contains(&name) || taken.contains(&name) || !is_file(&src) {
+                continue;
+            }
+            py::mkdir(&ours, 0o777, true, true).map_err(err)?;
+            Self::ns_copy(&src, &py::join(&ours, &file)).map_err(err)?;
+            if name.starts_with(NS_MORE_THAN_UPSCALING) {
+                // A copy of its own under a name Wine doesn't know, for everything but the upscaling.
+                // Through a link Wine would find the same file, and give the game ours again.
+                py::mkdir(&originals, 0o777, true, true).map_err(err)?;
+                Self::ns_copy(path, &py::join(&originals, &format!("{name}_original.dll"))).map_err(err)?;
+                self.env.setdefault("NEURALSCALE_ORIGINALS", &originals)?;
+            }
+            names.push(name);
+        }
+        if names.is_empty() {
+            return Ok(false);
+        }
+        for name in &names {
+            if !overrides.is_empty() {
+                overrides.push(';');
+            }
+            overrides.push_str(&format!("{name}=b,n"));
+        }
+        self.env.set("WINEDLLOVERRIDES", &overrides)?;
+        let mut paths = self.env.get_or("WINEDLLPATH");
+        if !paths.split(':').any(|p| p == wine) {
+            if !paths.is_empty() {
+                paths.push(':');
+            }
+            paths.push_str(&wine);
+            self.env.set("WINEDLLPATH", &paths)?;
+        }
+        // Only DLSS needs the game to think it has an RTX card.
+        self.env.setdefault("NEURALSCALE_OWN_CARD", "1")?;
+        self.log(&format!("upscaler: takes the place of {}", names.join(", ")));
+        Ok(true)
     }
 
     fn ns_game_fixes(&mut self, settings: &Map<String, Value>) -> Result<(), String> {
@@ -1261,21 +1383,33 @@ impl Launch {
         game_id: Option<&str>,
         tool: Option<&str>,
     ) -> Result<(), String> {
-        // NeuralScale: the layer runs the game's DLSS request through FSR 4, FSR 3 or SGSR 2. It
-        // reports an RTX card so the game offers DLSS; the nvngx.dll bridge catches DLSS and
-        // hands the frame to the layer.
+        // NeuralScale: a DLL of its own answers the game's DLSS, FSR or XeSS, and hands each frame
+        // to the layer, which runs the upscaler that was picked. For DLSS the layer also reports an
+        // RTX card, since games only offer it on one.
         let (settings, from_launch_options) = self.ns_launch_options(settings);
         let mut backend = text_of(&settings, "upscaler");
         let layer = if is_arm(tool) { &self.sys.ns_layer_arm } else { &self.sys.ns_layer_x86 };
         let installed = tool.is_some() && is_file(layer) && is_file(&py::pjoin(&self.sys.ns_data, "VERSION"));
         // A pick of the game's own, Off included, or one in its launch options, wins over Automatic.
         let auto = text_of(&settings, "upscalerAuto");
-        if !settings.contains_key("upscaler") && NS_AUTO_BACKENDS.contains(&auto.as_str()) && installed {
+        let automatic = !settings.contains_key("upscaler") && NS_AUTO_BACKENDS.contains(&auto.as_str());
+        let mut found = Upscalers::default();
+        if installed && (automatic || NS_BACKENDS.contains(&backend.as_str())) {
             let base = self.ns_cache_dir();
-            if self.ns_ships_dlss(game_id, &base)? == Some(true) {
-                backend = auto.clone();
-                self.log(&format!("upscaler: {auto} on by itself, since the game ships DLSS"));
+            found = self.ns_upscalers(game_id, &base)?.unwrap_or_default();
+            if !found.others.is_empty() && !Self::proton_takes_our_dlls(tool) {
+                self.log(
+                    "upscaler: the game has FSR or XeSS, which NeuralScale can only take over with Proton 11 or newer",
+                );
+                found.others.clear();
             }
+        }
+        if automatic && found.for_automatic() {
+            backend = auto.clone();
+            let has = if found.dlss { "DLSS" } else { "FSR or XeSS" };
+            self.log(&format!("upscaler: {auto} on by itself, since the game ships {has}"));
+        } else if automatic && !found.others.is_empty() {
+            self.log("upscaler: the game has FSR or XeSS, but also anti-cheat, so Automatic leaves it alone");
         }
         let known = NS_BACKENDS.contains(&backend.as_str());
         let on = known && installed;
@@ -1330,6 +1464,9 @@ impl Launch {
         self.env.setdefault("NEURALSCALE_CTRL_FILE", &ctrl_file)?;
         if small_int(&sharpness).is_some_and(|n| n <= 100) {
             self.env.set("NEURALSCALE_SHARPNESS", &sharpness)?;
+        }
+        if !found.others.is_empty() && self.ns_swap(&target, id, &found.others)? {
+            return self.ns_game_fixes(&settings);
         }
         // Proton has no NGXCore registry path for a non-NVIDIA host, so the NGX loader in a game
         // falls back to NVIDIA_WINE_DLL_DIR, besides system32. Proton only sets it on an NVIDIA host.
@@ -1927,6 +2064,7 @@ mod tests {
         // an ARM Proton with NeuralScale installed
         let tool = t.mkdir("Proton 11.0 (ARM64)");
         t.mkdir("Proton 11.0 (ARM64)/files/lib/wine/aarch64-windows");
+        t.write("Proton 11.0 (ARM64)/proton", "dllpaths.append(os.environ[\"WINEDLLPATH\"])\n");
         t.mkdir("neuralscale/dll");
         t.write("neuralscale/VERSION", "20261207-1\n");
         t.write("layer.json", "{}");
@@ -1955,14 +2093,22 @@ mod tests {
     fn dlss_is_found_deep_in_the_folder_whatever_its_case() {
         let x = ns();
         x.ship_dlss("NVNGX_DLSS.DLL");
-        assert_eq!(find_dlss(&x.game, Instant::now() + Duration::from_secs(5)), Some(true));
+        let look = |x: &Ns| find_upscalers(&x.game, Instant::now() + Duration::from_secs(5));
+        assert_eq!(look(&x), Some(Upscalers { dlss: true, ..Default::default() }));
         let x = ns();
         x.ship_dlss("nvngx_dlssg.dll"); // frame generation alone is not DLSS
-        assert_eq!(find_dlss(&x.game, Instant::now() + Duration::from_secs(5)), Some(false));
+        assert_eq!(look(&x), Some(Upscalers::default()));
         for i in 0..600 {
             fs::write(format!("{}/file{i}.pak", x.game), "").unwrap();
         }
-        assert_eq!(find_dlss(&x.game, Instant::now() - Duration::from_secs(1)), None);
+        assert_eq!(find_upscalers(&x.game, Instant::now() - Duration::from_secs(1)), None);
+    }
+
+    const DLSS: Upscalers = Upscalers { dlss: true, others: Vec::new(), anti_cheat: false };
+
+    fn nothing_after_a_while(_: &str, _: Instant) -> Option<Upscalers> {
+        std::thread::sleep(NS_DLSS_QUICK * 2);
+        Some(Upscalers::default())
     }
 
     #[test]
@@ -1970,9 +2116,9 @@ mod tests {
         let x = ns();
         x.ship_dlss("nvngx_dlss.dll");
         let mut l = x.launch(&[]);
-        assert_eq!(l.ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), Some(true));
-        l.find_dlss = |_, _| panic!("looked again");
-        assert_eq!(l.ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), Some(true));
+        assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), Some(DLSS));
+        l.find_upscalers = |_, _| panic!("looked again");
+        assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), Some(DLSS));
         let saved = read_json(&format!("{}/dlss.json", x.cache)).unwrap();
         assert_eq!(saved["1091500"], json!({"path": x.game, "build": "100", "dlss": true}));
         assert!(fs::read_to_string(format!("{}/dlss.json", x.cache))
@@ -1984,11 +2130,33 @@ mod tests {
     fn an_update_looks_again() {
         let x = ns();
         let mut l = x.launch(&[]);
-        assert_eq!(l.ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), Some(false));
+        l.find_upscalers = nothing_after_a_while;
+        assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), Some(Upscalers::default()));
         x.ship_dlss("nvngx_dlss.dll");
-        assert_eq!(l.ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), Some(false));
+        l.find_upscalers = find_upscalers;
+        assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), Some(Upscalers::default()));
         fs::write(&x.manifest, fs::read_to_string(&x.manifest).unwrap().replace("\"100\"", "\"101\"")).unwrap();
-        assert_eq!(l.ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), Some(true));
+        assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), Some(DLSS));
+    }
+
+    #[test]
+    fn a_mod_is_noticed_without_an_update() {
+        let x = ns();
+        let mut l = x.launch(&[]);
+        assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), Some(Upscalers::default()));
+        x.ship_dlss("nvngx_dlss.dll");
+        assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), Some(DLSS));
+    }
+
+    #[test]
+    fn an_answer_from_before_fsr_counted_is_not_kept() {
+        let x = ns();
+        fs::create_dir_all(&x.cache).unwrap();
+        let old = json!({"1091500": {"path": x.game, "build": "100", "dlss": false}});
+        fs::write(format!("{}/dlss.json", x.cache), old.to_string()).unwrap();
+        x.ship_dlss("libxess.dll");
+        let found = x.launch(&[]).ns_upscalers(Some("1091500"), &x.cache).unwrap().unwrap();
+        assert_eq!(found.others.len(), 1);
     }
 
     #[test]
@@ -1996,9 +2164,9 @@ mod tests {
         let x = ns();
         fs::remove_file(&x.manifest).unwrap();
         x.ship_dlss("nvngx_dlss.dll");
-        assert_eq!(x.launch(&[]).ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), None);
+        assert_eq!(x.launch(&[]).ns_upscalers(Some("1091500"), &x.cache).unwrap(), None);
         assert_eq!(
-            x.launch(&[("STEAM_COMPAT_INSTALL_PATH", "")]).ns_ships_dlss(Some("1091500"), &x.cache).unwrap(),
+            x.launch(&[("STEAM_COMPAT_INSTALL_PATH", "")]).ns_upscalers(Some("1091500"), &x.cache).unwrap(),
             None
         );
     }
@@ -2011,12 +2179,12 @@ mod tests {
     fn a_slow_folder_is_tried_a_few_times_then_left() {
         let x = ns();
         let mut l = x.launch(&[]);
-        l.find_dlss = |_, _| {
+        l.find_upscalers = |_, _| {
             LOOKS.with(|n| n.set(n.get() + 1));
             None
         };
         for _ in 0..5 {
-            assert_eq!(l.ns_ships_dlss(Some("1091500"), &x.cache).unwrap(), None);
+            assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), None);
         }
         assert_eq!(LOOKS.with(Cell::get), NS_DLSS_TRIES);
     }
@@ -2040,6 +2208,79 @@ mod tests {
         let y = ns();
         let l = y.run(json!({"upscalerAuto": "fsr4_1_lite_gpu"}), &[]);
         assert!(env_of(&l, "NEURALSCALE").is_none() && env_of(&l, "VK_INSTANCE_LAYERS").is_none());
+    }
+
+    #[test]
+    fn fsr_and_xess_get_their_dll_from_wine_and_the_game_keeps_its_files() {
+        let x = ns();
+        x.ship_dlss("libxess.dll");
+        x.ship_dlss("amd_fidelityfx_dx12.dll");
+        x.t.mkdir("neuralscale/wine/x86_64-windows");
+        for name in ["libxess.dll", "amd_fidelityfx_dx12.dll"] {
+            x.t.write(&format!("neuralscale/wine/x86_64-windows/{name}"), "ours");
+        }
+        let l = x.run(json!({"upscalerAuto": "fsr3"}), &[("WINEDLLOVERRIDES", "dxgi=n,b"), ("WINEDLLPATH", "/mine")]);
+        let target = format!("{}/20261207-1", x.cache);
+        assert_eq!(env_of(&l, "NEURALSCALE").as_deref(), Some("fsr3"));
+        assert_eq!(env_of(&l, "WINEDLLOVERRIDES").unwrap(), "dxgi=n,b;amd_fidelityfx_dx12=b,n;libxess=b,n");
+        assert_eq!(env_of(&l, "WINEDLLPATH").unwrap(), format!("/mine:{target}/wine"));
+        assert_eq!(fs::read_to_string(format!("{target}/wine/x86_64-windows/libxess.dll")).unwrap(), "ours");
+        // AMD's file has more in it than upscaling, so the game's own can still be reached
+        let originals = env_of(&l, "NEURALSCALE_ORIGINALS").unwrap();
+        assert_eq!(originals, format!("{target}/originals/1091500"));
+        let copy = fs::symlink_metadata(format!("{originals}/amd_fidelityfx_dx12_original.dll")).unwrap();
+        assert!(copy.is_file()); // not a link, which Wine would see through
+        assert!(!Path::new(&format!("{originals}/libxess_original.dll")).exists());
+        // only DLSS needs an RTX card
+        assert_eq!(env_of(&l, "NEURALSCALE_OWN_CARD").as_deref(), Some("1"));
+        assert!(env_of(&l, "PROTON_ENABLE_NVAPI").is_none() && env_of(&l, "NVIDIA_WINE_DLL_DIR").is_none());
+        // a second launch finds everything there already
+        x.run(json!({"upscaler": "sgsr2"}), &[]);
+    }
+
+    #[test]
+    fn an_older_proton_keeps_the_games_own_fsr() {
+        let x = ns();
+        x.ship_dlss("libxess.dll");
+        x.t.mkdir("neuralscale/wine/x86_64-windows");
+        x.t.write("neuralscale/wine/x86_64-windows/libxess.dll", "ours");
+        x.t.write("Proton 11.0 (ARM64)/proton", "self.env[\"WINEDLLPATH\"] = g_proton.lib_dir\n");
+        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr3"}), &[]), "NEURALSCALE").is_none());
+        let l = x.run(json!({"upscaler": "fsr3"}), &[]);
+        assert!(env_of(&l, "WINEDLLPATH").is_none() && env_of(&l, "NEURALSCALE").is_some());
+    }
+
+    #[test]
+    fn dlss_comes_before_fsr() {
+        let x = ns();
+        x.ship_dlss("libxess.dll");
+        x.ship_dlss("nvngx_dlss.dll");
+        let l = x.run(json!({"upscaler": "fsr3"}), &[]);
+        assert!(env_of(&l, "WINEDLLPATH").is_none() && env_of(&l, "NEURALSCALE_OWN_CARD").is_none());
+        assert_eq!(env_of(&l, "PROTON_ENABLE_NVAPI").as_deref(), Some("1"));
+    }
+
+    #[test]
+    fn automatic_leaves_fsr_alone_next_to_anti_cheat() {
+        let x = ns();
+        x.ship_dlss("ffx_fsr2_api_x64.dll");
+        fs::create_dir(format!("{}/EasyAntiCheat", x.game)).unwrap();
+        x.t.mkdir("neuralscale/wine/x86_64-windows");
+        x.t.write("neuralscale/wine/x86_64-windows/ffx_fsr2_api_x64.dll", "ours");
+        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr3"}), &[]), "NEURALSCALE").is_none());
+        // whoever picks an upscaler for the game itself gets it
+        let l = x.run(json!({"upscaler": "fsr3"}), &[]);
+        assert_eq!(env_of(&l, "WINEDLLOVERRIDES").as_deref(), Some("ffx_fsr2_api_x64=b,n"));
+    }
+
+    #[test]
+    fn a_launch_option_says_which_library_to_take() {
+        let x = ns();
+        x.ship_dlss("libxess.dll");
+        x.t.mkdir("neuralscale/wine/x86_64-windows");
+        x.t.write("neuralscale/wine/x86_64-windows/libxess.dll", "ours");
+        let l = x.run(json!({"upscaler": "fsr3"}), &[("WINEDLLOVERRIDES", "libxess=n")]);
+        assert_eq!(env_of(&l, "WINEDLLOVERRIDES").as_deref(), Some("libxess=n"));
     }
 
     #[test]
