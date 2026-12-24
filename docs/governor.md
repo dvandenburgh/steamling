@@ -16,7 +16,7 @@ Switch tabs with **L1**/**R1** or by tapping the icons. The open tab shows its n
 | Tab | Icon | What it controls |
 |---|---|---|
 | [This Game](#this-game) | Cartridge | One game's settings, or the defaults for every game: tweaks, performance, shader cache, sharing |
-| [NeuralScale](#neuralscale) | Small frame scaled up | The upscaler a game's DLSS runs, its sharpness, game fixes and launch options |
+| [NeuralScale](#neuralscale) | Small frame scaled up | The upscaler that takes over a game's DLSS, FSR or XeSS, its sharpness, game fixes and launch options |
 | [Performance](#performance) | Gauge | The performance overlay, CPU scheduler, fan curve and a live system monitor |
 | [Controller](#controller) | Gamepad | Calibration, stick response, buttons and paddles, rumble, gyro and stick lights |
 | [Files](#files) | Folder | Non-Steam games, file transfer by network or cable, save sync, SSH and SD card formatting |
@@ -105,9 +105,17 @@ game's settings. The fan curve and the Default settings aren't part of it.
 
 ![The top of the NeuralScale tab: what it does, the Game picker reading Pick a game, and the FSR 4 Lite on the NPU line saying it's ready](images/governor-neuralscale.jpeg)
 
-NeuralScale makes a game's DLSS setting run another upscaler on the handheld's GPU: **FSR 4 Lite**,
-**FSR 3** or **Snapdragon GSR 2**. The game is told it has an NVIDIA RTX card so it offers DLSS; you
-pick DLSS in its graphics settings. It only helps games that have DLSS.
+NeuralScale lets a game draw a smaller picture and makes it big and sharp on the handheld's GPU. It
+takes over the upscaler a game already has, and runs **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2** or
+**Steamling SR** in its place. You turn the game's own upscaling on in its graphics settings.
+
+| The game has | Works | Good to know |
+|---|---|---|
+| **DLSS** | Yes | The game is told it has an NVIDIA RTX card, so that it offers DLSS. |
+| **FSR 2, 3 or 4, or XeSS** | Often | Only when the game keeps it in a file of its own, and with Proton 11 or newer. Some games have FSR built into their program, where nothing can reach it. |
+| **None of them** | No | |
+
+A game that has DLSS and others gets it through DLSS.
 
 It's [NeuralScale](https://github.com/Steamling/neuralscale), Steamling's own upscaler, which started
 as michaelisomer-cyber's. The tab shows when the NeuralScale package is installed.
@@ -118,14 +126,16 @@ Settings**.
 
 ### Automatic
 
-**Automatic** turns the upscaler on in every game that ships DLSS. Pick the upscaler those games
-get, or **Off** (the default).
+**Automatic** turns the upscaler on in every game with an upscaler it can take over. Pick the one
+those games get, or **Off** (the default).
 
 - A game follows Automatic until you pick an **Upscaler** for it (**Off** included). Picking
   **Automatic** in its list hands it back.
-- Whether a game ships DLSS is checked when it starts (by looking for NVIDIA's DLSS library) and
-  remembered until Steam updates the game. The game's settings show the result.
-- You still pick DLSS in the game's own graphics settings.
+- The game's folder is checked for DLSS, FSR and XeSS when it starts. The game's settings show the
+  result.
+- Next to anti-cheat it leaves FSR and XeSS alone. An upscaler you pick for the game yourself is used
+  anyway, which is at your own risk in online games.
+- You still turn on DLSS, FSR or XeSS in the game's own graphics settings.
 
 ### One game
 
@@ -133,15 +143,15 @@ Pick a **Game** and turn on **Use Per-Game Settings** to set its own upscaler:
 
 | Setting | Choices | Notes |
 |---|---|---|
-| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. If the game gets too slow, **FSR 3** and **Snapdragon GSR 2** cost less. |
+| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **Steamling SR**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. If the game gets too slow, the others cost less. **Steamling SR** is new, and suits games that change their resolution as they go. |
 | **Sharpness** | **Off** to **100%** | How much the upscaled picture is sharpened. |
 | **NPU Power** *(NPU only)* | **Balanced**, **Turbo**, **Maximum** | Higher keeps the NPU clocked up for steadier frame times, at the cost of battery and heat. Read at game start. |
 
 **For the best result:**
 
 - Keep the game's resolution at the screen's (1920x1080 on the RP6, the size FSR 4 Lite works at)
-  and leave Steam's **Game Resolution** at its default. DLSS's quality level sets the size the
-  game draws at.
+  and leave Steam's **Game Resolution** at its default. The quality level of DLSS, FSR or XeSS sets
+  the size the game draws at.
 - Turning the upscaler on takes effect at the next launch. A new game sets up its Windows files on
   its first launch, so give it two.
 - After that, switching upscaler, sharpness or **Off** takes effect while the game runs. **Right
@@ -209,7 +219,7 @@ NEURALSCALE=fsr4_1_lite_gpu NEURALSCALE_SHARPNESS=50 steamling-game-launch %comm
 
 | Launch option | Setting |
 |---|---|
-| `NEURALSCALE=fsr4_1_lite_gpu`, `fsr3`, `sgsr2`, `fsr4_1_lite_npu` or `off` | Upscaler |
+| `NEURALSCALE=fsr4_1_lite_gpu`, `fsr3`, `sgsr2`, `ssr`, `fsr4_1_lite_npu` or `off` | Upscaler |
 | `NEURALSCALE_SHARPNESS=0` to `100` | Sharpness |
 | `NEURALSCALE_POWER=turbo` or `burst` | NPU Power (Turbo or Maximum) |
 | `NEURALSCALE_COLOR=srgb` or `pq` | Color Fix |
