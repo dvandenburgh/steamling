@@ -31,8 +31,9 @@ fn plain_value(text: &str) -> Option<String> {
         _ => text.split_at(text.find(char::is_whitespace).unwrap_or(text.len())),
     };
     let special = |c| "$`\\\"'~*?[]{}()<>|&;#!".contains(c);
-    let rest = rest.trim();
-    (!value.contains(special) && (rest.is_empty() || rest.starts_with('#'))).then(|| value.to_string())
+    // Right after the value, a # is still a part of it.
+    let comment = rest.starts_with(char::is_whitespace) && rest.trim_start().starts_with('#');
+    (!value.contains(special) && (comment || rest.trim().is_empty())).then(|| value.to_string())
 }
 
 fn is_name(s: &str) -> bool {
@@ -76,9 +77,10 @@ impl Board {
                 (taken, done) = (false, done || taken);
             } else if case && line == "*)" {
                 taken = !done;
-            } else if case && line.ends_with("\")") && line.starts_with('"') {
+            } else if let Some(arm) = line.strip_suffix(')').filter(|_| case) {
+                let arm = plain_value(arm)?;
                 let model = fs::read_to_string(&self.model).unwrap_or_default().replace('\0', "");
-                taken = !done && line[1..line.len() - 2] == *model.trim_end_matches('\n');
+                taken = !done && arm == model.trim_end_matches('\n');
             } else if case && line == "[ -n \"${_steamling_model}\" ] && \\" {
                 lines.next()?; // only a line for the journal
             } else if let Some(file) = line.strip_prefix(". ") {
@@ -249,6 +251,7 @@ mod tests {
             ("a b", None), // runs b with a in its environment
             ("a;b", None),
             ("\"a\"b", None),
+            ("\"a\"#b", None), // no comment, but a#b
         ] {
             assert_eq!(plain_value(text).as_deref(), want, "{text}");
         }
@@ -304,6 +307,19 @@ mod tests {
         d.write("b", "if true; then STEAMLING_X=\"$((20 + 1)) \"; fi\n");
         let board = d.board(&["a", "b"]);
         assert_eq!((board.get("STEAMLING_X"), board.get("STEAMLING_Y")), (Some("21 "), Some("2")));
+    }
+
+    /// What the dispatcher never has in it today: two names for one arm, or half of one.
+    #[test]
+    fn an_arm_it_cannot_read_goes_to_the_shell() {
+        let d = Dir::new("arms");
+        d.write("model", "Pocket B\0");
+        let case = |arm: &str| format!("case \"${{_steamling_model}}\" in\n{arm}\nX=1\n;;\n*)\nX=2\n;;\nesac\n");
+        for (arm, plain) in [("\"Pocket B\")", true), ("\"Pocket A\"|\"Pocket B\")", false), ("\")", false)] {
+            let mut values = HashMap::new();
+            assert_eq!(d.board(&[]).source(&case(arm), &mut values, 0).is_some(), plain, "{arm}");
+            assert!(!plain || values["X"] == "1");
+        }
     }
 
     #[test]
