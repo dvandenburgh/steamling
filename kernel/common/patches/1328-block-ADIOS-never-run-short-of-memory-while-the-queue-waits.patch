@@ -1,0 +1,388 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] block: ADIOS: never run short of memory while the queue waits
+
+Three ways ADIOS could go wrong when memory is short:
+
+Switching to it created its caches while the queue was frozen, and so did
+switching away. Creating a cache takes a lock that others hold while they
+wait for memory, and that memory can need a write to this very queue.
+Nothing moves again after that. Lockdep reports it on the first switch.
+
+Every request takes an adios_rq_data from a pool that kept enough for one
+hardware queue only, and nothing checked that it got one.
+
+A request that found no memory for its deadline group was left on no list.
+It was never sent to the disk, and merging or freeing it later took it off
+a list it had never been on.
+
+Allocate in alloc_sched_data(), before the queue is frozen, as Kyber does,
+and free in free_sched_data(), after it runs again. Keep the two caches for
+as long as the scheduler exists. Give the deadline groups a pool as well,
+and keep as many of each in reserve as the queue can have requests, so
+neither can run out.
+
+[steamling: ours, found by running the kernel with lock checking on. Tested
+with every allocation from both caches made to fail while btrfs was busy:
+the old code crashes at once, this finishes with the files right.]
+---
+--- a/block/adios.c
++++ b/block/adios.c
+@@ -276,9 +276,8 @@
+ 
+ 	struct adios_pcpu_completion __percpu *pcpu_completion;
+ 
+-	struct kmem_cache *rq_data_cache;
+ 	mempool_t *rq_data_pool;
+-	struct kmem_cache *dl_group_pool;
++	mempool_t *dl_group_pool;
+ 
+ 	struct request_queue *queue;
+ };
+@@ -302,6 +301,10 @@
+ 	bool managed;
+ } __attribute__((aligned(64)));
+ 
++// One of each for all queues: a cache can't be created or destroyed safely while a queue is frozen
++static struct kmem_cache *adios_rq_data_cache;
++static struct kmem_cache *adios_dl_group_cache;
++
+ static const int adios_prio_to_wmult[40] = {
+  /* -20 */     88761,     71755,     56483,     46273,     36291,
+  /* -15 */     29154,     23254,     18705,     14949,     11916,
+@@ -758,9 +761,8 @@
+ 
+ 	dlg = rb_entry_safe(parent, struct dl_group, node);
+ 	if (!dlg || dlg->deadline != deadline) {
+-		dlg = kmem_cache_zalloc(ad->dl_group_pool, GFP_ATOMIC);
+-		if (!dlg)
+-			return;
++		// Never fails: see adios_pool_size()
++		dlg = mempool_alloc(ad->dl_group_pool, GFP_ATOMIC);
+ 		dlg->deadline = deadline;
+ 		INIT_LIST_HEAD(&dlg->rqs);
+ 		rb_link_node(&dlg->node, parent, link);
+@@ -784,7 +786,7 @@
+ 	list_del_init(&rd->dl_node);
+ 	if (list_empty(&dlg->rqs)) {
+ 		rb_erase_cached(&dlg->node, root);
+-		kmem_cache_free(ad->dl_group_pool, dlg);
++		mempool_free(dlg, ad->dl_group_pool);
+ 	}
+ 	rd->dl_group = NULL;
+ 
+@@ -830,6 +832,16 @@
+ 	data->shallow_depth = ad->async_depth;
+ }
+ 
++// How many requests can be in the scheduler at once. Each holds one adios_rq_data and at most one
++// dl_group, so pools with this many in reserve always have one to give, however little memory the
++// system has left.
++static unsigned int adios_pool_size(struct request_queue *q, unsigned int nr_requests) {
++	struct blk_mq_tag_set *set = q->tag_set;
++
++	return blk_mq_is_shared_tags(set->flags) ?
++		nr_requests : nr_requests * set->nr_hw_queues;
++}
++
+ // The number of requests in the queue was notified from the block layer.
+ // Since 7.0 the async throttling depth lives in request_queue::async_depth
+ // and is user-tunable through /sys/block/<dev>/queue/async_depth, which
+@@ -837,6 +849,12 @@
+ // so that the knob actually takes effect (mq-deadline/kyber/bfq do the same).
+ static void adios_depth_updated(struct request_queue *q) {
+ 	struct adios_data *ad = q->elevator->elevator_data;
++	unsigned int size = adios_pool_size(q, q->nr_requests);
++
++	// The queue is frozen here, so nothing is using the pools
++	if (mempool_resize(ad->rq_data_pool, size) ||
++	    mempool_resize(ad->dl_group_pool, size))
++		pr_warn("adios: no memory to keep %u requests in reserve\n", size);
+ 
+ 	ad->async_depth = q->async_depth;
+ 	blk_mq_set_min_shallow_depth(q, ad->async_depth);
+@@ -1006,6 +1024,7 @@
+ 	struct adios_data *ad = rq->q->elevator->elevator_data;
+ 	struct adios_rq_data *rd;
+ 
++	// Never fails: see adios_pool_size()
+ 	rd = mempool_alloc(ad->rq_data_pool, GFP_ATOMIC);
+ 	memset(rd, 0, sizeof(*rd));
+ 	rd->rq = rq;
+@@ -1403,45 +1422,75 @@
+ 	return atomic_read(&ad->state) != 0;
+ }
+ 
+-// Initialize the scheduler-specific data when initializing the request queue
+-static int adios_init_sched(struct request_queue *q, struct elevator_queue *eq) {
++// Free everything adios_alloc_sched_data() allocated
++static void adios_free_sched_data(void *elv_data) {
++	struct adios_data *ad = elv_data;
++
++	if (!ad)
++		return;
++
++	for (u8 i = 0; i < ADIOS_OPTYPES; i++) {
++		struct latency_model *model = &ad->latency_model[i];
++
++		kfree(rcu_access_pointer(model->params));
++		free_percpu(model->pcpu_snapshot);
++		free_percpu(model->pcpu_buckets);
++	}
++	free_percpu(ad->pcpu_completion);
++	kfree(ad->aggr_buckets);
++	mempool_destroy(ad->dl_group_pool);
++	mempool_destroy(ad->rq_data_pool);
++	kfree(ad);
++}
++
++// Allocate what the scheduler needs for a queue. This runs before the queue is frozen: memory
++// asked for while it is frozen can wait for a write to that same queue, forever.
++static void *adios_alloc_sched_data(struct request_queue *q) {
++	unsigned int size = adios_pool_size(q, blk_mq_default_nr_requests(q->tag_set));
+ 	struct adios_data *ad;
+-	int ret = -ENOMEM;
+-	u8 optype = 0;
+ 
+ 	ad = kzalloc_node(sizeof(*ad), GFP_KERNEL, q->node);
+-	if (!ad) {
+-		pr_err("adios: Failed to create adios_data\n");
+-		goto put_eq;
+-	}
+-
+-	eq->elevator_data = ad;
+-
+-	// Create a memory pool for adios_rq_data
+-	ad->rq_data_cache = kmem_cache_create("adios_rq_data",
+-						sizeof(struct adios_rq_data),
+-						0, SLAB_HWCACHE_ALIGN, NULL);
+-	if (!ad->rq_data_cache) {
+-		pr_err("adios: Failed to create rq_data_cache\n");
+-		goto free_ad;
+-	}
+-
+-	ad->rq_data_pool = mempool_create_slab_pool(
+-						q->nr_requests, ad->rq_data_cache);
+-	if (!ad->rq_data_pool) {
+-		pr_err("adios: Failed to create rq_data_pool\n");
+-		goto destroy_rq_data_cache;
+-	}
+-
+-	/* Create a memory pool for dl_group */
+-	ad->dl_group_pool = kmem_cache_create("dl_group_pool",
+-						sizeof(struct dl_group),
+-						0, SLAB_HWCACHE_ALIGN, NULL);
+-	if (!ad->dl_group_pool) {
+-		pr_err("adios: Failed to create dl_group_pool\n");
+-		goto destroy_rq_data_pool;
++	if (!ad)
++		goto fail;
++
++	ad->rq_data_pool = mempool_create_slab_pool(size, adios_rq_data_cache);
++	ad->dl_group_pool = mempool_create_slab_pool(size, adios_dl_group_cache);
++	ad->aggr_buckets = kzalloc(sizeof(*ad->aggr_buckets), GFP_KERNEL);
++	ad->pcpu_completion = alloc_percpu(struct adios_pcpu_completion);
++	if (!ad->rq_data_pool || !ad->dl_group_pool || !ad->aggr_buckets ||
++	    !ad->pcpu_completion)
++		goto fail;
++
++	for (u8 i = 0; i < ADIOS_OPTYPES; i++) {
++		struct latency_model *model = &ad->latency_model[i];
++		struct latency_model_params *params;
++
++		spin_lock_init(&model->update_lock);
++		params = kzalloc(sizeof(*params), GFP_KERNEL);
++		if (!params)
++			goto fail;
++		params->last_update_jiffies = jiffies;
++		RCU_INIT_POINTER(model->params, params);
++
++		model->pcpu_buckets = alloc_percpu(struct lm_buckets);
++		model->pcpu_snapshot = alloc_percpu(struct lm_buckets);
++		if (!model->pcpu_buckets || !model->pcpu_snapshot)
++			goto fail;
+ 	}
+ 
++	return ad;
++
++fail:
++	pr_err("adios: not enough memory for this queue\n");
++	adios_free_sched_data(ad);
++	return NULL;
++}
++
++// Initialize the scheduler-specific data when initializing the request queue
++static int adios_init_sched(struct request_queue *q, struct elevator_queue *eq) {
++	struct adios_data *ad = eq->elevator_data;
++	u8 optype;
++
+ 	for (int i = 0; i < ADIOS_PQ_LEVELS; i++)
+ 		INIT_LIST_HEAD(&ad->prio_queue[i]);
+ 
+@@ -1455,45 +1504,8 @@
+ 		for (optype = 0; optype < ADIOS_OPTYPES; optype++)
+ 			INIT_LIST_HEAD(&ad->batch_queue[page][optype]);
+ 
+-	ad->aggr_buckets = kzalloc(sizeof(*ad->aggr_buckets), GFP_KERNEL);
+-	if (!ad->aggr_buckets) {
+-		pr_err("adios: Failed to allocate aggregation buckets\n");
+-		goto destroy_dl_group_pool;
+-	}
+-
+-	ad->pcpu_completion = alloc_percpu(struct adios_pcpu_completion);
+-	if (!ad->pcpu_completion) {
+-		pr_err("adios: Failed to allocate per-CPU completion data\n");
+-		goto free_aggr_buckets;
+-	}
+-
+ 	for (optype = 0; optype < ADIOS_OPTYPES; optype++) {
+ 		struct latency_model *model = &ad->latency_model[optype];
+-		struct latency_model_params *params;
+-
+-		spin_lock_init(&model->update_lock);
+-		params = kzalloc(sizeof(*params), GFP_KERNEL);
+-		if (!params) {
+-			pr_err("adios: Failed to allocate latency_model_params\n");
+-			goto free_buckets;
+-		}
+-		params->last_update_jiffies = jiffies;
+-		RCU_INIT_POINTER(model->params, params);
+-
+-		model->pcpu_buckets = alloc_percpu(struct lm_buckets);
+-		if (!model->pcpu_buckets) {
+-			pr_err("adios: Failed to allocate per-CPU buckets\n");
+-			kfree(params);
+-			goto free_buckets;
+-		}
+-
+-		model->pcpu_snapshot = alloc_percpu(struct lm_buckets);
+-		if (!model->pcpu_snapshot) {
+-			pr_err("adios: Failed to allocate per-CPU snapshot\n");
+-			free_percpu(model->pcpu_buckets);
+-			kfree(params);
+-			goto free_buckets;
+-		}
+ 
+ 		model->lm_shrink_at_kreqs  = default_lm_shrink_at_kreqs;
+ 		model->lm_shrink_at_gbytes = default_lm_shrink_at_gbytes;
+@@ -1505,8 +1517,6 @@
+ 		ad->batch_limit[optype] = default_batch_limit[optype];
+ 	}
+ 
+-	eq->elevator_data = ad;
+-
+ 	ad->is_rotational = !!(q->limits.features & BLK_FEAT_ROTATIONAL);
+ 	ad->global_latency_window = (ad->is_rotational)?
+ 		default_global_latency_window_rotational:
+@@ -1536,36 +1546,9 @@
+ 	q->async_depth = q->nr_requests;
+ 	adios_depth_updated(q);
+ 	return 0;
+-
+-free_buckets:
+-	pr_err("adios: Failed to allocate per-cpu buckets\n");
+-	while (optype-- > 0) {
+-		struct latency_model *prev_model = &ad->latency_model[optype];
+-		kfree(rcu_access_pointer(prev_model->params));
+-		free_percpu(prev_model->pcpu_snapshot);
+-		free_percpu(prev_model->pcpu_buckets);
+-	}
+-	free_percpu(ad->pcpu_completion);
+-free_aggr_buckets:
+-	kfree(ad->aggr_buckets);
+-destroy_dl_group_pool:
+-	kmem_cache_destroy(ad->dl_group_pool);
+-destroy_rq_data_pool:
+-	mempool_destroy(ad->rq_data_pool);
+-destroy_rq_data_cache:
+-	kmem_cache_destroy(ad->rq_data_cache);
+-free_ad:
+-	kfree(ad);
+-put_eq:
+-	/*
+-	 * Do NOT kobject_put(&eq->kobj) here: when ->init_sched() returns an
+-	 * error, blk_mq_init_sched() drops the last reference itself (see the
+-	 * "out:" label there). mq-deadline/bfq/kyber all just return the errno.
+-	 */
+-	return ret;
+ }
+ 
+-// Clean up and free resources when exiting the scheduler
++// Stop the scheduler. Its memory goes in adios_free_sched_data(), once the queue runs again.
+ static void adios_exit_sched(struct elevator_queue *e) {
+ 	struct adios_data *ad = e->elevator_data;
+ 
+@@ -1574,31 +1557,7 @@
+ 	for (int i = 0; i < 2; i++)
+ 		WARN_ON_ONCE(!list_empty(&ad->prio_queue[i]));
+ 
+-	for (u8 i = 0; i < ADIOS_OPTYPES; i++) {
+-		struct latency_model *model = &ad->latency_model[i];
+-		struct latency_model_params *params = rcu_access_pointer(model->params);
+-
+-		RCU_INIT_POINTER(model->params, NULL);
+-		kfree_rcu(params, rcu);
+-
+-		free_percpu(model->pcpu_snapshot);
+-		free_percpu(model->pcpu_buckets);
+-	}
+-
+-	synchronize_rcu();
+-
+-	free_percpu(ad->pcpu_completion);
+-	kfree(ad->aggr_buckets);
+-
+-	mempool_destroy(ad->rq_data_pool);
+-	kmem_cache_destroy(ad->rq_data_cache);
+-
+-	if (ad->dl_group_pool)
+-		kmem_cache_destroy(ad->dl_group_pool);
+-
+ 	blk_stat_disable_accounting(ad->queue);
+-
+-	kfree(ad);
+ }
+ 
+ static void sideload_latency_model(
+@@ -1954,6 +1913,8 @@
+ 		.completed_request	= adios_completed_request,
+ 		.finish_request		= adios_finish_request,
+ 		.has_work			= adios_has_work,
++		.alloc_sched_data	= adios_alloc_sched_data,
++		.free_sched_data	= adios_free_sched_data,
+ 		.init_sched			= adios_init_sched,
+ 		.exit_sched			= adios_exit_sched,
+ 	},
+@@ -1968,14 +1929,32 @@
+ 
+ // Initialize the ADIOS scheduler module
+ static int __init adios_init(void) {
++	int ret;
++
++	adios_rq_data_cache = KMEM_CACHE(adios_rq_data, SLAB_HWCACHE_ALIGN);
++	adios_dl_group_cache = KMEM_CACHE(dl_group, SLAB_HWCACHE_ALIGN);
++	if (!adios_rq_data_cache || !adios_dl_group_cache) {
++		ret = -ENOMEM;
++		goto destroy_caches;
++	}
++
+ 	printk(KERN_INFO "%s %s by %s\n",
+ 		ADIOS_PROGNAME, ADIOS_VERSION, ADIOS_AUTHOR);
+-	return elv_register(&mq_adios);
++	ret = elv_register(&mq_adios);
++	if (!ret)
++		return 0;
++
++destroy_caches:
++	kmem_cache_destroy(adios_dl_group_cache);
++	kmem_cache_destroy(adios_rq_data_cache);
++	return ret;
+ }
+ 
+ // Exit the ADIOS scheduler module
+ static void __exit adios_exit(void) {
+ 	elv_unregister(&mq_adios);
++	kmem_cache_destroy(adios_dl_group_cache);
++	kmem_cache_destroy(adios_rq_data_cache);
+ }
+ 
+ module_init(adios_init);
