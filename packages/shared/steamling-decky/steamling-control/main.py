@@ -27,7 +27,7 @@ from steamling_control.overlay import overlay_status, reassert_in_background, se
 from steamling_control.paddles import paddle_status, set_face_unified, set_paddles, sync_layout
 from steamling_control.rumble import restore_rumble, rumble_status, set_rumble
 from steamling_control.savesync import accept_device, set_sync, sync_status
-from steamling_control.sdcard import detect_sdcard, format_sdcard
+from steamling_control.sdcard import detect_sdcard, format_sdcard, set_card_folders
 from steamling_control.sharing import install_samba, set_share, share_status
 from steamling_control.snapshots import reboot_system, snapshot_status, start_rollback
 from steamling_control.stats import system_stats
@@ -92,6 +92,9 @@ class Plugin:
 
     async def format_sdcard(self, label):
         return await asyncio.to_thread(format_sdcard, label)
+
+    async def set_card_folders(self, on):
+        return await asyncio.to_thread(set_card_folders, bool(on))
 
     async def sync_status(self):
         return await asyncio.to_thread(sync_status)

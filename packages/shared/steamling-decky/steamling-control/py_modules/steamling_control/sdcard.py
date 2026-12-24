@@ -3,6 +3,7 @@ import re
 import threading
 from pathlib import Path
 
+from .cardfolders import folders_status, set_folders
 from .system import run_cmd
 
 # The microSD slot is mmcblk0, the internal OS disk sda. This constant is UI convenience only:
@@ -137,8 +138,16 @@ def detect_sdcard():
         "label": label,
         "mountpoint": mountpoint,
         "freeBytes": _free_bytes(mountpoint, _devno(fs_name)),
+        "folders": folders_status(props.get("ID_FS_UUID", "")),
         "bootDisk": _boots_from(SD_DISK),
     }
+
+
+def set_card_folders(on):
+    disk = Path(SD_DISK).name
+    parts = sorted(p.name for p in (SYS_BLOCK / disk).glob(f"{disk}p*"))
+    set_folders(on, parts[0] if parts else None)
+    return detect_sdcard()
 
 
 def format_sdcard(label):

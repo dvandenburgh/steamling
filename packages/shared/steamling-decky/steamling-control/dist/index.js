@@ -40,6 +40,7 @@ const setLedEnabled = (enabled) => call("set_led_enabled", enabled);
 const setLedBattery = (on) => call("set_led_battery", on);
 const detectSdcard = () => call("detect_sdcard");
 const formatSdcard = (label) => call("format_sdcard", label);
+const setCardFolders = (on) => call("set_card_folders", on);
 const shareStatus = () => call("share_status");
 const setShare = (on) => call("set_share", on);
 const installSamba = () => call("install_samba");
@@ -1672,6 +1673,20 @@ function cardState(card) {
         return card.mountpoint ? t("Ready for Steam games.") : t("Formatted for Steam, but not in use.");
     return card.fstype ? t("Formatted as {fstype}, which Steam can't use.", { fstype: card.fstype }) : t("Not formatted yet.");
 }
+function foldersState({ on, here, card, busy, note }) {
+    const left = on ? card : here;
+    if (busy)
+        return on ? t("Moving {name}. {left} to go.", { name: busy, left }) : t("Moving {name} back to the card. {left} to go.", { name: busy, left });
+    if (note === "saves")
+        return t("Some saves couldn't be copied to the card. Is it full?");
+    if (left && note === "room")
+        return t("The handheld is too full for {left} more.", { left });
+    if (left && note === "failed")
+        return t("{left} couldn't be moved. They work where they are.", { left });
+    if (left)
+        return t("{left} to go, while no game is running.", { left });
+    return on ? t("Games on the card start faster. Saves are copied to it when you close a game.") : t("They're on the card, with the games.");
+}
 const cardSummary = (card) => [card.label || t("no name"), cardSize(card), card.fstype].filter(Boolean).join(", ");
 // closeModal must not be forwarded to ConfirmModal: its OK handler would close the dialog
 // at once, and it has to stay open until the format finishes.
@@ -1751,10 +1766,25 @@ function SdCard() {
             setBusy(false);
         }
     };
+    const keepFolders = async (on) => {
+        if (busyRef.current)
+            return;
+        setBusy(true);
+        setStatus("");
+        try {
+            setCard(await setCardFolders(on));
+        }
+        catch (error) {
+            setStatus(errorText(error));
+        }
+        finally {
+            setBusy(false);
+        }
+    };
     const confirmFormat = () => card && DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), onConfirm: runFormat }));
     // Nothing to name or format without a card, or on the one Steamling is running from.
     const formattable = !!card?.present && !card.bootDisk;
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [formattable ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: card.label || t("No name"), value: cardSpace(card), description: cardState(card) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Erases everything on it."), disabled: busy, onClick: confirmFormat, children: busy ? t("Formatting…") : t("Format SD Card") }) })] })) : (SP_JSX.jsx(Info, { label: !card
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [formattable ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: card.label || t("No name"), value: cardSpace(card), description: cardState(card) }), card.mountpoint && card.folders ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Windows Folders on the Handheld"), description: foldersState(card.folders), checked: card.folders.on, disabled: busy, onChange: keepFolders }) })) : null, SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Erases everything on it."), disabled: busy, onClick: confirmFormat, children: busy ? t("Formatting…") : t("Format SD Card") }) })] })) : (SP_JSX.jsx(Info, { label: !card
                     ? readError || t("Checking…")
                     : card.present
                         ? t("Steamling runs from this card, so it can't be formatted here.")

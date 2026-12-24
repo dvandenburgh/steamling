@@ -414,13 +414,25 @@ Card** does the same; this section also shows what's on the card first.
 2. Press **Format SD Card**, change the name if you like, and type `format` to confirm.
 
 > **Caution:**
-> Formatting erases everything on the card.
+> Formatting erases everything on the card, and the Windows folders of its games.
+
+**Windows Folders on the Handheld** is on by default. You still install games on the card as usual.
+Only the small Windows folder each one gets from Proton (about half a GB) is kept on built-in
+storage, so games start faster and their saves don't slow down the card.
+
+- Folders move by themselves while no game is running. Until then a game runs from the card.
+- When you close a game, its saves are copied to the card, so the card works in another Steamling
+  handheld or a Steam Deck. What you save there comes back with the card.
+- If the same save changed in both places, the newer one counts. The other is kept in
+  `~/.local/share/steamling/cards/`, in the card's `conflicts` folder.
+- At least 5 GB of built-in storage always stays free.
+- Turn it off and everything moves back to the card.
 
 > **Tip:**
-> Card speed matters. Look for **A2** (or at least **A1**) on the card. Steamling keeps each
-> game's shader cache and FEX cache on built-in storage, so the card only reads the game itself;
-> saves stay with the game. To compare, move a game to built-in storage in Steam (**Properties →
-> Installed Files → Move install folder**).
+> Card speed matters. Buy a known brand with **A2** (or at least **A1**) and **V30** on it. Steamling
+> also keeps each game's shader cache and FEX cache on built-in storage, so the card mostly just
+> reads the game. To compare, move a game to built-in storage in Steam (**Properties → Installed
+> Files → Move install folder**).
 
 ## System
 

@@ -1,8 +1,8 @@
-import { ButtonItem, ConfirmModal, PanelSection, PanelSectionRow, TextField, showModal } from "@decky/ui";
+import { ButtonItem, ConfirmModal, PanelSection, PanelSectionRow, TextField, ToggleField, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
-import { detectSdcard, formatSdcard } from "../backend";
+import { detectSdcard, formatSdcard, setCardFolders } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
-import type { SdcardInfo } from "../types";
+import type { CardFolders, SdcardInfo } from "../types";
 import { t } from "../i18n";
 import { Info, Problem } from "./widgets";
 import { errorText } from "../lib/util";
@@ -18,6 +18,16 @@ const cardSpace = (card: SdcardInfo) =>
 function cardState(card: SdcardInfo) {
   if (card.fstype === "ext4") return card.mountpoint ? t("Ready for Steam games.") : t("Formatted for Steam, but not in use.");
   return card.fstype ? t("Formatted as {fstype}, which Steam can't use.", { fstype: card.fstype }) : t("Not formatted yet.");
+}
+
+function foldersState({ on, here, card, busy, note }: CardFolders) {
+  const left = on ? card : here;
+  if (busy) return on ? t("Moving {name}. {left} to go.", { name: busy, left }) : t("Moving {name} back to the card. {left} to go.", { name: busy, left });
+  if (note === "saves") return t("Some saves couldn't be copied to the card. Is it full?");
+  if (left && note === "room") return t("The handheld is too full for {left} more.", { left });
+  if (left && note === "failed") return t("{left} couldn't be moved. They work where they are.", { left });
+  if (left) return t("{left} to go, while no game is running.", { left });
+  return on ? t("Games on the card start faster. Saves are copied to it when you close a game.") : t("They're on the card, with the games.");
 }
 
 const cardSummary = (card: SdcardInfo) =>
@@ -125,6 +135,18 @@ export function SdCard() {
       setBusy(false);
     }
   };
+  const keepFolders = async (on: boolean) => {
+    if (busyRef.current) return;
+    setBusy(true);
+    setStatus("");
+    try {
+      setCard(await setCardFolders(on));
+    } catch (error) {
+      setStatus(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
   const confirmFormat = () => card && showModal(<FormatConfirmModal summary={cardSummary(card)} onConfirm={runFormat} />);
 
   // Nothing to name or format without a card, or on the one Steamling is running from.
@@ -134,6 +156,17 @@ export function SdCard() {
       {formattable ? (
         <>
           <Info label={card.label || t("No name")} value={cardSpace(card)} description={cardState(card)} />
+          {card.mountpoint && card.folders ? (
+            <PanelSectionRow>
+              <ToggleField
+                label={t("Windows Folders on the Handheld")}
+                description={foldersState(card.folders)}
+                checked={card.folders.on}
+                disabled={busy}
+                onChange={keepFolders}
+              />
+            </PanelSectionRow>
+          ) : null}
           <PanelSectionRow>
             <ButtonItem layout="below" description={t("Erases everything on it.")} disabled={busy} onClick={confirmFormat}>
               {busy ? t("Formatting…") : t("Format SD Card")}

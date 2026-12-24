@@ -169,6 +169,18 @@ export interface ConfigImportResult {
   enabled?: boolean;
 }
 
+/** The Windows folders of the games on the card: on the handheld, or on their way. */
+export interface CardFolders {
+  on: boolean;
+  /** How many are on the handheld, and on the card. */
+  here: number;
+  card: number;
+  /** The game whose folder is being moved. */
+  busy: string;
+  /** Why some stayed: "room", "failed" or "saves". */
+  note: string;
+}
+
 export interface SdcardInfo {
   present: boolean;
   bootDisk?: boolean;
@@ -179,6 +191,7 @@ export interface SdcardInfo {
   mountpoint?: string;
   /** null while the card isn't in use, or when it can't be told. */
   freeBytes?: number | null;
+  folders?: CardFolders;
 }
 
 export interface LedSide {

@@ -22,6 +22,7 @@ export const setLedEnabled = (enabled: boolean) => call<[boolean], LedConfig>("s
 export const setLedBattery = (on: boolean) => call<[boolean], LedConfig>("set_led_battery", on);
 export const detectSdcard = () => call<[], SdcardInfo>("detect_sdcard");
 export const formatSdcard = (label: string) => call<[string], SdcardInfo>("format_sdcard", label);
+export const setCardFolders = (on: boolean) => call<[boolean], SdcardInfo>("set_card_folders", on);
 export const shareStatus = () => call<[], ShareStatus>("share_status");
 export const setShare = (on: boolean) => call<[boolean], ShareStatus>("set_share", on);
 export const installSamba = () => call<[], ShareStatus>("install_samba");
