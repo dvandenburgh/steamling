@@ -410,7 +410,7 @@ Formats a microSD card for Steam game storage, the same way a Steam Deck does. C
 here work in a Steam Deck and the other way round. Steam's own **Settings → Storage → Format SD
 Card** does the same; this section also shows what's on the card first.
 
-1. Check the card it found: its name, its size and whether Steam can use it.
+1. Check the card it found: its name, how much is free, and whether Steam can use it.
 2. Press **Format SD Card**, change the name if you like, and type `format` to confirm.
 
 > **Caution:**

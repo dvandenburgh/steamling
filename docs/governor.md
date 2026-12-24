@@ -446,7 +446,7 @@ Card** does the same; this section also shows what's on the card first.
 
 ![USB file transfer, then the SD Card section showing a mounted 500 GB card](images/governor-sd-card.jpeg)
 
-1. Check the card it found: its name, its size and whether Steam can use it.
+1. Check the card it found: its name, how much is free, and whether Steam can use it.
 2. Press **Format SD Card**, change the name if you like, and type `format` to confirm.
 
 > [!CAUTION]

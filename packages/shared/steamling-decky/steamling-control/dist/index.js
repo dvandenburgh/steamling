@@ -1664,6 +1664,9 @@ function SaveSync() {
 }
 
 const cardSize = (card) => (card.sizeBytes ? `${(card.sizeBytes / 1e9).toFixed(0)} GB` : "");
+// Tenths only matter once it's nearly full.
+const freeSize = (bytes) => `${(bytes / 1e9).toFixed(bytes < 1e10 ? 1 : 0)} GB`;
+const cardSpace = (card) => card.freeBytes == null ? cardSize(card) : t("{free} free of {size}", { free: freeSize(card.freeBytes), size: cardSize(card) });
 function cardState(card) {
     if (card.fstype === "ext4")
         return card.mountpoint ? t("Ready for Steam games.") : t("Formatted for Steam, but not in use.");
@@ -1751,7 +1754,7 @@ function SdCard() {
     const confirmFormat = () => card && DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), onConfirm: runFormat }));
     // Nothing to name or format without a card, or on the one Steamling is running from.
     const formattable = !!card?.present && !card.bootDisk;
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [formattable ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: card.label || t("No name"), value: cardSize(card), description: cardState(card) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Erases everything on it."), disabled: busy, onClick: confirmFormat, children: busy ? t("Formatting…") : t("Format SD Card") }) })] })) : (SP_JSX.jsx(Info, { label: !card
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [formattable ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: card.label || t("No name"), value: cardSpace(card), description: cardState(card) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Erases everything on it."), disabled: busy, onClick: confirmFormat, children: busy ? t("Formatting…") : t("Format SD Card") }) })] })) : (SP_JSX.jsx(Info, { label: !card
                     ? readError || t("Checking…")
                     : card.present
                         ? t("Steamling runs from this card, so it can't be formatted here.")

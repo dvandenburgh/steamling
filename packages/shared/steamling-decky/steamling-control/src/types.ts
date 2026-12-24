@@ -177,6 +177,8 @@ export interface SdcardInfo {
   fstype?: string;
   label?: string;
   mountpoint?: string;
+  /** null while the card isn't in use, or when it can't be told. */
+  freeBytes?: number | null;
 }
 
 export interface LedSide {

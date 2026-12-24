@@ -1,3 +1,4 @@
+import os
 import re
 import threading
 from pathlib import Path
@@ -65,6 +66,22 @@ def _mounts():
     return out
 
 
+def _free_bytes(mountpoint, devno):
+    """What's left on the card, or None if that can't be told. The host's mounts show up in an x86
+    loader's namespace too, but only what's on the card's own device counts: an empty mount point
+    would answer for the handheld."""
+    if not mountpoint:
+        return None
+    try:
+        dev = os.stat(mountpoint).st_dev
+        if f"{os.major(dev)}:{os.minor(dev)}" != devno:
+            return None
+        fs = os.statvfs(mountpoint)
+    except OSError:
+        return None
+    return fs.f_bavail * fs.f_frsize
+
+
 # Which disk the system boots from cannot change without a reboot, so the answer is kept once
 # findmnt has given one. findmnt resolves what mountinfo cannot: a kernel-mounted root reads
 # /dev/root there, and btrfs SOURCE carries a [/subvol] suffix. /flash counts: a card can hold
@@ -119,6 +136,7 @@ def detect_sdcard():
         "fstype": props.get("ID_FS_TYPE", ""),
         "label": label,
         "mountpoint": mountpoint,
+        "freeBytes": _free_bytes(mountpoint, _devno(fs_name)),
         "bootDisk": _boots_from(SD_DISK),
     }
 
