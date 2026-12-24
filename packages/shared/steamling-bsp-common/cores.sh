@@ -1,6 +1,6 @@
-# /usr/lib/steamling/cores.sh: a board's core split, sourced by the game pin (steamling-steam-env)
-# and the background services' (steamling-core-split-generator). steamlingd reads it in board.rs for
-# the emulator pin and irq placement, and its tests hold the two to the same answers.
+# /usr/lib/steamling/cores.sh: a board's core split, sourced by the game pin (steamling-steam-env).
+# steamlingd has the same in board.rs, for the emulator pin, irq placement and the background
+# services' cores (steamling-core-split-generator); its tests hold the two to the same answers.
 # POSIX sh; every function runs in a subshell, so sourcing leaks no variables.
 
 # STEAMLING_BIG_CORES as a comma list ("3-7" -> "3,4,5,6,7"); empty if unset or malformed, since

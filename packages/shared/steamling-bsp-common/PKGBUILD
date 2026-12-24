@@ -3,14 +3,14 @@
 # live in devices/<name>/packages/steamling-bsp-<name>, which depends on this package.
 pkgname=steamling-bsp-common
 pkgver=0.2.2
-pkgrel=2
+pkgrel=3
 pkgdesc="steamling shared board support: what happens around sleep, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # steamling-core rides along so a plain -Syu delivers the mandatory layer to devices that
 # predate it: a new package name only reaches installed devices via a dep edge.
-depends=('bash' 'sudo' 'steamling-core' 'steamlingd>=0.1.0-13' 'steamling-base' 'diffutils' 'wireplumber' 'python' 'cpio' 'zram-generator')
+depends=('bash' 'sudo' 'steamling-core' 'steamlingd>=0.1.0-19' 'steamling-base' 'diffutils' 'wireplumber' 'python' 'cpio' 'zram-generator')
 # Older kernels own the /flash deploy files: the versioned conflict makes pacman upgrade the
 # kernel in the same transaction instead of failing on file conflicts.
 conflicts=('linux-steamling-sm8550<7.2.10-3')
@@ -38,7 +38,6 @@ source=('20-steamling-powerkey.conf'
         'steamling-zram-recompress' 'steamling-zram-recompress.service' 'steamling-zram-recompress.timer'
         '60-steamling-deck.conf'
         'steamling-cmdline-sync' '91-steamling-cmdline.hook' 'cores.sh'
-        'steamling-core-split-generator'
         'steamling-boot-deploy' 'steamling-build-bootimg' 'steamling-mkkernel' '90-linux-steamling.hook'
         'steamling-bls'
         'steamling-volumed.service' '10-steamling-journal.conf'
@@ -53,7 +52,7 @@ source=('20-steamling-powerkey.conf'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -149,8 +148,8 @@ package() {
   install -Dm644 "${srcdir}/org.steamling.Perf.conf" "${pkgdir}/usr/share/dbus-1/system.d/org.steamling.Perf.conf"
 
   install -Dm644 "${srcdir}/cores.sh" "${pkgdir}/usr/lib/steamling/cores.sh"
-  install -Dm755 "${srcdir}/steamling-core-split-generator" \
-    "${pkgdir}/usr/lib/systemd/system-generators/steamling-core-split-generator"
+  install -d "${pkgdir}/usr/lib/systemd/system-generators"
+  ln -sf ../../steamling/steamlingd "${pkgdir}/usr/lib/systemd/system-generators/steamling-core-split-generator"
   install -Dm644 "${srcdir}/steamling-rt-ladder.service" "${pkgdir}/usr/lib/systemd/system/steamling-rt-ladder.service"
   ln -sf "../steamling-rt-ladder.service" "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-rt-ladder.service"
   install -Dm644 "${srcdir}/rtkit-limits.conf" \

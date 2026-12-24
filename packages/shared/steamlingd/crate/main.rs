@@ -20,12 +20,14 @@
 //   steamling-sleep            what happens around the handheld's sleep
 //   steamling-gamepad-calibration-restore   the saved stick calibration and response, at boot
 //   steamling-panel-calibration             the panel's refresh rate, trimmed to its nominal one
+//   steamling-core-split-generator          background services kept off the cores games run on
 //   steamling-steam-splash     game mode's splash, and Steam's parent under gamescope
 //   steamling-game-launch      the launch-option prefix Governor puts before every Steam game
 // They were Python daemons, the first four about 65 MB between them; the shared binary's pages
 // count once.
 mod board;
 mod cemuprofile;
+mod coresplit;
 mod dsu;
 mod emulaunch;
 mod evdev;
@@ -80,6 +82,7 @@ fn main() -> ExitCode {
     match (Some(name), raw.get(1).and_then(|a| a.to_str())) {
         (Some("steamling-game-launch"), _) => return ExitCode::from(gamelaunch::run(&raw[1..]) as u8),
         (Some("steamling-steam-splash"), _) => return ExitCode::from(steamsplash::run(&raw[1..]) as u8),
+        (Some("steamling-core-split-generator"), _) => return ExitCode::from(coresplit::run(rest) as u8),
         (Some("steamling-play"), _) => return ExitCode::from(emulaunch::play(rest) as u8),
         // By its arguments too, since systemd may run the program a hook links to under its own name.
         (Some("steamling-sleep"), _) | (_, Some("pre" | "post")) => return ExitCode::from(sleep::run(rest) as u8),
