@@ -137,7 +137,7 @@ export function Content() {
     ...(hw(config).upscaler
       ? [{ id: "NeuralScale", title: title("NeuralScale", t("NeuralScale")), content: tabContent(<NeuralScale config={config} setConfig={setConfig} />) }]
       : []),
-    { id: "Performance", title: title("Performance", t("Performance")), content: tabContent(<Performance config={config} setConfig={setConfig} reload={load} />) },
+    { id: "Performance", title: title("Performance", t("Performance")), content: tabContent(<Performance config={config} setConfig={setConfig} />) },
     { id: "Controller", title: title("Controller", t("Controller")), content: tabContent(<Controller config={config} setConfig={setConfig} reload={load} />) },
     { id: "Files", title: title("Files", t("Files")), content: tabContent(<Files />) },
     { id: "System", title: title("System", t("System")), content: tabContent(<System />) },

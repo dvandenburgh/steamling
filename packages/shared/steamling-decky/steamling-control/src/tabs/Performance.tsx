@@ -1,29 +1,36 @@
 import { PanelSection } from "@decky/ui";
+import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { setFanMode, setLavdMode } from "../backend";
 import type { Modes } from "../backend";
 import { fanOptions, hw, lavdOptions } from "../components/GameFields";
 import { PerformanceOverlay } from "../components/PerformanceOverlay";
 import { SystemMonitor } from "../components/SystemMonitor";
-import { Note, SelectEdit } from "../components/widgets";
+import { Note, Problem, SelectEdit } from "../components/widgets";
+import { errorText } from "../lib/util";
 import type { Config } from "../types";
 import { t } from "../i18n";
 
 // How hard the handheld runs, and the numbers that show whether a change helped: the overlay
 // first, since it's what people reach for mid-game.
-export function Performance({ config, setConfig, reload }: {
+export function Performance({ config, setConfig }: {
   config: Config;
   setConfig: Dispatch<SetStateAction<Config | null>>;
-  reload: () => void;
 }) {
   const has = hw(config);
+  const [error, setError] = useState("");
   // The live, handheld-wide modes, applied at once through the backend.
-  const applyMode = async (setter: (mode: string) => Promise<Modes>, mode: string) => {
+  const applyMode = async (field: keyof Modes, setter: (mode: string) => Promise<Modes>, mode: string) => {
+    const before = config[field];
+    const show = (modes: Partial<Modes>) => setConfig((current) => (current ? { ...current, ...modes } : current));
+    setError("");
+    show({ [field]: mode });
     try {
-      const next = await setter(mode);
-      setConfig((current) => (current ? { ...current, fanMode: next.fanMode, lavdMode: next.lavdMode } : current));
-    } catch (error) {
-      reload();
+      const { fanMode, lavdMode } = await setter(mode);
+      show({ fanMode, lavdMode });
+    } catch (err) {
+      show({ [field]: before });
+      setError(errorText(err));
     }
   };
   return (
@@ -32,8 +39,9 @@ export function Performance({ config, setConfig, reload }: {
       {has.scheduler || has.fan ? (
         <PanelSection title={t("CPU AND FAN")}>
           <Note>{t("For every game. A game with its own settings uses those while it runs.")}</Note>
-          {has.scheduler ? <SelectEdit label={t("CPU Scheduler")} value={config.lavdMode} options={lavdOptions} onChange={(mode) => applyMode(setLavdMode, mode)} /> : null}
-          {has.fan ? <SelectEdit label={t("Fan Curve")} value={config.fanMode} options={fanOptions} onChange={(mode) => applyMode(setFanMode, mode)} /> : null}
+          {has.scheduler ? <SelectEdit label={t("CPU Scheduler")} value={config.lavdMode} options={lavdOptions} onChange={(mode) => applyMode("lavdMode", setLavdMode, mode)} /> : null}
+          {has.fan ? <SelectEdit label={t("Fan Curve")} value={config.fanMode} options={fanOptions} onChange={(mode) => applyMode("fanMode", setFanMode, mode)} /> : null}
+          <Problem>{error}</Problem>
         </PanelSection>
       ) : null}
       <SystemMonitor />

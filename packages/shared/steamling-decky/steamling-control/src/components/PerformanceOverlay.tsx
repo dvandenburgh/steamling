@@ -52,9 +52,11 @@ export function PerformanceOverlay() {
     if (busy.current || level === "custom") return;
     busy.current = true;
     setError("");
+    setOverlayState({ ...overlay, level });
     try {
       setOverlayState(await setOverlay(level));
     } catch (err) {
+      setOverlayState(overlay);
       setError(errorText(err));
     } finally {
       busy.current = false;

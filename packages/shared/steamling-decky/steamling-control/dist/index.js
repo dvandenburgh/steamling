@@ -2409,10 +2409,12 @@ function PerformanceOverlay() {
             return;
         busy.current = true;
         setError("");
+        setOverlayState({ ...overlay, level });
         try {
             setOverlayState(await setOverlay(level));
         }
         catch (err) {
+            setOverlayState(overlay);
             setError(errorText(err));
         }
         finally {
@@ -2517,19 +2519,25 @@ function SystemMonitor() {
 
 // How hard the handheld runs, and the numbers that show whether a change helped: the overlay
 // first, since it's what people reach for mid-game.
-function Performance({ config, setConfig, reload }) {
+function Performance({ config, setConfig }) {
     const has = hw(config);
+    const [error, setError] = SP_REACT.useState("");
     // The live, handheld-wide modes, applied at once through the backend.
-    const applyMode = async (setter, mode) => {
+    const applyMode = async (field, setter, mode) => {
+        const before = config[field];
+        const show = (modes) => setConfig((current) => (current ? { ...current, ...modes } : current));
+        setError("");
+        show({ [field]: mode });
         try {
-            const next = await setter(mode);
-            setConfig((current) => (current ? { ...current, fanMode: next.fanMode, lavdMode: next.lavdMode } : current));
+            const { fanMode, lavdMode } = await setter(mode);
+            show({ fanMode, lavdMode });
         }
-        catch (error) {
-            reload();
+        catch (err) {
+            show({ [field]: before });
+            setError(errorText(err));
         }
     };
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(PerformanceOverlay, {}), has.scheduler || has.fan ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("CPU AND FAN"), children: [SP_JSX.jsx(Note, { children: t("For every game. A game with its own settings uses those while it runs.") }), has.scheduler ? SP_JSX.jsx(SelectEdit, { label: t("CPU Scheduler"), value: config.lavdMode, options: lavdOptions, onChange: (mode) => applyMode(setLavdMode, mode) }) : null, has.fan ? SP_JSX.jsx(SelectEdit, { label: t("Fan Curve"), value: config.fanMode, options: fanOptions, onChange: (mode) => applyMode(setFanMode, mode) }) : null] })) : null, SP_JSX.jsx(SystemMonitor, {})] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(PerformanceOverlay, {}), has.scheduler || has.fan ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("CPU AND FAN"), children: [SP_JSX.jsx(Note, { children: t("For every game. A game with its own settings uses those while it runs.") }), has.scheduler ? SP_JSX.jsx(SelectEdit, { label: t("CPU Scheduler"), value: config.lavdMode, options: lavdOptions, onChange: (mode) => applyMode("lavdMode", setLavdMode, mode) }) : null, has.fan ? SP_JSX.jsx(SelectEdit, { label: t("Fan Curve"), value: config.fanMode, options: fanOptions, onChange: (mode) => applyMode("fanMode", setFanMode, mode) }) : null, SP_JSX.jsx(Problem, { children: error })] })) : null, SP_JSX.jsx(SystemMonitor, {})] }));
 }
 
 function About() {
@@ -3107,7 +3115,7 @@ function Content() {
         ...(hw(config).upscaler
             ? [{ id: "NeuralScale", title: title("NeuralScale", t("NeuralScale")), content: tabContent(SP_JSX.jsx(NeuralScale, { config: config, setConfig: setConfig })) }]
             : []),
-        { id: "Performance", title: title("Performance", t("Performance")), content: tabContent(SP_JSX.jsx(Performance, { config: config, setConfig: setConfig, reload: load })) },
+        { id: "Performance", title: title("Performance", t("Performance")), content: tabContent(SP_JSX.jsx(Performance, { config: config, setConfig: setConfig })) },
         { id: "Controller", title: title("Controller", t("Controller")), content: tabContent(SP_JSX.jsx(Controller, { config: config, setConfig: setConfig, reload: load })) },
         { id: "Files", title: title("Files", t("Files")), content: tabContent(SP_JSX.jsx(Files, {})) },
         { id: "System", title: title("System", t("System")), content: tabContent(SP_JSX.jsx(System, {})) },

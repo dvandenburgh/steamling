@@ -43,7 +43,6 @@ def set_lavd_mode(mode):
         raise ValueError(f"unknown lavd mode: {mode!r}")
     # The helper persists the mode and restarts steamling-lavd.service (live scheduler swap).
     proc = run_cmd(["/usr/bin/steamling-lavd-mode", mode], timeout=30)
-    if proc is None:
-        raise RuntimeError("steamling-lavd-mode failed to spawn")
-    if proc.returncode != 0:
-        raise RuntimeError(f"steamling-lavd-mode failed (rc={proc.returncode}): {(proc.stderr or '').strip()[:300]}")
+    if proc is None or proc.returncode != 0:
+        detail = ((proc.stderr if proc else "") or "").strip()[-300:]
+        raise RuntimeError(f"Couldn't switch the CPU scheduler: {detail or 'no answer'}")
