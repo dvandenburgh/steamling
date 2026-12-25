@@ -10,7 +10,8 @@ CLIENT="${CLIENT_DIR}/steam"
 
 # Elapsed marks for the phases the user sees as a black screen; the splash shares the clock.
 # Milliseconds: most phases take well under a second, so whole seconds showed only zeros. bash's
-# own clock (EPOCHREALTIME, in microseconds once the decimal point is dropped) starts no process.
+# own clock (EPOCHREALTIME, in microseconds once the decimal point is dropped) starts no process, and
+# nothing waits for the journal's copy.
 _t="${EPOCHREALTIME//[!0-9]/}"
 export STEAMLING_STEAM_T0="$(( _t / 1000 ))"
 mark() {
@@ -18,7 +19,7 @@ mark() {
   local ms=$(( t / 1000 - STEAMLING_STEAM_T0 ))
   printf -v m '+%d.%03ds: %s' $(( ms / 1000 )) $(( ms % 1000 )) "$*"
   echo "[steamling-steam] ${m}"
-  logger -t steamling-steam -- "${m}" 2>/dev/null || true
+  logger -t steamling-steam -- "${m}" 2>/dev/null &
 }
 
 # Order matters: the client's own dir FIRST (its bundled libvpx.so.6 shadows the system one),
