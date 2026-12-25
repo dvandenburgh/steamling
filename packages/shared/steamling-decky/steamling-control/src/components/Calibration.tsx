@@ -150,7 +150,7 @@ function CalibrationModal({ closeModal }: { closeModal?: () => void }) {
           <LiveReadings live={status.live} />
           <ModalButtons>
             <DialogButton disabled={busy} onClick={() => run(calibrationStart)}>{t("Start")}</DialogButton>
-            <DialogButton disabled={busy} onClick={() => run(calibrationReset)}>{t("Reset to Defaults")}</DialogButton>
+            <DialogButton disabled={busy || !status.saved} onClick={() => run(calibrationReset)}>{t("Reset to Defaults")}</DialogButton>
             <DialogButton disabled={busy} onClick={() => closeModal?.()}>{t("Close")}</DialogButton>
           </ModalButtons>
         </>
