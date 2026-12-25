@@ -74,7 +74,7 @@ fn is_xml_char(c: char) -> bool {
 }
 
 /// Text with its references resolved.
-fn unescape(s: &str) -> Result<String, String> {
+pub fn unescape(s: &str) -> Result<String, String> {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
     while let Some(i) = rest.find('&') {
@@ -280,6 +280,13 @@ pub fn parse(data: &str) -> Result<Element, String> {
         return p.err("junk after document element");
     }
     Ok(root)
+}
+
+/// A string as it's written in an attribute, which is also right between tags.
+pub fn escaped(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    escape_attr(s, &mut out);
+    out
 }
 
 fn escape_text(s: &str, out: &mut String) {

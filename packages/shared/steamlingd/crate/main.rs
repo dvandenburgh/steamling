@@ -15,6 +15,7 @@
 //   steamling-x-window-size    the X screen's size and some windows' (game mode's splash)
 //   steamling-steam-sync       ES-DE, its favorites and the streaming apps as Steam shortcuts
 //   steamling-seed-merge       emulator config seeds merged into the user's files
+//   steamling-roms-init        the emulators' folders and settings, at each login
 //   steamling-roms-sync        one games list for ES-DE from the handheld and any microSD card
 //   steamling-play, es-*       emulated games, from a Steam shortcut and from ES-DE
 //   steamling-sleep            what happens around the handheld's sleep
@@ -47,6 +48,7 @@ mod powerlog;
 mod py;
 mod pylit;
 mod pyre;
+mod romsinit;
 mod romsync;
 mod rt;
 mod seedmerge;
@@ -63,12 +65,13 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
-const APPLETS: [(&str, &str); 8] = [
+const APPLETS: [(&str, &str); 9] = [
     ("steamling-gamepad-target", "gamepad-target"),
     ("steamling-perf", "perf"),
     ("steamling-x-window-size", "x-window-size"),
     ("steamling-steam-sync", "steam-sync"),
     ("steamling-seed-merge", "seed-merge"),
+    ("steamling-roms-init", "roms-init"),
     ("steamling-roms-sync", "roms-sync"),
     ("steamling-gamepad-calibration-restore", "gamepad-calibration"),
     ("steamling-panel-calibration", "panel-calibration"),
@@ -106,6 +109,7 @@ fn main() -> ExitCode {
         ["x-window-size", rest @ ..] => return ExitCode::from(xwin::run(rest) as u8),
         ["steam-sync", rest @ ..] => return ExitCode::from(steamsync::run(rest) as u8),
         ["seed-merge", rest @ ..] => return ExitCode::from(seedmerge::run(rest) as u8),
+        ["roms-init", rest @ ..] => return ExitCode::from(romsinit::run(rest) as u8),
         ["roms-sync", rest @ ..] => return ExitCode::from(romsync::run(rest) as u8),
         ["emulators"] => return ExitCode::from(emulaunch::list() as u8),
         ["gamepad-calibration", rest @ ..] => return ExitCode::from(padcal::run(rest) as u8),

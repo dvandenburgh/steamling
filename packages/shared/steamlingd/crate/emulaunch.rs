@@ -164,6 +164,10 @@ impl Launch {
     /// one the user installed normally (Ryujinx from the AUR, say) comes last: our rule for it in
     /// es_find_rules.xml keeps ES-DE from looking on PATH itself.
     fn find(&self, emulator: &Emulator) -> Option<PathBuf> {
+        self.look_for(emulator, true)
+    }
+
+    fn look_for(&self, emulator: &Emulator, warn: bool) -> Option<PathBuf> {
         let dir = self.drop_dir(emulator);
         let mut dropped: Vec<PathBuf> = sys::list(&dir)
             .into_iter()
@@ -173,7 +177,9 @@ impl Launch {
             .collect();
         if dropped.len() > 1 {
             let (dir, n) = (dir.display(), dropped.len());
-            eprintln!("steamling: {dir} holds {n} files, expected exactly one; using the packaged build");
+            if warn {
+                eprintln!("steamling: {dir} holds {n} files, expected exactly one; using the packaged build");
+            }
         } else if let Some(own) = dropped.pop() {
             // Browser downloads arrive without the x bit; the file is the user's own.
             if let (false, Ok(m)) = (executable(&own), fs::metadata(&own)) {
@@ -462,13 +468,23 @@ pub fn wrapper(name: &str, args: &[OsString]) -> Option<i32> {
 }
 
 /// Every emulator we know, one a line, with where it is after a tab, or nothing there.
-pub fn list() -> i32 {
+/// Every emulator there is, and where this handheld has it.
+pub fn found() -> Vec<(&'static str, Option<PathBuf>)> {
     let launch = Launch::new();
+    EMULATORS.iter().map(|e| (e.name, launch.look_for(e, false))).collect()
+}
+
+/// Whether there's a program by this name.
+pub fn command(name: &str) -> bool {
+    Launch::new().on_path(name).is_some()
+}
+
+pub fn list() -> i32 {
     let mut out = Vec::new();
-    for e in &EMULATORS {
-        out.extend_from_slice(e.name.as_bytes());
+    for (name, path) in found() {
+        out.extend_from_slice(name.as_bytes());
         out.push(b'\t');
-        out.extend_from_slice(launch.find(e).unwrap_or_default().as_os_str().as_bytes());
+        out.extend_from_slice(path.unwrap_or_default().as_os_str().as_bytes());
         out.push(b'\n');
     }
     i32::from(std::io::stdout().write_all(&out).is_err())

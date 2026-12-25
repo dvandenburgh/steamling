@@ -2,17 +2,17 @@
 # configs, shipped as an arch=any data/scripts package.
 pkgname=steamling-emulation
 pkgver=0.2.2
-pkgrel=3
+pkgrel=4
 pkgdesc="ES-DE + preconfigured emulators: drop ROMs into ~/Emulation and play; star -> Steam"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # Build with ./nodeps: the meta dep would drag ES-DE/RetroArch/Qt into the chroot. The meta dep
 # is the pre-meta catch-up cycle, see steamling-steam.
-# steamling-seed-merge, steamling-roms-sync, steamling-play and the es-* starters are steamlingd's binary
-depends=('bash' 'steamling-base' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24' 'steamlingd>=0.1.0-12')
+# steamling-seed-merge, steamling-roms-init, steamling-roms-sync, steamling-play and the es-* starters are steamlingd's binary
+depends=('bash' 'steamling-base' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24' 'steamlingd>=0.1.0-27')
 install=steamling-emulation.install
-source=('steamling-roms-init' 'steamling-roms-init.service' 'steamling-roms-sync.service'
+source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'steamling-sync'
         'retroarch-SwanStation-SwanStation.opt' 'retroarch-Mupen64Plus-Next-Mupen64Plus-Next.opt'
         'es_find_rules.xml' 'es_systems.xml' 'retroarch.cfg' 'ROMS-README.txt' 'armsx2-PCSX2.ini.in'
@@ -27,13 +27,13 @@ source=('steamling-roms-init' 'steamling-roms-init.service' 'steamling-roms-sync
         # FLAT names: makepkg cannot retrieve local sources from subdirectory paths, so
         # package() maps retroarch-<Core>-<file> back into the retroarch-config/<Core>/ tree.
         'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
-  install -Dm755 "${srcdir}/steamling-roms-init" "${pkgdir}/usr/bin/steamling-roms-init"
-  install -d "${pkgdir}/usr/lib/steamling"
+  install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
   ln -s steamlingd "${pkgdir}/usr/lib/steamling/steamling-seed-merge"
   ln -s ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-play"
+  ln -s ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-roms-init"
   ln -s ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-roms-sync"
   install -Dm755 "${srcdir}/steamling-sync"      "${pkgdir}/usr/bin/steamling-sync"
   install -Dm644 "${srcdir}/steamling-roms-sync.service" \

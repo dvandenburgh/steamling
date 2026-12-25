@@ -1,0 +1,795 @@
+// steamling-roms-init - gets the emulators ready at each login, as the deck user: the folders in
+// ~/Emulation, and each emulator's settings from the files the package ships. steamling-seed-merge
+// does the merging, so what the user changed stays. No step may fail a login.
+//   steamling-roms-init                      at login (its user unit)
+//   steamling-roms-init --list               the emulators there are: name, tab, label
+//   steamling-roms-init --reset <name>|all   back to the shipped settings, with the old ones kept
+//
+// A login is also when Steam starts, so this stays out of its way: everything runs in this one
+// program. Each merge still gets a process of its own, so a file that trips it up costs only that file.
+use crate::board::Board;
+use crate::{emulaunch, romsync, seedmerge, steamsync, sys, xml};
+use std::fs;
+use std::io;
+use std::os::unix::fs::{symlink, DirBuilderExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+/// In the order they're set up in, with what --list calls them.
+const LABELS: [(&str, &str); 10] = [
+    ("esde", "ES-DE frontend"),
+    ("retroarch", "RetroArch"),
+    ("armsx2", "ARMSX2 (PS2)"),
+    ("eden", "Eden (Switch)"),
+    ("ryujinx", "Ryujinx (Switch)"),
+    ("dolphin", "Dolphin (GameCube/Wii)"),
+    ("cemu", "Cemu (Wii U)"),
+    ("ppsspp", "PPSSPP (PSP)"),
+    ("azahar", "Azahar (3DS)"),
+    ("rpcs3", "RPCS3 (PS3)"),
+];
+/// Dolphin's files: ours, and how the policy that goes with it is called.
+const DOLPHIN: [(&str, Option<&str>); 4] = [
+    ("Dolphin.ini", None),
+    ("GFX.ini", Some("dolphin-GFX")),
+    ("GCPadNew.ini", Some("dolphin-GCPadNew")),
+    ("WiimoteNew.ini", None),
+];
+/// Far longer than any part takes.
+const PART_LIMIT: Duration = Duration::from_secs(60);
+
+fn say(what: std::fmt::Arguments) {
+    eprintln!("steamling-roms-init: {what}");
+}
+
+/// Reports a step that failed, which doesn't stop the rest.
+fn attempt<T>(what: &str, done: io::Result<T>) -> Option<T> {
+    done.map_err(|e| say(format_args!("{what}: {e}"))).ok()
+}
+
+/// The text with every line that starts with `start` replaced.
+fn set_line(text: &str, start: &str, line: &str) -> String {
+    let set = |l: &str| if l.starts_with(start) { line.to_string() } else { l.to_string() };
+    text.split('\n').map(set).collect::<Vec<_>>().join("\n")
+}
+
+/// The device a section of a Dolphin pad file is bound to: "evdev/0/..." for a controller.
+fn pad_device<'a>(ini: &'a str, section: &str) -> Option<&'a str> {
+    let inside = ini.lines().skip_while(|l| l.strip_prefix('[').and_then(|l| l.strip_suffix(']')) != Some(section));
+    let device = |l: &'a str| Some(l.strip_prefix("Device")?.trim_start_matches(' ').strip_prefix('=')?);
+    inside.skip(1).take_while(|l| !l.starts_with('[')).find_map(device).map(|d| d.trim_start_matches(' '))
+}
+
+fn running(name: &str) -> bool {
+    sys::list("/proc").iter().filter(|p| p.bytes().all(|b| b.is_ascii_digit())).any(|p| {
+        fs::read_to_string(Path::new("/proc").join(p).join("comm")).is_ok_and(|c| c.trim_end_matches('\n') == name)
+    })
+}
+
+struct Init {
+    home: PathBuf,
+    state: PathBuf,
+    /// The files the package ships, and the ones the package before it did.
+    share: PathBuf,
+    prev: PathBuf,
+    cards: PathBuf,
+    /// In front of the paths of other packages, for the tests.
+    root: PathBuf,
+    refresh: u32,
+    /// The screen's height as it's held.
+    lines: u32,
+    hdr_nits: Option<String>,
+    nintendo: bool,
+    /// Where each emulator is, if it's there.
+    emulators: Vec<(&'static str, Option<PathBuf>)>,
+    /// Where ES-DE keeps the games.
+    roms: PathBuf,
+    /// The shipped files with this handheld's values filled in.
+    work: PathBuf,
+    now: String,
+}
+
+impl Drop for Init {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.work);
+    }
+}
+
+impl Init {
+    fn new() -> io::Result<Init> {
+        let dir = |key: &str| std::env::var_os(key).filter(|v| !v.is_empty()).map(PathBuf::from);
+        let home = dir("HOME").unwrap_or_else(|| crate::py::passwd_home().into());
+        let work = dir("XDG_RUNTIME_DIR").unwrap_or_else(|| "/tmp".into());
+        let work = work.join(format!("steamling-seed.{}", std::process::id()));
+        // a folder left by a crash, with the same number by chance
+        let _ = fs::remove_dir_all(&work);
+        fs::DirBuilder::new().mode(0o700).create(&work)?;
+        let board = Board::read();
+        let mut init = Init {
+            state: dir("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state")),
+            share: "/usr/share/steamling-emulation".into(),
+            prev: "/var/lib/steamling/seed-prev".into(),
+            cards: romsync::cards(),
+            root: "/".into(),
+            refresh: 0,
+            lines: 0,
+            hdr_nits: None,
+            nintendo: false,
+            emulators: emulaunch::found(),
+            roms: PathBuf::new(),
+            work,
+            now: sys::local_time(sys::unix_now() as i64).replace(['-', ':'], "").replace(' ', "-"),
+            home,
+        };
+        init.read_board(&board);
+        init.find_roms(running("es-de"));
+        Ok(init)
+    }
+
+    /// The settings are written for a 120 Hz screen of 1080 lines, and changed to fit from there.
+    fn read_board(&mut self, board: &Board) {
+        let number = |key: &str, usual: u32| board.get(key).and_then(|v| v.parse().ok()).unwrap_or(usual);
+        self.refresh = number("STEAMLING_PANEL_REFRESH", 120);
+        // device.conf has the panel as it's built in, which may be on its side.
+        self.lines = match board.get("STEAMLING_PANEL_ORIENT").unwrap_or("left") {
+            "left" | "right" => number("STEAMLING_PANEL_W", 1080),
+            _ => number("STEAMLING_PANEL_H", 1920),
+        };
+        let nits = board.get("STEAMLING_PANEL_HDR_NITS").unwrap_or("0");
+        self.hdr_nits = (nits != "0" && nits.bytes().all(|b| b.is_ascii_digit())).then(|| nits.to_string());
+        self.nintendo = board.get("STEAMLING_PAD_LETTERS") == Some("nintendo");
+    }
+
+    fn emulation(&self) -> PathBuf {
+        self.home.join("Emulation")
+    }
+
+    /// The games of the handheld and any card together, as links (steamling-roms-sync).
+    fn library(&self) -> PathBuf {
+        self.emulation().join("Library")
+    }
+
+    fn esde_settings(&self) -> PathBuf {
+        self.home.join("ES-DE/settings/es_settings.xml")
+    }
+
+    /// ES-DE's ROMDirectory setting is the one place that says where the games are. Without the
+    /// setting it's ES-DE's own ~/ROMs, and without the file it's ours, which the seed below sets.
+    fn find_roms(&mut self, esde_runs: bool) {
+        let file = self.esde_settings();
+        // only for reading: a name that isn't UTF-8 can't be the one that's moved below
+        let text = fs::read(&file).ok().map(|t| String::from_utf8_lossy(&t).into_owned());
+        let mut set = steamsync::rom_setting(text.as_deref().unwrap_or(""), &self.home.to_string_lossy());
+        // ~/Emulation/ROMs was the default before the handheld and the card were combined. Those games
+        // still show in Library. A folder the user picked is left alone. ES-DE writes its settings when
+        // it closes, so this waits for a login where it isn't running.
+        if Path::new(&set) == self.emulation().join("ROMs") && !esde_runs {
+            let library = self.library().display().to_string();
+            if attempt("can't move ES-DE to the shared games list", self.set_rom_directory(&file, &library)).is_some() {
+                set = library;
+            }
+        }
+        self.roms = match (set.is_empty(), text) {
+            (false, _) => set.into(),
+            (true, Some(_)) => self.home.join("ROMs"),
+            (true, None) => self.library(),
+        };
+    }
+
+    fn set_rom_directory(&self, file: &Path, to: &str) -> io::Result<()> {
+        const START: &str = "<string name=\"ROMDirectory\" value=\"";
+        let line = |l: &str| -> Option<String> {
+            let (before, rest) = l.split_once(START)?;
+            let (_, after) = rest.split_once('"')?;
+            let after = after.trim_start_matches(' ').strip_prefix("/>")?;
+            Some(format!("{before}{START}{}\" />{after}", xml::escaped(to)))
+        };
+        let text = fs::read_to_string(file)?;
+        let new: Vec<String> = text.split('\n').map(|l| line(l).unwrap_or_else(|| l.into())).collect();
+        self.replace(file, new.join("\n").as_bytes())
+    }
+
+    /// Puts a whole new file in the place of one, with its permissions.
+    fn replace(&self, file: &Path, content: &[u8]) -> io::Result<()> {
+        let new = file.with_extension("steamling-new");
+        fs::write(&new, content)?;
+        if let Ok(old) = fs::metadata(file) {
+            fs::set_permissions(&new, fs::Permissions::from_mode(old.permissions().mode() & 0o7777))?;
+        }
+        fs::rename(&new, file)
+    }
+
+    fn there(&self, name: &str) -> bool {
+        match name {
+            "esde" => emulaunch::command("es-de"),
+            "retroarch" => emulaunch::command("retroarch"),
+            _ => self.emulators.iter().any(|(n, path)| *n == name && path.is_some()),
+        }
+    }
+
+    fn present(&self) -> Vec<&'static str> {
+        LABELS.iter().map(|(n, _)| *n).filter(|n| self.there(n)).collect()
+    }
+
+    fn label(&self, name: &str) -> String {
+        let label = LABELS.iter().find(|(n, _)| *n == name).map_or("", |(_, l)| l);
+        let own = self.emulation().join("emulators");
+        let path = self.emulators.iter().find(|(n, _)| *n == name).and_then(|(_, p)| p.as_ref());
+        let own = path.is_some_and(|p| p.starts_with(own));
+        format!("{label}{}", if own { " - your own build" } else { "" })
+    }
+
+    // ---- the shipped files, filled in
+
+    fn es_settings(&self, ram_mb: u64) -> String {
+        let roms = xml::escaped(&self.roms.to_string_lossy());
+        let mut out = format!("<?xml version=\"1.0\"?>\n<string name=\"ROMDirectory\" value=\"{roms}\" />\n");
+        // Face buttons lettered the Nintendo way (A right, B bottom): ES-DE takes the button labelled A
+        // as accept and shows Switch button prompts, so the screen says what's printed on the pad.
+        if self.nintendo {
+            out += "<string name=\"InputControllerType\" value=\"switchpro\" />\n";
+            out += "<bool name=\"InputSwapButtons\" value=\"true\" />\n";
+        }
+        // ES-DE comes from Steamling's packages, so its own updater could only point people at an
+        // AppImage download that would sit beside the installed one, unused.
+        out += "<string name=\"ApplicationUpdaterFrequency\" value=\"never\" />\n";
+        // The screensaver dims instead of playing game videos (ES-DE's default): after five idle
+        // minutes on a handheld, a dimmed OLED saves battery and spares the panel, and nothing starts
+        // making sound in a bag.
+        out += "<string name=\"ScreensaverType\" value=\"dim\" />\n";
+        // ES-DE keeps theme images and game art in video memory up to this cap (512 MiB by default),
+        // and drops and reloads them as you scroll past it. The GPU shares the handheld's RAM, so the
+        // cap grows with it: 768 MiB from 12 GB, 1 GiB from 16 GB.
+        match ram_mb {
+            15000.. => out += "<int name=\"MaxVRAM\" value=\"1024\" />\n",
+            11000.. => out += "<int name=\"MaxVRAM\" value=\"768\" />\n",
+            _ => {}
+        }
+        out
+    }
+
+    /// Fills in the files from `from`, as far as they're there, and puts them in `to`.
+    fn render(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::create_dir_all(to)?;
+        let ram = fs::read_to_string("/proc/meminfo").ok();
+        let ram = ram.as_deref().and_then(|m| m.lines().find_map(|l| l.strip_prefix("MemTotal:")));
+        let ram: u64 = ram.and_then(|l| l.split_whitespace().next()?.parse().ok()).unwrap_or(0);
+        fs::write(to.join("es_settings.xml"), self.es_settings(ram / 1024))?;
+
+        let copy = |name: &str, as_: &str, change: &dyn Fn(String) -> String| -> io::Result<()> {
+            match fs::read_to_string(from.join(name)) {
+                Ok(text) => fs::write(to.join(as_), change(text)),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(e),
+            }
+        };
+        let filled = |key: &'static str, value: String| move |t: String| t.replace(key, &value);
+        let set = |start: &'static str, line: String| move |t: String| set_line(&t, start, &line);
+        let same = |t: String| t;
+
+        let nits = self.hdr_nits.as_deref();
+        copy("retroarch.cfg", "retroarch.cfg", &|t| {
+            let t = set_line(&t, "video_refresh_rate = ", &format!("video_refresh_rate = \"{}.000000\"", self.refresh));
+            let interval = (self.refresh / 60).max(1);
+            let t = set_line(&t, "video_swap_interval = ", &format!("video_swap_interval = \"{interval}\""));
+            let t = set_line(&t, "video_hdr_enable = ", &format!("video_hdr_enable = \"{}\"", nits.is_some()));
+            let nits = nits.unwrap_or("1000");
+            set_line(&t, "video_hdr_max_nits = ", &format!("video_hdr_max_nits = \"{nits}.000000\""))
+        })?;
+        let (home, roms) = (self.home.display().to_string(), self.roms.display().to_string());
+        copy("armsx2-PCSX2.ini.in", "PCSX2.ini", &filled("__HOME__", home))?;
+        // Mailbox vsync (1) is bouncy on 60 Hz panels, so those get FIFO (2).
+        let vsync = if self.refresh >= 120 { 1 } else { 2 };
+        copy("eden-qt-config.ini.in", "qt-config.ini", &set("use_vsync=", format!("use_vsync={vsync}")))?;
+        let json = roms.replace('\\', "\\\\").replace('"', "\\\"");
+        copy("ryujinx-Config.json.in", "Config.json", &filled("__ROMS__", json))?;
+        // The largest multiple of the top screen's 240 lines that fits the panel (4 on 1080 lines).
+        let azahar = format!("resolution_factor={}", (self.lines / 240).max(1));
+        copy("azahar-qt-config.ini.in", "azahar-qt-config.ini", &set("resolution_factor=", azahar))?;
+        for (name, _) in DOLPHIN {
+            copy(&format!("dolphin-{name}.in"), name, &same)?;
+        }
+        copy("cemu-settings.xml.in", "settings.xml", &filled("__ROMS__", xml::escaped(&roms)))?;
+        // The largest multiple of 272 lines, give or take the 8 that 4x is over on 1080.
+        let ppsspp = format!("InternalResolution = {}", ((self.lines + 8) / 272).max(1));
+        copy("ppsspp.ini.in", "ppsspp.ini", &set("InternalResolution = ", ppsspp))?;
+        // RetroArch's core options are merged key by key. Earlier packages kept them under
+        // retroarch-config/<Core>/, so the previous package's copy is looked for there too.
+        let config = from.join("retroarch-config");
+        let folders = sys::list(&config).into_iter().map(|core| config.join(core));
+        for folder in std::iter::once(from.join("retroarch-opt")).chain(folders) {
+            for name in sys::list(&folder).into_iter().filter(|n| n.ends_with(".opt") && !n.starts_with('.')) {
+                fs::copy(folder.join(&name), to.join(&name))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Both versions of the shipped files: the ones from before stand in as the baseline where the
+    /// user has none of their own.
+    fn render_all(&self) -> io::Result<()> {
+        self.render(&self.share, &self.work.join("new"))?;
+        if self.prev.is_dir() {
+            self.render(&self.prev, &self.work.join("prev"))?;
+        }
+        Ok(())
+    }
+
+    // ---- merging
+
+    fn merge(&self, options: &[&str], baseline: &Path, from: &Path, to: &Path) {
+        if to.parent().is_none_or(|dir| fs::create_dir_all(dir).is_err()) {
+            return;
+        }
+        let (baseline, exists) = (baseline.to_string_lossy(), baseline.exists());
+        let (from, to) = (from.to_string_lossy(), to.to_string_lossy());
+        let mut args = options.to_vec();
+        if exists {
+            args.extend(["--baseline", &*baseline]);
+        }
+        args.extend([&*from, &*to]);
+        self.part(&format!("merging {to}"), || seedmerge::run(&args) == 0);
+    }
+
+    /// Runs one of the parts that work on files the user or an emulator wrote, in a process of its own.
+    fn part(&self, name: &str, part: impl FnOnce() -> bool) {
+        // not in the tests, which have more than one thread
+        if cfg!(test) {
+            part();
+        } else if let Err(why) = sys::apart(PART_LIMIT, part) {
+            say(format_args!("{name} {why}"));
+        }
+    }
+
+    /// Merges a file setting by setting.
+    fn settings(&self, format: &str, name: &str, to: PathBuf, policy: Option<&str>) {
+        let policy = policy.map(|p| self.share.join(format!("{p}.policy"))).filter(|p| p.is_file());
+        let policy = policy.map(|p| p.to_string_lossy().into_owned());
+        let mut options = vec!["--class", "b", "--format", format, "--mode", "merge"];
+        if let Some(policy) = &policy {
+            options.extend(["--policy", policy]);
+        }
+        let baseline = self.work.join("prev").join(name);
+        self.merge(&options, &baseline, &self.work.join("new").join(name), &to);
+    }
+
+    /// Copies a file, or a folder of them, as long as the user hasn't changed it.
+    fn whole(&self, from: &Path, to: PathBuf) {
+        // one that's in another package has no earlier version here
+        let baseline = if from.is_absolute() { PathBuf::from("/nonexistent") } else { self.prev.join(from) };
+        self.merge(&["--class", "a"], &baseline, &self.share.join(from), &to);
+    }
+
+    fn config(&self, path: &str) -> PathBuf {
+        self.home.join(".config").join(path)
+    }
+
+    fn baseline_of(&self, file: &Path) -> PathBuf {
+        let file = file.strip_prefix(&self.home).unwrap_or(file.strip_prefix("/").unwrap_or(file));
+        self.state.join("steamling/seed-baseline").join(file)
+    }
+
+    fn seed(&self, name: &str) {
+        match name {
+            "esde" => {
+                self.settings("esxml", "es_settings.xml", self.esde_settings(), Some("es_settings"));
+                for file in ["es_find_rules.xml", "es_systems.xml"] {
+                    self.whole(Path::new(file), self.home.join("ES-DE/custom_systems").join(file));
+                }
+            }
+            "retroarch" => self.seed_retroarch(),
+            "armsx2" => {
+                // The old folder has to move first, or an upgraded handheld gets fresh settings, the
+                // setup wizard and no memory cards.
+                let (old, new) = (self.config("PCSX2"), self.config("ARMSX2"));
+                if old.join("inis/PCSX2.ini").is_file() && !new.join("inis/PCSX2.ini").is_file() {
+                    let copied = fs::create_dir_all(&new)
+                        .and_then(|()| Command::new("cp").arg("-a").arg(old.join(".")).arg(&new).status());
+                    attempt("can't copy PCSX2's folder for ARMSX2", copied);
+                }
+                self.settings("ini", "PCSX2.ini", new.join("inis/PCSX2.ini"), Some("armsx2-PCSX2"));
+            }
+            "eden" => self.settings("ini", "qt-config.ini", self.config("eden/qt-config.ini"), Some("eden-qt-config")),
+            "ryujinx" => {
+                self.settings("json", "Config.json", self.config("Ryujinx/Config.json"), Some("ryujinx-Config"))
+            }
+            "dolphin" => self.seed_dolphin(),
+            // That the file is there is what skips Cemu's wizard. The controller profile depends on the
+            // session, so it's written when Cemu starts (cemuprofile.rs).
+            "cemu" => self.settings("xml", "settings.xml", self.config("Cemu/settings.xml"), Some("cemu-settings")),
+            "ppsspp" => self.settings("ini", "ppsspp.ini", self.config("ppsspp/PSP/SYSTEM/ppsspp.ini"), Some("ppsspp")),
+            // Azahar's own defaults are keyboard keys, which the policy turns into the pad's.
+            "azahar" => {
+                let to = self.config("azahar-emu/qt-config.ini");
+                self.settings("ini", "azahar-qt-config.ini", to, Some("azahar-qt-config"))
+            }
+            // RPCS3 puts player 1 on the keyboard until a pad is set up, so a game started from game
+            // mode has no controls. This is the profile RPCS3 itself saved on an RP6: SDL, the built-in
+            // pad as "pad 1", PlayStation buttons by position (Cross is the bottom one whatever it says).
+            "rpcs3" => {
+                self.whole(Path::new("rpcs3-Default.yml.in"), self.config("rpcs3/input_configs/global/Default.yml"))
+            }
+            _ => {}
+        }
+    }
+
+    fn seed_retroarch(&self) {
+        let config = self.config("retroarch");
+        self.settings("racfg", "retroarch.cfg", config.join("retroarch.cfg"), Some("retroarch"));
+        // RetroArch's own folder for them, so profiles the user saved go beside these. Without any, the
+        // Steam Input pad has no buttons at all.
+        let pads = self.root.join("usr/share/libretro/autoconfig/udev");
+        if pads.is_dir() {
+            self.whole(&pads, config.join("autoconfig/udev"));
+        }
+        // Linked, not copied. The folder around it can be written to, so presets can be saved, and
+        // shaders from RetroArch's own updater win.
+        let (ours, theirs) = (self.root.join("usr/share/libretro/shaders/shaders_slang"), config.join("shaders"));
+        if ours.is_dir() && !theirs.join("shaders_slang").exists() {
+            let linked = fs::create_dir_all(&theirs).and_then(|()| symlink(&ours, theirs.join("shaders_slang")));
+            attempt("can't link RetroArch's shaders", linked);
+        }
+        if self.share.join("retroarch-config").is_dir() {
+            self.whole(Path::new("retroarch-config"), config.join("config"));
+        }
+        // RetroArch rewrites a core's whole .opt the first time the core runs. Copied whole, a core
+        // that was played once would count as changed and never be updated, so these merge key by key,
+        // which also replaces the .steamlingnew that such a copy left.
+        for name in sys::list(self.work.join("new")) {
+            let Some(core) = name.strip_suffix(".opt") else { continue };
+            let to = config.join("config").join(core).join(&name);
+            let _ = fs::remove_file(with_end(&to, ".steamlingnew"));
+            self.settings("racfg", &name, to, Some(&format!("retroarch-{core}")));
+        }
+    }
+
+    fn seed_dolphin(&self) {
+        let config = self.config("dolphin-emu");
+        // A pad file Dolphin wrote before ours went in binds player 1 to the keyboard and mouse (an
+        // XInput2 device), which game mode doesn't have. That one is set aside so ours goes in whole.
+        // One with player 1 on any controller is left to the merge.
+        for (name, player) in [("GCPadNew.ini", "GCPad1"), ("WiimoteNew.ini", "Wiimote1")] {
+            let file = config.join(name);
+            let text = fs::read(&file).map(|t| String::from_utf8_lossy(&t).into_owned()).unwrap_or_default();
+            if pad_device(&text, player).is_some_and(|d| d.starts_with("XInput2/")) {
+                self.reset_file(&file);
+            }
+        }
+        // Both pad files used to be copied whole, and only while they still matched the last copy.
+        // Once Dolphin had saved one, it kept whatever buttons it had then, and the baseline moved on
+        // without it. The first time they merge, that baseline goes, so that each button is judged by
+        // what earlier versions put there (dolphin-GCPadNew.policy).
+        for (name, policy) in DOLPHIN {
+            let merged = match name {
+                "GCPadNew.ini" => Some("steamling/dolphin-gcpad-merged"),
+                "WiimoteNew.ini" => Some("steamling/dolphin-wiimote-merged"),
+                _ => None,
+            }
+            .map(|m| self.state.join(m));
+            if merged.as_ref().is_some_and(|m| !m.exists()) {
+                let _ = fs::remove_file(self.baseline_of(&config.join(name)));
+                let _ = fs::remove_file(self.work.join("prev").join(name));
+            }
+            self.settings("ini", name, config.join(name), policy);
+            if let Some(merged) = merged {
+                let _ = merged.parent().map(fs::create_dir_all);
+                attempt("can't note that Dolphin's pads were merged", fs::write(merged, ""));
+            }
+        }
+    }
+
+    // ---- starting over
+
+    fn reset_file(&self, file: &Path) {
+        if file.exists() {
+            let _ = fs::rename(file, with_end(file, &format!(".bak-{}", self.now)));
+        }
+        let _ = fs::remove_file(self.baseline_of(file));
+        let _ = fs::remove_file(with_end(file, ".steamlingnew"));
+    }
+
+    /// Only the files that are shipped in `from`, never the user's own beside them.
+    fn reset_folder(&self, from: &Path, to: &Path) {
+        for entry in fs::read_dir(from).into_iter().flatten().flatten() {
+            let (path, to) = (entry.path(), to.join(entry.file_name()));
+            match entry.file_type() {
+                Ok(t) if t.is_dir() => self.reset_folder(&path, &to),
+                Ok(t) if t.is_file() => self.reset_file(&to),
+                _ => {}
+            }
+        }
+    }
+
+    fn reset(&self, name: &str) {
+        let files: &[&str] = match name {
+            "esde" => &[
+                "ES-DE/settings/es_settings.xml",
+                "ES-DE/custom_systems/es_find_rules.xml",
+                "ES-DE/custom_systems/es_systems.xml",
+            ],
+            "retroarch" => &[".config/retroarch/retroarch.cfg"],
+            "armsx2" => &[".config/ARMSX2/inis/PCSX2.ini"],
+            "eden" => &[".config/eden/qt-config.ini"],
+            "ryujinx" => &[".config/Ryujinx/Config.json"],
+            "dolphin" => &[
+                ".config/dolphin-emu/Dolphin.ini",
+                ".config/dolphin-emu/GFX.ini",
+                ".config/dolphin-emu/GCPadNew.ini",
+                ".config/dolphin-emu/WiimoteNew.ini",
+            ],
+            "cemu" => &[".config/Cemu/settings.xml"],
+            "ppsspp" => &[".config/ppsspp/PSP/SYSTEM/ppsspp.ini"],
+            "azahar" => &[".config/azahar-emu/qt-config.ini"],
+            "rpcs3" => &[".config/rpcs3/input_configs/global/Default.yml"],
+            _ => &[],
+        };
+        files.iter().for_each(|f| self.reset_file(&self.home.join(f)));
+        if name == "retroarch" {
+            let config = self.config("retroarch");
+            self.reset_folder(&self.root.join("usr/share/libretro/autoconfig/udev"), &config.join("autoconfig/udev"));
+            self.reset_folder(&self.share.join("retroarch-config"), &config.join("config"));
+        }
+    }
+
+    // ---- the folders
+
+    fn folders(&self) {
+        let emulation = self.emulation();
+        for name in ["BIOS", "Saves", "States"] {
+            attempt("can't make a folder", fs::create_dir_all(emulation.join(name)));
+        }
+        // The folders for each system, on the handheld and on any mounted card, and the links in Library.
+        let mounted = romsync::mounted();
+        self.part("the shared games list", || {
+            attempt("can't update the shared games list", romsync::sync(&emulation, &self.cards, &mounted)).is_some()
+        });
+        // A folder the user pointed ES-DE at gets them too, except on a card that isn't mounted: an
+        // empty mount point is not the card.
+        let card = self.roms.strip_prefix("/run/media").ok().map(|rest| {
+            let label: PathBuf = rest.components().take(2).collect();
+            Path::new("/run/media").join(label)
+        });
+        if self.roms != self.library() && card.is_none_or(|c| mounted.contains(&c)) {
+            for system in romsync::SYSTEMS {
+                attempt("can't make a folder", fs::create_dir_all(self.roms.join(system)));
+            }
+        }
+        let own = emulation.join("emulators");
+        for (name, _) in &self.emulators {
+            attempt("can't make a folder", fs::create_dir_all(own.join(name)));
+        }
+        // Eden is not shipped any more. A handheld that still has the old packaged copy gets it in its
+        // own emulators folder, so removing the package doesn't take the emulator away.
+        let eden = self.root.join("opt/steamling/emulators/eden/Eden.AppImage");
+        if eden.is_file() && sys::list(own.join("eden")).is_empty() {
+            attempt("can't keep Eden", fs::copy(&eden, own.join("eden/Eden.AppImage")));
+        }
+        if let Ok(readme) = fs::read(self.share.join("ROMS-README.txt")) {
+            let to = emulation.join("README.txt");
+            if fs::read(&to).ok().as_ref() != Some(&readme) {
+                attempt("can't write the README", fs::write(to, readme));
+            }
+        }
+    }
+}
+
+fn with_end(path: &Path, end: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(end);
+    name.into()
+}
+
+pub fn run(args: &[&str]) -> i32 {
+    let init = match Init::new() {
+        Ok(init) => init,
+        Err(e) => {
+            say(format_args!("no room for the settings on their way: {e}"));
+            return 0;
+        }
+    };
+    let present = init.present();
+    match args {
+        ["--list", ..] => {
+            present.iter().for_each(|name| println!("{name}\t{}", init.label(name)));
+            return 0;
+        }
+        ["--reset", names @ ..] => {
+            if names.is_empty() {
+                let all = LABELS.map(|(n, _)| n).join("|");
+                eprintln!("usage: steamling-roms-init --reset <{all}|all>");
+                return 2;
+            }
+            // Where the games are was read before this, so ES-DE keeps the folder the user picked.
+            if attempt("can't read the shipped settings", init.render_all()).is_none() {
+                return 1;
+            }
+            let names = if names[0] == "all" { &present[..] } else { names };
+            for name in names {
+                if present.contains(name) {
+                    init.reset(name);
+                    init.seed(name);
+                } else {
+                    say(format_args!("{name} is not installed"));
+                }
+            }
+            return 0;
+        }
+        _ => {}
+    }
+    // a handheld without the emulators gets no folders for them
+    if present.is_empty() {
+        return 0;
+    }
+    init.folders();
+    if attempt("can't read the shipped settings", init.render_all()).is_some() {
+        present.iter().for_each(|name| init.seed(name));
+    }
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Dir(PathBuf);
+
+    impl Dir {
+        fn new(name: &str) -> Dir {
+            let d = std::env::temp_dir().join(format!("steamling-init-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&d);
+            fs::create_dir_all(d.join("work")).unwrap();
+            Dir(d)
+        }
+        fn write(&self, rel: &str, text: &str) -> PathBuf {
+            let p = self.0.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, text).unwrap();
+            p
+        }
+        fn read(&self, rel: &str) -> String {
+            fs::read_to_string(self.0.join(rel)).unwrap_or_default()
+        }
+        /// With the files the package really ships, as an RP6 sees them.
+        fn init(&self) -> Init {
+            Init {
+                home: self.0.join("home"),
+                state: self.0.join("home/.local/state"),
+                share: concat!(env!("CARGO_MANIFEST_DIR"), "/../steamling-emulation").into(),
+                prev: self.0.join("prev"),
+                cards: self.0.join("cards"),
+                root: self.0.join("root"),
+                refresh: 120,
+                lines: 1080,
+                hdr_nits: None,
+                nintendo: false,
+                emulators: Vec::new(),
+                roms: self.0.join("home/Emulation/Library"),
+                work: self.0.join("work"),
+                now: "20260102-030405".into(),
+            }
+        }
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    const SETTINGS: &str = "home/ES-DE/settings/es_settings.xml";
+
+    #[test]
+    fn finds_the_games_where_es_de_looks() {
+        let d = Dir::new("roms");
+        let at = |settings: Option<&str>, runs: bool| {
+            let mut init = d.init();
+            let _ = fs::remove_file(d.0.join(SETTINGS));
+            if let Some(dir) = settings {
+                d.write(
+                    SETTINGS,
+                    &format!("<?xml version=\"1.0\"?>\n<string name=\"ROMDirectory\" value=\"{dir}\" />\n"),
+                );
+            }
+            init.find_roms(runs);
+            init.roms.strip_prefix(&d.0).map(Path::to_path_buf).unwrap_or(init.roms.clone())
+        };
+        assert_eq!(at(None, false), Path::new("home/Emulation/Library"));
+        assert_eq!(at(Some(""), false), Path::new("home/ROMs"));
+        assert_eq!(at(Some("~/Me &amp; You"), false), Path::new("home/Me & You"));
+        assert_eq!(at(Some("/run/media/deck/CARD/roms"), false), Path::new("/run/media/deck/CARD/roms"));
+        // the old default moves on, but not under a running ES-DE
+        assert_eq!(at(Some("~/Emulation/ROMs"), true), Path::new("home/Emulation/ROMs"));
+        assert!(d.read(SETTINGS).contains("value=\"~/Emulation/ROMs\""));
+        assert_eq!(at(Some("~/Emulation/ROMs"), false), Path::new("home/Emulation/Library"));
+        assert!(d.read(SETTINGS).contains("/home/Emulation/Library\" />"));
+    }
+
+    #[test]
+    fn fills_in_what_the_screen_and_the_folders_need() {
+        let d = Dir::new("render");
+        let mut init = d.init();
+        init.roms = "/games/Me & \"You\"".into();
+        init.render_all().unwrap();
+        let retroarch = d.read("work/new/retroarch.cfg");
+        for line in
+            ["video_refresh_rate = \"120.000000\"", "video_swap_interval = \"2\"", "video_hdr_enable = \"false\""]
+        {
+            assert!(retroarch.lines().any(|l| l == line), "{line}");
+        }
+        assert!(d.read("work/new/settings.xml").contains("<Entry>/games/Me &amp; &quot;You&quot;/wiiu</Entry>"));
+        assert!(d.read("work/new/Config.json").contains("\"/games/Me & \\\"You\\\"/switch\""));
+        assert!(d.read("work/new/qt-config.ini").contains("\nuse_vsync=1\n"));
+        assert!(d.read("work/new/azahar-qt-config.ini").contains("\nresolution_factor=4\n"));
+        assert!(d.read("work/new/ppsspp.ini").contains("\nInternalResolution = 4\n"));
+        for name in fs::read_dir(d.0.join("work/new")).unwrap().flatten() {
+            let text = fs::read_to_string(name.path()).unwrap();
+            assert!(!text.contains("__"), "{:?} has a gap that wasn't filled in", name.file_name());
+        }
+        // a 60 Hz HDR screen with 960 lines and Nintendo's letters
+        (init.refresh, init.lines, init.hdr_nits, init.nintendo) = (60, 960, Some("650".into()), true);
+        init.render_all().unwrap();
+        let retroarch = d.read("work/new/retroarch.cfg");
+        assert!(retroarch.contains("video_swap_interval = \"1\"") && retroarch.contains("video_hdr_enable = \"true\""));
+        assert!(retroarch.contains("video_hdr_max_nits = \"650.000000\""));
+        assert!(d.read("work/new/qt-config.ini").contains("\nuse_vsync=2\n"));
+        assert!(d.read("work/new/ppsspp.ini").contains("\nInternalResolution = 3\n"));
+        assert!(init.es_settings(16000).contains("switchpro") && init.es_settings(16000).contains("\"1024\""));
+        assert!(!init.es_settings(8000).contains("MaxVRAM"));
+    }
+
+    #[test]
+    fn sets_aside_only_a_pad_file_bound_to_the_mouse() {
+        let ini =
+            |device: &str| format!("[GCPad2]\nDevice = XInput2/0/a\n[GCPad1]\nX = 1\nDevice = {device}\n[Other]\n");
+        assert_eq!(pad_device(&ini("evdev/0/Pad"), "GCPad1"), Some("evdev/0/Pad"));
+        assert_eq!(pad_device("[GCPad1]\n[GCPad2]\nDevice = x\n", "GCPad1"), None);
+
+        let d = Dir::new("pads");
+        let init = d.init();
+        init.render_all().unwrap();
+        let (file, kept) = ("home/.config/dolphin-emu/GCPadNew.ini", ".bak-20260102-030405");
+        d.write(file, &ini("evdev/0/Mine"));
+        init.seed("dolphin");
+        assert!(d.read(file).contains("X = 1") && d.read(&format!("{file}{kept}")).is_empty());
+        d.write(file, &ini("XInput2/0/Virtual core pointer"));
+        init.seed("dolphin");
+        assert!(!d.read(file).contains("X = 1") && d.read(&format!("{file}{kept}")).contains("X = 1"));
+    }
+
+    #[test]
+    fn keeps_what_the_user_changed_until_a_reset() {
+        let d = Dir::new("reset");
+        let init = d.init();
+        init.render_all().unwrap();
+        init.seed("ppsspp");
+        let file = "home/.config/ppsspp/PSP/SYSTEM/ppsspp.ini";
+        let ours = d.read(file);
+        let theirs = ours.replace("InternalResolution = 4", "InternalResolution = 7");
+        assert_ne!(ours, theirs);
+        d.write(file, &theirs);
+        init.seed("ppsspp");
+        assert_eq!(d.read(file), theirs);
+        init.reset("ppsspp");
+        init.seed("ppsspp");
+        assert_eq!(d.read(file), ours);
+        assert_eq!(d.read(&format!("{file}.bak-20260102-030405")), theirs);
+    }
+
+    #[test]
+    fn makes_the_folders_only_where_the_games_are() {
+        let d = Dir::new("folders");
+        let mut init = d.init();
+        init.emulators = vec![("eden", None), ("cemu", None)];
+        d.write("root/opt/steamling/emulators/eden/Eden.AppImage", "eden");
+        init.roms = d.0.join("home/mine");
+        init.folders();
+        assert!(d.0.join("home/mine/snes").is_dir() && d.0.join("home/Emulation/emulators/cemu").is_dir());
+        assert_eq!(d.read("home/Emulation/emulators/eden/Eden.AppImage"), "eden");
+        assert!(!d.read("home/Emulation/README.txt").is_empty());
+        // a card that's out leaves an empty folder at most, which isn't the card
+        init.roms = "/run/media/steamling-no-such-user/CARD/roms".into();
+        init.folders();
+        assert!(!Path::new("/run/media/steamling-no-such-user").exists());
+    }
+}

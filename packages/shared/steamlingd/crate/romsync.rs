@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 /// ES-DE's own folder names. A folder only gives you a labelled place to put games: ES-DE still
 /// shows a system once it has one.
-const SYSTEMS: [&str; 44] = [
+pub const SYSTEMS: [&str; 44] = [
     "nes",
     "snes",
     "n64",
@@ -64,7 +64,7 @@ const SYSTEMS: [&str; 44] = [
 ];
 
 /// The mount points in a mountinfo file, with its octal escapes (\040 for a space) resolved.
-pub fn mount_points(mountinfo: &[u8]) -> HashSet<PathBuf> {
+fn mount_points(mountinfo: &[u8]) -> HashSet<PathBuf> {
     mountinfo
         .split(|&b| b == b'\n')
         .filter_map(|l| l.split(|&b| b == b' ').nth(4))
@@ -115,7 +115,7 @@ fn read_away(path: &Path) -> BTreeMap<Game, PathBuf> {
         .collect()
 }
 
-fn sync(emu: &Path, cards: &Path, mounts: &HashSet<PathBuf>) -> std::io::Result<()> {
+pub fn sync(emu: &Path, cards: &Path, mounts: &HashSet<PathBuf>) -> std::io::Result<()> {
     let (local, lib) = (emu.join("ROMs"), emu.join("Library"));
     // Sources, highest priority first: the handheld, then each mounted card. A read-only card still
     // gets what is on it listed.
@@ -214,16 +214,25 @@ fn sync(emu: &Path, cards: &Path, mounts: &HashSet<PathBuf>) -> std::io::Result<
     Ok(())
 }
 
+/// Where microSD cards are mounted.
+pub fn cards() -> PathBuf {
+    let user = std::env::var_os("USER").filter(|v| !v.is_empty());
+    Path::new("/run/media").join(user.unwrap_or_else(|| "deck".into()))
+}
+
+/// Everything that's mounted now.
+pub fn mounted() -> HashSet<PathBuf> {
+    mount_points(&fs::read("/proc/self/mountinfo").unwrap_or_default())
+}
+
 pub fn run(args: &[&str]) -> i32 {
     if args.first() == Some(&"--systems") {
         println!("{}", SYSTEMS.join("\n"));
         return 0;
     }
-    let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty());
-    let home = env("HOME").unwrap_or_else(|| crate::py::passwd_home().into());
-    let cards = Path::new("/run/media").join(env("USER").unwrap_or_else(|| "deck".into()));
-    let mounts = mount_points(&fs::read("/proc/self/mountinfo").unwrap_or_default());
-    match sync(&Path::new(&home).join("Emulation"), &cards, &mounts) {
+    let home = std::env::var_os("HOME").filter(|v| !v.is_empty());
+    let home = home.unwrap_or_else(|| crate::py::passwd_home().into());
+    match sync(&Path::new(&home).join("Emulation"), &cards(), &mounted()) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("steamling-roms-sync: {e}");

@@ -148,8 +148,16 @@ fn make_entry(home: &str, appname: &str, exe: &str, launch_options: &str) -> Vdf
 /// ES-DE's default ~/ROMs.
 fn rom_dir(home: &str) -> String {
     let text = fs::read_to_string(format!("{home}/ES-DE/settings/es_settings.xml")).unwrap_or_default();
+    match rom_setting(&text, home) {
+        val if val.is_empty() => format!("{home}/ROMs"),
+        val => val,
+    }
+}
+
+/// The folder ES-DE's settings name, or nothing.
+pub fn rom_setting(settings: &str, home: &str) -> String {
     let mut val = String::new();
-    let mut rest = text.as_str();
+    let mut rest = settings;
     while let Some(i) = rest.find("name=\"ROMDirectory\"") {
         let after = &rest[i + "name=\"ROMDirectory\"".len()..];
         let trimmed = after.trim_start();
@@ -161,13 +169,11 @@ fn rom_dir(home: &str) -> String {
         }
         rest = after;
     }
-    if let Some(r) = val.strip_prefix('~') {
-        val = format!("{home}{r}");
-    }
-    if val.is_empty() {
-        format!("{home}/ROMs")
-    } else {
-        val
+    // ES-DE writes a folder called "Me & You" as "Me &amp; You".
+    val = crate::xml::unescape(&val).unwrap_or(val);
+    match val.strip_prefix('~') {
+        Some(r) => format!("{home}{r}"),
+        None => val,
     }
 }
 

@@ -716,7 +716,7 @@ fn is_on(conf: &str) -> bool {
 fn cards(stores: &Path) -> Vec<Card> {
     let stores = sys::list(stores).into_iter().map(|n| stores.join(n));
     // without the mount, its folder is an empty one
-    let mounts = romsync::mount_points(&fs::read("/proc/self/mountinfo").unwrap_or_default());
+    let mounts = romsync::mounted();
     let open = |store: PathBuf| {
         let raw = PathBuf::from(OsString::from_vec(fs::read(store.join("card")).ok()?));
         mounts.contains(&raw).then_some(Card { raw, store, reserve: RESERVE })
