@@ -3,27 +3,25 @@ import { t } from "../i18n";
 // NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
 // steamling-game-launch hands each one to the layer as a NEURALSCALE_* variable.
 
-/** What runs on the GPU when the game asks for DLSS, FSR or XeSS. For DLSS it's told it has an RTX
- * card. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
- * left out: it always picks FSR 3. */
-export const upscalerOptions = (npu: boolean) => [
-  { data: "", label: t("Off") },
+const gpuUpscalers = [
+  { data: "steamling", label: t("Steamling Upscaler") },
   { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
   { data: "fsr3", label: t("FSR 3") },
   { data: "sgsr2", label: t("Snapdragon GSR 2") },
-  { data: "steamling", label: t("Steamling Upscaler") },
+];
+
+/** What runs on the GPU when the game asks for DLSS, FSR or XeSS. For DLSS it's told it has an RTX
+ * card. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
+ * left out: it always picks ours. */
+export const upscalerOptions = (npu: boolean) => [
+  { data: "", label: t("Off") },
+  ...gpuUpscalers,
   ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite (NPU)") }] : []),
 ];
 
 /** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS, FSR or XeSS
  * and has no Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
-export const autoOptions = [
-  { data: "", label: t("Off") },
-  { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
-  { data: "fsr3", label: t("FSR 3") },
-  { data: "sgsr2", label: t("Snapdragon GSR 2") },
-  { data: "steamling", label: t("Steamling Upscaler") },
-];
+export const autoOptions = [{ data: "", label: t("Off") }, ...gpuUpscalers];
 
 /** The Upscaler list's entry for "no pick of its own": the setting is left out of the game's
  * settings, so Automatic decides. */
@@ -74,6 +72,29 @@ export function vramOptionsFor(memoryMb: number | undefined, stored: any) {
 export const RDR2_APPID = "1174180";
 
 export const isNpuBackend = (backend: string) => backend.endsWith("_npu");
+
+/** What the layer calls each upscaler in its status file, and what it's called here. */
+const STATUS_NAMES: Record<string, string> = {
+  "Steamling-Upscaler": t("Steamling Upscaler"),
+  "FSR4.1-Lite-GPU": t("FSR 4 Lite"),
+  "FSR4.1-Lite-NPU": t("FSR 4 Lite (NPU)"),
+  "FSR3.1-GPU": t("FSR 3"),
+  "SGSR2-Adreno": t("Snapdragon GSR 2"),
+  Blit: t("Plain stretch"),
+};
+
+export function upscalerName(tag: string): string {
+  const name = tag.split(" (")[0];
+  return STATUS_NAMES[name] ?? name;
+}
+
+/** Why it isn't the upscaler that was picked, or "" if it is. */
+export function standInNote(tag: string, reason: string): string {
+  if (!tag.includes("fallback") || reason === "setting_up") return "";
+  return reason.endsWith("res_unsupported")
+    ? t("The one you picked doesn't work at this game's size, so this one stands in.")
+    : t("The one you picked doesn't work in this game, so this one stands in ({reason}).", { reason });
+}
 
 /** Why the GPU does the NPU's part, from the layer's status file. "" when it doesn't have to. */
 export function npuNote(reason: string): string {

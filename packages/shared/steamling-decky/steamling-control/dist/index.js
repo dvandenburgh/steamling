@@ -645,28 +645,48 @@ function resolveCompatTool(wanted, tools) {
     return { tool: fallback?.name || "", fallback: true };
 }
 
+/** Whether Automatic upscales this game, as its last launch found: "gave-up" if the game wouldn't
+ * run with it, and null if that isn't known, or `on` is false. */
+function useSuitsAutomatic(appid, on) {
+    const [suits, setSuits] = SP_REACT.useState(null);
+    const visible = useQamVisible();
+    SP_REACT.useEffect(() => {
+        setSuits(null);
+        if (!appid || !visible || !on)
+            return;
+        let live = true;
+        suitsAutomatic(appid)
+            .then((found) => {
+            if (live)
+                setSuits(found);
+        })
+            .catch(() => { });
+        return () => {
+            live = false;
+        };
+    }, [appid, visible, on]);
+    return suits;
+}
+
 // NeuralScale's choices, shared by the NeuralScale tab, the library modal and suggestions.
 // steamling-game-launch hands each one to the layer as a NEURALSCALE_* variable.
-/** What runs on the GPU when the game asks for DLSS, FSR or XeSS. For DLSS it's told it has an RTX
- * card. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
- * left out: it always picks FSR 3. */
-const upscalerOptions = (npu) => [
-    { data: "", label: t("Off") },
+const gpuUpscalers = [
+    { data: "steamling", label: t("Steamling Upscaler") },
     { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
     { data: "fsr3", label: t("FSR 3") },
     { data: "sgsr2", label: t("Snapdragon GSR 2") },
-    { data: "steamling", label: t("Steamling Upscaler") },
+];
+/** What runs on the GPU when the game asks for DLSS, FSR or XeSS. For DLSS it's told it has an RTX
+ * card. The NPU entry only shows once a QNN runtime has been supplied. The layer's "auto" is
+ * left out: it always picks ours. */
+const upscalerOptions = (npu) => [
+    { data: "", label: t("Off") },
+    ...gpuUpscalers,
     ...(npu ? [{ data: "fsr4_1_lite_npu", label: t("FSR 4 Lite (NPU)") }] : []),
 ];
 /** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS, FSR or XeSS
  * and has no Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
-const autoOptions = [
-    { data: "", label: t("Off") },
-    { data: "fsr4_1_lite_gpu", label: t("FSR 4 Lite") },
-    { data: "fsr3", label: t("FSR 3") },
-    { data: "sgsr2", label: t("Snapdragon GSR 2") },
-    { data: "steamling", label: t("Steamling Upscaler") },
-];
+const autoOptions = [{ data: "", label: t("Off") }, ...gpuUpscalers];
 /** The Upscaler list's entry for "no pick of its own": the setting is left out of the game's
  * settings, so Automatic decides. */
 const AUTOMATIC = "automatic";
@@ -707,6 +727,27 @@ function vramOptionsFor(memoryMb, stored) {
 /** Red Dead Redemption 2 on Steam; the layer only patches a process it knows is RDR2. */
 const RDR2_APPID = "1174180";
 const isNpuBackend = (backend) => backend.endsWith("_npu");
+/** What the layer calls each upscaler in its status file, and what it's called here. */
+const STATUS_NAMES = {
+    "Steamling-Upscaler": t("Steamling Upscaler"),
+    "FSR4.1-Lite-GPU": t("FSR 4 Lite"),
+    "FSR4.1-Lite-NPU": t("FSR 4 Lite (NPU)"),
+    "FSR3.1-GPU": t("FSR 3"),
+    "SGSR2-Adreno": t("Snapdragon GSR 2"),
+    Blit: t("Plain stretch"),
+};
+function upscalerName(tag) {
+    const name = tag.split(" (")[0];
+    return STATUS_NAMES[name] ?? name;
+}
+/** Why it isn't the upscaler that was picked, or "" if it is. */
+function standInNote(tag, reason) {
+    if (!tag.includes("fallback") || reason === "setting_up")
+        return "";
+    return reason.endsWith("res_unsupported")
+        ? t("The one you picked doesn't work at this game's size, so this one stands in.")
+        : t("The one you picked doesn't work in this game, so this one stands in ({reason}).", { reason });
+}
 /** Why the GPU does the NPU's part, from the layer's status file. "" when it doesn't have to. */
 function npuNote(reason) {
     if (reason === "npu_starting")
@@ -892,7 +933,10 @@ function GraphicsFields({ config, appid, values, patch }) {
     };
     const stored = String(values.lowerGraphics ?? "");
     const level = graphicsOptions.some((option) => option.data === stored) ? stored : "";
-    const upscaled = Boolean(values.upscaler ?? automaticUpscaler(config.tweaks.global));
+    // Automatic only counts for a game it's known to upscale
+    const automatic = values.upscaler === undefined && Boolean(automaticUpscaler(config.tweaks.global));
+    const suits = useSuitsAutomatic(appid, automatic);
+    const upscaled = automatic ? suits === true : Boolean(values.upscaler);
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Lower Graphics"), description: t("For games that are too heavy. Goes below the game's own Low, most of all in Unreal Engine games."), value: level, options: graphicsOptions, onChange: (next) => {
                     patch({ lowerGraphics: next });
                     const size = resolutionFor(String(next), screen, resolution, upscaled);
@@ -2077,23 +2121,7 @@ function upscalerOn(props) {
 /** What Automatic does for this game: it goes by whether the game ships DLSS, FSR or XeSS, as its
  * last launch found. */
 function useAutomaticNote(appid, on) {
-    const [suits, setSuits] = SP_REACT.useState(null);
-    const visible = useQamVisible();
-    SP_REACT.useEffect(() => {
-        setSuits(null);
-        if (!appid || !visible || !on)
-            return;
-        let live = true;
-        suitsAutomatic(appid)
-            .then((found) => {
-            if (live)
-                setSuits(found);
-        })
-            .catch(() => { });
-        return () => {
-            live = false;
-        };
-    }, [appid, visible, on]);
+    const suits = useSuitsAutomatic(appid, on);
     if (suits === "gave-up")
         return t("The game didn't get going with it twice, so it runs without. Pick an upscaler yourself to try again.");
     if (suits === true)
@@ -2130,13 +2158,15 @@ function UpscalerNow({ appid }) {
             ? [t("Off"), t("The game gets a plain stretch.")]
             : !status.active
                 ? [t("Waiting"), t("The game isn't upscaling yet.")]
-                : [
-                    status.backend,
-                    t("{render} to {output}, {ms} ms a frame", { render: status.render, output: status.output, ms: status.gpuMs }),
-                ];
+                : status.reason === "setting_up"
+                    ? [t("Getting ready"), t("Until the upscaler is ready, the game gets a plain stretch.")]
+                    : [
+                        upscalerName(status.backend),
+                        t("{render} to {output}, {ms} ms a frame", { render: status.render, output: status.output, ms: status.gpuMs }),
+                    ];
     const notes = [
         text,
-        status?.active ? npuNote(status.reason) : "",
+        status?.active ? npuNote(status.reason) || standInNote(status.backend, status.reason) : "",
         status?.launchOptions
             ? t("This game's Steam launch options picked the upscaler, so changes here wait until they're removed.")
             : "",

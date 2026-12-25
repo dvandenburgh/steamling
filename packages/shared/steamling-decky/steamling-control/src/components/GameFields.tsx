@@ -2,6 +2,7 @@ import { ButtonItem, ConfirmModal, PanelSectionRow, TextField, ToggleField, show
 import { useEffect, useState } from "react";
 import { availableCompatTools, registerForCompatTool, setCompatTool } from "../lib/compat";
 import type { CompatTool } from "../lib/compat";
+import { useSuitsAutomatic } from "../hooks/useSuitsAutomatic";
 import { automaticUpscaler } from "../lib/neuralscale";
 import { registerForResolution, resolutionFor, resolutionOptions, setResolution } from "../lib/resolution";
 import { t } from "../i18n";
@@ -179,7 +180,10 @@ function GraphicsFields({ config, appid, values, patch }: {
   };
   const stored = String(values.lowerGraphics ?? "");
   const level = graphicsOptions.some((option) => option.data === stored) ? stored : "";
-  const upscaled = Boolean(values.upscaler ?? automaticUpscaler(config.tweaks.global));
+  // Automatic only counts for a game it's known to upscale
+  const automatic = values.upscaler === undefined && Boolean(automaticUpscaler(config.tweaks.global));
+  const suits = useSuitsAutomatic(appid, automatic);
+  const upscaled = automatic ? suits === true : Boolean(values.upscaler);
   return (
     <>
       <SelectEdit

@@ -1,7 +1,8 @@
 import { ToggleField, PanelSectionRow } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { suitsAutomatic, upscalerStatus } from "../backend";
+import { upscalerStatus } from "../backend";
 import { useQamVisible } from "../hooks/useQamVisible";
+import { useSuitsAutomatic } from "../hooks/useSuitsAutomatic";
 import { t } from "../i18n";
 import {
   AUTOMATIC,
@@ -14,6 +15,8 @@ import {
   pick,
   powerOptions,
   sharpnessOptions,
+  standInNote,
+  upscalerName,
   upscalerOptions,
   vramOptionsFor,
 } from "../lib/neuralscale";
@@ -44,21 +47,7 @@ export function upscalerOn(props: Props): boolean {
 /** What Automatic does for this game: it goes by whether the game ships DLSS, FSR or XeSS, as its
  * last launch found. */
 function useAutomaticNote(appid: string, on: boolean): string {
-  const [suits, setSuits] = useState<boolean | "gave-up" | null>(null);
-  const visible = useQamVisible();
-  useEffect(() => {
-    setSuits(null);
-    if (!appid || !visible || !on) return;
-    let live = true;
-    suitsAutomatic(appid)
-      .then((found) => {
-        if (live) setSuits(found);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [appid, visible, on]);
+  const suits = useSuitsAutomatic(appid, on);
   if (suits === "gave-up") return t("The game didn't get going with it twice, so it runs without. Pick an upscaler yourself to try again.");
   if (suits === true) return t("This game has an upscaler NeuralScale can take over, so it gets this one.");
   if (suits === false) return t("NeuralScale found nothing to take over in this game, so it runs without the upscaler.");
@@ -93,13 +82,15 @@ function UpscalerNow({ appid }: { appid: string }) {
       ? [t("Off"), t("The game gets a plain stretch.")]
       : !status.active
         ? [t("Waiting"), t("The game isn't upscaling yet.")]
+        : status.reason === "setting_up"
+        ? [t("Getting ready"), t("Until the upscaler is ready, the game gets a plain stretch.")]
         : [
-          status.backend,
+          upscalerName(status.backend),
           t("{render} to {output}, {ms} ms a frame", { render: status.render, output: status.output, ms: status.gpuMs }),
         ];
   const notes = [
     text,
-    status?.active ? npuNote(status.reason) : "",
+    status?.active ? npuNote(status.reason) || standInNote(status.backend, status.reason) : "",
     status?.launchOptions
       ? t("This game's Steam launch options picked the upscaler, so changes here wait until they're removed.")
       : "",
