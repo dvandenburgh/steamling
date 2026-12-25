@@ -143,3 +143,36 @@
 # memory and taking a signal for every page written, which under FEX is slower still. CachyOS and
 # Valve's Steam Frame have it.
 --enable USERFAULTFD
+
+# What the synced config leaves out of the things people plug in or pair, all as modules that load
+# when the device shows up. First controllers: the Switch 2's by cable, Wii Remotes, Shield, Stadia
+# and Logitech's, wheels and their force feedback, adapters for old consoles' controllers, and the
+# rumble of the common cheap ones.
+# HID_STEAM stays off: InputPlumber's virtual Deck controller is for Steam, which reads it directly,
+# and that driver would turn it into a second gamepad for everything else.
+--module NINTENDO_SWITCH2_USB --module HID_WIIMOTE --module HID_NVIDIA_SHIELD --enable NVIDIA_SHIELD_FF
+--module HID_GOOGLE_STADIA_FF --module HID_LOGITECH_DJ --module HID_LOGITECH_HIDPP
+--enable LOGITECH_FF --enable LOGIRUMBLEPAD2_FF --enable LOGIG940_FF --enable LOGIWHEELS_FF
+--module HID_THRUSTMASTER --enable THRUSTMASTER_FF --enable HID_PID --module HID_UNIVERSAL_PIDFF
+--module HID_WINWING --module HID_MAYFLASH --module HID_RETRODE --module HID_XINMO
+--module HID_BETOP_FF --module HID_BIGBEN_FF --module HID_EMS_FF --module HID_MEGAWORLD_FF
+--module HID_ACRUX --enable HID_ACRUX_FF --module HID_DRAGONRISE --enable DRAGONRISE_FF
+--module HID_GREENASIA --enable GREENASIA_FF --module HID_PANTHERLORD --enable PANTHERLORD_FF
+--module HID_SMARTJOYPLUS --enable SMARTJOYPLUS_FF --module HID_ZEROPLUS --enable ZEROPLUS_FF
+--module HID_HOLTEK --enable HOLTEK_FF --module HID_SAITEK --module HID_SPEEDLINK
+--module HID_STEELSERIES --module HID_UDRAW_PS3
+# Keyboards, mice, touchpads and headsets that need more than the generic driver.
+--module HID_APPLE --module HID_MAGICMOUSE --module HID_CHICONY --module HID_CORSAIR
+--module HID_CYPRESS --module HID_ELECOM --module HID_EVISION --module HID_GLORIOUS
+--module HID_JABRA --module HID_KYE --module HID_LENOVO --module HID_PLANTRONICS --module HID_PRIMAX
+--module HID_RAZER --module HID_REDRAGON --module HID_ROCCAT --module HID_SAMSUNG
+--module HID_SEMITEK --module HID_SIGMAMICRO --module HID_SUNPLUS --module HID_TOPRE
+--module HID_TOPSEED --module HID_XIAOMI --module HID_UCLOGIC --module HID_WACOM
+# On a dock: SSDs at full speed (UAS), webcams and HDMI capture sticks, more network adapters, and
+# Bluetooth dongles.
+--module USB_UAS
+--enable MEDIA_CAMERA_SUPPORT --module USB_VIDEO_CLASS
+--module USB_LAN78XX --module USB_NET_AQC111 --module USB_NET_CDC_EEM --module USB_NET_CH9200
+--module USB_NET_DM9601 --module USB_NET_MCS7830 --module USB_NET_SMSC75XX --module USB_NET_SMSC95XX
+--module USB_NET_SR9700 --module USB_NET_SR9800
+--module BT_HCIBTUSB --enable BT_HCIBTUSB_RTL --enable BT_HCIBTUSB_MTK

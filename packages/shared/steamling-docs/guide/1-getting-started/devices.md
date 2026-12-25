@@ -84,6 +84,13 @@ Ultimate 2C Wireless, for example, works all three ways:
 > link, run `sudo steamling-bench input 10 8BitDo` while moving the sticks; a good link reports
 > hundreds of times a second.
 
+The drivers for these are included too, though nobody has tried them on the handheld yet:
+
+- The **Switch 2 Pro Controller** by USB cable, **Wii Remotes**, and **Stadia**, **Shield** and
+  **Logitech** controllers
+- **Steering wheels** from Logitech and Thrustmaster, with force feedback
+- **Webcams**, **USB network adapters**, and external **SSDs** at full speed
+
 ## Gyro
 
 Tilt the handheld to aim. On the Retroid Pocket 6 the gyro is part of the built-in controller in

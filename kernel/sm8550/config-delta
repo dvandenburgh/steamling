@@ -3,8 +3,8 @@
 #
 # The synced config serves every SM8550 board and then some. Steamling builds for the Retroid
 # Pocket 6 and Nova only, so what follows switches off hardware neither has. USB devices someone
-# might plug in (Ethernet and Wi-Fi adapters, sound cards, controllers) and the networking that
-# Waydroid, Tailscale and WireGuard use all stay.
+# might plug in (network adapters, sound cards, controllers) and the networking that Waydroid,
+# Tailscale and WireGuard use all stay.
 
 # Other SoCs' clock and pin controllers, and the Arm reference board's oscillator.
 --disable CLK_X1E80100_GCC --disable CLK_X1P42100_CAMCC --disable CLK_X1P42100_VIDEOCC
