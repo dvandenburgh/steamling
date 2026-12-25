@@ -155,11 +155,11 @@ def format_sdcard(label):
     if not LABEL_RE.match(label):
         raise ValueError("Label must be 1-16 characters: letters, digits, - or _")
     if not Path(SD_DISK).exists():
-        raise RuntimeError("No microSD card detected")
+        raise RuntimeError("There is no SD card in the slot")
     if _boots_from(SD_DISK):
-        raise RuntimeError("This device booted from the SD card; it cannot be formatted")
+        raise RuntimeError("Steamling runs from this card, so it can't be formatted here")
     if not _format_lock.acquire(blocking=False):
-        raise RuntimeError("A format is already in progress")
+        raise RuntimeError("The card is already being formatted")
     try:
         # systemd-run, not a direct call: run in our private mount namespace the formatter's
         # umount detaches the card only locally, leaving the init-ns mount live under mkfs.
@@ -172,8 +172,8 @@ def format_sdcard(label):
     finally:
         _format_lock.release()
     if proc is None:
-        raise RuntimeError("Formatter failed to spawn")
+        raise RuntimeError("The format is taking too long. Restart the handheld and try again.")
     if proc.returncode != 0:
         detail = ((proc.stderr or "") + (proc.stdout or "")).strip()[-300:]
-        raise RuntimeError(f"Format failed (rc={proc.returncode}): {detail}")
+        raise RuntimeError(f"The format failed: {detail}")
     return detect_sdcard()

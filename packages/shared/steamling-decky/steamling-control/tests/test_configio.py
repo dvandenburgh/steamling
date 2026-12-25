@@ -55,6 +55,12 @@ class ConfigIoTest(unittest.TestCase):
             self.assertEqual(self.tweaks["games"]["20"].get("upscaler"), expected)
             self.assertNotIn("envVars", self.tweaks["games"]["20"])
 
+    def test_a_file_of_something_else_is_named_as_such(self):
+        for text in ("not json", "[]", '{"games": {}}'):
+            (self.dir / "x.json").write_text(text)
+            with self.assertRaisesRegex(ValueError, "wasn't exported from Governor"):
+                configio.read_config(self.dir / "x.json")
+
     def test_importing_turns_them_on(self):
         self.tweaks["games"]["10"] = {"enabled": False, "name": "Game", "gamepadType": "xb360"}
         path = configio.export_config("10", "Game")["path"]

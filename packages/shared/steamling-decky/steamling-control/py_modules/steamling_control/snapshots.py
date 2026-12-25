@@ -108,7 +108,7 @@ def start_rollback(snapshot_id):
     if not (SNAP_DIR / snapshot_id / "snapshot").is_dir():
         raise RuntimeError(f"Snapshot {snapshot_id} not found")
     if _unit_running():
-        raise RuntimeError("An update is running — wait for it to finish first")
+        raise RuntimeError("An update is running. Wait for it to finish first.")
     if not _rollback_lock.acquire(blocking=False):
         raise RuntimeError("A rollback is already in progress")
     try:
@@ -122,10 +122,10 @@ def start_rollback(snapshot_id):
     finally:
         _rollback_lock.release()
     if proc is None:
-        raise RuntimeError("Rollback failed to spawn")
+        raise RuntimeError("The rollback didn't finish in time")
     if proc.returncode != 0:
         detail = ((proc.stderr or "") + (proc.stdout or "")).strip()[-300:]
-        raise RuntimeError(f"Rollback failed (rc={proc.returncode}): {detail}")
+        raise RuntimeError(f"The rollback failed: {detail}")
     return snapshot_status()
 
 

@@ -32,6 +32,12 @@ def _pacman(args, timeout):
     )
 
 
+def _why(proc):
+    """The last thing it said, in brackets, or nothing."""
+    lines = ((proc.stderr if proc else "") or "").strip().splitlines()
+    return f"({lines[-1].removeprefix('error: ')[:200]})" if lines else ""
+
+
 def _unit_running():
     proc = run_cmd(["systemctl", "is-active", f"{UNIT}.service"], timeout=5)
     if proc is None:
@@ -43,7 +49,7 @@ def check_updates():
     if _unit_running():
         raise RuntimeError("An update is already running")
     if not _check_lock.acquire(blocking=False):
-        raise RuntimeError("Already checking for updates — give it a moment and try again")
+        raise RuntimeError("Already checking for updates. Give it a moment and try again.")
     try:
         return _check_updates_locked()
     finally:
@@ -60,14 +66,12 @@ def _check_updates_locked():
     (CHECK_DB / "db.lck").unlink(missing_ok=True)
     proc = _pacman(["-Sy", "--dbpath", str(CHECK_DB), "--logfile", "/dev/null"], timeout=180)
     if proc is None or proc.returncode != 0:
-        detail = ((proc.stderr if proc else "") or "").strip()[-200:]
-        raise RuntimeError(f"Could not refresh package databases: {detail or 'timed out (slow mirror or no network?)'}")
+        raise RuntimeError(f"Couldn't look for updates. Is the handheld online? {_why(proc)}".strip())
     # -Sup resolves like the real -Syu (repo order, IgnorePkg, replaces); -Qu would report any
     # repo's newer version and so falsely list packages held back by [steamling] priority.
     proc = _pacman(["-Sup", "--dbpath", str(CHECK_DB), "--print-format", "%n %v"], timeout=60)
     if proc is None or proc.returncode != 0:
-        detail = ((proc.stderr if proc else "") or "").strip()[-200:]
-        raise RuntimeError(f"Could not resolve upgrades: {detail}")
+        raise RuntimeError(f"Couldn't work out what to update. {_why(proc)}".strip())
     targets = {}
     for line in (proc.stdout or "").splitlines():
         line = line.strip()
@@ -106,8 +110,7 @@ def start_update():
         timeout=15,
     )
     if proc is None or proc.returncode != 0:
-        detail = ((proc.stderr if proc else "") or "").strip()[-200:]
-        raise RuntimeError(f"Could not start the update: {detail}")
+        raise RuntimeError(f"The update didn't start. {_why(proc)}".strip())
     return update_status()
 
 

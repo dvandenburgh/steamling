@@ -47,5 +47,5 @@ def set_gyro(enabled, conf=CONF, restart=_restart_inputplumber, **status_args):
     else:
         conf.unlink(missing_ok=True)
     if not restart():
-        raise RuntimeError("InputPlumber didn't restart; the change applies after a reboot")
+        raise RuntimeError("Saved, but the controller didn't restart. It takes effect after a restart of the handheld.")
     return gyro_status(conf, **status_args)

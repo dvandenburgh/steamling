@@ -255,7 +255,7 @@ def set_paddles(left, right, running_appid=None):
         _write_profiles(left, right, face_unified())
         failed = _apply(running_appid)
     if failed:
-        raise RuntimeError("InputPlumber did not take the new mapping; it applies after a restart")
+        raise RuntimeError("Saved, but the controller didn't take it yet. It takes effect after a restart of the handheld.")
     return paddle_status()
 
 
@@ -268,7 +268,7 @@ def set_face_unified(unified, running_appid=None):
         _write_profiles(current["left"], current["right"], bool(unified))
         failed = _apply(running_appid)
     if failed:
-        raise RuntimeError("InputPlumber did not take the new mapping; it applies after a restart")
+        raise RuntimeError("Saved, but the controller didn't take it yet. It takes effect after a restart of the handheld.")
     return paddle_status()
 
 

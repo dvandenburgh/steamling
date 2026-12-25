@@ -388,9 +388,9 @@ def start():
             raise RuntimeError("Calibration is already running")
     name, info, params, fd = _open_pad()
     if not name:
-        raise RuntimeError("No calibratable gamepad driver on this device")
+        raise RuntimeError("This controller can't be calibrated")
     if fd is None:
-        raise RuntimeError("Gamepad input device not found")
+        raise RuntimeError("The controller wasn't found. Restart the handheld and try again.")
     try:
         backup = _read_params(params)
         defaults = _defaults(params)
@@ -409,14 +409,14 @@ def start():
         node = _event_node(info["phys"])
         composite = _composite_for(node)
         if not composite:
-            raise RuntimeError("InputPlumber is not managing the gamepad")
+            raise RuntimeError("The controller service isn't running. Restart the handheld and try again.")
         _write_params(params, neutral)
         INTERCEPT_MARK.parent.mkdir(parents=True, exist_ok=True)
         INTERCEPT_MARK.write_text(composite)
         if not _set_intercept(composite, INTERCEPT_ALWAYS):
             INTERCEPT_MARK.unlink()
             _write_params(params, backup)
-            raise RuntimeError("Could not take the gamepad from Steam for calibration")
+            raise RuntimeError("Steam didn't let go of the controller. Close this and try again.")
     except Exception:
         os.close(fd)
         raise
@@ -471,10 +471,10 @@ def reset():
             raise RuntimeError("Finish or cancel the calibration first")
     _name, _info, params = _driver()
     if not params:
-        raise RuntimeError("No calibratable gamepad driver on this device")
+        raise RuntimeError("This controller can't be calibrated")
     defaults = _defaults(params)
     if not defaults:
-        raise RuntimeError("Driver defaults were not recorded this boot; reboot and try again")
+        raise RuntimeError("The defaults weren't recorded at startup. Restart the handheld and try again.")
     try:
         CONF.unlink()
     except FileNotFoundError:

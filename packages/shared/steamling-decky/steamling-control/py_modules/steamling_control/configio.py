@@ -25,6 +25,7 @@ GAME_BOOL_KEYS = ("disableXalia", "touchDisabled", "upscalerAutoExposure", "upsc
                   "upscalerRdr2")
 # What an import leaves as it was on this handheld: the fan curve belongs to the hardware.
 LOCAL_KEYS = ("fanMode",)
+NOT_OURS = "That file wasn't exported from Governor"
 
 
 def _device_model():
@@ -129,14 +130,17 @@ def _load_payload(path):
     # allowlist rather than trusting the payload's shape.
     p = Path(str(path))
     if p.suffix.lower() != ".json":
-        raise ValueError("not a .json file")
+        raise ValueError("That isn't a .json file")
     if p.stat().st_size > MAX_IMPORT_BYTES:
-        raise ValueError("file too large")
-    data = json.loads(p.read_text(encoding="utf-8"))
+        raise ValueError("That file is too large")
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError:
+        raise ValueError(NOT_OURS) from None
     if not isinstance(data, dict) or not isinstance(data.get("steamlingConfig"), int):
-        raise ValueError("not a Steamling config export")
+        raise ValueError(NOT_OURS)
     if data["steamlingConfig"] > SCHEMA_VERSION:
-        raise ValueError("config from a newer Steamling version")
+        raise ValueError("That file comes from a newer Steamling. Update this one first.")
     clean_games = {}
     if isinstance(data.get("games"), dict):
         for appid, entry in data["games"].items():
@@ -146,7 +150,7 @@ def _load_payload(path):
             tool = _clean_str(entry.get("protonTool", ""))
             clean_games[str(appid)] = (out, tool)
     if not clean_games:
-        raise ValueError("no game profiles in this file")
+        raise ValueError("There are no game settings in that file")
     return clean_games, data
 
 

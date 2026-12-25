@@ -50,7 +50,7 @@ def install_samba():
         proc = _host([SHARE, "install"], timeout=600)
         if proc is None or proc.returncode != 0:
             detail = ((proc.stderr if proc else "") or "").strip()[-200:]
-            raise RuntimeError(f"Could not install Samba: {detail or 'timed out (slow mirror or no network?)'}")
+            raise RuntimeError(f"Couldn't install file sharing: {detail or 'it took too long. Is the handheld online?'}")
         return share_status()
     finally:
         _install_lock.release()
