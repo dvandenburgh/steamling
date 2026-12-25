@@ -46,6 +46,15 @@ class ConfigIoTest(unittest.TestCase):
         self.assertEqual(entry["gamepadType"], "xb360")
         self.assertNotIn("envVars", entry)
 
+    def test_no_upscaler_is_a_pick_too(self):
+        # without the key the game would get the automatic one
+        for game, expected in (({"upscaler": ""}, ""), ({"upscaler": "fsr3"}, "fsr3"), ({}, None)):
+            self.tweaks["games"]["10"] = {"enabled": True, "name": "Game", "envVars": "", **game}
+            path = configio.export_config("10", "Game", allow_overwrite=True)["path"]
+            configio.apply_config(path, "10", "20", "Other")
+            self.assertEqual(self.tweaks["games"]["20"].get("upscaler"), expected)
+            self.assertNotIn("envVars", self.tweaks["games"]["20"])
+
     def test_importing_turns_them_on(self):
         self.tweaks["games"]["10"] = {"enabled": False, "name": "Game", "gamepadType": "xb360"}
         path = configio.export_config("10", "Game")["path"]

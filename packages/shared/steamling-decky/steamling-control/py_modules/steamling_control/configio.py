@@ -18,6 +18,8 @@ MAX_FIELD_LEN = 4096
 
 GAME_KEYS = ("fexProfile", "audioLatency", "mesaVersion", "envVars", "lavdMode", "gamepadType",
              "lowerGraphics", "upscaler", "upscalerSharpness", "upscalerPower", "upscalerColor", "upscalerVramMb")
+# Picks where "" is a choice of its own: no upscaler, where a missing one means Automatic.
+EMPTY_COUNTS = ("upscaler",)
 # Booleans travel as-is: the string filter below would drop an explicit False.
 GAME_BOOL_KEYS = ("disableXalia", "touchDisabled", "upscalerAutoExposure", "upscalerNoDisplayMv",
                   "upscalerRdr2")
@@ -31,6 +33,15 @@ def _device_model():
         return model.strip("\x00").strip() or "unknown"
     except OSError:
         return "unknown"
+
+
+def _picks(entry):
+    out = {}
+    for key in GAME_KEYS:
+        if str(entry.get(key, "") or "").strip() or (key in EMPTY_COUNTS and entry.get(key) == ""):
+            out[key] = _clean_str(entry[key])
+    out.update({key: entry[key] for key in GAME_BOOL_KEYS if isinstance(entry.get(key), bool)})
+    return out
 
 
 def _clean_str(value):
@@ -95,11 +106,7 @@ def export_config(appid, name, basename="", allow_overwrite=False):
     path = EXPORT_DIR / f"{base}.steamling.json"
     if path.exists() and not allow_overwrite:
         return {"exists": True, "base": base, "path": str(path)}
-    out = {"name": name, "enabled": entry.get("enabled") is True}
-    for key in GAME_KEYS:
-        if str(entry.get(key, "") or "").strip():
-            out[key] = _clean_str(entry[key])
-    out.update({key: entry[key] for key in GAME_BOOL_KEYS if isinstance(entry.get(key), bool)})
+    out = {"name": name, "enabled": entry.get("enabled") is True, **_picks(entry)}
     tool = _compat_tool_mapping().get(appid)
     if tool:
         out["protonTool"] = tool
@@ -135,11 +142,7 @@ def _load_payload(path):
         for appid, entry in data["games"].items():
             if not str(appid).isdigit() or not isinstance(entry, dict):
                 continue
-            out = {"name": _clean_str(entry.get("name", "")), "enabled": entry.get("enabled") is True}
-            for key in GAME_KEYS:
-                if str(entry.get(key, "") or "").strip():
-                    out[key] = _clean_str(entry[key])
-            out.update({key: entry[key] for key in GAME_BOOL_KEYS if isinstance(entry.get(key), bool)})
+            out = {"name": _clean_str(entry.get("name", "")), "enabled": entry.get("enabled") is True, **_picks(entry)}
             tool = _clean_str(entry.get("protonTool", ""))
             clean_games[str(appid)] = (out, tool)
     if not clean_games:
