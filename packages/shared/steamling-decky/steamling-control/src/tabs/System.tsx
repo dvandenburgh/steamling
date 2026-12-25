@@ -16,6 +16,15 @@ const SHOWN_UPDATES = 8;
 // Decimal gigabytes, the unit the SD card's size and every storage label use.
 const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
 
+// Package names as a list to read: "mesa, steamlingd and 3 more". What a snapshot has is
+// "mesa steamlingd (+3 more)".
+const namesOf = (targets: string) => {
+  const [, names, more] = targets.match(/^(.*?)(?: \(\+(\d+) more\))?$/) ?? [];
+  return listed((names ?? "").split(/\s+/), Number(more ?? 0));
+};
+const listed = (names: string[], more: number) =>
+  names.join(", ") + (more > 0 ? " " + t("and {n} more", { n: more }) : "");
+
 // Occasional upkeep: updates and rollback, the set-once screen and menu settings, and what is
 // installed.
 export function System() {
@@ -125,7 +134,7 @@ export function System() {
         strDescription={
           t("Restores the system to how it was before the update of {date}{targets}. Games, saves and settings are kept.", {
             date: formatDate(lastSnapshot.created),
-            targets: lastSnapshot.targets ? ` (${lastSnapshot.targets.split(/\s+/).join(", ")})` : "",
+            targets: lastSnapshot.targets ? ` (${namesOf(lastSnapshot.targets)})` : "",
           }) +
           (lastSnapshot.kernel ? " " + t("The previous kernel is restored too.") : "") +
           " " + t("Restart after it completes.")
@@ -159,8 +168,7 @@ export function System() {
       ? t("Steamling is up to date.")
       : t("{n} waiting: {names}", {
           n: updates.length,
-          names: updates.slice(0, SHOWN_UPDATES).map((update) => update.name).join(", ") +
-            (updates.length > SHOWN_UPDATES ? " " + t("and {n} more", { n: updates.length - SHOWN_UPDATES }) : ""),
+          names: listed(updates.slice(0, SHOWN_UPDATES).map((update) => update.name), updates.length - SHOWN_UPDATES),
         });
   const restartNow = (description: string) => (
     <PanelSectionRow>
@@ -208,7 +216,7 @@ export function System() {
               <ButtonItem
                 layout="below"
                 description={lastSnapshot.targets
-                  ? t("Undoes the update of {date}: {names}.", { date: formatDate(lastSnapshot.created), names: lastSnapshot.targets.split(/\s+/).join(", ") })
+                  ? t("Undoes the update of {date}: {names}.", { date: formatDate(lastSnapshot.created), names: namesOf(lastSnapshot.targets) })
                   : t("Undoes the update of {date}.", { date: formatDate(lastSnapshot.created) })}
                 disabled={busyRef.current}
                 onClick={confirmRollback}

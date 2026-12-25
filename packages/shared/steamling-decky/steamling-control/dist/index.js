@@ -2676,6 +2676,13 @@ function PanelCalibration() {
 const SHOWN_UPDATES = 8;
 // Decimal gigabytes, the unit the SD card's size and every storage label use.
 const gb = (bytes) => (bytes / 1e9).toFixed(1);
+// Package names as a list to read: "mesa, steamlingd and 3 more". What a snapshot has is
+// "mesa steamlingd (+3 more)".
+const namesOf = (targets) => {
+    const [, names, more] = targets.match(/^(.*?)(?: \(\+(\d+) more\))?$/) ?? [];
+    return listed((names ?? "").split(/\s+/), Number(more ?? 0));
+};
+const listed = (names, more) => names.join(", ") + (more > 0 ? " " + t("and {n} more", { n: more }) : "");
 // Occasional upkeep: updates and rollback, the set-once screen and menu settings, and what is
 // installed.
 function System() {
@@ -2780,7 +2787,7 @@ function System() {
             return;
         DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Roll Back Last Update"), strDescription: t("Restores the system to how it was before the update of {date}{targets}. Games, saves and settings are kept.", {
                 date: formatDate(lastSnapshot.created),
-                targets: lastSnapshot.targets ? ` (${lastSnapshot.targets.split(/\s+/).join(", ")})` : "",
+                targets: lastSnapshot.targets ? ` (${namesOf(lastSnapshot.targets)})` : "",
             }) +
                 (lastSnapshot.kernel ? " " + t("The previous kernel is restored too.") : "") +
                 " " + t("Restart after it completes."), strOKButtonText: t("Roll Back"), onOK: rollBack }));
@@ -2802,12 +2809,11 @@ function System() {
             ? t("Steamling is up to date.")
             : t("{n} waiting: {names}", {
                 n: updates.length,
-                names: updates.slice(0, SHOWN_UPDATES).map((update) => update.name).join(", ") +
-                    (updates.length > SHOWN_UPDATES ? " " + t("and {n} more", { n: updates.length - SHOWN_UPDATES }) : ""),
+                names: listed(updates.slice(0, SHOWN_UPDATES).map((update) => update.name), updates.length - SHOWN_UPDATES),
             });
     const restartNow = (description) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: description, onClick: confirmReboot, children: t("Restart Now") }) }));
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("UPDATES"), children: [(updated || snap?.rebootRequired) && !running && !rolledBack ? restartNow(t("An update is installed. Restart to finish it.")) : null, rolledBack ? null : waiting.length > 0 ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lead, disabled: busyRef.current, onClick: confirmStart, children: t("Install Updates") }) })) : null, rolledBack ? (SP_JSX.jsx(Info, { label: t("Waiting for a restart"), description: t("The rollback below has to finish before anything can be updated.") })) : running ? (SP_JSX.jsx(Info, { label: t("Updating…"), description: t("Safe to close this menu. Don't turn the handheld off.") })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: waiting.length > 0 ? undefined : lead, disabled: busyRef.current, onClick: check, children: checking ? t("Checking…") : t("Check for Updates") }) })), finished && !updated ? SP_JSX.jsx(Problem, { children: t("The update failed (code {code}). The log says why.", { code: status.exitCode ?? "" }) }) : null, (running || (finished && !updated)) && status?.log ? (SP_JSX.jsx(Info, { label: t("Log"), description: SP_JSX.jsx("div", { className: "steamling-log", children: status.log }) })) : null, SP_JSX.jsx(Problem, { children: error })] }), snap?.supported ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("ROLLBACK"), children: [rolledBack ? (restartNow(t("The system is rolled back. Restart to finish it."))) : onLastSnapshot ? (SP_JSX.jsx(Info, { label: t("Rolled Back"), description: t("The update of {date} is undone. The next one takes a new snapshot to go back to.", { date: formatDate(lastSnapshot.created) }) })) : lastSnapshot ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lastSnapshot.targets
-                                ? t("Undoes the update of {date}: {names}.", { date: formatDate(lastSnapshot.created), names: lastSnapshot.targets.split(/\s+/).join(", ") })
+                                ? t("Undoes the update of {date}: {names}.", { date: formatDate(lastSnapshot.created), names: namesOf(lastSnapshot.targets) })
                                 : t("Undoes the update of {date}.", { date: formatDate(lastSnapshot.created) }), disabled: busyRef.current, onClick: confirmRollback, children: rollingBack ? t("Rolling back…") : t("Roll Back Last Update") }) })) : (SP_JSX.jsx(Info, { label: t("No snapshots yet"), description: t("Every update takes one first.") })), snap.lowSpace ? (SP_JSX.jsx(Problem, { children: t("Only {n} GB free, so the next update may not take a snapshot.", { n: gb(snap.freeBytes) }) })) : null, SP_JSX.jsx(Problem, { children: rollbackError })] })) : null, SP_JSX.jsx(PanelCalibration, {}), SP_JSX.jsx(GameMode, {}), SP_JSX.jsx(About, {})] }));
 }
 
