@@ -1665,7 +1665,12 @@ impl Launch {
         }
         self.env.setdefault("NVIDIA_WINE_DLL_DIR", &ngx)?;
         self.ns_game_fixes(&settings)?;
-        for (key, value) in [("PROTON_ENABLE_NVAPI", "1"), ("DXVK_ENABLE_NVAPI", "1"), ("WINE_HIDE_NVIDIA_GPU", "0")] {
+        // Force NVAPI on. Proton turns it off by itself when it finds no NVIDIA kernel driver, which
+        // is always the case here, and with NVAPI off DXVK never offers the game DLSS. Proton reads
+        // PROTON_FORCE_NVAPI to override that; the older PROTON_ENABLE_NVAPI it does not read, so the
+        // force never took effect before. DXVK_ENABLE_NVAPI and showing the NVIDIA GPU keep the DLSS
+        // surface visible.
+        for (key, value) in [("PROTON_FORCE_NVAPI", "1"), ("DXVK_ENABLE_NVAPI", "1"), ("WINE_HIDE_NVIDIA_GPU", "0")] {
             self.env.setdefault(key, value)?;
         }
         Ok(())
@@ -2549,7 +2554,7 @@ mod tests {
         assert!(!Path::new(&format!("{originals}/libxess_original.dll")).exists());
         // only DLSS needs an RTX card
         assert_eq!(env_of(&l, "NEURALSCALE_OWN_CARD").as_deref(), Some("1"));
-        assert!(env_of(&l, "PROTON_ENABLE_NVAPI").is_none() && env_of(&l, "NVIDIA_WINE_DLL_DIR").is_none());
+        assert!(env_of(&l, "PROTON_FORCE_NVAPI").is_none() && env_of(&l, "NVIDIA_WINE_DLL_DIR").is_none());
         // a second launch finds everything there already
         x.run(json!({"upscaler": "sgsr2"}), &[]);
     }
@@ -2573,7 +2578,7 @@ mod tests {
         x.ship_dlss("nvngx_dlss.dll");
         let l = x.run(json!({"upscaler": "fsr3"}), &[]);
         assert!(env_of(&l, "WINEDLLPATH").is_none() && env_of(&l, "NEURALSCALE_OWN_CARD").is_none());
-        assert_eq!(env_of(&l, "PROTON_ENABLE_NVAPI").as_deref(), Some("1"));
+        assert_eq!(env_of(&l, "PROTON_FORCE_NVAPI").as_deref(), Some("1"));
     }
 
     #[test]
