@@ -181,7 +181,7 @@ Pick a **Game** and turn on **Use Per-Game Settings** to set its own upscaler:
 
 | Setting | Choices | Notes |
 |---|---|---|
-| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **Steamling Upscaler**, **FSR 4 Lite on the NPU**, or **Automatic** | The **Steamling Upscaler** costs least and suits most games. **FSR 4 Lite** can look a little better, for games with time to spare: it takes almost five times as long. |
+| **Upscaler** | **Automatic**, **Off**, **Steamling Upscaler**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2** or **FSR 4 Lite (NPU)** | The **Steamling Upscaler** costs least and suits most games. **FSR 4 Lite** can look a little better, for games with time to spare: it takes almost five times as long. |
 | **Sharpness** | **Off** to **100%** | How much the upscaled picture is sharpened. |
 | **NPU Power** *(NPU only)* | **Balanced**, **Turbo**, **Maximum** | Higher keeps the NPU clocked up for steadier frame times, at the cost of battery and heat. Read at game start. |
 
@@ -196,7 +196,7 @@ Pick a **Game** and turn on **Use Per-Game Settings** to set its own upscaler:
 - If a game misbehaves while it thinks it has an RTX card, set **Upscaler** to **Off** and restart
   it.
 
-**FSR 4 Lite on the NPU** appears once Qualcomm's QNN runtime is installed (see
+**FSR 4 Lite (NPU)** appears once Qualcomm's QNN runtime is installed (see
 [Qualcomm's NPU runtime](npu.md)). The tab says whether it's ready. When the NPU can't be used, the
 GPU does all the work, and **Right Now** says why. The picture
 comes one frame later than with the GPU alone.
@@ -209,7 +209,7 @@ comes one frame later than with the GPU alone.
 | **Steamling Upscaler** | 1.6 ms |
 | **Snapdragon GSR 2** | 1.7 to 1.9 ms |
 | **FSR 3** | 1.9 to 2.0 ms |
-| **FSR 4 Lite on the NPU** | 4.3 ms, and 4 to 7 ms on the NPU at the same time |
+| **FSR 4 Lite (NPU)** | 4.3 ms, and 4 to 7 ms on the NPU at the same time |
 | **FSR 4 Lite** | 7.6 ms |
 
 ### If something looks wrong
@@ -307,7 +307,7 @@ Leave the value empty to turn it off, or write `Balanced`. Then run
 | **Everything** | All of it |
 
 With [Qualcomm's NPU runtime](npu.md) installed, every level but **FPS only** also shows how busy the
-NPU is. It stays at 0% unless a game runs **FSR 4 Lite on the NPU**, the only thing that uses it.
+NPU is. It stays at 0% unless a game runs **FSR 4 Lite (NPU)**, the only thing that uses it.
 **Detailed** and **Everything** add how long the NPU takes for each frame.
 
 It's the same overlay as Steam's own **Performance Overlay** setting, so changing one changes the

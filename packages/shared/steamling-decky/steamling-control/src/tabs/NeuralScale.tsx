@@ -136,7 +136,7 @@ export function NeuralScale({ config, setConfig }: {
       </PanelSection>
       <PanelSection title={t("NPU")}>
         <Info
-          label={t("FSR 4 Lite on the NPU")}
+          label={t("FSR 4 Lite (NPU)")}
           value={hw(config).npuUpscaler ? t("Ready") : t("Not set up")}
           description={hw(config).npuUpscaler
             ? t("For games that run on an ARM Proton. In other games it runs on the GPU.")

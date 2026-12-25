@@ -6,7 +6,7 @@ The Snapdragon 8 Gen 2 has an NPU, a Hexagon processor for machine-learning work
 it up, but can't ship Qualcomm's **QNN runtime**: Qualcomm's license doesn't allow it. This page
 fetches it once, straight onto the handheld, over SSH from a PC.
 
-Only Governor's **FSR 4 Lite on the NPU** upscaler uses it (see
+Only Governor's **FSR 4 Lite (NPU)** upscaler uses it (see
 [NeuralScale](governor.md#neuralscale)). On the RP6 it cuts the time FSR 4 Lite takes on the GPU in
 half, from 8 to 4 ms a frame. Every other upscaler works without it.
 
@@ -82,14 +82,14 @@ Governor.
 
 ## 5. Pick it in Governor
 
-Reopen the Quick Access Menu and go to Governor's **NeuralScale** tab. The **FSR 4 Lite on the
-NPU** line says it's ready, and **FSR 4 Lite on the NPU (experimental)** is in the **Upscaler**
-list. Pick it for a game and start the game.
+Reopen the Quick Access Menu and go to Governor's **NeuralScale** tab. The **FSR 4 Lite (NPU)** line
+at the bottom says **Ready**. Pick a game, turn on **Use Per-Game Settings**, choose **FSR 4 Lite
+(NPU)** as its **Upscaler** and start the game.
 
 - **It needs an ARM Proton:** Proton-GE, Proton-CachyOS or Valve's Proton ARM64, not Proton
   Experimental. With another Proton, FSR 4 Lite runs on the GPU.
 - **The first start takes a few seconds longer** to get the NPU ready. The GPU does all of the work
-  until then, and Governor says so under the upscaler's settings.
+  until then, and **Right Now** on that tab says so.
 - **If the NPU can't run,** FSR 4 Lite goes on on the GPU and the game keeps going. Governor shows
   the reason.
 

@@ -128,7 +128,7 @@ that rotate the axes before Steam sees them, for example
 ## NPU
 
 The Snapdragon 8 Gen 2 has an NPU, a Hexagon processor for machine-learning work. Steamling sets
-it up, and Governor's experimental **FSR 4 Lite on the NPU** upscaler uses it (see
+it up, and Governor's experimental **FSR 4 Lite (NPU)** upscaler uses it (see
 [NeuralScale](../2-playing/governor.md#neuralscale)). It needs Qualcomm's QNN runtime, which Steamling can't
 ship. [Qualcomm's NPU runtime](../2-playing/npu.md) shows how to fetch it once.
 
