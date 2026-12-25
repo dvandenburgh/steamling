@@ -41,7 +41,7 @@ to the desktop, install apps from Discover, or open a terminal.
 | **Windows games** | Proton and FEX run PC games on the handheld's ARM chip. |
 | **Tuned out of the box** | The system, fan and graphics drivers are set up for smooth play. |
 | **Governor** | Steamling's own menu in the Quick Access Menu (**...**): per-game settings, fan and performance modes, calibration, file sharing, save sync and updates. |
-| **Upscaling** | Games with DLSS, and many with FSR or XeSS, run an upscaler made for the handheld instead: FSR 4 Lite, FSR 3, Snapdragon GSR 2 or our own Steamling SR. |
+| **Upscaling** | Games with DLSS, and many with FSR or XeSS, run an upscaler made for the handheld instead: FSR 4 Lite, FSR 3, Snapdragon GSR 2 or our own Steamling Upscaler. |
 | **Other stores** | Epic, GOG and Amazon games through Heroic, right in your Steam library. |
 | **Game streaming** | Play from your own PC (Moonlight), PlayStation (chiaki-ng) or Xbox (Greenlight). |
 | **Emulation** | An optional add-on: ES-DE and a full set of preconfigured emulators. Add your games and play. |

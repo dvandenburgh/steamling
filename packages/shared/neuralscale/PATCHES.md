@@ -2,8 +2,8 @@
 
 Built from [Steamling/neuralscale](https://github.com/Steamling/neuralscale), which is our own code,
 so there are no patches. It started as michaelisomer-cyber's Winlator-NeuralScale. The FSR and SGSR 2
-shaders and the network still come from there. Steamling SR is our own, and the Vulkan layer and the
-DLL were written again in Rust, for Linux. Nothing is taken from Winlator any more.
+shaders and the network still come from there. The Steamling Upscaler is our own, and the Vulkan layer
+and the DLL were written again in Rust, for Linux. Nothing is taken from Winlator any more.
 
 Left out on purpose:
 

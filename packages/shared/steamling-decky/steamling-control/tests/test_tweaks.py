@@ -38,13 +38,13 @@ class TweaksTest(TempDirCase):
         self.assertEqual(loaded["global"], {"disableXalia": True, "fexProfile": "fast"})
         self.assertEqual(loaded["games"], {"123": {"enabled": True}})
 
-    def test_the_full_fsr4_became_the_lite_one(self):
-        full, lite = tweaks.RETIRED_UPSCALER
-        self.tweaks.write_text(json.dumps({"global": {"upscalerAuto": full},
-                                           "games": {"1": {"upscaler": full}, "2": {"upscaler": "fsr3"}}}))
-        loaded = tweaks.load_tweaks()
-        self.assertEqual(loaded["global"]["upscalerAuto"], lite)
-        self.assertEqual([game["upscaler"] for game in loaded["games"].values()], [lite, "fsr3"])
+    def test_old_upscaler_names_still_work(self):
+        for old, new in tweaks.RETIRED_UPSCALERS:
+            self.tweaks.write_text(json.dumps({"global": {"upscalerAuto": old},
+                                               "games": {"1": {"upscaler": old}, "2": {"upscaler": "fsr3"}}}))
+            loaded = tweaks.load_tweaks()
+            self.assertEqual(loaded["global"]["upscalerAuto"], new)
+            self.assertEqual([game["upscaler"] for game in loaded["games"].values()], [new, "fsr3"])
 
     def test_corrupt_file_falls_back_to_defaults(self):
         self.tweaks.write_text("{not json")

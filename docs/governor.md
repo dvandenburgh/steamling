@@ -122,7 +122,7 @@ game's settings. The fan curve and the Default settings aren't part of it.
 
 NeuralScale lets a game draw a smaller picture and makes it big and sharp on the handheld's GPU. It
 takes over the upscaler a game already has, and runs **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2** or
-**Steamling SR** in its place. You turn the game's own upscaling on in its graphics settings.
+our own **Steamling Upscaler** in its place. You turn the game's own upscaling on in its graphics settings.
 
 | The game has | Works | Good to know |
 |---|---|---|
@@ -158,7 +158,7 @@ Pick a **Game** and turn on **Use Per-Game Settings** to set its own upscaler:
 
 | Setting | Choices | Notes |
 |---|---|---|
-| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **Steamling SR**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. If the game gets too slow, the others cost less. **Steamling SR** is new, and suits games that change their resolution as they go. |
+| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **Steamling Upscaler**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. If the game gets too slow, the others cost less. The **Steamling Upscaler** is new, and suits games that change their resolution as they go. |
 | **Sharpness** | **Off** to **100%** | How much the upscaled picture is sharpened. |
 | **NPU Power** *(NPU only)* | **Balanced**, **Turbo**, **Maximum** | Higher keeps the NPU clocked up for steadier frame times, at the cost of battery and heat. Read at game start. |
 
@@ -234,7 +234,7 @@ NEURALSCALE=fsr4_1_lite_gpu NEURALSCALE_SHARPNESS=50 steamling-game-launch %comm
 
 | Launch option | Setting |
 |---|---|
-| `NEURALSCALE=fsr4_1_lite_gpu`, `fsr3`, `sgsr2`, `ssr`, `fsr4_1_lite_npu` or `off` | Upscaler |
+| `NEURALSCALE=fsr4_1_lite_gpu`, `fsr3`, `sgsr2`, `steamling`, `fsr4_1_lite_npu` or `off` | Upscaler |
 | `NEURALSCALE_SHARPNESS=0` to `100` | Sharpness |
 | `NEURALSCALE_POWER=turbo` or `burst` | NPU Power (Turbo or Maximum) |
 | `NEURALSCALE_COLOR=srgb` or `pq` | Color Fix |

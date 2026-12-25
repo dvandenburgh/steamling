@@ -40,10 +40,10 @@ const PIN_ENV_SNIPPET: &str = ". /usr/lib/steamling/steamling-steam-env; env";
 // Governor's upscaler.py reads NS_BACKENDS, NS_AUTO_BACKENDS and NS_FROM_LAUNCH_OPTIONS from
 // this file in its tests, so keep each on one line.
 const NS_LAYER: &str = "VK_LAYER_STEAMLING_neuralscale";
-const NS_BACKENDS: [&str; 6] = ["auto", "fsr4_1_lite_gpu", "fsr3", "sgsr2", "ssr", "fsr4_1_lite_npu"];
-// The full FSR 4, which was too slow for any game. Settings and launch options that still name it
-// get FSR 4 Lite, here and in Governor's tweaks.py.
-const NS_RETIRED: (&str, &str) = ("fsr4_1_full_gpu", "fsr4_1_lite_gpu");
+const NS_BACKENDS: [&str; 6] = ["auto", "fsr4_1_lite_gpu", "fsr3", "sgsr2", "steamling", "fsr4_1_lite_npu"];
+// Names that settings and launch options may still have, and what they get, here and in Governor's
+// tweaks.py: the full FSR 4 was too slow for any game, and ssr is the Steamling Upscaler's old name.
+const NS_RETIRED: [(&str, &str); 2] = [("fsr4_1_full_gpu", "fsr4_1_lite_gpu"), ("ssr", "steamling")];
 // Games find DLSS through the NGX core in system32; Proton's registry points NGX there.
 const NS_PREFIX_DLLS: [&str; 2] = ["nvngx.dll", "_nvngx.dll"];
 const NS_PREFIX_MARKER: &str = ".steamling-neuralscale";
@@ -72,7 +72,7 @@ const NS_CACHE_KEEP: [&str; 3] = ["status", "ctrl", "logs"];
 // Automatic: Governor's pick for every game (upscalerAuto) turns the upscaler on by itself in a
 // game that ships DLSS, FSR or XeSS and has no Upscaler pick of its own. Only the GPU upscalers:
 // the NPU one needs a runtime the owner supplies and stays a pick per game.
-const NS_AUTO_BACKENDS: [&str; 4] = ["fsr4_1_lite_gpu", "fsr3", "sgsr2", "ssr"];
+const NS_AUTO_BACKENDS: [&str; 4] = ["fsr4_1_lite_gpu", "fsr3", "sgsr2", "steamling"];
 const NS_DLSS_FILE: &str = "nvngx_dlss.dll";
 // AMD's and Intel's libraries, which a game keeps in its own folder. NeuralScale has a DLL of the
 // same name for each, and Wine takes that one when WINEDLLPATH leads to it. A game with FSR built
@@ -1000,7 +1000,8 @@ impl Launch {
         }
         let pick = self.env.get("STEAMLING_GRAPHICS").unwrap_or_else(|| text_of(settings, "lowerGraphics"));
         let level = Level::of(&py::strip(&pick).to_lowercase());
-        let (compat, install) = (self.env.get_or("STEAM_COMPAT_DATA_PATH"), self.env.get_or("STEAM_COMPAT_INSTALL_PATH"));
+        let (compat, install) =
+            (self.env.get_or("STEAM_COMPAT_DATA_PATH"), self.env.get_or("STEAM_COMPAT_INSTALL_PATH"));
         let (compat, install) = (Path::new(&compat), Path::new(&install));
         if compat.is_absolute() && (level.is_none() || install.is_absolute()) {
             match lowgraphics::unreal(compat, install, level) {
@@ -1424,7 +1425,10 @@ impl Launch {
         if let Some(Value::String(u)) = picked.get("upscaler").cloned() {
             if u.to_lowercase() == "off" {
                 picked.insert("upscaler".into(), "".into());
-            } else if !u.is_empty() && u != NS_RETIRED.0 && !NS_BACKENDS.contains(&u.as_str()) {
+            } else if !u.is_empty()
+                && !NS_BACKENDS.contains(&u.as_str())
+                && !NS_RETIRED.iter().any(|(old, _)| *old == u)
+            {
                 self.log(&format!("upscaler: NEURALSCALE={u} isn't one of {}", NS_BACKENDS.join(", ")));
             }
         }
@@ -1432,8 +1436,9 @@ impl Launch {
         let mut merged = settings.clone();
         merged.extend(picked);
         for key in ["upscaler", "upscalerAuto"] {
-            if let Some(pick) = merged.get_mut(key).filter(|pick| *pick == NS_RETIRED.0) {
-                *pick = NS_RETIRED.1.into();
+            let Some(pick) = merged.get_mut(key) else { continue };
+            if let Some((_, new)) = NS_RETIRED.iter().find(|(old, _)| *pick == *old) {
+                *pick = (*new).into();
             }
         }
         (merged, from)
@@ -2466,15 +2471,18 @@ mod tests {
     }
 
     #[test]
-    fn the_full_fsr4_became_the_lite_one() {
+    fn old_upscaler_names_still_work() {
         let x = ns();
         x.ship_dlss("nvngx_dlss.dll");
-        for (saved, env) in [
-            (json!({"upscaler": "fsr4_1_full_gpu"}), vec![]),
-            (json!({"upscalerAuto": "fsr4_1_full_gpu"}), vec![]),
-            (json!({}), vec![("NEURALSCALE", "fsr4_1_full_gpu")]),
-        ] {
-            assert_eq!(env_of(&x.run(saved, &env), "NEURALSCALE").as_deref(), Some("fsr4_1_lite_gpu"));
+        for (old, new) in NS_RETIRED {
+            for (saved, env) in [
+                (json!({"upscaler": old}), vec![]),
+                (json!({"upscalerAuto": old}), vec![]),
+                (json!({}), vec![("NEURALSCALE", old)]),
+            ] {
+                let l = x.run(saved, &env);
+                assert_eq!(env_of(&l, "NEURALSCALE").as_deref(), Some(new));
+            }
         }
     }
 
@@ -2543,7 +2551,11 @@ mod tests {
         t.write("common/FINAL FANTASY VII REMAKE/End/Binaries/Win64/xinput1_3.dll", "");
         let l = run(
             "low",
-            &[("DXVK_CONFIG", "dxgi.maxFrameRate=30"), ("VKD3D_CONFIG", "force_host_cached"), ("WINEDLLOVERRIDES", "dxgi=n,b")],
+            &[
+                ("DXVK_CONFIG", "dxgi.maxFrameRate=30"),
+                ("VKD3D_CONFIG", "force_host_cached"),
+                ("WINEDLLOVERRIDES", "dxgi=n,b"),
+            ],
         );
         assert_eq!(env_of(&l, "DXVK_CONFIG").as_deref(), Some("d3d11.maxTessFactor=8;dxgi.maxFrameRate=30"));
         assert_eq!(env_of(&l, "VKD3D_CONFIG").as_deref(), Some("force_host_cached,nodxr"));
