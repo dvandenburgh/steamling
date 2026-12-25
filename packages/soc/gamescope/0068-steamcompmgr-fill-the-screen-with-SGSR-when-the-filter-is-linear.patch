@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "David J. Vandenburgh" <david@vandenburgh.co>
+Date: Fri, 25 Dec 2026 18:00:00 -0500
+Subject: [PATCH] steamcompmgr: fill the screen with SGSR when the filter is
+ linear
+
+Steam sends the linear filter for every game nobody has picked one for, so
+a game smaller than the screen comes out blurry unless its owner finds
+Steam's Scaling Filter. Old and small games are the ones that need it most.
+
+Take linear as "not picked" and run SGSR, sharpening less than Steam's Sharp
+does. It only runs when the game is smaller than the screen in both
+directions, so a game at the screen's own size still goes to the display
+hardware as it is. Integer scaling, video and Steam itself stay linear.
+The linear_means_sgsr convar (default on) turns it off, for anyone who
+prefers the soft look or the display hardware's own scaling, which costs
+the GPU nothing.
+---
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index 04d3224..b96cd42 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -312,6 +312,7 @@ gamescope::ConVar<bool> cv_adaptive_sync_idle_hold( "adaptive_sync_idle_hold", t
+ 
+ gamescope::ConVar<bool> cv_upscale_preemptive( "upscale_preemptive", true, "Allow pre-emptive upscaling" );
+ gamescope::ConVar<bool> cv_upscale_preemptive_debug_force_sync( "upscale_preemptive_debug_force_sync", false, "Force synchronize pre-emptive upscaling" );
++gamescope::ConVar<bool> cv_linear_means_sgsr( "linear_means_sgsr", true, "Fill the screen with SGSR when a game is smaller than it and the filter is linear" );
+ gamescope::ConVar<bool> cv_fsr_means_sgsr( "fsr_means_sgsr", true, "Run SGSR when FSR is requested and the base layer is SDR RGB" );
+ 
+ uint64_t g_SteamCompMgrLimitedAppRefreshCycle = 16'666'666;
+@@ -11651,11 +11652,18 @@ steamcompmgr_main(int argc, char **argv)
+ 			global_focus_t *pPaintFocus = &iter.second;
+ 			bool bRepeatFrame = false;
+ 
++			// Linear is what Steam sends for a game nobody picked a filter for, and all it does is blur.
++			// SGSR only runs where the game is smaller than the screen, and sharpens less here than
++			// when somebody asks for Sharp.
++			const bool bLinearMeansSgsr = cv_linear_means_sgsr &&
++				g_wantedUpscaleFilter == GamescopeUpscaleFilter::LINEAR &&
++				g_wantedUpscaleScaler != GamescopeUpscaleScaler::INTEGER;
++
+ 			const UpscaleSettings_t upscaleSettings = GetUpscaleSettings(
+ 				window_is_steam( pPaintFocus->focusWindow ),
+-				g_wantedUpscaleFilter,
++				bLinearMeansSgsr ? GamescopeUpscaleFilter::SGSR : g_wantedUpscaleFilter,
+ 				g_wantedUpscaleScaler,
+-				g_upscaleFilterSharpness );
++				bLinearMeansSgsr ? std::max( g_upscaleFilterSharpness, 6 ) : g_upscaleFilterSharpness );
+ 			pPaintFocus->eUpscaleFilter = upscaleSettings.eFilter;
+ 			pPaintFocus->eUpscaleScaler = upscaleSettings.eScaler;
+ 			pPaintFocus->nUpscaleSharpness = upscaleSettings.nSharpness;
+-- 
+2.43.0
+

@@ -38,7 +38,7 @@ apply at once.
 |---|---|---|
 | **Proton Version** *(per game)* | Installed Proton versions | The compatibility tool the game runs with. Same as **Properties → Compatibility**. |
 | **Lower Graphics** *(per game)* | **Off** (default), **Low**, **Lowest** | For games too heavy for the handheld, much like a console port turns things down. See [below](#lower-graphics). |
-| **Game Resolution** *(per game)* | **Default**, **1280x720**, **960x540** | The size the game draws at; the screen is filled either way. Same as **Properties → Game Resolution**. **Lower Graphics** moves it to 720p and back for you. Leave it on **Default** with NeuralScale. |
+| **Game Resolution** *(per game)* | **Default**, **1280x720**, **960x540** | The size the game draws at; the screen is [filled either way](#games-smaller-than-the-screen). Same as **Properties → Game Resolution**. **Lower Graphics** moves it to 720p and back for you. Leave it on **Default** with NeuralScale. |
 | **FEX Preset** | **Default**, **Fast**, **Compatible** | How FEX translates PC code. **Fast** trades accuracy for frame rate. **Compatible** is more careful: try it when a game crashes or has odd physics or sound. **Default** follows Proton, including Valve's per-game FEX settings. |
 | **Mesa Version** *(per game)* | Installed Turnip builds | Runs the game on another GPU driver build, when more than one is installed. |
 | **Audio Buffer** | **Default**, **60**, **90**, **120 ms** | A bigger buffer stops crackling in busy scenes; 120 ms clears it in most games. Keep it low for rhythm and fighting games. |
@@ -60,6 +60,21 @@ apply at once.
 - Set the game's own menu to Low as well.
 - **Off** puts everything back. Your own changes to the game's `Engine.ini` are kept, and win.
 - As a Steam launch option it's `STEAMLING_GRAPHICS=low`, `lowest` or `off`, before `%command%`.
+
+#### Games smaller than the screen
+
+An old game, or one with a smaller **Game Resolution**, is made to fill the screen with Snapdragon GSR,
+so it's sharp instead of blurry. There's nothing to turn on.
+
+- Steam's quick access menu has more ways to do it, under **Performance → Scaling Filter**: **Pixel**
+  suits pixel art, and **Sharp** sharpens more.
+- It takes the graphics chip a little work for each frame. To have the display do it for free, and
+  softer, run this in a terminal and restart Steam:
+
+```bash
+mkdir -p ~/.config/gamescope/scripts
+echo 'gamescope.convars.linear_means_sgsr.value = false' > ~/.config/gamescope/scripts/soft-scaling.lua
+```
 
 **Performance** *(per game)*: the CPU and fan modes while this game runs. **Don't change** keeps the
 ones from the [Performance](#performance) tab.
@@ -119,7 +134,7 @@ takes over the upscaler a game already has, and runs our own **Steamling Upscale
 |---|---|---|
 | **DLSS** | Yes | The game is told it has an NVIDIA RTX card, so that it offers DLSS. |
 | **FSR 2, 3 or 4, or XeSS** | Often | Only when the game keeps it in a file of its own, and with Proton 11 or newer. Some games have FSR built into their program, where nothing can reach it. |
-| **None of them** | No | |
+| **None of them** | No | It's still [made sharp](#games-smaller-than-the-screen) when it draws smaller than the screen. |
 
 A game that has DLSS and others gets it through DLSS.
 
