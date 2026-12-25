@@ -19,6 +19,9 @@ class DeckySync(unittest.TestCase):
         sb.bind("home", "/home")
         for c in ("systemctl", "chown"):
             sb.stub(c)
+        etc = sb.fake_etc()
+        for name, line in (("passwd", "deck:x:1000:1000::/home/deck:/bin/bash\n"), ("group", "deck:x:1000:\n")):
+            (etc / name).write_text(line)
         for ui, tag in (("webpack", "v3.3.1"), ("vite", "v4.0.0")):
             self.loader(f"bundled/{ui}", tag)
         sb.write("plugins/SteamlingControl/plugin.json", "{}")
@@ -62,6 +65,36 @@ class DeckySync(unittest.TestCase):
         self.run_sync()
         self.assertEqual(self.installed(), "v3.3.1")
         self.assertTrue((self.sb.dir / "home/deck/homebrew/plugins/SteamlingControl/plugin.json").is_file())
+
+    def test_a_plugin_is_put_back_as_shipped_only_when_it_differs(self):
+        self.run_sync()
+        plugin = self.sb.dir / "home/deck/homebrew/plugins/SteamlingControl"
+        self.sb.write("home/deck/homebrew/plugins/Mine/plugin.json", "{}")
+        (plugin / "__pycache__").mkdir()
+        before = (plugin / "plugin.json").stat().st_ino
+        self.run_sync()
+        self.assertEqual((plugin / "plugin.json").stat().st_ino, before)
+        for change in (lambda: (plugin / "plugin.json").write_text("changed"), lambda: (plugin / "old.py").touch(),
+                       lambda: self.sb.write("plugins/SteamlingControl/dist/index.js", "new")):
+            change()
+            self.run_sync()
+            shipped, there = ({str(p.relative_to(d)): p.is_file() and p.read_text() for p in d.rglob("*")}
+                              for d in (self.sb.dir / "plugins/SteamlingControl", plugin))
+            self.assertEqual(shipped, there)
+        self.assertTrue((plugin.parent / "Mine/plugin.json").is_file())
+
+    def test_only_what_is_not_the_users_changes_hands(self):
+        self.run_sync()
+        # in the namespace everything is root's
+        given = " ".join(self.sb.calls("chown"))
+        self.assertIn("homebrew/plugins/SteamlingControl/plugin.json", given)
+        self.assertIn("homebrew/services/PluginLoader", given)
+        for name in ("passwd", "group"):
+            etc = self.sb.dir / "etc" / name
+            etc.write_text(etc.read_text().replace("root:x:0:", "nobody:x:9:").replace(":1000", ":0"))
+        self.sb.log.write_text("")
+        self.run_sync()
+        self.assertEqual(self.sb.calls("chown"), [])
 
     def test_fresh_install_on_vite(self):
         self.steam_ui("vite")

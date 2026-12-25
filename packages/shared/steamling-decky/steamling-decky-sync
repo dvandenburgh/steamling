@@ -14,7 +14,7 @@
 #
 # With --check, run when Steam rewrites its UI files (steamling-decky-ui.path): waits for them to
 # settle, and swaps the loader, restarting it, only when it no longer fits.
-# OS-shipped plugins are system UI and get re-copied every run; other plugin dirs are left alone.
+# OS-shipped plugins are system UI and are put back as shipped every run; other plugin dirs are left alone.
 set -euo pipefail
 
 user_name=deck
@@ -128,12 +128,15 @@ if [[ -d "$src" ]]; then
     for plugin in "$src"/*/; do
         [[ -d "$plugin" ]] || continue
         name=$(basename "$plugin")
+        # Nearly every boot finds it as it left it. (Python writes __pycache__.)
+        diff -rq -x __pycache__ "$plugin" "${homebrew}/plugins/${name}" >/dev/null 2>&1 && continue
         rm -rf "${homebrew}/plugins/${name}"
         cp -a "$plugin" "${homebrew}/plugins/${name}"
     done
 fi
 
-chown "${user_name}:${user_name}" "${homebrew}"
-chown -R "${user_name}:${user_name}" "${services}"
-chown -R "${user_name}:${user_name}" "${homebrew}/plugins"
-[[ ! -d "${homebrew}/settings" ]] || chown -R "${user_name}:${user_name}" "${homebrew}/settings"
+# Only what isn't the user's yet: chown writes to the storage for every file it's given.
+find "${homebrew}" -maxdepth 0 ! \( -user "${user_name}" -group "${user_name}" \) \
+    -exec chown "${user_name}:${user_name}" {} +
+find "${services}" "${homebrew}/plugins" "${homebrew}/settings" \
+    ! \( -user "${user_name}" -group "${user_name}" \) -exec chown -h "${user_name}:${user_name}" {} +
