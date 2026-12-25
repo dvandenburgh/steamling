@@ -1233,6 +1233,55 @@ impl Launch {
         fs::write(&marker, placed.join("\n") + "\n").at(&marker).map_err(err)
     }
 
+    fn ns_trust_cert(&self) -> Result<(), String> {
+        // NVIDIA's NGX loader is linked into every DLSS game, and before it loads the core
+        // (our nvngx.dll) it checks the file carries a valid NVIDIA signature. Our bridge is signed
+        // at build time with a certificate of our own that names NVIDIA Corporation, and the game's
+        // prefix has to trust that certificate for the loader to accept the bridge. Without this the
+        // loader finds the core in system32 and turns it away, so DLSS never starts. Both the signing
+        // and this trust stay inside the user's own prefix and cover only our own code; the loader
+        // never sees a real NVIDIA binary. The thumbprint and a ready-to-merge registry fragment ship
+        // beside the bridge.
+        let sha1 = fs::read_to_string(py::pjoin(&self.sys.ns_data, "ngx-ca.sha1"));
+        let frag = fs::read_to_string(py::pjoin(&self.sys.ns_data, "ngx-ca.reg"));
+        let (Ok(sha1), Ok(frag)) = (sha1, frag) else { return Ok(()) };
+        let sha1 = py::strip(&sha1);
+        if sha1.is_empty() || frag.is_empty() {
+            return Ok(());
+        }
+        let compat = self.env.get_or("STEAM_COMPAT_DATA_PATH");
+        let compat = py::strip(&compat);
+        if compat.is_empty() {
+            return Ok(());
+        }
+        // Proton writes system.reg when it first builds the prefix, overwriting anything we left in
+        // its place, so there's nothing safe to append to until it exists; the cert then goes in on
+        // the next launch. Wine reads system.reg once at launch, before the game runs, so appending
+        // here reaches the game on this same launch.
+        let sysreg = py::pjoin(compat, "pfx/system.reg");
+        if !is_file(&sysreg) {
+            return Ok(());
+        }
+        let err = |e: io::Error| e.to_string();
+        let current = fs::read_to_string(&sysreg).at(&sysreg).map_err(err)?;
+        if current.contains(sha1) {
+            return Ok(());
+        }
+        let mut text = current;
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push('\n');
+        text.push_str(&frag);
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        // Rewrite in one atomic step so a stop midway can't leave system.reg half-written.
+        let tmp = format!("{sysreg}.steamling.{}", self.pid);
+        fs::write(&tmp, text).at(&tmp).map_err(err)?;
+        fs::rename(&tmp, &sysreg).map_err(|e| py::oserr(e, &tmp, Some(&sysreg)).to_string())
+    }
+
     fn ns_device_dsp_dir(&self) -> Result<Option<String>, String> {
         // fastrpc's conf.d names this model's DSP runtime folder (DSP_LIBRARY_PATH).
         let Ok(raw) = fs::read(&self.sys.model) else { return Ok(None) };
@@ -1615,6 +1664,7 @@ impl Launch {
         if !on {
             return Ok(());
         }
+        self.ns_trust_cert()?;
         let base = self.ns_cache_dir();
         let err = |e: io::Error| e.to_string();
         py::mkdir(&base, 0o777, true, true).map_err(err)?;
@@ -2514,6 +2564,34 @@ mod tests {
         fs::remove_dir_all(format!("{compat}/pfx/drive_c/windows/system32")).unwrap();
         x.run(json!({"upscaler": "steamling"}), &env);
         assert!(there("nvngx.dll").is_none());
+    }
+
+    #[test]
+    fn the_prefix_learns_to_trust_our_signing_cert() {
+        let x = ns();
+        x.ship_dlss("nvngx_dlss.dll");
+        for name in NS_PREFIX_DLLS {
+            x.t.write(&format!("neuralscale/dll/{name}"), "ours");
+        }
+        x.t.write("neuralscale/ngx-ca.sha1", "AB12CD34EF56\n");
+        x.t.write(
+            "neuralscale/ngx-ca.reg",
+            "[Software\\\\Microsoft\\\\SystemCertificates\\\\Root\\\\Certificates\\\\AB12CD34EF56]\n\"Blob\"=hex:20,00\n",
+        );
+        let compat = x.t.mkdir("compatdata/1091500");
+        let env = [("STEAM_COMPAT_DATA_PATH", compat.as_str())];
+        let sysreg = format!("{compat}/pfx/system.reg");
+        // before Proton has built the prefix there's no system.reg, and we don't create one
+        x.run(json!({"upscaler": "steamling"}), &env);
+        assert!(!lexists(&sysreg));
+        // once it exists, a launch appends our cert so the game's NGX loader will accept the bridge
+        x.t.write("compatdata/1091500/pfx/system.reg", "WINE REGISTRY Version 2\n\n");
+        x.run(json!({"upscaler": "steamling"}), &env);
+        let after = fs::read_to_string(&sysreg).unwrap();
+        assert!(after.contains("AB12CD34EF56") && after.contains("SystemCertificates"));
+        // and a second launch doesn't add it again
+        x.run(json!({"upscaler": "steamling"}), &env);
+        assert_eq!(fs::read_to_string(&sysreg).unwrap(), after);
     }
 
     #[test]
