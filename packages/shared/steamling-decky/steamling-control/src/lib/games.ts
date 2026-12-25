@@ -71,6 +71,9 @@ export function availableGames(config: Config): GameRef[] {
   );
 }
 
+/** Is this game in the Game list? One that was removed isn't any more. */
+export const isListed = (config: Config, appid: string) => availableGames(config).some((game) => game.appid === appid);
+
 export function editTargetOptions(games: GameRef[]): DropdownChoice[] {
   return [
     { data: "", label: t("Default") },

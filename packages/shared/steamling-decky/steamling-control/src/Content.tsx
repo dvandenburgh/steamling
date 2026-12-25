@@ -8,7 +8,7 @@ import { useDebouncedSave } from "./hooks/useDebouncedSave";
 import { QamVisible } from "./hooks/useQamVisible";
 import { tabIcons } from "./icons";
 import { hw } from "./components/GameFields";
-import { currentGame } from "./lib/games";
+import { currentGame, isListed } from "./lib/games";
 import { onGameLifetime } from "./lib/touch";
 import { styles } from "./styles";
 import { Controller } from "./tabs/Controller";
@@ -30,6 +30,7 @@ export function Content() {
   const [config, setConfig] = useState<Config | null>(null);
   const [message, setMessage] = useState(t("Loading…"));
   const savedTweaksSnapshot = useRef("");
+  const lastRunning = useRef("");
   const visible = useVisible();
   const configRef = useRef(config);
   configRef.current = config;
@@ -37,7 +38,13 @@ export function Content() {
     try {
       const next = await getConfig();
       next.game = currentGame();
-      next.selectedGame = next.game || null;
+      // A game that has just started is picked for you. Otherwise the pick stays, so what you
+      // change after closing a game or this menu still goes to that game and not to Default.
+      const running = next.game?.appid || "";
+      const started = running !== "" && running !== lastRunning.current;
+      lastRunning.current = running;
+      const picked = configRef.current?.selectedGame;
+      next.selectedGame = started ? next.game : picked?.appid && !isListed(next, picked.appid) ? null : picked;
       savedTweaksSnapshot.current = JSON.stringify(next.tweaks);
       setConfig(next);
     } catch (error) {

@@ -1059,6 +1059,8 @@ function availableGames(config) {
     }
     return Array.from(games.values()).sort((a, b) => (a.nonSteam ? 1 : 0) - (b.nonSteam ? 1 : 0) || gameDisplayName(a).localeCompare(gameDisplayName(b)));
 }
+/** Is this game in the Game list? One that was removed isn't any more. */
+const isListed = (config, appid) => availableGames(config).some((game) => game.appid === appid);
 function editTargetOptions(games) {
     return [
         { data: "", label: t("Default") },
@@ -3003,6 +3005,7 @@ function Content() {
     const [config, setConfig] = SP_REACT.useState(null);
     const [message, setMessage] = SP_REACT.useState(t("Loading…"));
     const savedTweaksSnapshot = SP_REACT.useRef("");
+    const lastRunning = SP_REACT.useRef("");
     const visible = useVisible();
     const configRef = SP_REACT.useRef(config);
     configRef.current = config;
@@ -3010,7 +3013,13 @@ function Content() {
         try {
             const next = await getConfig();
             next.game = currentGame();
-            next.selectedGame = next.game || null;
+            // A game that has just started is picked for you. Otherwise the pick stays, so what you
+            // change after closing a game or this menu still goes to that game and not to Default.
+            const running = next.game?.appid || "";
+            const started = running !== "" && running !== lastRunning.current;
+            lastRunning.current = running;
+            const picked = configRef.current?.selectedGame;
+            next.selectedGame = started ? next.game : picked?.appid && !isListed(next, picked.appid) ? null : picked;
             savedTweaksSnapshot.current = JSON.stringify(next.tweaks);
             setConfig(next);
         }

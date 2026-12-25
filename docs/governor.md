@@ -31,7 +31,8 @@ curve.
 
 Pick **Default** in the **Game** list to set every game at once, or pick one game and turn on
 **Use Per-Game Settings** to override the defaults for it. The list has every installed Steam game
-and non-Steam shortcut (marked `· non-Steam`). A running game is picked for you.
+and non-Steam shortcut (marked `· non-Steam`). A game you start is picked for you, and your pick
+stays until you start another.
 
 A game's settings are also in its library page under **Manage → Governor Settings**.
 
