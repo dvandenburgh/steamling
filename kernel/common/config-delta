@@ -176,3 +176,9 @@
 --module USB_NET_DM9601 --module USB_NET_MCS7830 --module USB_NET_SMSC75XX --module USB_NET_SMSC95XX
 --module USB_NET_SR9700 --module USB_NET_SR9800
 --module BT_HCIBTUSB --enable BT_HCIBTUSB_RTL --enable BT_HCIBTUSB_MTK
+
+# Shared folders on a PC or NAS: Windows shares and NFS 4, where the synced config stops at NFS 3.
+# The server half of NFS goes to a module, like the rest.
+--module CIFS --enable CIFS_XATTR --enable CIFS_POSIX --enable CIFS_UPCALL --enable CIFS_DFS_UPCALL
+--disable CIFS_STATS2 --disable CIFS_DEBUG
+--module NFS_FS --module NFS_V3 --module NFS_V4 --enable NFS_V4_2 --module NFSD
