@@ -1,0 +1,51 @@
+From 3a553cf01d88d4a11897348b8c854415b1ceafad Mon Sep 17 00:00:00 2001
+From: Zhongyuan Zhang <zhongyuan026@gmail.com>
+Date: Tue, 8 Dec 2026 18:41:53 +0100
+Subject: [PATCH] clk: qcom: gcc-sm8550: Do not turn off USB GDSCs during
+ gdsc_disable()
+
+With PWRSTS_OFF_ON, the USB controller and USB3 PHY power domains are
+switched off during system suspend when USB wakeup is not enabled. The
+controller comes back with its flops retained (RETAIN_FF_ENABLE) but its
+memories cleared: on resume in host mode it issues a DMA write to an
+unmapped address (arm-smmu context fault on the USB controller's stream
+ID), xHCI reports a Host System Error, and every device behind the root
+port is lost until the cable is plugged in again.
+
+Keep both domains in retention, as commit 8b75c2973997 ("clk: qcom:
+gcc-sm8650: Do not turn off USB GDSCs during gdsc_disable()") did for
+SM8650 and as SC8280XP and X1E80100 already do.
+
+Tested on the Xiaomi 13 Ultra (SM8550; v7.4-rc5 with out-of-tree board
+support, gcc-sm8550.c is unchanged in linux-next) with a USB hub behind
+a USB-C DisplayPort monitor: without this change the hub and its devices
+are gone after a 15 s s2idle suspend; with it they stay enumerated.
+
+Fixes: 955f2ea3b9e9 ("clk: qcom: Add GCC driver for SM8550")
+Signed-off-by: Zhongyuan Zhang <zhongyuan026@gmail.com>
+Reviewed-by: Neil Armstrong <neil.armstrong@linaro.org>
+Reviewed-by: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>
+Reviewed-by: Abel Vesa <abel.vesa@oss.qualcomm.com>
+Link: https://patch.msgid.link/20261208-upstream-sm8550-usb-gdsc-v1-1-2c458c26e366@gmail.com
+Signed-off-by: Bjorn Andersson <andersson@kernel.org>
+---
+--- a/drivers/clk/qcom/gcc-sm8550.c
++++ b/drivers/clk/qcom/gcc-sm8550.c
+@@ -3063,7 +3063,7 @@ static struct gdsc usb30_prim_gdsc = {
+ 	.pd = {
+ 		.name = "usb30_prim_gdsc",
+ 	},
+-	.pwrsts = PWRSTS_OFF_ON,
++	.pwrsts = PWRSTS_RET_ON,
+ 	.flags = POLL_CFG_GDSCR | RETAIN_FF_ENABLE,
+ };
+ 
+@@ -3078,7 +3078,7 @@ static struct gdsc usb3_phy_gdsc = {
+ 	 * USB controller is runtime-suspended leaves them stuck off.
+ 	 */
+ 	.parent = &usb30_prim_gdsc.pd,
+-	.pwrsts = PWRSTS_OFF_ON,
++	.pwrsts = PWRSTS_RET_ON,
+ 	.flags = POLL_CFG_GDSCR | RETAIN_FF_ENABLE,
+ };
+ 
