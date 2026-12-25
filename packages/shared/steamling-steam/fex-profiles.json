@@ -1,7 +1,8 @@
 {
   "defaults": {
     "global": {
-      "disableXalia": true
+      "disableXalia": true,
+      "upscalerAuto": "steamling"
     },
     "games": {}
   },

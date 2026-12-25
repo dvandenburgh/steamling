@@ -112,8 +112,8 @@ game's settings. The fan curve and the Default settings aren't part of it.
 ## NeuralScale
 
 NeuralScale lets a game draw a smaller picture and makes it big and sharp on the handheld's GPU. It
-takes over the upscaler a game already has, and runs **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2** or
-our own **Steamling Upscaler** in its place. You turn the game's own upscaling on in its graphics settings.
+takes over the upscaler a game already has, and runs our own **Steamling Upscaler**, **FSR 4 Lite**,
+**FSR 3** or **Snapdragon GSR 2** in its place. You turn the game's own upscaling on in its graphics settings.
 
 | The game has | Works | Good to know |
 |---|---|---|
@@ -132,8 +132,9 @@ Settings**.
 
 ### Automatic
 
-**Automatic** turns the upscaler on in every game with an upscaler it can take over. Pick the one
-those games get, or **Off** (the default).
+**Automatic** turns the upscaler on in every game with one it can take over, so there's nothing to set
+up here. Those games get the **Steamling Upscaler** unless you pick another. **Off** leaves every game
+alone that has no upscaler of its own picked below.
 
 - A game follows Automatic until you pick an **Upscaler** for it (**Off** included). Picking
   **Automatic** in its list hands it back.
@@ -141,7 +142,8 @@ those games get, or **Off** (the default).
   result.
 - Next to anti-cheat it leaves FSR and XeSS alone. An upscaler you pick for the game yourself is used
   anyway, which is at your own risk in online games.
-- You still turn on DLSS, FSR or XeSS in the game's own graphics settings.
+- **You still turn on DLSS, FSR or XeSS in the game's own graphics settings.** Its quality level sets how
+  small the game draws: **Quality** for the best picture, **Performance** for the most speed.
 - If a game closes within 45 seconds twice in a row, Automatic takes it that the game doesn't run
   with it, and leaves it alone until the game, its Proton or NeuralScale is updated. The game's
   settings say so. Pick an **Upscaler** for it to try again.
@@ -152,7 +154,7 @@ Pick a **Game** and turn on **Use Per-Game Settings** to set its own upscaler:
 
 | Setting | Choices | Notes |
 |---|---|---|
-| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **Steamling Upscaler**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. If the game gets too slow, the others cost less, the **Steamling Upscaler** least of all. |
+| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **Steamling Upscaler**, **FSR 4 Lite on the NPU**, or **Automatic** | The **Steamling Upscaler** costs least and suits most games. **FSR 4 Lite** can look a little better, for games with time to spare: it takes almost five times as long. |
 | **Sharpness** | **Off** to **100%** | How much the upscaled picture is sharpened. |
 | **NPU Power** *(NPU only)* | **Balanced**, **Turbo**, **Maximum** | Higher keeps the NPU clocked up for steadier frame times, at the cost of battery and heat. Read at game start. |
 
