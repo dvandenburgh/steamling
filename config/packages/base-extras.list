@@ -50,3 +50,4 @@ qt6-sensors
 # builds replace them; the base has to host the ALARM ones or the image can't start.
 mesa
 vulkan-freedreno
+sbsigntools
