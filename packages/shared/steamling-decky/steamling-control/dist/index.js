@@ -2537,7 +2537,13 @@ function Performance({ config, setConfig }) {
             setError(errorText(err));
         }
     };
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(PerformanceOverlay, {}), has.scheduler || has.fan ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("CPU AND FAN"), children: [SP_JSX.jsx(Note, { children: t("For every game. A game with its own settings uses those while it runs.") }), has.scheduler ? SP_JSX.jsx(SelectEdit, { label: t("CPU Scheduler"), value: config.lavdMode, options: lavdOptions, onChange: (mode) => applyMode("lavdMode", setLavdMode, mode) }) : null, has.fan ? SP_JSX.jsx(SelectEdit, { label: t("Fan Curve"), value: config.fanMode, options: fanOptions, onChange: (mode) => applyMode("fanMode", setFanMode, mode) }) : null, SP_JSX.jsx(Problem, { children: error })] })) : null, SP_JSX.jsx(SystemMonitor, {})] }));
+    // A running game with a pick of its own is why a change here seems to do nothing.
+    const own = config.game ? config.tweaks.games[config.game.appid] : undefined;
+    const inUse = (field, options) => {
+        const mode = own?.enabled ? options.find((option) => option.data === own[field]) : undefined;
+        return mode ? t("{name} uses {mode} while it runs.", { name: config.game.name, mode: mode.label }) : undefined;
+    };
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(PerformanceOverlay, {}), has.scheduler || has.fan ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("CPU AND FAN"), children: [SP_JSX.jsx(Note, { children: t("For every game. A game with its own settings uses those while it runs.") }), has.scheduler ? (SP_JSX.jsx(SelectEdit, { label: t("CPU Scheduler"), description: inUse("lavdMode", lavdOptions) ?? t("Performance keeps the CPU working hard, which costs battery."), value: config.lavdMode, options: lavdOptions, onChange: (mode) => applyMode("lavdMode", setLavdMode, mode) })) : null, has.fan ? (SP_JSX.jsx(SelectEdit, { label: t("Fan Curve"), description: inUse("fanMode", fanOptions), value: config.fanMode, options: fanOptions, onChange: (mode) => applyMode("fanMode", setFanMode, mode) })) : null, SP_JSX.jsx(Problem, { children: error })] })) : null, SP_JSX.jsx(SystemMonitor, {})] }));
 }
 
 function About() {
