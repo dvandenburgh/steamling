@@ -13,6 +13,7 @@ use serde_json::{json, Map, Value};
 use std::ffi::{CString, OsStr, OsString};
 use std::fs;
 use std::io::{self, Read};
+use std::os::fd::AsRawFd;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
@@ -408,6 +409,23 @@ fn appid(args: &[OsString], env: &Env) -> Option<String> {
         }
     }
     None
+}
+
+/// Has the drive look files up whatever their case, as Proton does for a new prefix. It has to be
+/// done while the folder is empty, and not every drive can.
+fn ignore_case(folder: &str) {
+    const GET_FLAGS: u32 = 0x8008_6601;
+    const SET_FLAGS: u32 = 0x4008_6602;
+    const CASEFOLD: libc::c_int = 0x4000_0000;
+    let Ok(dir) = fs::File::open(folder) else { return };
+    let mut flags: libc::c_int = 0;
+    // SAFETY: both take a pointer to an int, which outlives the calls.
+    unsafe {
+        if libc::ioctl(dir.as_raw_fd(), GET_FLAGS as _, &raw mut flags) == 0 {
+            flags |= CASEFOLD;
+            libc::ioctl(dir.as_raw_fd(), SET_FLAGS as _, &raw const flags);
+        }
+    }
 }
 
 fn is_arm(tool: Option<&str>) -> bool {
@@ -1139,9 +1157,16 @@ impl Launch {
             }
             return Ok(());
         }
-        // The first launch runs before Proton has made the prefix; the next one gets the files.
+        // On a game's first launch Proton has yet to make the prefix. It only fills in what isn't
+        // there, so the folder can be made ahead of it. A prefix that's half made is left to Proton.
         if !is_dir(&system32) {
-            return Ok(());
+            let drive = py::pjoin(compat, "pfx/drive_c");
+            if !is_dir(compat) || lexists(&drive) {
+                return Ok(());
+            }
+            py::mkdir(&drive, 0o777, true, true).map_err(err)?;
+            ignore_case(&drive);
+            py::mkdir(&system32, 0o777, true, true).map_err(err)?;
         }
         let mut placed = Vec::new();
         for name in NS_PREFIX_DLLS {
@@ -2338,6 +2363,29 @@ mod tests {
         let y = ns();
         let l = y.run(json!({"upscalerAuto": "fsr4_1_lite_gpu"}), &[]);
         assert!(env_of(&l, "NEURALSCALE").is_none() && env_of(&l, "VK_INSTANCE_LAYERS").is_none());
+    }
+
+    #[test]
+    fn a_first_launch_gets_the_dlls_too() {
+        let x = ns();
+        x.ship_dlss("nvngx_dlss.dll");
+        for name in NS_PREFIX_DLLS {
+            x.t.write(&format!("neuralscale/dll/{name}"), "ours");
+        }
+        let compat = x.t.mkdir("compatdata/1091500");
+        let env = [("STEAM_COMPAT_DATA_PATH", compat.as_str())];
+        let there = |name: &str| fs::read_to_string(format!("{compat}/pfx/drive_c/windows/system32/{name}")).ok();
+        // a game without an upscaler gets no prefix ahead of time
+        x.run(json!({}), &env);
+        assert!(!lexists(&format!("{compat}/pfx")));
+        x.run(json!({"upscaler": "steamling"}), &env);
+        assert!(
+            NS_PREFIX_DLLS.iter().all(|n| there(n).as_deref() == Some("ours")) && there(NS_PREFIX_MARKER).is_some()
+        );
+        // one that Proton hasn't finished isn't touched
+        fs::remove_dir_all(format!("{compat}/pfx/drive_c/windows")).unwrap();
+        x.run(json!({"upscaler": "steamling"}), &env);
+        assert!(there("nvngx.dll").is_none());
     }
 
     #[test]
