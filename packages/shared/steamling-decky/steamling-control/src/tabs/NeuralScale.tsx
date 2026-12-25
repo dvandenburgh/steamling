@@ -9,7 +9,7 @@ import { useGameEditor } from "../hooks/useGameEditor";
 import { useQamVisible } from "../hooks/useQamVisible";
 import { useSuitsAutomatic } from "../hooks/useSuitsAutomatic";
 import { getLaunchOptions, neuralScaleTokens } from "../lib/launchOptions";
-import { autoName, autoOptions, automaticUpscaler } from "../lib/neuralscale";
+import { autoName, autoOptions, automaticUpscaler, fromLaunchTokens } from "../lib/neuralscale";
 import { clone } from "../lib/util";
 import type { Config } from "../types";
 import { t } from "../i18n";
@@ -51,12 +51,16 @@ export function NeuralScale({ config, setConfig }: {
       next.tweaks.global.upscalerAuto = upscaler;
       return next;
     });
+  // It starts from what the game has now: its launch options if there are any, else what the
+  // settings here give it.
   const openLaunchOptions = () =>
     showModal(
       <LaunchOptionsModal
         config={config}
         game={appid ? game : null}
-        initial={editing ? values : {}}
+        initial={onGame.length
+          ? fromLaunchTokens(onGame)
+          : { ...(editing ? values : {}), upscaler: values.upscaler ?? automaticUpscaler(config.tweaks.global) }}
         onChange={() => setChecked((n) => n + 1)}
       />
     );
@@ -64,7 +68,7 @@ export function NeuralScale({ config, setConfig }: {
   const gameNote = !appid
     ? t("Pick a game to give it its own upscaler.")
     : onGame.length
-      ? t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") })
+      ? t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here. Build Launch Options can change or remove them.", { tokens: onGame.join(" ") })
       : undefined;
   const automatic = appid ? automaticFor(fields) : "";
   const suits = useSuitsAutomatic(appid, Boolean(automatic));

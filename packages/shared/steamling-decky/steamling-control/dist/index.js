@@ -789,6 +789,28 @@ function launchTokens(values) {
         tokens.push("NEURALSCALE_LOG=2");
     return tokens;
 }
+const BUILT = ["", "_SHARPNESS", "_POWER", "_COLOR", "_AUTO_EXPOSURE", "_NO_DISPLAY_MV", "_VRAM_MB", "_RDR2", "_LOG"];
+/** The ones typed in by hand that have no setting here, such as NEURALSCALE_RENDER. */
+const otherTokens = (tokens) => tokens.filter((token) => !BUILT.includes(token.split("=")[0].slice("NEURALSCALE".length)));
+/** The settings those launch options stand for, so a line that's already there can be edited. A
+ * value the lists don't have is left out. */
+function fromLaunchTokens(tokens) {
+    const env = Object.fromEntries(tokens.map((token) => {
+        const at = token.indexOf("=");
+        return [token.slice(0, at), token.slice(at + 1).replace(/^"(.*)"$/, "$1")];
+    }));
+    return {
+        upscaler: pick(upscalerOptions(true), env.NEURALSCALE),
+        upscalerSharpness: pick(sharpnessOptions, env.NEURALSCALE_SHARPNESS),
+        upscalerPower: pick(powerOptions, env.NEURALSCALE_POWER),
+        upscalerColor: pick(colorOptions, env.NEURALSCALE_COLOR),
+        upscalerAutoExposure: env.NEURALSCALE_AUTO_EXPOSURE === "1",
+        upscalerNoDisplayMv: env.NEURALSCALE_NO_DISPLAY_MV === "1",
+        upscalerVramMb: pick(vramOptions, env.NEURALSCALE_VRAM_MB),
+        upscalerRdr2: env.NEURALSCALE_RDR2 === "1",
+        upscalerLog: env.NEURALSCALE_LOG === "2",
+    };
+}
 
 // Steam's per-game Game Resolution (Properties → General), read live and written straight back, so
 // the two never disagree. The game draws at that size and gamescope fills the screen with it.
@@ -2227,9 +2249,9 @@ function LaunchOptionsModal({ config, game, initial, onChange, closeModal }) {
     const [current, setCurrent] = SP_REACT.useState(null);
     const appid = game?.appid || "";
     const name = game?.name || "";
-    const tokens = launchTokens(values);
-    const line = neuralScaleLine(tokens);
     const onGame = current ? neuralScaleTokens(current) : [];
+    const tokens = [...launchTokens(values), ...otherTokens(onGame)];
+    const line = neuralScaleLine(tokens);
     const reread = () => {
         if (appid)
             getLaunchOptions(appid).then(setCurrent);
@@ -2352,12 +2374,16 @@ function NeuralScale({ config, setConfig }) {
         next.tweaks.global.upscalerAuto = upscaler;
         return next;
     });
-    const openLaunchOptions = () => DFL.showModal(SP_JSX.jsx(LaunchOptionsModal, { config: config, game: appid ? game : null, initial: editing ? values : {}, onChange: () => setChecked((n) => n + 1) }));
+    // It starts from what the game has now: its launch options if there are any, else what the
+    // settings here give it.
+    const openLaunchOptions = () => DFL.showModal(SP_JSX.jsx(LaunchOptionsModal, { config: config, game: appid ? game : null, initial: onGame.length
+            ? fromLaunchTokens(onGame)
+            : { ...(editing ? values : {}), upscaler: values.upscaler ?? automaticUpscaler(config.tweaks.global) }, onChange: () => setChecked((n) => n + 1) }));
     // Said under the game's name, most pressing first.
     const gameNote = !appid
         ? t("Pick a game to give it its own upscaler.")
         : onGame.length
-            ? t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") })
+            ? t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here. Build Launch Options can change or remove them.", { tokens: onGame.join(" ") })
             : undefined;
     const automatic = appid ? automaticFor(fields) : "";
     const suits = useSuitsAutomatic(appid, Boolean(automatic));

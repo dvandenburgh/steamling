@@ -131,3 +131,29 @@ export function launchTokens(values: Record<string, any>): string[] {
   if (values.upscalerLog === true) tokens.push("NEURALSCALE_LOG=2");
   return tokens;
 }
+
+const BUILT = ["", "_SHARPNESS", "_POWER", "_COLOR", "_AUTO_EXPOSURE", "_NO_DISPLAY_MV", "_VRAM_MB", "_RDR2", "_LOG"];
+
+/** The ones typed in by hand that have no setting here, such as NEURALSCALE_RENDER. */
+export const otherTokens = (tokens: string[]) =>
+  tokens.filter((token) => !BUILT.includes(token.split("=")[0].slice("NEURALSCALE".length)));
+
+/** The settings those launch options stand for, so a line that's already there can be edited. A
+ * value the lists don't have is left out. */
+export function fromLaunchTokens(tokens: string[]): Record<string, any> {
+  const env = Object.fromEntries(tokens.map((token) => {
+    const at = token.indexOf("=");
+    return [token.slice(0, at), token.slice(at + 1).replace(/^"(.*)"$/, "$1")];
+  }));
+  return {
+    upscaler: pick(upscalerOptions(true), env.NEURALSCALE),
+    upscalerSharpness: pick(sharpnessOptions, env.NEURALSCALE_SHARPNESS),
+    upscalerPower: pick(powerOptions, env.NEURALSCALE_POWER),
+    upscalerColor: pick(colorOptions, env.NEURALSCALE_COLOR),
+    upscalerAutoExposure: env.NEURALSCALE_AUTO_EXPOSURE === "1",
+    upscalerNoDisplayMv: env.NEURALSCALE_NO_DISPLAY_MV === "1",
+    upscalerVramMb: pick(vramOptions, env.NEURALSCALE_VRAM_MB),
+    upscalerRdr2: env.NEURALSCALE_RDR2 === "1",
+    upscalerLog: env.NEURALSCALE_LOG === "2",
+  };
+}

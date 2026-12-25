@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { copyText } from "../lib/clipboard";
 import { getLaunchOptions, neuralScaleLine, neuralScaleTokens, setNeuralScaleOptions } from "../lib/launchOptions";
-import { launchTokens } from "../lib/neuralscale";
+import { launchTokens, otherTokens } from "../lib/neuralscale";
 import type { Config, GameRef } from "../types";
 import { NeuralScaleFields } from "./NeuralScaleFields";
 import { ModalButtons, ModalTitle, Note } from "./widgets";
@@ -33,9 +33,9 @@ export function LaunchOptionsModal({ config, game, initial, onChange, closeModal
   const [current, setCurrent] = useState<string | null>(null);
   const appid = game?.appid || "";
   const name = game?.name || "";
-  const tokens = launchTokens(values);
-  const line = neuralScaleLine(tokens);
   const onGame = current ? neuralScaleTokens(current) : [];
+  const tokens = [...launchTokens(values), ...otherTokens(onGame)];
+  const line = neuralScaleLine(tokens);
   const reread = () => {
     if (appid) getLaunchOptions(appid).then(setCurrent);
   };
