@@ -52,7 +52,8 @@ apply at once.
 | The game | What it does |
 |---|---|
 | Made with **Unreal Engine** | The most: smaller and fewer shadows, simpler lighting and fog, less foliage, a shorter view distance and smaller textures, below what the game's own menu offers. **Lowest** also turns off Lumen, Unreal Engine 5's costly lighting, which can leave some places darker or flatter. |
-| Any other Windows game | A little: no ray tracing, and less tessellation. **Lowest** also turns off anti-aliasing and texture filtering in DirectX 9 to 11 games. Use the game's own menu for the rest. |
+| With an upscaler that [NeuralScale](#neuralscale) runs | Draws a smaller picture than the game's menu offers: at most 58% of the width and height with **Low**, 42% with **Lowest**, whatever quality level the game is set to. |
+| Any Windows game | Coarser textures and simpler texture filtering, no ray tracing, and less tessellation. **Lowest** also turns off anti-aliasing in DirectX 10 and 11 games. Use the game's own menu for the rest. |
 
 - [Heavy PC games](heavy-games.md) says what else to change, game by game.
 - Start the game once before you turn it on, then again to see it.
@@ -228,6 +229,8 @@ NEURALSCALE=fsr4_1_lite_gpu NEURALSCALE_SHARPNESS=50 steamling-game-launch %comm
 | `NEURALSCALE_AUTO_EXPOSURE=1` | Force Auto Exposure |
 | `NEURALSCALE_NO_DISPLAY_MV=1` | Low-Res Motion Data |
 | `NEURALSCALE_VRAM_MB=6144` (in MB) | Reported Video Memory |
+| `NEURALSCALE_RENDER=42` (in percent) | The most of the picture's width and height the game may draw. Lower Graphics sets it. |
+| `NEURALSCALE_TEXTURES=low` or `lowest` | Coarser textures. Lower Graphics sets it. |
 | `NEURALSCALE_RDR2=1` | Unlock DLSS in Red Dead Redemption 2 |
 | `NEURALSCALE_LOG=2` | Detailed Log |
 

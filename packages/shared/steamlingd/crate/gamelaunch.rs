@@ -1017,14 +1017,46 @@ impl Launch {
         Ok(())
     }
 
+    fn graphics_level(&self, settings: &Map<String, Value>) -> Option<Level> {
+        let pick = self.env.get("STEAMLING_GRAPHICS").unwrap_or_else(|| text_of(settings, "lowerGraphics"));
+        Level::of(&py::strip(&pick).to_lowercase())
+    }
+
+    /// The part of Lower Graphics that NeuralScale does, for a game with an upscaler or without. It
+    /// runs after apply_upscaler, which would take the "off" here for the user's.
+    fn apply_low_graphics_layer(&mut self, settings: &Map<String, Value>, tool: Option<&str>) -> Result<(), String> {
+        let layer = if is_arm(tool) { &self.sys.ns_layer_arm } else { &self.sys.ns_layer_x86 };
+        let Some(level) = self.graphics_level(settings).filter(|_| tool.is_some() && is_file(layer)) else {
+            return Ok(());
+        };
+        let (textures, render) = lowgraphics::neuralscale(level);
+        self.env.setdefault("NEURALSCALE_TEXTURES", textures)?;
+        self.env.setdefault("NEURALSCALE_RENDER", render)?;
+        if !self.ns_load_layer()? {
+            self.env.set("NEURALSCALE", "off")?;
+        }
+        Ok(())
+    }
+
+    /// Has the game load NeuralScale's Vulkan layer. True if it did already.
+    fn ns_load_layer(&mut self) -> Result<bool, String> {
+        let mut layers: Vec<String> =
+            self.env.get_or("VK_INSTANCE_LAYERS").split(':').filter(|x| !x.is_empty()).map(String::from).collect();
+        if layers.iter().any(|l| l == NS_LAYER) {
+            return Ok(true);
+        }
+        layers.push(NS_LAYER.into());
+        self.env.set("VK_INSTANCE_LAYERS", layers.join(":"))?;
+        Ok(false)
+    }
+
     /// Governor's Lower Graphics, or the launch option STEAMLING_GRAPHICS=low, lowest or off. Runs
     /// after apply_env_vars, so what the user set for DXVK and vkd3d-proton is known and wins.
     fn apply_low_graphics(&mut self, settings: &Map<String, Value>, tool: Option<&str>) -> Result<(), String> {
         if tool.is_none() {
             return Ok(());
         }
-        let pick = self.env.get("STEAMLING_GRAPHICS").unwrap_or_else(|| text_of(settings, "lowerGraphics"));
-        let level = Level::of(&py::strip(&pick).to_lowercase());
+        let level = self.graphics_level(settings);
         let (compat, install) =
             (self.env.get_or("STEAM_COMPAT_DATA_PATH"), self.env.get_or("STEAM_COMPAT_INSTALL_PATH"));
         let (compat, install) = (Path::new(&compat), Path::new(&install));
@@ -1600,12 +1632,7 @@ impl Launch {
         let body = ns_ctrl_text(&backend, &sharpness) + if from_launch_options { NS_FROM_LAUNCH_OPTIONS } else { "" };
         fs::write(&tmp, body).at(&tmp).map_err(err)?;
         fs::rename(&tmp, &ctrl_file).map_err(|e| py::oserr(e, &tmp, Some(&ctrl_file)).to_string())?;
-        let mut layers: Vec<String> =
-            self.env.get_or("VK_INSTANCE_LAYERS").split(':').filter(|x| !x.is_empty()).map(String::from).collect();
-        if !layers.iter().any(|l| l == NS_LAYER) {
-            layers.push(NS_LAYER.into());
-            self.env.set("VK_INSTANCE_LAYERS", layers.join(":"))?;
-        }
+        self.ns_load_layer()?;
         self.env.set("NEURALSCALE", &backend)?;
         self.env.setdefault("NEURALSCALE_DIR", &target)?;
         self.env.setdefault("NEURALSCALE_STATUS_FILE", py::join(&status, &format!("{id}.txt")))?;
@@ -1759,7 +1786,7 @@ impl Launch {
             }
         }
         type Step<'a> = &'a dyn Fn(&mut Launch) -> Result<(), String>;
-        let steps: [Step; 12] = [
+        let steps: [Step; 13] = [
             &|l| l.apply_audio_latency(&settings),
             &|l| l.apply_mesa_version(&settings, tool),
             &|l| l.apply_env_vars(&settings),
@@ -1767,6 +1794,7 @@ impl Launch {
             &|l| l.apply_xalia(&settings),
             &|l| l.apply_game_modes(&settings),
             &|l| l.apply_upscaler(&settings, game_id, tool),
+            &|l| l.apply_low_graphics_layer(&settings, tool),
             &|l| l.relocate_steam_caches(game_id),
             &|l| l.apply_x86_code_cache(tool),
             &|l| l.drop_foreign_builtin_links(tool),
@@ -2397,6 +2425,25 @@ mod tests {
         let y = ns();
         let l = y.run(json!({"upscalerAuto": "fsr4_1_lite_gpu"}), &[]);
         assert!(env_of(&l, "NEURALSCALE").is_none() && env_of(&l, "VK_INSTANCE_LAYERS").is_none());
+    }
+
+    #[test]
+    fn lower_graphics_reach_every_game() {
+        let x = ns();
+        let run = |s: Value, env: &[(&str, &str)]| {
+            let mut l = x.run(s.clone(), env);
+            l.apply_low_graphics_layer(&settings(s), Some(&x.tool)).unwrap();
+            ["NEURALSCALE", "NEURALSCALE_TEXTURES", "NEURALSCALE_RENDER", "VK_INSTANCE_LAYERS"].map(|k| env_of(&l, k))
+        };
+        let some = |all: [&str; 4]| all.map(|v| Some(v.to_string()));
+        // without an upscaler, the layer is only there for the textures
+        assert_eq!(run(json!({"lowerGraphics": "low"}), &[]), some(["off", "low", "58", NS_LAYER]));
+        assert_eq!(
+            run(json!({"lowerGraphics": "lowest", "upscaler": "steamling"}), &[("NEURALSCALE_RENDER", "33")]),
+            some(["steamling", "lowest", "33", NS_LAYER])
+        );
+        assert_eq!(run(json!({}), &[]), [None, None, None, None]);
+        assert!(run(json!({"lowerGraphics": "low"}), &[("STEAMLING_GRAPHICS", "off")])[1].is_none());
     }
 
     #[test]

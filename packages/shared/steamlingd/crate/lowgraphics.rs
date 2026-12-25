@@ -3,7 +3,7 @@
 // Unreal Engine games read them from Engine.ini in the game's Windows folder, and most of them go
 // well below what their own menu offers. steamling-game-launch writes them there before every start,
 // because some games write the file anew, and takes them out again when the setting is off. Other
-// games only get what the Direct3D translation layers can turn down for any game.
+// games only get what the Direct3D translation layers and NeuralScale can turn down for any game.
 //
 // The Unreal settings are the engine's own, from its scalability groups. The game's menu can't undo
 // them: Engine.ini counts for more than the menu's quality levels.
@@ -295,6 +295,16 @@ pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result
         }
     }
     Ok(Some(format!("lowered in {} Engine.ini file(s)", files.len())))
+}
+
+/// What NeuralScale can: how coarse the textures get, in a game on any API, and how many percent of
+/// the width and height a game with an upscaler draws at most. Low is a step below what games call
+/// Quality, and Lowest one below Performance.
+pub fn neuralscale(level: Level) -> (&'static str, &'static str) {
+    match level {
+        Level::Low => ("low", "58"),
+        Level::Lowest => ("lowest", "42"),
+    }
 }
 
 /// What DXVK can turn down in any Direct3D 9, 10 or 11 game, for DXVK_CONFIG.

@@ -11,7 +11,7 @@ guide says what to change, what to expect, and which games can't work.
 |---|---|---|
 | **1. Draw fewer pixels** | If the game has DLSS, FSR 2 or newer, or XeSS: turn on [NeuralScale](governor.md#neuralscale), and pick **Performance** in the game's menu. If not: **Game Resolution** to **1280x720** in Governor's [This Game](governor.md#this-game) tab. | It helps every game more than anything else. |
 | **2. Turn the game down** | The game's own menu: everything on **Low**, ray tracing off, crowds and foliage as low as they go. | Crowds and foliage also cost the CPU, which already has to translate the game's PC code. |
-| **3. Go below Low** | **Lower Graphics** in the This Game tab. | Goes below the game's menu, most of all in Unreal Engine games. |
+| **3. Go below Low** | **Lower Graphics** in the This Game tab. | Goes below the game's menu: coarser textures in every game, a smaller picture in those with an upscaler, and most of all in Unreal Engine games. |
 | **4. Cap it at 30 fps** | Steam's quick access menu, **Performance**. | A steady 30 feels better than 25 to 45, and keeps the handheld cooler. |
 | **5. Fast preset** | **FEX Preset** in the This Game tab, on **Fast**. | More speed in games the CPU holds back. Go back to **Default** if the game crashes or acts odd. |
 
