@@ -1,0 +1,201 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "David J. Vandenburgh" <david@vandenburgh.co>
+Date: Fri, 25 Dec 2026 10:10:00 -0500
+Subject: [PATCH] save: replace a save in one piece
+
+A save was written over the one that was there, by the autosave thread
+and at close. A crash, a forced power-off or an empty battery part way
+left half a save or an empty one, and a full disk emptied it for good.
+
+Write the new save beside the old one, read it back, sync it and rename
+it over the old one. When that fails the old save stays as it was, and
+at close the new one still goes to the recovery file.
+
+A save that is there but can't be read is renamed to "<save>.unreadable",
+since the game starts without it and would save over it.
+
+Killed 300 times while it kept saving 1 MB, the old code left 268 broken
+saves, this one none.
+
+The idea of upstream's 1b86575acc02 and 4b4df119b3dd, written for
+1.22.2.
+---
+--- a/save.c
++++ b/save.c
+@@ -14,10 +14,15 @@
+  *  If not, see <http://www.gnu.org/licenses/>.
+  */
+ #include <stdint.h>
++#include <stdio.h>
+ #include <stdlib.h>
+ #include <sys/types.h>
+ #include <string.h>
+ #include <time.h>
++#ifdef __linux__
++#include <fcntl.h>
++#include <unistd.h>
++#endif
+ 
+ #include <lists/string_list.h>
+ #include <streams/interface_stream.h>
+@@ -51,6 +56,85 @@ struct ram_type
+ 
+ static struct string_list *task_save_files = NULL;
+ 
++static bool save_file_write(const char *path, const void *data,
++      size_t len, bool compress)
++{
++#if defined(HAVE_ZLIB)
++   if (compress)
++      return rzipstream_write_file(path, data, len);
++#endif
++   return filestream_write_file(path, data, len);
++}
++
++/**
++ * save_file_replace:
++ * @path            : path of the save
++ * @ext             : what the new file is called until it is whole
++ *
++ * Write a save beside the one that is there and rename it over that one,
++ * so that a crash or an empty battery part way leaves the old save.
++ *
++ * @return true if the new save is in place.
++ **/
++static bool save_file_replace(const char *path, const char *ext,
++      const void *data, size_t len, bool compress)
++{
++#ifdef __linux__
++   int fd;
++   size_t _len;
++   char *tmp       = NULL;
++   void *buf       = NULL;
++   int64_t buf_len = 0;
++   bool ret        = false;
++   /* The save can be a link: what it points to is replaced, not the link */
++   char *target    = realpath(path, NULL);
++   const char *dst = target ? target : path;
++
++   _len            = strlen(dst) + strlen(ext) + 1;
++   if (!(tmp = (char*)malloc(_len)))
++   {
++      free(target);
++      return save_file_write(path, data, len, compress);
++   }
++   strlcpy(tmp, dst, _len);
++   strlcat(tmp, ext, _len);
++
++   /* A folder that takes no new files can still have a save that can be
++    * written to */
++   if ((fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666)) < 0)
++      ret = save_file_write(path, data, len, compress);
++   else
++   {
++      close(fd);
++      /* Read back, as a full disk only shows when the file is closed, and
++       * on the disk before it takes the old one's place */
++      if (     save_file_write(tmp, data, len, compress)
++#if defined(HAVE_ZLIB)
++            && rzipstream_read_file(tmp, &buf, &buf_len)
++#else
++            && filestream_read_file(tmp, &buf, &buf_len)
++#endif
++            && buf_len == (int64_t)len
++            && !memcmp(buf, data, len)
++            && (fd = open(tmp, O_RDONLY | O_CLOEXEC)) >= 0)
++      {
++         ret = fsync(fd) == 0;
++         close(fd);
++         ret = ret && rename(tmp, dst) == 0;
++      }
++      if (!ret)
++         unlink(tmp);
++      free(buf);
++   }
++
++   free(tmp);
++   free(target);
++   return ret;
++#else
++   return save_file_write(path, data, len, compress);
++#endif
++}
++
+ #ifdef HAVE_THREADS
+ typedef struct autosave autosave_t;
+ 
+@@ -106,25 +190,8 @@ static void autosave_thread(void *data)
+       slock_unlock(save->lock);
+ 
+       if (differ)
+-      {
+-         intfstream_t *file = NULL;
+-
+-         /* Should probably deal with this more elegantly. */
+-         if (save->flags & AUTOSAVE_FLAG_COMPRESS_FILES)
+-            file = intfstream_open_rzip_file(save->path,
+-                  RETRO_VFS_FILE_ACCESS_WRITE);
+-         else
+-            file = intfstream_open_file(save->path,
+-                  RETRO_VFS_FILE_ACCESS_WRITE, RETRO_VFS_FILE_ACCESS_HINT_NONE);
+-
+-         if (file)
+-         {
+-            intfstream_write(file, save->buffer, save->bufsize);
+-            intfstream_flush(file);
+-            intfstream_close(file);
+-            free(file);
+-         }
+-      }
++         save_file_replace(save->path, ".autosave.tmp", save->buffer,
++               save->bufsize, save->flags & AUTOSAVE_FLAG_COMPRESS_FILES);
+ 
+       slock_lock(save->cond_lock);
+ 
+@@ -367,7 +434,22 @@ static bool content_load_ram_file(unsign
+ #else
+    if (!filestream_read_file(ram.path, &buf, &rc))
+ #endif
++   {
++      /* The game starts without it, and would save over it */
++      size_t _len = strlen(ram.path) + sizeof(".unreadable");
++      char *kept  = (char*)malloc(_len);
++
++      if (kept)
++      {
++         strlcpy(kept, ram.path, _len);
++         strlcat(kept, ".unreadable", _len);
++         if (filestream_rename(ram.path, kept) == 0)
++            RARCH_WARN("[SRAM] Can't read \"%s\", kept as \"%s\".\n",
++                  ram.path, kept);
++         free(kept);
++      }
+       return false;
++   }
+ 
+    if (rc > 0)
+    {
+@@ -460,20 +542,9 @@ static bool content_save_ram_file(unsign
+          msg_hash_to_str(MSG_TO),
+          ram.path);
+ 
+-#if defined(HAVE_ZLIB)
+-   if (compress)
+-   {
+-      if (!rzipstream_write_file(
+-            ram.path, mem_info.data, mem_info.size))
+-         goto fail;
+-   }
+-   else
+-#endif
+-   {
+-      if (!filestream_write_file(
+-            ram.path, mem_info.data, mem_info.size))
+-         goto fail;
+-   }
++   if (!save_file_replace(ram.path, ".tmp", mem_info.data, mem_info.size,
++            compress))
++      goto fail;
+ 
+    RARCH_LOG("[SRAM] %s \"%s\".\n",
+          msg_hash_to_str(MSG_SAVED_SUCCESSFULLY_TO),
