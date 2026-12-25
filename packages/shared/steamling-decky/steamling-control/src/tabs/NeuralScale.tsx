@@ -72,7 +72,9 @@ export function NeuralScale({ config, setConfig }: {
       : undefined;
   const automatic = appid ? automaticFor(fields) : "";
   const suits = useSuitsAutomatic(appid, Boolean(automatic));
-  const withoutOwn = automatic
+  const withoutOwn = onGame.length
+    ? t("Its launch options decide until you remove them.")
+    : automatic
     ? `${automaticNote(suits, autoName(automatic))} ${t("Turn this on to pick one yourself.")}`
     : t("Automatic is off, so this game runs without. Turn this on to pick an upscaler for it.");
   // From what NeuralScale does, to what every game gets, to one game's own settings.

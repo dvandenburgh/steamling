@@ -2403,9 +2403,11 @@ function NeuralScale({ config, setConfig }) {
             : undefined;
     const automatic = appid ? automaticFor(fields) : "";
     const suits = useSuitsAutomatic(appid, Boolean(automatic));
-    const withoutOwn = automatic
-        ? `${automaticNote(suits, autoName(automatic))} ${t("Turn this on to pick one yourself.")}`
-        : t("Automatic is off, so this game runs without. Turn this on to pick an upscaler for it.");
+    const withoutOwn = onGame.length
+        ? t("Its launch options decide until you remove them.")
+        : automatic
+            ? `${automaticNote(suits, autoName(automatic))} ${t("Turn this on to pick one yourself.")}`
+            : t("Automatic is off, so this game runs without. Turn this on to pick an upscaler for it.");
     // From what NeuralScale does, to what every game gets, to one game's own settings.
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { children: [SP_JSX.jsx(Note, { children: t("Takes over a game's DLSS, FSR or XeSS with an upscaler made for this handheld. Turn one of them on in the game's graphics settings to use it.") }), SP_JSX.jsx(SelectEdit, { label: t("Automatic"), description: t("For every game with DLSS, and most with FSR or XeSS, unless you pick an upscaler for it below."), value: automaticUpscaler(config.tweaks.global), options: autoOptions, onChange: setAutomatic })] }), SP_JSX.jsxs(DFL.PanelSection, { title: t("ONE GAME"), children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), description: gameNote, value: appid, options: gameOptions, onChange: setSelectedGame, placeholder: t("Pick a game") }), appid && config.game?.appid === appid ? (SP_JSX.jsx(UpscalerNow, { appid: appid, expected: upscalerOn(fields) && (!automatic || suits === true) })) : null, appid ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: perGameEnabled ? t("This game keeps its own settings.") : withoutOwn, checked: perGameEnabled, onChange: setPerGameEnabled }) })) : null, editing ? SP_JSX.jsx(UpscalerFields, { ...fields }) : null] }), editing && upscalerOn(fields) ? (SP_JSX.jsx(DFL.PanelSection, { title: t("IF SOMETHING LOOKS WRONG"), children: SP_JSX.jsx(FixFields, { ...fields }) })) : null, SP_JSX.jsx(DFL.PanelSection, { title: t("LAUNCH OPTIONS"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: appid
                             ? t("The same settings as a line in the game's Steam launch options.")
