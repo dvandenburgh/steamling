@@ -92,11 +92,11 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: strin
 
 export function SdCard() {
   const [card, setCard] = useState<SdcardInfo | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "format" | "folders">("");
   const [status, setStatus] = useState("");
   const [readError, setReadError] = useState("");
   const busyRef = useRef(false);
-  busyRef.current = busy;
+  busyRef.current = busy !== "";
   const visible = useQamVisible();
 
   // Polled only while the menu is open; reopening refreshes at once.
@@ -124,7 +124,7 @@ export function SdCard() {
 
   const runFormat = async (label: string) => {
     if (busyRef.current) return;
-    setBusy(true);
+    setBusy("format");
     setStatus("");
     try {
       const next = await formatSdcard(label);
@@ -132,19 +132,20 @@ export function SdCard() {
     } catch (error) {
       setStatus(errorText(error));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
   const keepFolders = async (on: boolean) => {
     if (busyRef.current) return;
-    setBusy(true);
+    setBusy("folders");
     setStatus("");
+    setCard((shown) => (shown?.folders ? { ...shown, folders: { ...shown.folders, on } } : shown));
     try {
       setCard(await setCardFolders(on));
     } catch (error) {
       setStatus(errorText(error));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
   const confirmFormat = () => card && showModal(<FormatConfirmModal summary={cardSummary(card)} onConfirm={runFormat} />);
@@ -162,14 +163,14 @@ export function SdCard() {
                 label={t("Windows Folders on the Handheld")}
                 description={foldersState(card.folders)}
                 checked={card.folders.on}
-                disabled={busy}
+                disabled={busy !== ""}
                 onChange={keepFolders}
               />
             </PanelSectionRow>
           ) : null}
           <PanelSectionRow>
-            <ButtonItem layout="below" description={t("Erases everything on it.")} disabled={busy} onClick={confirmFormat}>
-              {busy ? t("Formatting…") : t("Format SD Card")}
+            <ButtonItem layout="below" description={t("Erases everything on it.")} disabled={busy !== ""} onClick={confirmFormat}>
+              {busy === "format" ? t("Formatting…") : t("Format SD Card")}
             </ButtonItem>
           </PanelSectionRow>
         </>

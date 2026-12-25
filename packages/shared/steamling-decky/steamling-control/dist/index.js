@@ -1947,11 +1947,11 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }) {
 }
 function SdCard() {
     const [card, setCard] = SP_REACT.useState(null);
-    const [busy, setBusy] = SP_REACT.useState(false);
+    const [busy, setBusy] = SP_REACT.useState("");
     const [status, setStatus] = SP_REACT.useState("");
     const [readError, setReadError] = SP_REACT.useState("");
     const busyRef = SP_REACT.useRef(false);
-    busyRef.current = busy;
+    busyRef.current = busy !== "";
     const visible = useQamVisible();
     // Polled only while the menu is open; reopening refreshes at once.
     SP_REACT.useEffect(() => {
@@ -1983,7 +1983,7 @@ function SdCard() {
     const runFormat = async (label) => {
         if (busyRef.current)
             return;
-        setBusy(true);
+        setBusy("format");
         setStatus("");
         try {
             const next = await formatSdcard(label);
@@ -1993,14 +1993,15 @@ function SdCard() {
             setStatus(errorText(error));
         }
         finally {
-            setBusy(false);
+            setBusy("");
         }
     };
     const keepFolders = async (on) => {
         if (busyRef.current)
             return;
-        setBusy(true);
+        setBusy("folders");
         setStatus("");
+        setCard((shown) => (shown?.folders ? { ...shown, folders: { ...shown.folders, on } } : shown));
         try {
             setCard(await setCardFolders(on));
         }
@@ -2008,13 +2009,13 @@ function SdCard() {
             setStatus(errorText(error));
         }
         finally {
-            setBusy(false);
+            setBusy("");
         }
     };
     const confirmFormat = () => card && DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), onConfirm: runFormat }));
     // Nothing to name or format without a card, or on the one Steamling is running from.
     const formattable = !!card?.present && !card.bootDisk;
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [formattable ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: card.label || t("No name"), value: cardSpace(card), description: cardState(card) }), card.mountpoint && card.folders ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Windows Folders on the Handheld"), description: foldersState(card.folders), checked: card.folders.on, disabled: busy, onChange: keepFolders }) })) : null, SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Erases everything on it."), disabled: busy, onClick: confirmFormat, children: busy ? t("Formatting…") : t("Format SD Card") }) })] })) : (SP_JSX.jsx(Info, { label: !card
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [formattable ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: card.label || t("No name"), value: cardSpace(card), description: cardState(card) }), card.mountpoint && card.folders ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Windows Folders on the Handheld"), description: foldersState(card.folders), checked: card.folders.on, disabled: busy !== "", onChange: keepFolders }) })) : null, SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Erases everything on it."), disabled: busy !== "", onClick: confirmFormat, children: busy === "format" ? t("Formatting…") : t("Format SD Card") }) })] })) : (SP_JSX.jsx(Info, { label: !card
                     ? readError || t("Checking…")
                     : card.present
                         ? t("Steamling runs from this card, so it can't be formatted here.")
