@@ -3,7 +3,7 @@
 # live in devices/<name>/packages/steamling-bsp-<name>, which depends on this package.
 pkgname=steamling-bsp-common
 pkgver=0.2.2
-pkgrel=5
+pkgrel=6
 pkgdesc="steamling shared board support: what happens around sleep, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -35,6 +35,7 @@ source=('20-steamling-powerkey.conf'
         'steamling-rt-ladder.service' 'rtkit-limits.conf'
         '70-steamling-cache.conf' '10-steamling-stop-timeout.conf' 'steamling-coredump.conf'
         '60-steamling-gaming.conf' 'zram-generator.conf' 'steamling-mglru.conf' 'steamling-thp.conf'
+        'steamling-cpuidle.conf'
         'steamling-zram-recompress' 'steamling-zram-recompress.service' 'steamling-zram-recompress.timer'
         '60-steamling-deck.conf'
         'steamling-cmdline-sync' '91-steamling-cmdline.hook' 'cores.sh'
@@ -52,7 +53,7 @@ source=('20-steamling-powerkey.conf'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -168,6 +169,7 @@ package() {
   install -Dm644 "${srcdir}/zram-generator.conf" "${pkgdir}/usr/lib/systemd/zram-generator.conf"
   install -Dm644 "${srcdir}/steamling-mglru.conf" "${pkgdir}/usr/lib/tmpfiles.d/steamling-mglru.conf"
   install -Dm644 "${srcdir}/steamling-thp.conf" "${pkgdir}/usr/lib/tmpfiles.d/steamling-thp.conf"
+  install -Dm644 "${srcdir}/steamling-cpuidle.conf" "${pkgdir}/usr/lib/tmpfiles.d/steamling-cpuidle.conf"
   install -Dm755 "${srcdir}/steamling-zram-recompress" "${pkgdir}/usr/lib/steamling/steamling-zram-recompress"
   install -Dm644 "${srcdir}/steamling-zram-recompress.service" \
     "${pkgdir}/usr/lib/systemd/system/steamling-zram-recompress.service"
