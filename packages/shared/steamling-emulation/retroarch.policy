@@ -8,3 +8,6 @@ was libretro_info_path "~/.config/retroarch/cores"
 was libretro_info_path ":/info"
 # RetroArch's own autosave interval: saves only on exit.
 was autosave_interval "0"
+# RetroArch's own: frames paced by the sound, which wants a buffer half this size.
+was vrr_runloop_enable "false"
+was audio_latency "64"

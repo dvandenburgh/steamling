@@ -230,14 +230,16 @@ impl Launch {
     /// fallback to OpenGL would stick. They have to match retroarch.cfg's pacing block and
     /// steamling-roms-init's per-panel formula.
     ///
-    /// RetroArch runs with vsync off and three swapchain images, paced by its audio. Gamescope syncs
-    /// every frame it shows to the display already, so RetroArch's own vsync only stacked a second
-    /// queue on top: on the RP6 that stuttered from NES to GBA, and a 60 Hz TV on the dock got 30 fps.
+    /// RetroArch runs with vsync off and three swapchain images, paced by its own clock (Sync to Exact
+    /// Content Framerate). Gamescope syncs every frame it shows to the display already, so RetroArch's
+    /// own vsync only stacked a second queue on top: on the RP6 that stuttered from NES to GBA, and a
+    /// 60 Hz TV on the dock got 30 fps. Without the clock the sound holds the average, but a frame
+    /// then only comes when PipeWire takes its next 21 ms block.
     /// Black frame insertion and shader subframes (the user's call) need every vblank, so either one
-    /// brings vsync back, with two images.
+    /// brings vsync back, with two images and no clock.
     ///
     /// OpenGL cores never take vsync: under gamescope that paces at an uneven 47 fps or so, and
-    /// without it the audio holds 60. For those the other two go off too, since they flicker or
+    /// without it the clock holds 60. For those the other two go off too, since they flicker or
     /// halve the speed with no vblank to hang on. glcore, not gl, which loads only GLSL presets, and
     /// ours are slang.
     fn pacing(&self, core: Option<&OsStr>, refresh: u32) -> String {
@@ -254,9 +256,11 @@ impl Launch {
         let vsync = every_vblank && !gl;
         let interval = if every_vblank { 1 } else { (refresh / 60).max(1) };
         let mut text = format!(
-            "video_driver = \"{}\"\nvideo_vsync = \"{vsync}\"\nvideo_refresh_rate = \"{refresh}.000000\"\n\
-             video_swap_interval = \"{interval}\"\nvideo_max_swapchain_images = \"{}\"\n",
+            "video_driver = \"{}\"\nvideo_vsync = \"{vsync}\"\nvrr_runloop_enable = \"{}\"\n\
+             video_refresh_rate = \"{refresh}.000000\"\nvideo_swap_interval = \"{interval}\"\n\
+             video_max_swapchain_images = \"{}\"\n",
             if gl { "glcore" } else { "vulkan" },
+            !vsync,
             if vsync { 2 } else { 3 },
         );
         if gl {
@@ -584,8 +588,9 @@ mod tests {
         d.write("info/flycast_libretro.info", "required_hw_api = \"OpenGL >= 3.0 | Vulkan >= 1.1\"\n", 0o644);
         let core = |name: &str| OsString::from(format!("/usr/lib/libretro/{name}_libretro.so"));
         let of = |name: &str, refresh| l.pacing(Some(&core(name)), refresh);
-        let plain = "video_driver = \"vulkan\"\nvideo_vsync = \"false\"\nvideo_refresh_rate = \"120.000000\"\n\
-                     video_swap_interval = \"2\"\nvideo_max_swapchain_images = \"3\"\n";
+        let plain = "video_driver = \"vulkan\"\nvideo_vsync = \"false\"\nvrr_runloop_enable = \"true\"\n\
+                     video_refresh_rate = \"120.000000\"\nvideo_swap_interval = \"2\"\n\
+                     video_max_swapchain_images = \"3\"\n";
         assert_eq!(of("flycast", 120), plain);
         assert_eq!(l.pacing(None, 120), plain);
         assert!(of("flycast", 30).contains("video_swap_interval = \"1\""));
@@ -598,12 +603,14 @@ mod tests {
             d.write(opt, &format!("mupen64plus-rdp-plugin = \"{plugin}\"\n"), 0o644);
             assert!(of("mupen64plus_next", 120).contains(driver), "{plugin}");
         }
-        // Black frame insertion brings vsync back, except for a core that needs OpenGL.
+        // Black frame insertion brings vsync back for the clock, except for a core that needs OpenGL.
         d.write("home/.config/retroarch/retroarch.cfg", "video_black_frame_insertion = \"1\"\n", 0o644);
         let bfi = of("flycast", 120);
-        assert!(bfi.contains("video_vsync = \"true\"") && bfi.contains("images = \"2\""), "{bfi}");
+        assert!(bfi.contains("video_vsync = \"true\"\nvrr_runloop_enable = \"false\""), "{bfi}");
+        assert!(bfi.contains("images = \"2\""), "{bfi}");
         let gl = of("melonds", 120);
-        assert!(gl.contains("vsync = \"false\"") && gl.contains("frame_insertion = \"0\""), "{gl}");
+        assert!(gl.contains("vsync = \"false\"\nvrr_runloop_enable = \"true\""), "{gl}");
+        assert!(gl.contains("frame_insertion = \"0\""), "{gl}");
     }
 
     #[test]
