@@ -1,0 +1,89 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] arm64: errata: skip the TLBI before returning to user space
+ where it isn't needed
+
+A Cortex-A510 can leak kernel data to user space through a speculative load
+(erratum 3117295), and an early Cortex-A520 likewise (2966298). The
+workaround is a TLBI and a DSB as the last thing before each return to user
+space. It is patched in when any CPU of the system has the erratum, for all
+of them. So on a Snapdragon 8 Gen 2 the three A510s made the A710s, the
+A715s and the X3 wait for a TLB invalidation too, after every system call,
+page fault and interrupt that came from user space, although Arm doesn't
+list the erratum for them.
+
+Note per CPU whether it has the erratum, and leave the two instructions out
+on those that don't. By the time they run every register belongs to user
+space again, so the answer is looked up before and waits in the condition
+flags, which the return restores as well. Interrupts are off by then, so
+the task can't move to another CPU in between, and a CPU that hasn't been
+looked at yet counts as affected.
+
+A branch predicted the wrong way doesn't get around the workaround on an
+affected CPU: the exception return behind it can't take effect before the
+branch is known to be right.
+
+---
+--- a/arch/arm64/kernel/cpu_errata.c
++++ b/arch/arm64/kernel/cpu_errata.c
+@@ -660,6 +660,18 @@
+ #endif
+ 	{},
+ };
++
++/*
++ * Not 0 on the CPUs without the erratum, for kernel_exit. Until a CPU has been
++ * looked at it counts as affected.
++ */
++DEFINE_PER_CPU_READ_MOSTLY(u64, spec_unpriv_load_safe);
++
++static void cpu_enable_spec_unpriv_load(const struct arm64_cpu_capabilities *__unused)
++{
++	__this_cpu_write(spec_unpriv_load_safe,
++			 !is_midr_in_range_list(erratum_spec_unpriv_load_list));
++}
+ #endif
+ 
+ #ifdef CONFIG_ARM64_ERRATUM_3194386
+@@ -1077,6 +1089,7 @@
+ 		.capability = ARM64_WORKAROUND_SPECULATIVE_UNPRIV_LOAD,
+ 		/* Cortex-A520 r0p0 - r0p1 */
+ 		ERRATA_MIDR_RANGE_LIST(erratum_spec_unpriv_load_list),
++		.cpu_enable = cpu_enable_spec_unpriv_load,
+ 	},
+ #endif
+ #ifdef CONFIG_AMPERE_ERRATUM_AC03_CPU_38
+--- a/arch/arm64/kernel/entry.S
++++ b/arch/arm64/kernel/entry.S
+@@ -421,6 +421,20 @@
+ 
+ 	msr	elr_el1, x21			// set up the return data
+ 	msr	spsr_el1, x22
++
++	.if	\el == 0
++#ifdef CONFIG_ARM64_WORKAROUND_SPECULATIVE_UNPRIV_LOAD
++	/*
++	 * Does this CPU need the TLBI below? No register is free by then, so
++	 * the flags carry the answer. Nothing in between may change them.
++	 */
++	alternative_insn "b .L_unpriv_load_checked_\@", nop, ARM64_WORKAROUND_SPECULATIVE_UNPRIV_LOAD
++	ldr_this_cpu	x0, spec_unpriv_load_safe, x1
++	cmp	x0, #0
++.L_unpriv_load_checked_\@:
++#endif
++	.endif
++
+ 	ldp	x0, x1, [sp, #16 * 0]
+ 	ldp	x2, x3, [sp, #16 * 1]
+ 	ldp	x4, x5, [sp, #16 * 2]
+@@ -460,9 +474,11 @@
+ 	.if \el == 0
+ 	/* This must be after the last explicit memory access */
+ alternative_if ARM64_WORKAROUND_SPECULATIVE_UNPRIV_LOAD
++	b.ne	.L_skip_unpriv_load_tlbi_\@
+ 	tlbi	vale1, xzr
+ 	dsb	nsh
+ alternative_else_nop_endif
++.L_skip_unpriv_load_tlbi_\@:
+ 	.else
+ 	/* Ensure any device/NC reads complete */
+ 	alternative_insn nop, "dmb sy", ARM64_WORKAROUND_1508412
