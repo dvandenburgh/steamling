@@ -146,6 +146,7 @@ export function System() {
 
   const finished = !running && status?.exitCode !== null && status?.exitCode !== undefined;
   const updated = finished && status!.exitCode === 0;
+  const rolledBack = rollbackDone || !!snap?.rollbackPending;
   const waiting = running ? [] : updates ?? [];
   const lead = updates === null
     ? undefined
@@ -165,13 +166,15 @@ export function System() {
   return (
     <>
       <PanelSection title={t("UPDATES")}>
-        {updated ? restartNow(t("The update is installed. Restart to finish it.")) : null}
-        {waiting.length > 0 ? (
+        {updated && !rolledBack ? restartNow(t("The update is installed. Restart to finish it.")) : null}
+        {rolledBack ? null : waiting.length > 0 ? (
           <PanelSectionRow>
             <ButtonItem layout="below" description={lead} disabled={busyRef.current} onClick={confirmStart}>{t("Install Updates")}</ButtonItem>
           </PanelSectionRow>
         ) : null}
-        {running ? (
+        {rolledBack ? (
+          <Info label={t("Waiting for a restart")} description={t("The rollback below has to finish before anything can be updated.")} />
+        ) : running ? (
           <Info label={t("Updating…")} description={t("Safe to close this menu. Don't turn the handheld off.")} />
         ) : (
           <PanelSectionRow>
@@ -188,7 +191,7 @@ export function System() {
       </PanelSection>
       {snap?.supported ? (
         <PanelSection title={t("ROLLBACK")}>
-          {rollbackDone ? (
+          {rolledBack ? (
             restartNow(t("The system is rolled back. Restart to finish it."))
           ) : onLastSnapshot ? (
             <Info

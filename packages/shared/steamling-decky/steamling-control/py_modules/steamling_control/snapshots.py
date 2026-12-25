@@ -13,6 +13,7 @@ SNAP_DIR = Path("/.snapshots")
 SNAP_CONF = Path("/etc/steamling/snapshots.conf")
 ROLLBACK_INFO = Path("/var/lib/steamling/rollback-info.json")
 REBOOT_REQUIRED = Path("/run/steamling/reboot-required")
+ROLLBACK_PENDING = Path("/run/steamling/rollback-pending")
 ROLLBACK_CLI = "/usr/bin/steamling-rollback"
 
 ID_RE = re.compile(r"^[0-9]{4}$")
@@ -58,6 +59,7 @@ def snapshot_status():
         "totalBytes": 0,
         "lowSpace": False,
         "rebootRequired": REBOOT_REQUIRED.exists(),
+        "rollbackPending": ROLLBACK_PENDING.exists(),
         "rolledBack": None,
         "snapshots": [],
     }

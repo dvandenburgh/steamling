@@ -171,6 +171,8 @@ if [ -n "${internal}" ]; then
   echo "steamling-rollback: internal install's default root is now ${new} (from snapshot ${target})"
   echo "steamling-rollback: takes effect the next time the device boots from internal storage"
 else
+  # Governor asks for the restart while this is there; on tmpfs, so the restart clears it.
+  { mkdir -p /run/steamling && touch /run/steamling/rollback-pending; } || true
   steamling-snapshots prune --quiet || true
   sync
   echo "steamling-rollback: default root is now ${new} (from snapshot ${target}) — REBOOT to complete"

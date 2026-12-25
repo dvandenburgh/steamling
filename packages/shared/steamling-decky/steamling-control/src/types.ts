@@ -148,7 +148,10 @@ export interface SnapshotStatus {
   freeBytes: number;
   totalBytes: number;
   lowSpace: boolean;
+  /** a kernel update is installed but not running yet, however it was installed */
   rebootRequired: boolean;
+  /** a rollback finishes with the next restart; until then nothing can be installed */
+  rollbackPending?: boolean;
   rolledBack: { fromSnapshot: string; ts: string } | null;
   /** oldest -> newest; "roll back last update" targets the last entry */
   snapshots: SnapshotInfo[];
