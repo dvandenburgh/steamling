@@ -125,23 +125,27 @@ impl Board {
         self.values.get(key).map(String::as_str).filter(|v| !v.is_empty())
     }
 
-    /// The cores games are pinned to: STEAMLING_BIG_CORES ("3-7" is 3 to 7), or without it every
-    /// core above the lowest capacity, or all of them when they're equal. A list that doesn't
-    /// parse counts as missing: pinning to the wrong cores is worse than guessing.
-    pub fn big_cores(&self) -> Vec<usize> {
-        let spec: String = self.get("STEAMLING_BIG_CORES").unwrap_or("").replace([' ', '\t'], "");
+    /// STEAMLING_BIG_CORES, where "3-7" is 3 to 7. A list that doesn't parse counts as missing: the
+    /// wrong cores are worse than none.
+    pub fn listed_cores(&self) -> Option<Vec<usize>> {
+        let spec: String = self.get("STEAMLING_BIG_CORES")?.replace([' ', '\t'], "");
         let number = |s: &str| s.parse::<usize>().ok().filter(|_| s.bytes().all(|b| b.is_ascii_digit()));
-        let listed: Option<Vec<usize>> = spec
+        let ranges: Option<Vec<_>> = spec
             .split(',')
             .map(|part| {
                 let (from, to) = part.split_once('-').unwrap_or((part, part));
                 Some(number(from)?..=number(to)?.min(1023))
             })
-            .collect::<Option<Vec<_>>>()
-            .map(|ranges| ranges.into_iter().flatten().collect());
-        match listed {
-            Some(cores) if !cores.is_empty() => cores,
-            _ => {
+            .collect();
+        Some(ranges?.into_iter().flatten().collect()).filter(|cores: &Vec<usize>| !cores.is_empty())
+    }
+
+    /// The cores games are pinned to: the listed ones, or without a list every core above the lowest
+    /// capacity, or all of them when they're equal.
+    pub fn big_cores(&self) -> Vec<usize> {
+        match self.listed_cores() {
+            Some(cores) => cores,
+            None => {
                 let all: Vec<(usize, i64)> = self
                     .cores()
                     .into_iter()
@@ -323,6 +327,16 @@ mod tests {
     }
 
     #[test]
+    fn the_cores_games_get() {
+        let d = Dir::new("games");
+        for (spec, want) in [("3-7", Some("5:3,4,5,6,7 0xf8")), ("7,0", Some("2:7,0 0x81")), ("3-x", None), ("", None)]
+        {
+            d.write("device.conf", &format!("STEAMLING_BIG_CORES=\"{spec}\"\n"));
+            assert_eq!(crate::steamprep::game_cores(&d.board(&["device.conf"])).as_deref(), want);
+        }
+    }
+
+    #[test]
     fn cores_as_cores_sh_has_them() {
         let caps: [&[i64]; 4] = [
             &[325, 325, 325, 773, 773, 799, 799, 1024],
@@ -343,6 +357,9 @@ mod tests {
                 let mut big = board.big_cores();
                 big.sort_unstable();
                 assert_eq!(big, d.cores_sh(&["device.conf"], "steamling_big_cores guess"), "{spec:?} on {caps:?}");
+                let mut listed = board.listed_cores().unwrap_or_default();
+                listed.sort_unstable();
+                assert_eq!(listed, d.cores_sh(&["device.conf"], "steamling_big_cores"), "{spec:?}");
                 assert_eq!(
                     board.small_cores(),
                     d.cores_sh(&["device.conf"], "steamling_small_cores"),

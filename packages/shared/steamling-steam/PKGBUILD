@@ -2,7 +2,7 @@
 # gamescope launcher, and the ARM-Proton compat-tool plumbing.
 pkgname=steamling-steam
 pkgver=0.2.2
-pkgrel=2
+pkgrel=3
 pkgdesc="Native ARM64 Steam Big Picture (gamescope) for the RP6 — installer + launcher"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -10,7 +10,8 @@ license=('GPL-2.0-or-later')
 # wget/unzip/curl/tar/xorg-server-xvfb serve steamling-steam-install, which runs in the image bake
 # and again at first launch if the client is missing, so they stay depends. The rest are dlopen
 # deps the ARM client needs and nothing on a from-scratch ALARM base pulls in.
-# steamlingd: game mode's splash, its power button helper, and steamling-game-launch.
+# steamlingd: what runs before Steam starts, game mode's splash, its power button helper, and
+# steamling-game-launch.
 # ffmpeg: Steam's start-up movie, and with xorg-xprop and steamlingd's x-window-size (which loads
 # libX11, a dependency of libxrandr) the shell splash steamling-steam falls back to.
 # Depends on steamling-steam-full (a cycle pacman accepts): devices fielded before the metas
@@ -23,12 +24,12 @@ depends=('steamling-base' 'steamling-steam-full' 'steamling-bsp-common>=0.1.0-24
          'xcb-util-cursor'  # Qt's xcb platform: KDE's file picker portal in game mode
          # Game mode's on-screen keyboard for Qt and GTK apps, its desktop portals and notifications.
          'steam-im-modules' 'xdg-desktop-portal' 'xdg-desktop-portal-holo' 'xdg-desktop-portal-gamescope'
-         'steam_notif_daemon' 'steamlingd>=0.1.0-5')
+         'steam_notif_daemon' 'steamlingd>=0.1.0-27')
 install=steamling-steam.install
 source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash.sh' 'steam' 'steam.desktop'
         'steam-256.png' 'steam-512.png'
-        'steamling-proton-prep' 'steamling-proton-prep.service' 'steamling-proton-prep.path'
-        'steamling-steam-env' 'steamling-steam-channel' 'steamling-proton-wrapper' 'fex-profiles.json'
+        'steamling-proton-prep.service' 'steamling-proton-prep.path'
+        'steamling-steam-env' 'steamling-proton-wrapper' 'fex-profiles.json'
         'steamling-guestos-mount' 'steamling-guestos.service' 'graphics_provider.json'
         'steamling-fex-binfmt' 'steamling-fex-binfmt.service' '90-steamling-fex-binfmt.hook'
         'steamling-oobe-marker' 'steamling-oobe-marker.service'
@@ -37,7 +38,7 @@ source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash.sh' 
         'gamescope-session.service')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-steam-install" "${pkgdir}/usr/bin/steamling-steam-install"
@@ -54,7 +55,7 @@ package() {
   # icon that steam.desktop references.
   install -Dm644 "${srcdir}/steam-256.png"         "${pkgdir}/usr/share/icons/hicolor/256x256/apps/steam.png"
   install -Dm644 "${srcdir}/steam-512.png"         "${pkgdir}/usr/share/icons/hicolor/512x512/apps/steam.png"
-  install -Dm755 "${srcdir}/steamling-proton-prep"           "${pkgdir}/usr/bin/steamling-proton-prep"
+  ln -sf ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-proton-prep"
   install -Dm644 "${srcdir}/steamling-proton-prep.service"   "${pkgdir}/usr/lib/systemd/user/steamling-proton-prep.service"
   install -Dm644 "${srcdir}/steamling-proton-prep.path"      "${pkgdir}/usr/lib/systemd/user/steamling-proton-prep.path"
   # Enabled for every user by the package, so devices that are already set up get it too.
@@ -65,7 +66,7 @@ package() {
   # this name: never move or rename it. steamlingd answers to it.
   ln -sf ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-game-launch"
   install -Dm644 "${srcdir}/steamling-steam-env"             "${pkgdir}/usr/lib/steamling/steamling-steam-env"
-  install -Dm755 "${srcdir}/steamling-steam-channel"         "${pkgdir}/usr/lib/steamling/steamling-steam-channel"
+  ln -sf steamlingd "${pkgdir}/usr/lib/steamling/steamling-steam-channel"
   install -Dm755 "${srcdir}/steamling-proton-wrapper"        "${pkgdir}/usr/lib/steamling/steamling-proton-wrapper"
   install -Dm644 "${srcdir}/fex-profiles.json"             "${pkgdir}/usr/share/steamling/fex-profiles.json"
   install -Dm755 "${srcdir}/steamling-guestos-mount"         "${pkgdir}/usr/lib/steamling/steamling-guestos-mount"

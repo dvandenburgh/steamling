@@ -1,5 +1,5 @@
-# /usr/lib/steamling/cores.sh: a board's core split, sourced by the game pin (steamling-steam-env).
-# steamlingd has the same in board.rs, for the emulator pin, irq placement and the background
+# /usr/lib/steamling/cores.sh: a board's core split, for shell scripts (steamling-zram-recompress).
+# steamlingd has the same in board.rs, for games and emulators, irq placement and the background
 # services' cores (steamling-core-split-generator); its tests hold the two to the same answers.
 # POSIX sh; every function runs in a subshell, so sourcing leaks no variables.
 

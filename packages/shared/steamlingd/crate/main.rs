@@ -14,6 +14,8 @@
 //   steamling-perf             command-line client for perfd
 //   steamling-x-window-size    the X screen's size and some windows' (game mode's splash)
 //   steamling-steam-sync       ES-DE, its favorites and the streaming apps as Steam shortcuts
+//   steamling-steam-channel    Steam's update channel, settled before Steam starts
+//   steamling-proton-prep      our Proton builds in Steam's list of compatibility tools
 //   steamling-seed-merge       emulator config seeds merged into the user's files
 //   steamling-roms-init        the emulators' folders and settings, at each login
 //   steamling-roms-sync        one games list for ES-DE from the handheld and any microSD card
@@ -53,6 +55,7 @@ mod romsync;
 mod rt;
 mod seedmerge;
 mod sleep;
+mod steamprep;
 mod steamsplash;
 mod steamsync;
 mod sys;
@@ -65,11 +68,13 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
-const APPLETS: [(&str, &str); 9] = [
+const APPLETS: [(&str, &str); 11] = [
     ("steamling-gamepad-target", "gamepad-target"),
     ("steamling-perf", "perf"),
     ("steamling-x-window-size", "x-window-size"),
     ("steamling-steam-sync", "steam-sync"),
+    ("steamling-steam-channel", "steam-channel"),
+    ("steamling-proton-prep", "proton-prep"),
     ("steamling-seed-merge", "seed-merge"),
     ("steamling-roms-init", "roms-init"),
     ("steamling-roms-sync", "roms-sync"),
@@ -108,6 +113,9 @@ fn main() -> ExitCode {
         ["perf", rest @ ..] => return ExitCode::from(perfcli::run(rest) as u8),
         ["x-window-size", rest @ ..] => return ExitCode::from(xwin::run(rest) as u8),
         ["steam-sync", rest @ ..] => return ExitCode::from(steamsync::run(rest) as u8),
+        ["steam-channel", rest @ ..] => return ExitCode::from(steamprep::print_channel(rest) as u8),
+        ["proton-prep", ..] => return ExitCode::from(steamprep::proton_prep() as u8),
+        ["game-cores"] => return ExitCode::from(steamprep::print_game_cores() as u8),
         ["seed-merge", rest @ ..] => return ExitCode::from(seedmerge::run(rest) as u8),
         ["roms-init", rest @ ..] => return ExitCode::from(romsinit::run(rest) as u8),
         ["roms-sync", rest @ ..] => return ExitCode::from(romsync::run(rest) as u8),
