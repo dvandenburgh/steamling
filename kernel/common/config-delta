@@ -86,6 +86,13 @@
 --enable MQ_IOSCHED_ADIOS
 --disable MQ_IOSCHED_DEFAULT_ADIOS
 
+# Writeback throttling: a download only keeps as many writes in the disk's queue as leave a game's
+# reads quick. The scheduler can only sort what it still holds, and a read behind 30 writes that are
+# already with the disk waits for all of them. Arch, CachyOS and SteamOS build it in.
+# echo 0 > /sys/block/sda/queue/wbt_lat_usec turns it off, to compare.
+--enable BLK_WBT
+--enable BLK_WBT_MQ
+
 # BBR for TCP on every tree, not only the SM8550 one: it keeps a download fast on Wi-Fi that drops
 # the odd packet, where cubic backs off. The shared tree built cubic only.
 --enable TCP_CONG_ADVANCED

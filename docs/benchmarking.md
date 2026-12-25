@@ -180,9 +180,10 @@ Memory a game already has keeps its size, so restart the game after each switch.
 
 Steamling uses mq-deadline on internal storage and the microSD card (reads ahead of deferrable
 writes) and reads 256 KB ahead instead of the kernel's 128 KB. It also cleans up after disk
-transfers in batches ("lazy"), where the kernel makes the CPU wait after each one ("strict").
-CachyOS's adaptive ADIOS scheduler is built in too. Changes are kept across reboots and apply at
-once, except `dma strict`, which waits for the next boot:
+transfers in batches ("lazy"), where the kernel makes the CPU wait after each one ("strict"). Big
+writes, such as a download, are held back while a game is reading. CachyOS's adaptive ADIOS
+scheduler is built in too. Changes are kept across reboots and apply at once, except `dma strict`,
+which waits for the next boot:
 
 ```sh
 steamling-storage                         # what each disk uses now
@@ -190,6 +191,9 @@ sudo steamling-storage scheduler adios    # or mq-deadline, kyber, bfq, none
 sudo steamling-storage readahead 128      # the kernel's own readahead
 sudo steamling-storage dma strict         # the kernel's own cleanup (lazy is Steamling's)
 sudo steamling-storage reset              # back to Steamling's defaults
+
+# Until the next reboot: don't hold writes back
+echo 0 | sudo tee /sys/block/sda/queue/wbt_lat_usec
 ```
 
 | Setting | How to measure it |
