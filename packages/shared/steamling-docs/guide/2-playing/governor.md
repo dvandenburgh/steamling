@@ -485,7 +485,7 @@ storage, so games start faster and their saves don't slow down the card.
 1. **Check for Updates** lists what's waiting.
 2. **Install Updates** downloads and installs it all. Keep the handheld charged; a running game
    may stutter meanwhile.
-3. Press **Restart Now** when it finishes.
+3. Press **Restart Now** when it finishes. It's also there after a kernel update from a terminal.
 
 This covers all of Steamling ([what an update covers](../3-updates/updating.md#what-an-update-covers)). It
 keeps running if you close the menu; reopen the tab to check on it. The same update is
@@ -494,9 +494,9 @@ keeps running if you close the menu; reopen the tab to check on it. The same upd
 ### Rolling back an update
 
 Every update takes a snapshot first. If one breaks something, press **Roll Back Last Update**,
-confirm, and **Restart Now**. The system returns to how it was; games, saves and settings are
-untouched. To go back further, or if game mode won't start, see
-[Snapshots and rollback](../3-updates/snapshots.md).
+confirm, and **Restart Now**. The system returns to how it was, and with it anything you changed in
+Governor since. Games, saves and Steam's settings are untouched. To go back further, or if game mode
+won't start, see [Snapshots and rollback](../3-updates/snapshots.md).
 
 ### Display refresh rate
 

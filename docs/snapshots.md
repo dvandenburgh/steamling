@@ -6,8 +6,10 @@ Before every update, Steamling saves a copy of the system, called a snapshot. If
 something, one button and a restart put the system back.
 
 > [!NOTE]
-> Rolling back never touches your games, saves or settings. Only the system goes back, including
-> the kernel if the update changed it.
+> Rolling back never touches your games, your saves or anything else in your home folder, such as
+> Steam's and the emulators' settings. Only the system goes back, including the kernel if the update
+> changed it. Settings kept with the system, like Governor's and the Wi-Fi networks you've saved, go
+> back to how they were before the update.
 
 Snapshots are taken for every update, however you install it: Governor, Steamling Updater,
 `sudo pacman -Syu`, or [your own build](building/updating-from-your-pc.md). If storage is nearly

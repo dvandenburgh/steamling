@@ -2785,7 +2785,7 @@ function System() {
     const confirmRollback = () => {
         if (!lastSnapshot)
             return;
-        DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Roll Back Last Update"), strDescription: t("Restores the system to how it was before the update of {date}{targets}. Games, saves and settings are kept.", {
+        DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Roll Back Last Update"), strDescription: t("Restores the system to how it was before the update of {date}{targets}. Games and saves are kept. What you changed in Governor since then is undone too.", {
                 date: formatDate(lastSnapshot.created),
                 targets: lastSnapshot.targets ? ` (${namesOf(lastSnapshot.targets)})` : "",
             }) +
