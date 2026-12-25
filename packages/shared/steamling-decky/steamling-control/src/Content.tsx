@@ -1,5 +1,5 @@
-import { useQuickAccessVisible } from "@decky/api";
-import { Field, PanelSection, Tabs } from "@decky/ui";
+import { toaster, useQuickAccessVisible } from "@decky/api";
+import { ButtonItem, Field, PanelSection, PanelSectionRow, Tabs } from "@decky/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getConfig, saveTweaks } from "./backend";
@@ -28,7 +28,7 @@ const useVisible: () => boolean = typeof useQuickAccessVisible === "function" ? 
 export function Content() {
   const [tab, setTab] = useState("ThisGame");
   const [config, setConfig] = useState<Config | null>(null);
-  const [message, setMessage] = useState(t("Loading…"));
+  const [loadError, setLoadError] = useState("");
   const savedTweaksSnapshot = useRef("");
   const lastRunning = useRef("");
   const visible = useVisible();
@@ -47,10 +47,17 @@ export function Content() {
       next.selectedGame = started ? next.game : picked?.appid && !isListed(next, picked.appid) ? null : picked;
       savedTweaksSnapshot.current = JSON.stringify(next.tweaks);
       setConfig(next);
+      setLoadError("");
     } catch (error) {
-      setMessage(errorText(error));
+      setLoadError(errorText(error));
     }
   }, []);
+  // The settings go back to what is really saved, and it's said why. A toast, since the change can
+  // have been made anywhere down the page.
+  const notSaved = useCallback((error: unknown) => {
+    toaster.toast({ title: t("Not saved"), body: errorText(error) });
+    load();
+  }, [load]);
   useEffect(() => {
     load();
   }, [load]);
@@ -96,9 +103,23 @@ export function Content() {
       unsubscribe();
     };
   }, [!!config, visible]);
-  useDebouncedSave({ config, field: "tweaks", snapshot: savedTweaksSnapshot, save: saveTweaks, setConfig, onError: load });
+  useDebouncedSave({ config, field: "tweaks", snapshot: savedTweaksSnapshot, save: saveTweaks, setConfig, onError: notSaved });
 
-  if (!config) return <PanelSection title="Governor"><Field label={message} /></PanelSection>;
+  if (!config) {
+    return (
+      <PanelSection>
+        {loadError ? (
+          <PanelSectionRow>
+            <ButtonItem layout="below" label={t("Governor couldn't read its settings.")} description={loadError} onClick={load}>
+              {t("Try Again")}
+            </ButtonItem>
+          </PanelSectionRow>
+        ) : (
+          <Field label={t("Loading…")} />
+        )}
+      </PanelSection>
+    );
+  }
 
   const tabContent = (content: ReactNode) => (
     <div className="steamling-control-tab-content">{content}</div>

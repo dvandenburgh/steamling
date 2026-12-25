@@ -9,7 +9,8 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1e9).toFixed(1)} GB`;
 }
 
-// What a failed backend call says, without the "Error: " the runtime puts in front of it.
+// What a failed backend call says, without the "Error: " and "[Errno 28] " the runtime puts in
+// front of it.
 export function errorText(error: unknown): string {
-  return String((error as any)?.message ?? error).replace(/^(\w*Error|Exception): /, "");
+  return String((error as any)?.message ?? error).replace(/^(\w*Error|Exception): /, "").replace(/^\[Errno \d+\] /, "");
 }

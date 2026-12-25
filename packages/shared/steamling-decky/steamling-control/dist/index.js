@@ -1212,9 +1212,10 @@ function formatBytes(bytes) {
         return `${Math.round(bytes / 1e6)} MB`;
     return `${(bytes / 1e9).toFixed(1)} GB`;
 }
-// What a failed backend call says, without the "Error: " the runtime puts in front of it.
+// What a failed backend call says, without the "Error: " and "[Errno 28] " the runtime puts in
+// front of it.
 function errorText(error) {
-    return String(error?.message ?? error).replace(/^(\w*Error|Exception): /, "");
+    return String(error?.message ?? error).replace(/^(\w*Error|Exception): /, "").replace(/^\[Errno \d+\] /, "");
 }
 
 function options(side) {
@@ -3003,7 +3004,7 @@ const useVisible = typeof useQuickAccessVisible === "function" ? useQuickAccessV
 function Content() {
     const [tab, setTab] = SP_REACT.useState("ThisGame");
     const [config, setConfig] = SP_REACT.useState(null);
-    const [message, setMessage] = SP_REACT.useState(t("Loading…"));
+    const [loadError, setLoadError] = SP_REACT.useState("");
     const savedTweaksSnapshot = SP_REACT.useRef("");
     const lastRunning = SP_REACT.useRef("");
     const visible = useVisible();
@@ -3022,11 +3023,18 @@ function Content() {
             next.selectedGame = started ? next.game : picked?.appid && !isListed(next, picked.appid) ? null : picked;
             savedTweaksSnapshot.current = JSON.stringify(next.tweaks);
             setConfig(next);
+            setLoadError("");
         }
         catch (error) {
-            setMessage(errorText(error));
+            setLoadError(errorText(error));
         }
     }, []);
+    // The settings go back to what is really saved, and it's said why. A toast, since the change can
+    // have been made anywhere down the page.
+    const notSaved = SP_REACT.useCallback((error) => {
+        toaster.toast({ title: t("Not saved"), body: errorText(error) });
+        load();
+    }, [load]);
     SP_REACT.useEffect(() => {
         load();
     }, [load]);
@@ -3079,9 +3087,10 @@ function Content() {
             unsubscribe();
         };
     }, [!!config, visible]);
-    useDebouncedSave({ config, field: "tweaks", snapshot: savedTweaksSnapshot, save: saveTweaks, setConfig, onError: load });
-    if (!config)
-        return SP_JSX.jsx(DFL.PanelSection, { title: "Governor", children: SP_JSX.jsx(DFL.Field, { label: message }) });
+    useDebouncedSave({ config, field: "tweaks", snapshot: savedTweaksSnapshot, save: saveTweaks, setConfig, onError: notSaved });
+    if (!config) {
+        return (SP_JSX.jsx(DFL.PanelSection, { children: loadError ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", label: t("Governor couldn't read its settings."), description: loadError, onClick: load, children: t("Try Again") }) })) : (SP_JSX.jsx(DFL.Field, { label: t("Loading…") })) }));
+    }
     const tabContent = (content) => (SP_JSX.jsx("div", { className: "steamling-control-tab-content", children: content }));
     // The open tab says its name beside its icon; the others are icons only, so all six fit.
     const title = (id, name) => (SP_JSX.jsxs("div", { className: "steamling-control-tab", children: [tabIcons[id], tab === id ? SP_JSX.jsx("span", { children: name }) : null] }));
@@ -3109,10 +3118,11 @@ function GameSettingsModal({ appid, name, closeModal }) {
     SP_REACT.useEffect(() => {
         getConfig()
             .then(setConfig)
-            .catch(() => closeModal?.());
+            .catch((err) => setError(errorText(err)));
     }, []);
-    if (!config)
-        return SP_JSX.jsx(DFL.ModalRoot, { closeModal: closeModal, children: t("Loading…") });
+    if (!config) {
+        return (SP_JSX.jsx(DFL.ModalRoot, { closeModal: closeModal, children: error ? SP_JSX.jsx(Problem, { children: t("Governor couldn't read its settings: {error}", { error }) }) : t("Loading…") }));
+    }
     const gameSettings = config.tweaks.games[appid] || {};
     const enabled = gameSettings.enabled === true;
     const values = enabled ? { ...config.tweaks.global, ...gameSettings } : config.tweaks.global;

@@ -20,9 +20,15 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
   useEffect(() => {
     getConfig()
       .then(setConfig)
-      .catch(() => closeModal?.());
+      .catch((err) => setError(errorText(err)));
   }, []);
-  if (!config) return <ModalRoot closeModal={closeModal}>{t("Loading…")}</ModalRoot>;
+  if (!config) {
+    return (
+      <ModalRoot closeModal={closeModal}>
+        {error ? <Problem>{t("Governor couldn't read its settings: {error}", { error })}</Problem> : t("Loading…")}
+      </ModalRoot>
+    );
+  }
 
   const gameSettings = config.tweaks.games[appid] || {};
   const enabled = gameSettings.enabled === true;
