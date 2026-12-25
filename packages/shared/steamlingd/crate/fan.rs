@@ -17,12 +17,12 @@ const SPEEDS: [u32; 8] = [255, 204, 153, 119, 102, 77, 51, 0];
 /// A step only drops once the temp is this far (millidegC) below the threshold that chose it, so
 /// a temp hovering on a boundary can't start and stop the fan every tick.
 const HYST: i64 = 5000;
-/// The curves go by the average, but the chip slows down for its hottest spot: the kernel cuts the
-/// GPU's clock as soon as one of its eight sensors reaches its passive trip. So this close to a trip
-/// (millidegC) the fan runs at least this fast, whatever the mode.
+/// The curves go by the average, but the kernel cuts the GPU's clock as soon as one of its eight
+/// sensors reaches its passive trip. So on the performance curve the fan runs at least this fast when
+/// it's this close to the trip (millidegC). The other two put quiet first and only go by the average.
+/// The CPU's trips don't count: a core gets near one for a moment all the time.
 const NEAR_TRIP: [(i64, u32); 3] = [(3000, 255), (6000, 204), (10000, 153)];
-/// How many ticks the distance to a trip is averaged over. A CPU core gets hot for a moment all the
-/// time, and that shouldn't make the fan surge.
+/// How many ticks the distance to a trip is averaged over.
 const TRIP_TICKS: usize = 3;
 
 fn curve(mode: &str) -> [i64; 8] {
@@ -102,9 +102,27 @@ impl NearTrip {
     }
 }
 
+/// The fan's speed for a mode, the mean temperature and how far the GPU is from its trip.
+#[derive(Default)]
+struct Fan {
+    curve: Curve,
+    near_trip: NearTrip,
+}
+
+impl Fan {
+    fn pick(&mut self, mode: &str, mean: i64, left: Option<i64>) -> u32 {
+        let speed = self.curve.pick(mode, mean);
+        if mode != "performance" {
+            self.near_trip = NearTrip::default();
+            return speed;
+        }
+        speed.max(self.near_trip.pick(left))
+    }
+}
+
 struct Sensor {
     temp: PathBuf,
-    /// Where the chip starts slowing down for this sensor: its lowest passive trip.
+    /// Where the GPU starts slowing down for this sensor: its lowest passive trip. None for the CPU's.
     trip: Option<i64>,
 }
 
@@ -119,11 +137,13 @@ fn sensors(thermal: &str) -> Vec<Sensor> {
         let trips = (0..).take_while(|i| zone.join(format!("trip_point_{i}_type")).exists());
         trips.filter(passive).filter_map(|i| number(zone.join(format!("trip_point_{i}_temp")))).filter(|&t| t > 0).min()
     };
-    sys::list_paths(thermal, |n| n.starts_with("thermal_zone"))
-        .into_iter()
-        .filter(|z| ["cpu", "gpu"].iter().any(|chip| sys::read_or(z.join("type"), "").starts_with(chip)))
-        .map(|z| Sensor { temp: z.join("temp"), trip: trip(&z) })
-        .collect()
+    let sensor = |zone: PathBuf| {
+        let kind = sys::read_or(zone.join("type"), "");
+        let gpu = kind.starts_with("gpu");
+        (gpu || kind.starts_with("cpu"))
+            .then(|| Sensor { temp: zone.join("temp"), trip: if gpu { trip(&zone) } else { None } })
+    };
+    sys::list_paths(thermal, |n| n.starts_with("thermal_zone")).into_iter().filter_map(sensor).collect()
 }
 
 /// The mean of the readable sensors (0 if none), and how far the one closest to its trip is from it,
@@ -161,13 +181,13 @@ pub fn run() -> Result<()> {
         let _ = fs::write(&enable, manual);
     }
     sys::catch_stop();
-    let (mut curve, mut near_trip, mut last) = (Curve::default(), NearTrip::default(), None);
+    let (mut fan, mut last) = (Fan::default(), None);
     while !sys::stopping() {
         let game = fs::read_to_string(GAME_MODE_FILE).ok();
         let saved = fs::read_to_string(MODE_FILE).ok();
         let mode = effective(game.as_deref(), saved.as_deref(), pid_alive, 1);
         let (mean, left) = read(&sensors);
-        let speed = curve.pick(&mode, mean).max(near_trip.pick(left));
+        let speed = fan.pick(&mode, mean, left);
         if last != Some(speed) {
             let _ = fs::write(&pwm, format!("{speed}\n"));
             last = Some(speed);
@@ -237,6 +257,14 @@ mod tests {
     }
 
     #[test]
+    fn only_the_performance_curve_watches_the_trip() {
+        let mut fan = Fan::default();
+        for (mode, speed) in [("quiet", 77), ("", 77), ("moderate", 102), ("performance", 153), ("quiet", 77)] {
+            assert_eq!(fan.pick(mode, 66000, Some(8000)), speed, "{mode}");
+        }
+    }
+
+    #[test]
     fn one_hot_moment_is_not_near_a_trip() {
         let mut n = NearTrip::default();
         for left in [25000, 25000, 25000, 4000, 25000, 25000] {
@@ -267,7 +295,7 @@ mod tests {
         assert_eq!(found.len(), 4);
         let mut trips: Vec<_> = found.iter().map(|s| s.trip).collect();
         trips.sort();
-        assert_eq!(trips, [None, Some(85000), Some(85000), Some(90000)]);
+        assert_eq!(trips, [None, None, Some(85000), Some(85000)]);
         assert_eq!(read(&found), (74000, Some(5000)));
         assert_eq!(read(&[]), (0, None));
         fs::remove_dir_all(&t).unwrap();
