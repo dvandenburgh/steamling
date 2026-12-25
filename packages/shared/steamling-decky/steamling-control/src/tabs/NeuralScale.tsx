@@ -85,13 +85,6 @@ export function NeuralScale({ config, setConfig }: {
           options={autoOptions}
           onChange={setAutomatic}
         />
-        <Info
-          label={t("FSR 4 Lite on the NPU")}
-          value={hw(config).npuUpscaler ? t("Ready") : t("Not set up")}
-          description={hw(config).npuUpscaler
-            ? t("For games that run on an ARM Proton. In other games it runs on the GPU.")
-            : t("Needs Qualcomm's NPU runtime. The NPU guide in Steamling's docs shows how.")}
-        />
       </PanelSection>
       <PanelSection title={t("ONE GAME")}>
         <SelectEdit
@@ -134,6 +127,15 @@ export function NeuralScale({ config, setConfig }: {
             {t("Build Launch Options")}
           </ButtonItem>
         </PanelSectionRow>
+      </PanelSection>
+      <PanelSection title={t("NPU")}>
+        <Info
+          label={t("FSR 4 Lite on the NPU")}
+          value={hw(config).npuUpscaler ? t("Ready") : t("Not set up")}
+          description={hw(config).npuUpscaler
+            ? t("For games that run on an ARM Proton. In other games it runs on the GPU.")
+            : t("Needs Qualcomm's NPU runtime. The NPU guide in Steamling's docs shows how.")}
+        />
       </PanelSection>
     </>
   );
