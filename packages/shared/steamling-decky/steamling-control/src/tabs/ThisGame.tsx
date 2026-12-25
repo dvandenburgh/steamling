@@ -75,9 +75,9 @@ export function ThisGame({ config, setConfig, reload }: {
       {!editingDefault ? (
         <ShaderCache appid={game!.appid} name={game!.name || ""} running={runtimeGame?.appid === game!.appid} />
       ) : null}
-      {!editingDefault && perGameEnabled ? (
+      {!editingDefault ? (
         <PanelSection title={t("SHARE SETTINGS")}>
-          <ShareSettings game={{ appid: game!.appid, name: game!.name || "" }} reload={reload} />
+          <ShareSettings game={{ appid: game!.appid, name: game!.name || "" }} own={perGameEnabled} reload={reload} />
         </PanelSection>
       ) : null}
     </>

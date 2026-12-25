@@ -79,10 +79,10 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
               <NeuralScaleFields config={config} appid={appid} values={values} patch={patch} />
             </>
           ) : null}
-          <ModalHeading>{t("Share Settings")}</ModalHeading>
-          <ShareSettings game={{ appid, name }} reload={() => getConfig().then(setConfig).catch(() => {})} />
         </>
       ) : null}
+      <ModalHeading>{t("Share Settings")}</ModalHeading>
+      <ShareSettings game={{ appid, name }} own={enabled} reload={() => getConfig().then(setConfig).catch(() => {})} />
       <Problem>{error ? t("Not saved: {error}", { error }) : ""}</Problem>
     </ModalRoot>
   );

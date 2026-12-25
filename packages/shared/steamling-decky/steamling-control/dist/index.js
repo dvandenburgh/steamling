@@ -1236,6 +1236,14 @@ function formatBytes(bytes) {
         return `${Math.round(bytes / 1e6)} MB`;
     return `${(bytes / 1e9).toFixed(1)} GB`;
 }
+// A date and time from the backend (ISO 8601, UTC) in local time, with the month as a word so the
+// day and month can't be read the wrong way round.
+function formatDate(iso) {
+    const d = new Date(iso);
+    if (isNaN(d.getTime()))
+        return iso;
+    return d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
 // What a failed backend call says, without the "Error: " and "[Errno 28] " the runtime puts in
 // front of it.
 function errorText(error) {
@@ -2668,14 +2676,6 @@ function PanelCalibration() {
 const SHOWN_UPDATES = 8;
 // Decimal gigabytes, the unit the SD card's size and every storage label use.
 const gb = (bytes) => (bytes / 1e9).toFixed(1);
-// Snapshot metadata stores ISO-8601 UTC; shown in local time, with the month as a word so the
-// day and month can't be read the wrong way round.
-const fmtDate = (iso) => {
-    const d = new Date(iso);
-    if (isNaN(d.getTime()))
-        return iso;
-    return d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-};
 // Occasional upkeep: updates and rollback, the set-once screen and menu settings, and what is
 // installed.
 function System() {
@@ -2779,7 +2779,7 @@ function System() {
         if (!lastSnapshot)
             return;
         DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Roll Back Last Update"), strDescription: t("Restores the system to how it was before the update of {date}{targets}. Games, saves and settings are kept.", {
-                date: fmtDate(lastSnapshot.created),
+                date: formatDate(lastSnapshot.created),
                 targets: lastSnapshot.targets ? ` (${lastSnapshot.targets.split(/\s+/).join(", ")})` : "",
             }) +
                 (lastSnapshot.kernel ? " " + t("The previous kernel is restored too.") : "") +
@@ -2806,9 +2806,9 @@ function System() {
                     (updates.length > SHOWN_UPDATES ? " " + t("and {n} more", { n: updates.length - SHOWN_UPDATES }) : ""),
             });
     const restartNow = (description) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: description, onClick: confirmReboot, children: t("Restart Now") }) }));
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("UPDATES"), children: [(updated || snap?.rebootRequired) && !running && !rolledBack ? restartNow(t("An update is installed. Restart to finish it.")) : null, rolledBack ? null : waiting.length > 0 ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lead, disabled: busyRef.current, onClick: confirmStart, children: t("Install Updates") }) })) : null, rolledBack ? (SP_JSX.jsx(Info, { label: t("Waiting for a restart"), description: t("The rollback below has to finish before anything can be updated.") })) : running ? (SP_JSX.jsx(Info, { label: t("Updating…"), description: t("Safe to close this menu. Don't turn the handheld off.") })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: waiting.length > 0 ? undefined : lead, disabled: busyRef.current, onClick: check, children: checking ? t("Checking…") : t("Check for Updates") }) })), finished && !updated ? SP_JSX.jsx(Problem, { children: t("The update failed (code {code}). The log says why.", { code: status.exitCode ?? "" }) }) : null, (running || (finished && !updated)) && status?.log ? (SP_JSX.jsx(Info, { label: t("Log"), description: SP_JSX.jsx("div", { className: "steamling-log", children: status.log }) })) : null, SP_JSX.jsx(Problem, { children: error })] }), snap?.supported ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("ROLLBACK"), children: [rolledBack ? (restartNow(t("The system is rolled back. Restart to finish it."))) : onLastSnapshot ? (SP_JSX.jsx(Info, { label: t("Rolled Back"), description: t("The update of {date} is undone. The next one takes a new snapshot to go back to.", { date: fmtDate(lastSnapshot.created) }) })) : lastSnapshot ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lastSnapshot.targets
-                                ? t("Undoes the update of {date}: {names}.", { date: fmtDate(lastSnapshot.created), names: lastSnapshot.targets.split(/\s+/).join(", ") })
-                                : t("Undoes the update of {date}.", { date: fmtDate(lastSnapshot.created) }), disabled: busyRef.current, onClick: confirmRollback, children: rollingBack ? t("Rolling back…") : t("Roll Back Last Update") }) })) : (SP_JSX.jsx(Info, { label: t("No snapshots yet"), description: t("Every update takes one first.") })), snap.lowSpace ? (SP_JSX.jsx(Problem, { children: t("Only {n} GB free, so the next update may not take a snapshot.", { n: gb(snap.freeBytes) }) })) : null, SP_JSX.jsx(Problem, { children: rollbackError })] })) : null, SP_JSX.jsx(PanelCalibration, {}), SP_JSX.jsx(GameMode, {}), SP_JSX.jsx(About, {})] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("UPDATES"), children: [(updated || snap?.rebootRequired) && !running && !rolledBack ? restartNow(t("An update is installed. Restart to finish it.")) : null, rolledBack ? null : waiting.length > 0 ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lead, disabled: busyRef.current, onClick: confirmStart, children: t("Install Updates") }) })) : null, rolledBack ? (SP_JSX.jsx(Info, { label: t("Waiting for a restart"), description: t("The rollback below has to finish before anything can be updated.") })) : running ? (SP_JSX.jsx(Info, { label: t("Updating…"), description: t("Safe to close this menu. Don't turn the handheld off.") })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: waiting.length > 0 ? undefined : lead, disabled: busyRef.current, onClick: check, children: checking ? t("Checking…") : t("Check for Updates") }) })), finished && !updated ? SP_JSX.jsx(Problem, { children: t("The update failed (code {code}). The log says why.", { code: status.exitCode ?? "" }) }) : null, (running || (finished && !updated)) && status?.log ? (SP_JSX.jsx(Info, { label: t("Log"), description: SP_JSX.jsx("div", { className: "steamling-log", children: status.log }) })) : null, SP_JSX.jsx(Problem, { children: error })] }), snap?.supported ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("ROLLBACK"), children: [rolledBack ? (restartNow(t("The system is rolled back. Restart to finish it."))) : onLastSnapshot ? (SP_JSX.jsx(Info, { label: t("Rolled Back"), description: t("The update of {date} is undone. The next one takes a new snapshot to go back to.", { date: formatDate(lastSnapshot.created) }) })) : lastSnapshot ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lastSnapshot.targets
+                                ? t("Undoes the update of {date}: {names}.", { date: formatDate(lastSnapshot.created), names: lastSnapshot.targets.split(/\s+/).join(", ") })
+                                : t("Undoes the update of {date}.", { date: formatDate(lastSnapshot.created) }), disabled: busyRef.current, onClick: confirmRollback, children: rollingBack ? t("Rolling back…") : t("Roll Back Last Update") }) })) : (SP_JSX.jsx(Info, { label: t("No snapshots yet"), description: t("Every update takes one first.") })), snap.lowSpace ? (SP_JSX.jsx(Problem, { children: t("Only {n} GB free, so the next update may not take a snapshot.", { n: gb(snap.freeBytes) }) })) : null, SP_JSX.jsx(Problem, { children: rollbackError })] })) : null, SP_JSX.jsx(PanelCalibration, {}), SP_JSX.jsx(GameMode, {}), SP_JSX.jsx(About, {})] }));
 }
 
 function ExportNameModal({ game, base, onDone, closeModal }) {
@@ -2828,13 +2828,13 @@ function ExportNameModal({ game, base, onDone, closeModal }) {
         }
         closeModal?.();
     };
-    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Config Already Exists"), strDescription: t("{base}.steamling.json exists. Change the name to save a new config (e.g. {base}-2 or {base}-fast), or keep it to overwrite.", { base }), strOKButtonText: busy ? t("Saving…") : overwriting ? t("Overwrite") : t("Save New"), bOKDisabled: busy || !value.trim(), onCancel: () => closeModal?.(), onOK: submit, children: SP_JSX.jsx(DFL.TextField, { label: t("Name"), value: value, disabled: busy, onChange: (event) => setValue(event.target.value) }) }));
+    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Export Settings"), strDescription: t("{base}.steamling.json is there from an earlier export. Leave the name to replace it, or change it to keep both.", { base }), strOKButtonText: busy ? t("Exporting…") : overwriting ? t("Replace") : t("Export"), bOKDisabled: busy || !value.trim(), onCancel: () => closeModal?.(), onOK: submit, children: SP_JSX.jsx(DFL.TextField, { label: t("Name"), value: value, disabled: busy, onChange: (event) => setValue(event.target.value) }) }));
 }
 function ImportModal({ path, preview, game, onDone, closeModal }) {
     const profiles = preview.games;
     const [source, setSource] = SP_REACT.useState(profiles[0]?.appid || "");
     const [busy, setBusy] = SP_REACT.useState(false);
-    const from = [preview.device, preview.exported].filter(Boolean).join(", ");
+    const from = [preview.device, preview.exported && formatDate(preview.exported)].filter(Boolean).join(", ");
     const profileOptions = profiles.map((profile) => ({ data: profile.appid, label: profile.name || profile.appid }));
     const submit = async () => {
         if (busy || !source)
@@ -2855,7 +2855,7 @@ function ImportModal({ path, preview, game, onDone, closeModal }) {
                     toaster.toast({ title: t("Proton pick skipped"), body: t("{tool} isn't available here", { tool: result.protonTool }) });
                 }
             }
-            toaster.toast({ title: t("Config applied"), body: game.name || game.appid });
+            toaster.toast({ title: t("Settings imported"), body: game.name || game.appid });
         }
         catch (error) {
             toaster.toast({ title: t("Import failed"), body: errorText(error) });
@@ -2863,18 +2863,19 @@ function ImportModal({ path, preview, game, onDone, closeModal }) {
         closeModal?.();
         onDone();
     };
-    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Import Game Config"), strDescription: (from ? t("Exported from {from}.", { from }) + " " : "") + t("Settings for {name} will be overwritten.", { name: game.name || game.appid }), strOKButtonText: busy ? t("Applying…") : t("Apply"), bOKDisabled: busy || !source, onCancel: () => closeModal?.(), onOK: submit, children: profiles.length > 1 ? (SP_JSX.jsx(SelectEdit, { label: t("Profile"), value: source, options: profileOptions, onChange: (id) => setSource(String(id)) })) : (SP_JSX.jsx(Note, { children: t("Profile: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" }) })) }));
+    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Import Settings"), strDescription: (from ? t("Exported from {from}.", { from }) + " " : "") + t("They replace the settings {name} has now.", { name: game.name || game.appid }), strOKButtonText: busy ? t("Importing…") : t("Import"), bOKDisabled: busy || !source, onCancel: () => closeModal?.(), onOK: submit, children: profiles.length > 1 ? (SP_JSX.jsx(SelectEdit, { label: t("Settings From"), value: source, options: profileOptions, onChange: (id) => setSource(String(id)) })) : (SP_JSX.jsx(Note, { children: t("Settings from: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" }) })) }));
 }
-/** Per-game config export/import; shown only when a game's per-game settings are enabled. */
-function ShareSettings({ game, reload }) {
+/** A game's settings as a file. There's nothing to export until the game has its own (`own`);
+ * importing turns them on. */
+function ShareSettings({ game, own, reload }) {
     const doExport = async () => {
         try {
             const result = await exportConfig(game.appid, game.name || "", "", false);
             if (result.exists) {
-                DFL.showModal(SP_JSX.jsx(ExportNameModal, { game: { appid: game.appid, name: game.name || "" }, base: result.base, onDone: (path) => toaster.toast({ title: t("Game config exported"), body: path }) }));
+                DFL.showModal(SP_JSX.jsx(ExportNameModal, { game: { appid: game.appid, name: game.name || "" }, base: result.base, onDone: (path) => toaster.toast({ title: t("Settings exported"), body: path }) }));
                 return;
             }
-            toaster.toast({ title: t("Game config exported"), body: result.path });
+            toaster.toast({ title: t("Settings exported"), body: result.path });
         }
         catch (error) {
             toaster.toast({ title: t("Export failed"), body: errorText(error) });
@@ -2901,7 +2902,7 @@ function ShareSettings({ game, reload }) {
             toaster.toast({ title: t("Import failed"), body: errorText(error) });
         }
     };
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Note, { children: t("This game's settings and Proton pick as a file in ~/SteamlingGameConfigs, for another handheld or a friend.") }), SP_JSX.jsx(ButtonPair, { buttons: [{ label: t("Export"), onClick: doExport }, { label: t("Import"), onClick: doImport }] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Note, { children: t("This game's settings and Proton pick as a file in ~/SteamlingGameConfigs, for another handheld or a friend.") }), SP_JSX.jsx(ButtonPair, { buttons: [{ label: t("Export"), onClick: doExport, disabled: !own }, { label: t("Import"), onClick: doImport }] })] }));
 }
 
 function ShaderCache({ appid, name, running }) {
@@ -3050,7 +3051,7 @@ function ThisGame({ config, setConfig, reload }) {
     const has = hw(config);
     const showPerf = !editingDefault && perGameEnabled && (has.fan || has.scheduler);
     // Most used first: which game, its settings, then the occasional jobs (shader cache, sharing).
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), description: editingDefault ? t("Default is what every game without its own settings uses.") : undefined, value: game?.appid || "", options: targetOptions, onChange: setSelectedGame }), editingDefault ? null : (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: perGameEnabled ? t("This game keeps its own settings.") : t("This game uses the Default settings."), checked: perGameEnabled, onChange: setPerGameEnabled }))] }), !editingDefault ? SP_JSX.jsx(Suggestion, { config: config, appid: game.appid, apply: applySuggestion }) : null, showFields ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("GAME TWEAKS"), children: [SP_JSX.jsx(Note, { children: t("Changes apply the next time the game starts.") }), SP_JSX.jsx(TweakFields, { config: config, appid: editingDefault ? "" : game.appid, values: values, patch: patchSettings })] })) : null, showPerf ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("PERFORMANCE"), children: [SP_JSX.jsx(Note, { children: t("Only while this game runs. Changes apply at once.") }), SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patchSettings })] })) : null, !editingDefault ? (SP_JSX.jsx(ShaderCache, { appid: game.appid, name: game.name || "", running: runtimeGame?.appid === game.appid })) : null, !editingDefault && perGameEnabled ? (SP_JSX.jsx(DFL.PanelSection, { title: t("SHARE SETTINGS"), children: SP_JSX.jsx(ShareSettings, { game: { appid: game.appid, name: game.name || "" }, reload: reload }) })) : null] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), description: editingDefault ? t("Default is what every game without its own settings uses.") : undefined, value: game?.appid || "", options: targetOptions, onChange: setSelectedGame }), editingDefault ? null : (SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: perGameEnabled ? t("This game keeps its own settings.") : t("This game uses the Default settings."), checked: perGameEnabled, onChange: setPerGameEnabled }))] }), !editingDefault ? SP_JSX.jsx(Suggestion, { config: config, appid: game.appid, apply: applySuggestion }) : null, showFields ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("GAME TWEAKS"), children: [SP_JSX.jsx(Note, { children: t("Changes apply the next time the game starts.") }), SP_JSX.jsx(TweakFields, { config: config, appid: editingDefault ? "" : game.appid, values: values, patch: patchSettings })] })) : null, showPerf ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("PERFORMANCE"), children: [SP_JSX.jsx(Note, { children: t("Only while this game runs. Changes apply at once.") }), SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patchSettings })] })) : null, !editingDefault ? (SP_JSX.jsx(ShaderCache, { appid: game.appid, name: game.name || "", running: runtimeGame?.appid === game.appid })) : null, !editingDefault ? (SP_JSX.jsx(DFL.PanelSection, { title: t("SHARE SETTINGS"), children: SP_JSX.jsx(ShareSettings, { game: { appid: game.appid, name: game.name || "" }, own: perGameEnabled, reload: reload }) })) : null] }));
 }
 
 // A loader whose API lacks the hook gets the old behaviour (always treated as open) instead of
@@ -3198,7 +3199,7 @@ function GameSettingsModal({ appid, name, closeModal }) {
                     update((next) => {
                         next.tweaks.games[appid] = { ...(next.tweaks.games[appid] || {}), enabled: on, name };
                     });
-                } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(ModalHeading, { children: t("Game Tweaks") }), SP_JSX.jsx(Note, { children: t("Changes apply the next time the game starts.") }), SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), hw(config).fan || hw(config).scheduler ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(ModalHeading, { children: t("Performance") }), SP_JSX.jsx(Note, { children: t("Only while this game runs. Changes apply at once.") })] })) : null, SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), hw(config).upscaler ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(ModalHeading, { children: t("NeuralScale") }), SP_JSX.jsx(NeuralScaleFields, { config: config, appid: appid, values: values, patch: patch })] })) : null, SP_JSX.jsx(ModalHeading, { children: t("Share Settings") }), SP_JSX.jsx(ShareSettings, { game: { appid, name }, reload: () => getConfig().then(setConfig).catch(() => { }) })] })) : null, SP_JSX.jsx(Problem, { children: error ? t("Not saved: {error}", { error }) : "" })] }));
+                } }), enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(ModalHeading, { children: t("Game Tweaks") }), SP_JSX.jsx(Note, { children: t("Changes apply the next time the game starts.") }), SP_JSX.jsx(TweakFields, { config: config, appid: appid, values: values, patch: patch }), hw(config).fan || hw(config).scheduler ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(ModalHeading, { children: t("Performance") }), SP_JSX.jsx(Note, { children: t("Only while this game runs. Changes apply at once.") })] })) : null, SP_JSX.jsx(PerfFields, { config: config, values: values, patch: patch }), hw(config).upscaler ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(ModalHeading, { children: t("NeuralScale") }), SP_JSX.jsx(NeuralScaleFields, { config: config, appid: appid, values: values, patch: patch })] })) : null] })) : null, SP_JSX.jsx(ModalHeading, { children: t("Share Settings") }), SP_JSX.jsx(ShareSettings, { game: { appid, name }, own: enabled, reload: () => getConfig().then(setConfig).catch(() => { }) }), SP_JSX.jsx(Problem, { children: error ? t("Not saved: {error}", { error }) : "" })] }));
 }
 
 function isLibraryMenu(value) {

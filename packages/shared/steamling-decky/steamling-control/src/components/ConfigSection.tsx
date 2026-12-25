@@ -6,7 +6,7 @@ import { availableCompatTools, resolveCompatTool, setCompatTool } from "../lib/c
 import { ButtonPair, Note, SelectEdit } from "./widgets";
 import type { ConfigPreview } from "../types";
 import { t } from "../i18n";
-import { errorText } from "../lib/util";
+import { errorText, formatDate } from "../lib/util";
 
 function ExportNameModal({ game, base, onDone, closeModal }: {
   game: { appid: string; name: string };
@@ -30,9 +30,9 @@ function ExportNameModal({ game, base, onDone, closeModal }: {
   };
   return (
     <ConfirmModal
-      strTitle={t("Config Already Exists")}
-      strDescription={t("{base}.steamling.json exists. Change the name to save a new config (e.g. {base}-2 or {base}-fast), or keep it to overwrite.", { base })}
-      strOKButtonText={busy ? t("Saving…") : overwriting ? t("Overwrite") : t("Save New")}
+      strTitle={t("Export Settings")}
+      strDescription={t("{base}.steamling.json is there from an earlier export. Leave the name to replace it, or change it to keep both.", { base })}
+      strOKButtonText={busy ? t("Exporting…") : overwriting ? t("Replace") : t("Export")}
       bOKDisabled={busy || !value.trim()}
       onCancel={() => closeModal?.()}
       onOK={submit}
@@ -52,7 +52,7 @@ function ImportModal({ path, preview, game, onDone, closeModal }: {
   const profiles = preview.games;
   const [source, setSource] = useState(profiles[0]?.appid || "");
   const [busy, setBusy] = useState(false);
-  const from = [preview.device, preview.exported].filter(Boolean).join(", ");
+  const from = [preview.device, preview.exported && formatDate(preview.exported)].filter(Boolean).join(", ");
   const profileOptions = profiles.map((profile) => ({ data: profile.appid, label: profile.name || profile.appid }));
   const submit = async () => {
     if (busy || !source) return;
@@ -71,7 +71,7 @@ function ImportModal({ path, preview, game, onDone, closeModal }: {
           toaster.toast({ title: t("Proton pick skipped"), body: t("{tool} isn't available here", { tool: result.protonTool }) });
         }
       }
-      toaster.toast({ title: t("Config applied"), body: game.name || game.appid });
+      toaster.toast({ title: t("Settings imported"), body: game.name || game.appid });
     } catch (error) {
       toaster.toast({ title: t("Import failed"), body: errorText(error) });
     }
@@ -80,25 +80,27 @@ function ImportModal({ path, preview, game, onDone, closeModal }: {
   };
   return (
     <ConfirmModal
-      strTitle={t("Import Game Config")}
-      strDescription={(from ? t("Exported from {from}.", { from }) + " " : "") + t("Settings for {name} will be overwritten.", { name: game.name || game.appid })}
-      strOKButtonText={busy ? t("Applying…") : t("Apply")}
+      strTitle={t("Import Settings")}
+      strDescription={(from ? t("Exported from {from}.", { from }) + " " : "") + t("They replace the settings {name} has now.", { name: game.name || game.appid })}
+      strOKButtonText={busy ? t("Importing…") : t("Import")}
       bOKDisabled={busy || !source}
       onCancel={() => closeModal?.()}
       onOK={submit}
     >
       {profiles.length > 1 ? (
-        <SelectEdit label={t("Profile")} value={source} options={profileOptions} onChange={(id) => setSource(String(id))} />
+        <SelectEdit label={t("Settings From")} value={source} options={profileOptions} onChange={(id) => setSource(String(id))} />
       ) : (
-        <Note>{t("Profile: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" })}</Note>
+        <Note>{t("Settings from: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" })}</Note>
       )}
     </ConfirmModal>
   );
 }
 
-/** Per-game config export/import; shown only when a game's per-game settings are enabled. */
-export function ShareSettings({ game, reload }: {
+/** A game's settings as a file. There's nothing to export until the game has its own (`own`);
+ * importing turns them on. */
+export function ShareSettings({ game, own, reload }: {
   game: { appid: string; name: string };
+  own: boolean;
   reload: () => void;
 }) {
   const doExport = async () => {
@@ -109,12 +111,12 @@ export function ShareSettings({ game, reload }: {
           <ExportNameModal
             game={{ appid: game.appid, name: game.name || "" }}
             base={result.base}
-            onDone={(path) => toaster.toast({ title: t("Game config exported"), body: path })}
+            onDone={(path) => toaster.toast({ title: t("Settings exported"), body: path })}
           />,
         );
         return;
       }
-      toaster.toast({ title: t("Game config exported"), body: result.path });
+      toaster.toast({ title: t("Settings exported"), body: result.path });
     } catch (error) {
       toaster.toast({ title: t("Export failed"), body: errorText(error) });
     }
@@ -140,7 +142,7 @@ export function ShareSettings({ game, reload }: {
   return (
     <>
       <Note>{t("This game's settings and Proton pick as a file in ~/SteamlingGameConfigs, for another handheld or a friend.")}</Note>
-      <ButtonPair buttons={[{ label: t("Export"), onClick: doExport }, { label: t("Import"), onClick: doImport }]} />
+      <ButtonPair buttons={[{ label: t("Export"), onClick: doExport, disabled: !own }, { label: t("Import"), onClick: doImport }]} />
     </>
   );
 }

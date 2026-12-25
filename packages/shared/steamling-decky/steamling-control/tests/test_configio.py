@@ -46,6 +46,12 @@ class ConfigIoTest(unittest.TestCase):
         self.assertEqual(entry["gamepadType"], "xb360")
         self.assertNotIn("envVars", entry)
 
+    def test_importing_turns_them_on(self):
+        self.tweaks["games"]["10"] = {"enabled": False, "name": "Game", "gamepadType": "xb360"}
+        path = configio.export_config("10", "Game")["path"]
+        configio.apply_config(path, "10", "20", "Other")
+        self.assertIs(self.tweaks["games"]["20"]["enabled"], True)
+
 
 if __name__ == "__main__":
     unittest.main()

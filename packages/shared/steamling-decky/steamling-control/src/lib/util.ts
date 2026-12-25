@@ -9,6 +9,14 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1e9).toFixed(1)} GB`;
 }
 
+// A date and time from the backend (ISO 8601, UTC) in local time, with the month as a word so the
+// day and month can't be read the wrong way round.
+export function formatDate(iso: string): string {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 // What a failed backend call says, without the "Error: " and "[Errno 28] " the runtime puts in
 // front of it.
 export function errorText(error: unknown): string {

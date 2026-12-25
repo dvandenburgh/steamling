@@ -171,6 +171,8 @@ def apply_config(path, source_appid, target_appid, target_name):
     entry, tool = picked
     entry = dict(entry)
     entry["name"] = _clean_str(target_name) or entry.get("name", "")
+    # Importing them is asking to use them.
+    entry["enabled"] = True
     tweaks = load_tweaks()
     games = tweaks.setdefault("games", {})
     old = games.get(target_appid)

@@ -121,9 +121,9 @@ rebuilds them. Not available while the game runs.
 
 ### Sharing a game's config
 
-With per-game settings on, **Export** under **Share Settings** saves the game's settings and Proton
-pick to `~/SteamlingGameConfigs/<name>.steamling.json`. **Import** reads one back, replacing that
-game's settings. The fan curve and the Default settings aren't part of it.
+Under **Share Settings**, **Export** saves a game's own settings and Proton pick to
+`~/SteamlingGameConfigs/<name>.steamling.json`. **Import** reads such a file, turns **Use Per-Game
+Settings** on and replaces what the game had. The fan curve and the Default settings aren't part of it.
 
 ## NeuralScale
 

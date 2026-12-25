@@ -8,21 +8,13 @@ import { useQamVisible } from "../hooks/useQamVisible";
 import type { SnapshotStatus, UpdateInfo, UpdateStatus } from "../types";
 import { t } from "../i18n";
 import { currentGame } from "../lib/games";
-import { errorText } from "../lib/util";
+import { errorText, formatDate } from "../lib/util";
 import { Info, Problem } from "../components/widgets";
 
 const SHOWN_UPDATES = 8;
 
 // Decimal gigabytes, the unit the SD card's size and every storage label use.
 const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
-
-// Snapshot metadata stores ISO-8601 UTC; shown in local time, with the month as a word so the
-// day and month can't be read the wrong way round.
-const fmtDate = (iso: string) => {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-};
 
 // Occasional upkeep: updates and rollback, the set-once screen and menu settings, and what is
 // installed.
@@ -132,7 +124,7 @@ export function System() {
         strTitle={t("Roll Back Last Update")}
         strDescription={
           t("Restores the system to how it was before the update of {date}{targets}. Games, saves and settings are kept.", {
-            date: fmtDate(lastSnapshot.created),
+            date: formatDate(lastSnapshot.created),
             targets: lastSnapshot.targets ? ` (${lastSnapshot.targets.split(/\s+/).join(", ")})` : "",
           }) +
           (lastSnapshot.kernel ? " " + t("The previous kernel is restored too.") : "") +
@@ -209,15 +201,15 @@ export function System() {
           ) : onLastSnapshot ? (
             <Info
               label={t("Rolled Back")}
-              description={t("The update of {date} is undone. The next one takes a new snapshot to go back to.", { date: fmtDate(lastSnapshot!.created) })}
+              description={t("The update of {date} is undone. The next one takes a new snapshot to go back to.", { date: formatDate(lastSnapshot!.created) })}
             />
           ) : lastSnapshot ? (
             <PanelSectionRow>
               <ButtonItem
                 layout="below"
                 description={lastSnapshot.targets
-                  ? t("Undoes the update of {date}: {names}.", { date: fmtDate(lastSnapshot.created), names: lastSnapshot.targets.split(/\s+/).join(", ") })
-                  : t("Undoes the update of {date}.", { date: fmtDate(lastSnapshot.created) })}
+                  ? t("Undoes the update of {date}: {names}.", { date: formatDate(lastSnapshot.created), names: lastSnapshot.targets.split(/\s+/).join(", ") })
+                  : t("Undoes the update of {date}.", { date: formatDate(lastSnapshot.created) })}
                 disabled={busyRef.current}
                 onClick={confirmRollback}
               >
