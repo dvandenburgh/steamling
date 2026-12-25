@@ -2,8 +2,8 @@
 # handheld shows up on a PC as a phone does, no network or drivers needed. Built from source with
 # the patches PATCHES.md lists, and systemd readiness so the unit knows when it's up.
 pkgname=umtp-responder
-_commit=f279323f43d545912c72219b934f434277d50c45
-pkgver=1.8.1.r41.f279323
+_commit=9c39767a2b286eb1a175047475e48b1ee568a7de
+pkgver=1.8.1.r113.9c39767
 pkgrel=1
 pkgdesc="Lightweight USB Media Transfer Protocol (MTP) responder"
 arch=('aarch64')
@@ -12,14 +12,11 @@ license=('GPL-3.0-or-later')
 depends=('systemd-libs' 'glibc')
 makedepends=('git')
 source=("uMTP-Responder::git+https://github.com/viveris/uMTP-Responder.git#commit=${_commit}"
-        '0002-storage-use-configured-gid.patch'
         '0003-path-harden-object-path-containment.patch'
-        '0004-unicode-support-full-utf8-utf16-conversion.patch'
-        '0005-inotify-synchronize-session-database-lifetime.patch'
         '0006-usb_gadget-take-the-bulk-packet-size-from-the-link-speed.patch'
         '0007-buildconf-build-with-USB-3.0-SuperSpeed-support.patch'
         '0008-usb_gadget-let-SuperSpeed-bulk-endpoints-burst.patch')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd uMTP-Responder

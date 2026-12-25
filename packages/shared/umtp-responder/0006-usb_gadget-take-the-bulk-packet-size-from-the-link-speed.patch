@@ -16,10 +16,10 @@ descriptor for the current speed and use its wMaxPacketSize. The
 config value stays as the fallback when the ioctl fails.
 ---
 diff --git a/src/usb_gadget.c b/src/usb_gadget.c
-index 74d9d2a..f44df9b 100644
+index 9bcc45b..f2b4d27 100644
 --- a/src/usb_gadget.c
 +++ b/src/usb_gadget.c
-@@ -814,6 +814,19 @@ int handle_ffs_ep0(usb_gadget * ctx)
+@@ -834,6 +834,19 @@ int handle_ffs_ep0(usb_gadget * ctx)
  
  				if (!status)
  				{
@@ -38,4 +38,4 @@ index 74d9d2a..f44df9b 100644
 +
  					ctx->stop = 0;
  					if( ctx->thread_not_started )
- 						ctx->thread_not_started = pthread_create(&ctx->thread, NULL, io_thread, ctx);
+ 						start_io_thread(ctx);
