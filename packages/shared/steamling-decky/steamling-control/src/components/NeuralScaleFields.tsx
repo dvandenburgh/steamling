@@ -36,7 +36,7 @@ type Props = {
 
 /** The automatic upscaler, when it applies to these settings: one is set for every game, and the
  * game has no Upscaler pick of its own. */
-function automaticFor({ config, values, automatic = true }: Props): string {
+export function automaticFor({ config, values, automatic = true }: Props): string {
   return automatic && values.upscaler === undefined ? automaticUpscaler(config.tweaks.global) : "";
 }
 
@@ -47,7 +47,7 @@ export function upscalerOn(props: Props): boolean {
 
 /** What Automatic does for this game: it goes by whether the game ships DLSS, FSR or XeSS, as its
  * last launch found. */
-function automaticNote(suits: Suits, upscaler: string): string {
+export function automaticNote(suits: Suits, upscaler: string): string {
   if (suits === "gave-up") return t("The game didn't get going with the {upscaler} twice, so it runs without.", { upscaler });
   if (suits === true) return t("This game has an upscaler NeuralScale can take over, so it gets the {upscaler}.", { upscaler });
   if (suits === false) return t("NeuralScale found nothing to take over in this game, so it runs without.");
@@ -56,8 +56,9 @@ function automaticNote(suits: Suits, upscaler: string): string {
 
 const STATUS_MS = 2000;
 
-/** While the game runs: what the upscaler is doing, read from the layer's status file. */
-function UpscalerNow({ appid }: { appid: string }) {
+/** While the game runs: what the upscaler is doing, read from the layer's status file. `expected`:
+ * the settings give the game one. */
+export function UpscalerNow({ appid, expected }: { appid: string; expected: boolean }) {
   const [status, setStatus] = useState<UpscalerStatus | null>(null);
   const visible = useQamVisible();
   useEffect(() => {
@@ -76,8 +77,10 @@ function UpscalerNow({ appid }: { appid: string }) {
       window.clearInterval(timer);
     };
   }, [appid, visible]);
-  const [value, text] = !status
-    ? [t("Not working yet"), t("It starts once the game uses DLSS, FSR or XeSS, or at the next launch if the game was started with the Upscaler off.")]
+  const [value, text] = !status && !expected
+    ? [t("Off"), ""]
+    : !status
+    ? [t("Not working yet"), t("Turn on DLSS, FSR or XeSS in the game's graphics settings. If the upscaler was off when the game started, start it again.")]
     : !status.enabled
       ? [t("Off"), t("The game gets a plain stretch.")]
       : !status.active
@@ -136,7 +139,6 @@ export function UpscalerFields(props: Props) {
           ) : null}
         </>
       ) : null}
-      {config.game?.appid === appid ? <UpscalerNow appid={appid} /> : null}
     </>
   );
 }

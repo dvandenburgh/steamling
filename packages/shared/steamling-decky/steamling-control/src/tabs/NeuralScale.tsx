@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { hw } from "../components/GameFields";
 import { LaunchOptionsModal } from "../components/LaunchOptionsModal";
-import { FixFields, UpscalerFields, upscalerOn } from "../components/NeuralScaleFields";
+import { FixFields, UpscalerFields, UpscalerNow, automaticFor, automaticNote, upscalerOn } from "../components/NeuralScaleFields";
 import { Info, Note, SelectEdit } from "../components/widgets";
 import { useGameEditor } from "../hooks/useGameEditor";
 import { useQamVisible } from "../hooks/useQamVisible";
+import { useSuitsAutomatic } from "../hooks/useSuitsAutomatic";
 import { getLaunchOptions, neuralScaleTokens } from "../lib/launchOptions";
-import { autoOptions, automaticUpscaler } from "../lib/neuralscale";
+import { autoName, autoOptions, automaticUpscaler } from "../lib/neuralscale";
 import { clone } from "../lib/util";
 import type { Config } from "../types";
 import { t } from "../i18n";
@@ -65,6 +66,11 @@ export function NeuralScale({ config, setConfig }: {
     : onGame.length
       ? t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") })
       : undefined;
+  const automatic = appid ? automaticFor(fields) : "";
+  const suits = useSuitsAutomatic(appid, Boolean(automatic));
+  const withoutOwn = automatic
+    ? `${automaticNote(suits, autoName(automatic))} ${t("Turn this on to pick one yourself.")}`
+    : t("Automatic is off, so this game runs without. Turn this on to pick an upscaler for it.");
   // From what NeuralScale does, to what every game gets, to one game's own settings.
   return (
     <>
@@ -96,12 +102,15 @@ export function NeuralScale({ config, setConfig }: {
           onChange={setSelectedGame}
           placeholder={t("Pick a game")}
         />
-        {appid && !perGameEnabled ? (
+        {appid && config.game?.appid === appid ? (
+          <UpscalerNow appid={appid} expected={upscalerOn(fields) && (!automatic || suits === true)} />
+        ) : null}
+        {appid ? (
           <PanelSectionRow>
             <ToggleField
               label={t("Use Per-Game Settings")}
-              description={t("Turn this on to pick an upscaler for this game.")}
-              checked={false}
+              description={perGameEnabled ? t("This game keeps its own settings.") : withoutOwn}
+              checked={perGameEnabled}
               onChange={setPerGameEnabled}
             />
           </PanelSectionRow>

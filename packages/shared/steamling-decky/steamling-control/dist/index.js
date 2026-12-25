@@ -2138,8 +2138,9 @@ function automaticNote(suits, upscaler) {
     return t("The game is checked for DLSS, FSR and XeSS the next time it starts.");
 }
 const STATUS_MS = 2000;
-/** While the game runs: what the upscaler is doing, read from the layer's status file. */
-function UpscalerNow({ appid }) {
+/** While the game runs: what the upscaler is doing, read from the layer's status file. `expected`:
+ * the settings give the game one. */
+function UpscalerNow({ appid, expected }) {
     const [status, setStatus] = SP_REACT.useState(null);
     const visible = useQamVisible();
     SP_REACT.useEffect(() => {
@@ -2159,18 +2160,20 @@ function UpscalerNow({ appid }) {
             window.clearInterval(timer);
         };
     }, [appid, visible]);
-    const [value, text] = !status
-        ? [t("Not working yet"), t("It starts once the game uses DLSS, FSR or XeSS, or at the next launch if the game was started with the Upscaler off.")]
-        : !status.enabled
-            ? [t("Off"), t("The game gets a plain stretch.")]
-            : !status.active
-                ? [t("Waiting"), t("The game isn't upscaling yet.")]
-                : status.reason === "setting_up"
-                    ? [t("Getting ready"), t("Until the upscaler is ready, the game gets a plain stretch.")]
-                    : [
-                        upscalerName(status.backend),
-                        t("{render} to {output}, {ms} ms a frame", { render: status.render, output: status.output, ms: status.gpuMs }),
-                    ];
+    const [value, text] = !status && !expected
+        ? [t("Off"), ""]
+        : !status
+            ? [t("Not working yet"), t("Turn on DLSS, FSR or XeSS in the game's graphics settings. If the upscaler was off when the game started, start it again.")]
+            : !status.enabled
+                ? [t("Off"), t("The game gets a plain stretch.")]
+                : !status.active
+                    ? [t("Waiting"), t("The game isn't upscaling yet.")]
+                    : status.reason === "setting_up"
+                        ? [t("Getting ready"), t("Until the upscaler is ready, the game gets a plain stretch.")]
+                        : [
+                            upscalerName(status.backend),
+                            t("{render} to {output}, {ms} ms a frame", { render: status.render, output: status.output, ms: status.gpuMs }),
+                        ];
     const notes = [
         text,
         status?.active ? npuNote(status.reason) || standInNote(status.backend, status.reason) : "",
@@ -2191,7 +2194,7 @@ function UpscalerFields(props) {
     // Automatic leaves the setting out of the game's settings, which is what lets it decide.
     const change = (id) => patch({ upscaler: id === AUTOMATIC ? undefined : id });
     const suits = useSuitsAutomatic(appid, value === AUTOMATIC);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), description: value === AUTOMATIC ? [automaticNote(suits, autoName(auto)), suits === "gave-up" ? t("Pick one yourself to try again.") : ""].join(" ") : undefined, value: value, options: options, onChange: change }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Sharpness"), value: pick(sharpnessOptions, values.upscalerSharpness), options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), isNpuBackend(value) ? (SP_JSX.jsx(SelectEdit, { label: t("NPU Power"), value: pick(powerOptions, values.upscalerPower), options: powerOptions, onChange: (id) => patch({ upscalerPower: id }) })) : null] })) : null, config.game?.appid === appid ? SP_JSX.jsx(UpscalerNow, { appid: appid }) : null] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), description: value === AUTOMATIC ? [automaticNote(suits, autoName(auto)), suits === "gave-up" ? t("Pick one yourself to try again.") : ""].join(" ") : undefined, value: value, options: options, onChange: change }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Sharpness"), value: pick(sharpnessOptions, values.upscalerSharpness), options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), isNpuBackend(value) ? (SP_JSX.jsx(SelectEdit, { label: t("NPU Power"), value: pick(powerOptions, values.upscalerPower), options: powerOptions, onChange: (id) => patch({ upscalerPower: id }) })) : null] })) : null] }));
 }
 function Toggle({ label, description, checked, onChange }) {
     return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: label, description: description, checked: checked, onChange: onChange }) }));
@@ -2356,10 +2359,15 @@ function NeuralScale({ config, setConfig }) {
         : onGame.length
             ? t("This game's Steam launch options set NeuralScale ({tokens}), and they win over the settings here.", { tokens: onGame.join(" ") })
             : undefined;
+    const automatic = appid ? automaticFor(fields) : "";
+    const suits = useSuitsAutomatic(appid, Boolean(automatic));
+    const withoutOwn = automatic
+        ? `${automaticNote(suits, autoName(automatic))} ${t("Turn this on to pick one yourself.")}`
+        : t("Automatic is off, so this game runs without. Turn this on to pick an upscaler for it.");
     // From what NeuralScale does, to what every game gets, to one game's own settings.
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { children: [SP_JSX.jsx(Note, { children: t("Takes over a game's DLSS, FSR or XeSS with an upscaler made for this handheld. Turn one of them on in the game's graphics settings to use it.") }), SP_JSX.jsx(SelectEdit, { label: t("Automatic"), description: t("For every game with DLSS, and most with FSR or XeSS, unless you pick an upscaler for it below."), value: automaticUpscaler(config.tweaks.global), options: autoOptions, onChange: setAutomatic }), SP_JSX.jsx(Info, { label: t("FSR 4 Lite on the NPU"), value: hw(config).npuUpscaler ? t("Ready") : t("Not set up"), description: hw(config).npuUpscaler
                             ? t("For games that run on an ARM Proton. In other games it runs on the GPU.")
-                            : t("Needs Qualcomm's NPU runtime. The NPU guide in Steamling's docs shows how.") })] }), SP_JSX.jsxs(DFL.PanelSection, { title: t("ONE GAME"), children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), description: gameNote, value: appid, options: gameOptions, onChange: setSelectedGame, placeholder: t("Pick a game") }), appid && !perGameEnabled ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: t("Turn this on to pick an upscaler for this game."), checked: false, onChange: setPerGameEnabled }) })) : null, editing ? SP_JSX.jsx(UpscalerFields, { ...fields }) : null] }), editing && upscalerOn(fields) ? (SP_JSX.jsx(DFL.PanelSection, { title: t("IF SOMETHING LOOKS WRONG"), children: SP_JSX.jsx(FixFields, { ...fields }) })) : null, SP_JSX.jsx(DFL.PanelSection, { title: t("LAUNCH OPTIONS"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: appid
+                            : t("Needs Qualcomm's NPU runtime. The NPU guide in Steamling's docs shows how.") })] }), SP_JSX.jsxs(DFL.PanelSection, { title: t("ONE GAME"), children: [SP_JSX.jsx(SelectEdit, { label: t("Game"), description: gameNote, value: appid, options: gameOptions, onChange: setSelectedGame, placeholder: t("Pick a game") }), appid && config.game?.appid === appid ? (SP_JSX.jsx(UpscalerNow, { appid: appid, expected: upscalerOn(fields) && (!automatic || suits === true) })) : null, appid ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Use Per-Game Settings"), description: perGameEnabled ? t("This game keeps its own settings.") : withoutOwn, checked: perGameEnabled, onChange: setPerGameEnabled }) })) : null, editing ? SP_JSX.jsx(UpscalerFields, { ...fields }) : null] }), editing && upscalerOn(fields) ? (SP_JSX.jsx(DFL.PanelSection, { title: t("IF SOMETHING LOOKS WRONG"), children: SP_JSX.jsx(FixFields, { ...fields }) })) : null, SP_JSX.jsx(DFL.PanelSection, { title: t("LAUNCH OPTIONS"), children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: appid
                             ? t("The same settings as a line in the game's Steam launch options.")
                             : t("The same settings as a line for a game's Steam launch options."), onClick: openLaunchOptions, children: t("Build Launch Options") }) }) })] }));
 }

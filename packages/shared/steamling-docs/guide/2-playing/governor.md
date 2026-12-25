@@ -154,15 +154,16 @@ alone that has no upscaler of its own picked below.
 
 - A game follows Automatic until you pick an **Upscaler** for it (**Off** included). Picking
   **Automatic** in its list hands it back.
-- The game's folder is checked for DLSS, FSR and XeSS when it starts. The game's settings show the
-  result.
+- The game's folder is checked for DLSS, FSR and XeSS when it starts. Pick the game under **One Game**
+  to see the result.
+- While the game runs, **Right Now** there says whether the upscaler is working.
 - Next to anti-cheat it leaves FSR and XeSS alone. An upscaler you pick for the game yourself is used
   anyway, which is at your own risk in online games.
 - **You still turn on DLSS, FSR or XeSS in the game's own graphics settings.** Its quality level sets how
   small the game draws: **Quality** for the best picture, **Performance** for the most speed.
 - If a game closes within 45 seconds twice in a row, Automatic takes it that the game doesn't run
-  with it, and leaves it alone until the game, its Proton or NeuralScale is updated. The game's
-  settings say so. Pick an **Upscaler** for it to try again.
+  with it, and leaves it alone until the game, its Proton or NeuralScale is updated. **One Game** says
+  so. Pick an **Upscaler** for it to try again.
 
 ### One game
 
