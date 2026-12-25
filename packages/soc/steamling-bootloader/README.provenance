@@ -13,6 +13,8 @@ official OpenABL release, pinned by tag + sha256:
   extlinux.conf and \EFI\BOOT\BOOTAA64.EFI. Shipping 1.3 left a handheld that updated its
   bootloader from Steamling Tools unable to start Steamling until 1.2 went back on from
   Android; epoch 2 is what moves 1:1.3 back down to 1.2.
+  1.4 (2026-12-22) has no boot image support either, and starts \EFI\BOOT\BOOTAA64.EFI ahead of
+  the BLS entries. Its fix for SD cards older than SD 3.0 (3d945fc) came after the tag.
   v1.1 reset the device while starting an Android boot image: BootLinux checked its
   stack canary with the MMU off and could read a stale cached value (OpenABL dad6370,
   issue #29, first in v1.1.1).
