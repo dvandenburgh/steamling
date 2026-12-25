@@ -1926,7 +1926,10 @@ function SaveSync() {
             return connected ? t("Connected to your paired device.") : t("Your paired device can't be reached right now.");
         return t("{n} of {total} paired devices connected.", { n: connected, total: sync.devices.length });
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SAVE SYNC"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Sync Emulator Saves"), description: description(), checked: !!sync?.on, disabled: busy || !sync, onChange: (on) => run(() => setSync(on)) }) }), sync?.pending.map((p) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busy, description: `${p.id.slice(0, 7)}… ${p.address}`, onClick: () => run(() => acceptDevice(p.id)), children: t("Accept {name}", { name: p.name }) }) }, p.id))), sync?.on && sync.deviceId ? SP_JSX.jsx(Info, { label: t("This Handheld's Device ID"), description: sync.deviceId }) : null, SP_JSX.jsx(Problem, { children: status })] }));
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SAVE SYNC"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Sync Emulator Saves"), description: description(), checked: !!sync?.on, disabled: busy || !sync, onChange: (on) => run(() => setSync(on)) }) }), sync?.pending.map((p) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: busy, description: t("Wants to share saves with this handheld. Its ID starts with {id}, and it's at {address}.", {
+                        id: p.id.slice(0, 7),
+                        address: p.address.replace(/:\d+$/, ""),
+                    }), onClick: () => run(() => acceptDevice(p.id)), children: t("Accept {name}", { name: p.name }) }) }, p.id))), sync?.on && sync.deviceId ? SP_JSX.jsx(Info, { label: t("This Handheld's Device ID"), description: sync.deviceId }) : null, SP_JSX.jsx(Problem, { children: status })] }));
 }
 
 const cardSize = (card) => (card.sizeBytes ? `${(card.sizeBytes / 1e9).toFixed(0)} GB` : "");

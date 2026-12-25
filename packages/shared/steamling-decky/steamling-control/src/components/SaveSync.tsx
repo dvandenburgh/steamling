@@ -82,7 +82,10 @@ export function SaveSync() {
           <ButtonItem
             layout="below"
             disabled={busy}
-            description={`${p.id.slice(0, 7)}… ${p.address}`}
+            description={t("Wants to share saves with this handheld. Its ID starts with {id}, and it's at {address}.", {
+              id: p.id.slice(0, 7),
+              address: p.address.replace(/:\d+$/, ""),
+            })}
             onClick={() => run(() => acceptDevice(p.id))}
           >
             {t("Accept {name}", { name: p.name })}
