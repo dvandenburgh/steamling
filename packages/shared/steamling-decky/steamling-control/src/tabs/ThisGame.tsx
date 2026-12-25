@@ -68,6 +68,7 @@ export function ThisGame({ config, setConfig, reload }: {
       ) : null}
       {showPerf ? (
         <PanelSection title={t("PERFORMANCE")}>
+          <Note>{t("Only while this game runs. Changes apply at once.")}</Note>
           <PerfFields config={config} values={values} patch={patchSettings} />
         </PanelSection>
       ) : null}

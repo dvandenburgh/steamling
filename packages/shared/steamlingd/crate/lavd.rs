@@ -20,7 +20,7 @@ fn saved(text: Option<&str>) -> &str {
     MODES.into_iter().find(|&v| v == m).unwrap_or(DEFAULT)
 }
 
-/// A running game's own mode ("<pid> <fan> <lavd>"), else the saved one.
+/// A running game's own mode ("<pid> <fan> <lavd> <appid>"), else the saved one.
 fn wanted(game: Option<&str>, saved_text: Option<&str>, alive: impl Fn(&str) -> bool) -> String {
     if let Some(line) = game.and_then(|t| t.lines().next()) {
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -87,6 +87,7 @@ mod tests {
         assert_eq!(wanted(Some("42 quiet performance\n"), Some("powersave"), alive), "performance");
         assert_eq!(wanted(Some("41 quiet performance\n"), Some("powersave"), alive), "powersave");
         // an unknown or "-" game value falls back to the saved mode, not the default
+        assert_eq!(wanted(Some("42 - - 730\n"), Some("powersave"), alive), "powersave");
         assert_eq!(wanted(Some("42 quiet -\n"), Some("balanced"), alive), "balanced");
         assert_eq!(wanted(Some("42 quiet turbo\n"), Some("balanced"), alive), "balanced");
     }

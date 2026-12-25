@@ -77,8 +77,8 @@ mkdir -p ~/.config/gamescope/scripts
 echo 'gamescope.convars.linear_means_sgsr.value = false' > ~/.config/gamescope/scripts/soft-scaling.lua
 ```
 
-**Performance** *(per game)*: the CPU and fan modes while this game runs. **Don't change** keeps the
-ones from the [Performance](#performance) tab.
+**Performance** *(per game)*: the CPU and fan modes while this game runs. Changes apply at once, also in
+the middle of the game. **Don't change** keeps the ones from the [Performance](#performance) tab.
 
 ### Suggested settings
 

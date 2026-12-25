@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const MODE_FILE: &str = "/var/lib/steamling/fan-mode";
-/// Per-game override, "<pid> <fan> <lavd>" from steamling-game-launch; "-" = not overridden. The
+/// Per-game override, "<pid> <fan> <lavd> <appid>" from steamling-game-launch, and from Governor
+/// when a pick is changed while the game runs; "-" = not overridden. The
 /// pid IS the game session, so a dead pid means no override and exits need no cleanup step.
 pub const GAME_MODE_FILE: &str = "/run/steamling/game-mode";
 const TICK: Duration = Duration::from_secs(3);

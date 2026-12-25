@@ -66,7 +66,12 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
           <ModalHeading>{t("Game Tweaks")}</ModalHeading>
           <Note>{t("Changes apply the next time the game starts.")}</Note>
           <TweakFields config={config} appid={appid} values={values} patch={patch} />
-          {hw(config).fan || hw(config).scheduler ? <ModalHeading>{t("Performance")}</ModalHeading> : null}
+          {hw(config).fan || hw(config).scheduler ? (
+            <>
+              <ModalHeading>{t("Performance")}</ModalHeading>
+              <Note>{t("Only while this game runs. Changes apply at once.")}</Note>
+            </>
+          ) : null}
           <PerfFields config={config} values={values} patch={patch} />
           {hw(config).upscaler ? (
             <>

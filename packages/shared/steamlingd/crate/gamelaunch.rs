@@ -956,18 +956,24 @@ impl Launch {
         Ok(())
     }
 
-    fn apply_game_modes(&mut self, settings: &Map<String, Value>) -> Result<(), String> {
+    fn apply_game_modes(&mut self, settings: &Map<String, Value>, game_id: Option<&str>) -> Result<(), String> {
         // Per-game fan curve / CPU scheduler, tagged with our pid: the launch chain execs in
         // place, so the pid lives for the whole session and a dead pid reverts the pick with no
-        // cleanup. "-" = field not overridden.
+        // cleanup. "-" = field not overridden. Governor changes the picks while the game runs, and
+        // goes by the appid at the end, so the line is written without any picks too.
         let fan = text_of(settings, "fanMode");
         let lavd = text_of(settings, "lavdMode");
         let fan = if FAN_MODES.contains(&fan.as_str()) { fan.as_str() } else { "-" };
         let lavd = if LAVD_MODES.contains(&lavd.as_str()) { lavd.as_str() } else { "-" };
         if fan == "-" && lavd == "-" {
-            return Ok(());
+            // but not over those of another game that's still running
+            let other = fs::read_to_string(&self.sys.game_mode).unwrap_or_default();
+            let pid = other.split_whitespace().next().unwrap_or("");
+            if py::isdigit(pid) && Path::new("/proc").join(pid).exists() {
+                return Ok(());
+            }
         }
-        let line = format!("{} {fan} {lavd}\n", self.pid);
+        let line = format!("{} {fan} {lavd} {}\n", self.pid, game_id.unwrap_or("-"));
         if let Err(e) = fs::write(&self.sys.game_mode, line).at(&self.sys.game_mode.clone()) {
             self.log(&format!("failed to write game mode override: {e}"));
         }
@@ -1796,7 +1802,7 @@ impl Launch {
             &|l| l.apply_env_vars(&settings),
             &|l| l.apply_low_graphics(&settings, tool),
             &|l| l.apply_xalia(&settings),
-            &|l| l.apply_game_modes(&settings),
+            &|l| l.apply_game_modes(&settings, game_id),
             &|l| l.apply_upscaler(&settings, game_id, tool),
             &|l| l.apply_low_graphics_layer(&settings, tool),
             &|l| l.relocate_steam_caches(game_id),
@@ -2803,8 +2809,17 @@ mod tests {
         let t = Tmp::new("modes");
         t.mkdir("run");
         let mut l = launch(&t, &[]);
-        l.apply_game_modes(&settings(json!({"fanMode": "performance", "lavdMode": "bogus"}))).unwrap();
-        assert_eq!(fs::read_to_string(t.p("run/game-mode")).unwrap(), format!("{} performance -\n", l.pid));
+        let line = || fs::read_to_string(t.p("run/game-mode")).unwrap();
+        l.apply_game_modes(&settings(json!({})), Some("42")).unwrap();
+        assert_eq!(line(), format!("{} - - 42\n", l.pid));
+        l.apply_game_modes(&settings(json!({"fanMode": "performance", "lavdMode": "bogus"})), Some("42")).unwrap();
+        assert_eq!(line(), format!("{} performance - 42\n", l.pid));
+        // a game without picks leaves a running one's alone, and replaces those of one that's gone
+        l.apply_game_modes(&settings(json!({})), Some("7")).unwrap();
+        assert_eq!(line(), format!("{} performance - 42\n", l.pid));
+        t.write("run/game-mode", "999999999 quiet - 42\n");
+        l.apply_game_modes(&settings(json!({})), None).unwrap();
+        assert_eq!(line(), format!("{} - - -\n", l.pid));
         let tool = arm_proton(&t);
         t.write("Proton 11.0 (ARM64)/files/lib/wine/aarch64-windows/ucrtbase.dll", "arm64x");
         let mut pe = vec![0u8; 0x200];

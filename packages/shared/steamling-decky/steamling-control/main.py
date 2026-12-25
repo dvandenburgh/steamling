@@ -22,7 +22,7 @@ from steamling_control.led import (
     set_led_enabled,
     set_led_linked,
 )
-from steamling_control.modes import fan_mode, lavd_mode, set_fan_mode, set_lavd_mode
+from steamling_control.modes import fan_mode, lavd_mode, set_fan_mode, set_lavd_mode, sync_modes
 from steamling_control.overlay import overlay_status, reassert_in_background, set_overlay
 from steamling_control.paddles import paddle_status, set_face_unified, set_paddles, sync_layout
 from steamling_control.rumble import restore_rumble, rumble_status, set_rumble
@@ -151,6 +151,7 @@ class Plugin:
         await asyncio.to_thread(sync_touch, self._running_appid)
         await asyncio.to_thread(sync_gamepad, self._running_appid)
         await asyncio.to_thread(sync_upscaler, self._running_appid)
+        await asyncio.to_thread(sync_modes, self._running_appid)
         # A pad switch makes steamling-gamepad-target pick a layout of its own: put ours back.
         await asyncio.to_thread(sync_layout, self._running_appid)
         return {"tweaks": await asyncio.to_thread(load_tweaks)}
