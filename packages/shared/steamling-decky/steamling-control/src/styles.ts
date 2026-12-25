@@ -73,7 +73,7 @@ export const styles = `
         font-family: monospace;
         font-size: 10px;
         line-height: 14px;
-        word-break: break-all;
+        overflow-wrap: anywhere;
         white-space: pre-wrap;
       }
     `;
