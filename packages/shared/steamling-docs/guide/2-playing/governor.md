@@ -148,7 +148,7 @@ Pick a **Game** and turn on **Use Per-Game Settings** to set its own upscaler:
 
 | Setting | Choices | Notes |
 |---|---|---|
-| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **Steamling Upscaler**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. If the game gets too slow, the others cost less. The **Steamling Upscaler** is new, and suits games that change their resolution as they go. |
+| **Upscaler** | **Off**, **FSR 4 Lite**, **FSR 3**, **Snapdragon GSR 2**, **Steamling Upscaler**, **FSR 4 Lite on the NPU**, or **Automatic** | Try **FSR 4 Lite** first. If the game gets too slow, the others cost less, the **Steamling Upscaler** least of all. |
 | **Sharpness** | **Off** to **100%** | How much the upscaled picture is sharpened. |
 | **NPU Power** *(NPU only)* | **Balanced**, **Turbo**, **Maximum** | Higher keeps the NPU clocked up for steadier frame times, at the cost of battery and heat. Read at game start. |
 
@@ -174,10 +174,11 @@ comes one frame later than with the GPU alone.
 
 | Upscaler | GPU time for a 1080p frame |
 |---|---|
-| **Snapdragon GSR 2** | 2.7 ms |
-| **FSR 3** | 3.4 ms |
+| **Steamling Upscaler** | 1.6 ms |
+| **Snapdragon GSR 2** | 1.7 to 1.9 ms |
+| **FSR 3** | 1.9 to 2.0 ms |
 | **FSR 4 Lite on the NPU** | 4.3 ms, and 4 to 7 ms on the NPU at the same time |
-| **FSR 4 Lite** | 7.7 ms |
+| **FSR 4 Lite** | 7.6 ms |
 
 ### If something looks wrong
 
