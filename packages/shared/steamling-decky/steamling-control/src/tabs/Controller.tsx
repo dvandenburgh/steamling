@@ -1,4 +1,5 @@
 import { PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
+import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { setLed, setLedBattery, setLedEnabled, setLedLinked } from "../backend";
 import { BackPaddles } from "../components/BackPaddles";
@@ -7,17 +8,17 @@ import { ColorControls } from "../components/ColorControls";
 import { useGyro } from "../components/Gyro";
 import { useRumble } from "../components/Rumble";
 import { StickResponse } from "../components/StickResponse";
+import { Problem } from "../components/widgets";
 import { hsvToRgb, rgbToHsv } from "../lib/rgb";
-import type { Config, LedSide, LedSideKey } from "../types";
+import { errorText } from "../lib/util";
+import type { Config, LedConfig, LedSide, LedSideKey } from "../types";
 import { t } from "../i18n";
 
 // Stored RGB holds the full-value color; the kernel multicolor class scales each
 // channel by brightness/max_brightness, so dimming is linear and the color survives.
-function commit(side: LedSideKey, hsv: [number, number, number], brightness: number, setConfig: Dispatch<SetStateAction<Config | null>>, reload: () => void) {
+function sendColor(side: LedSideKey, hsv: [number, number, number], brightness: number): Promise<LedConfig> {
   const [r, g, b] = hsvToRgb(hsv[0], hsv[1], 100);
-  setLed(side, r, g, b, brightness)
-    .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-    .catch(() => reload());
+  return setLed(side, r, g, b, brightness);
 }
 
 function sideHsv(side: LedSide): [number, number, number] {
@@ -59,15 +60,19 @@ function StickLights({ config, setConfig, reload }: TabProps) {
   const leftHsv = sideHsv(led.left);
   const rightHsv = sideHsv(led.right);
 
-  const commitLeft = (hsv: [number, number, number], brightness: number) => commit("left", hsv, brightness, setConfig, reload);
-  const commitRight = (hsv: [number, number, number], brightness: number) => commit("right", hsv, brightness, setConfig, reload);
-  const commitBoth = (hsv: [number, number, number], brightness: number) => commit("both", hsv, brightness, setConfig, reload);
-
-  const toggle = (setter: (on: boolean) => Promise<Config["led"]>) => (on: boolean) => {
-    setter(on)
+  const [error, setError] = useState("");
+  // The lights go back to what they are if a change fails, and it's said why.
+  const apply = (change: Promise<LedConfig>) => {
+    setError("");
+    change
       .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-      .catch(() => reload());
+      .catch((err) => {
+        setError(errorText(err));
+        reload();
+      });
   };
+  const commit = (side: LedSideKey) => (hsv: [number, number, number], brightness: number) => apply(sendColor(side, hsv, brightness));
+  const toggle = (setter: (on: boolean) => Promise<LedConfig>) => (on: boolean) => apply(setter(on));
 
   // Battery mode keeps these colours while the charge is healthy, so they stay on screen with it.
   return (
@@ -76,6 +81,7 @@ function StickLights({ config, setConfig, reload }: TabProps) {
         <PanelSectionRow>
           <ToggleField label={t("Lights")} checked={led.enabled} onChange={toggle(setLedEnabled)} />
         </PanelSectionRow>
+        <Problem>{error}</Problem>
         {led.enabled ? (
           <>
             <PanelSectionRow>
@@ -94,17 +100,17 @@ function StickLights({ config, setConfig, reload }: TabProps) {
                 onChange={toggle(setLedLinked)}
               />
             </PanelSectionRow>
-            {led.linked ? <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commitBoth} /> : null}
+            {led.linked ? <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commit("both")} /> : null}
           </>
         ) : null}
       </PanelSection>
       {led.enabled && !led.linked ? (
         <>
           <PanelSection title={t("LEFT STICK")}>
-            <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commitLeft} />
+            <ColorControls hsv={leftHsv} brightness={led.left.brightness} onCommit={commit("left")} />
           </PanelSection>
           <PanelSection title={t("RIGHT STICK")}>
-            <ColorControls hsv={rightHsv} brightness={led.right.brightness} onCommit={commitRight} />
+            <ColorControls hsv={rightHsv} brightness={led.right.brightness} onCommit={commit("right")} />
           </PanelSection>
         </>
       ) : null}

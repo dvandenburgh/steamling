@@ -1588,11 +1588,9 @@ function rgbToHsv(r, g, b) {
 
 // Stored RGB holds the full-value color; the kernel multicolor class scales each
 // channel by brightness/max_brightness, so dimming is linear and the color survives.
-function commit(side, hsv, brightness, setConfig, reload) {
+function sendColor(side, hsv, brightness) {
     const [r, g, b] = hsvToRgb(hsv[0], hsv[1], 100);
-    setLed(side, r, g, b, brightness)
-        .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-        .catch(() => reload());
+    return setLed(side, r, g, b, brightness);
 }
 function sideHsv(side) {
     return rgbToHsv(side.r, side.g, side.b);
@@ -1611,16 +1609,21 @@ function StickLights({ config, setConfig, reload }) {
     const led = config.led;
     const leftHsv = sideHsv(led.left);
     const rightHsv = sideHsv(led.right);
-    const commitLeft = (hsv, brightness) => commit("left", hsv, brightness, setConfig, reload);
-    const commitRight = (hsv, brightness) => commit("right", hsv, brightness, setConfig, reload);
-    const commitBoth = (hsv, brightness) => commit("both", hsv, brightness, setConfig, reload);
-    const toggle = (setter) => (on) => {
-        setter(on)
+    const [error, setError] = SP_REACT.useState("");
+    // The lights go back to what they are if a change fails, and it's said why.
+    const apply = (change) => {
+        setError("");
+        change
             .then((next) => setConfig((cur) => (cur ? { ...cur, led: next } : cur)))
-            .catch(() => reload());
+            .catch((err) => {
+            setError(errorText(err));
+            reload();
+        });
     };
+    const commit = (side) => (hsv, brightness) => apply(sendColor(side, hsv, brightness));
+    const toggle = (setter) => (on) => apply(setter(on));
     // Battery mode keeps these colours while the charge is healthy, so they stay on screen with it.
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("STICK LIGHTS"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Lights"), checked: led.enabled, onChange: toggle(setLedEnabled) }) }), led.enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Show Battery Level"), description: t("Yellow, orange and red as it runs low, amber while it charges, and your colors the rest of the time."), checked: led.battery, onChange: toggle(setLedBattery) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Link Left & Right"), description: t("One color for both sticks."), checked: led.linked, onChange: toggle(setLedLinked) }) }), led.linked ? SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commitBoth }) : null] })) : null] }), led.enabled && !led.linked ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("LEFT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commitLeft }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("RIGHT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: rightHsv, brightness: led.right.brightness, onCommit: commitRight }) })] })) : null] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("STICK LIGHTS"), children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Lights"), checked: led.enabled, onChange: toggle(setLedEnabled) }) }), SP_JSX.jsx(Problem, { children: error }), led.enabled ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Show Battery Level"), description: t("Yellow, orange and red as it runs low, amber while it charges, and your colors the rest of the time."), checked: led.battery, onChange: toggle(setLedBattery) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Link Left & Right"), description: t("One color for both sticks."), checked: led.linked, onChange: toggle(setLedLinked) }) }), led.linked ? SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commit("both") }) : null] })) : null] }), led.enabled && !led.linked ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSection, { title: t("LEFT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: leftHsv, brightness: led.left.brightness, onCommit: commit("left") }) }), SP_JSX.jsx(DFL.PanelSection, { title: t("RIGHT STICK"), children: SP_JSX.jsx(ColorControls, { hsv: rightHsv, brightness: led.right.brightness, onCommit: commit("right") }) })] })) : null] }));
 }
 
 // Replaces the stock "Add a Non-Steam Game" flow: Steam's file browser cannot open a new
