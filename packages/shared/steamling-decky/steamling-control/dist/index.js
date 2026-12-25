@@ -1395,6 +1395,8 @@ function Calibration() {
 // SliderField has only onChange, so commits are debounced. The pending value lives in
 // a ref so the unmount flush always sees the latest edit, not a stale first-render one.
 const COMMIT_DELAY = 350;
+// What one press of the D-pad moves a slider by. By single steps, the color alone takes 359.
+const STEP = 5;
 // Hardware brightness is 0-255; the slider shows percent so it reads like the other two.
 const briToPercent = (bri) => Math.round((bri / 255) * 100);
 const percentToBri = (percent) => Math.round((percent / 100) * 255);
@@ -1445,7 +1447,7 @@ function ColorControls({ hsv, brightness, onCommit }) {
     const setHue = (h) => schedule(h, localS, localBri);
     const setSaturation = (s) => schedule(localH, s, localBri);
     const setBrightness = (b) => schedule(localH, localS, b);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Color"), value: localH, min: 0, max: 359, step: 1, validValues: "range", onChange: setHue, ...painted(SPECTRUM) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Saturation"), value: localS, min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", onChange: setSaturation, ...painted(`linear-gradient(to right, hsl(0,0%,100%), hsl(${localH},100%,50%))`) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Brightness"), value: briToPercent(localBri), min: 0, max: 100, step: 1, showValue: true, validValues: "range", valueSuffix: "%", onChange: (percent) => setBrightness(percentToBri(percent)), ...painted(`linear-gradient(to right, hsl(0,0%,0%), hsl(${localH},${localS}%,50%))`) }) })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Color"), value: localH, min: 0, max: 359, step: STEP, validValues: "range", onChange: setHue, ...painted(SPECTRUM) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Saturation"), value: localS, min: 0, max: 100, step: STEP, showValue: true, validValues: "range", valueSuffix: "%", onChange: setSaturation, ...painted(`linear-gradient(to right, hsl(0,0%,100%), hsl(${localH},100%,50%))`) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: t("Brightness"), value: briToPercent(localBri), min: 0, max: 100, step: STEP, showValue: true, validValues: "range", valueSuffix: "%", onChange: (percent) => setBrightness(percentToBri(percent)), ...painted(`linear-gradient(to right, hsl(0,0%,0%), hsl(${localH},${localS}%,50%))`) }) })] }));
 }
 
 /** The gyro row, or null on a handheld without a switch for it. Off or on means restarting

@@ -6,6 +6,9 @@ import { t } from "../i18n";
 // a ref so the unmount flush always sees the latest edit, not a stale first-render one.
 const COMMIT_DELAY = 350;
 
+// What one press of the D-pad moves a slider by. By single steps, the color alone takes 359.
+const STEP = 5;
+
 // Hardware brightness is 0-255; the slider shows percent so it reads like the other two.
 const briToPercent = (bri: number) => Math.round((bri / 255) * 100);
 const percentToBri = (percent: number) => Math.round((percent / 100) * 255);
@@ -78,7 +81,7 @@ export function ColorControls({ hsv, brightness, onCommit }: ColorControlsProps)
           value={localH}
           min={0}
           max={359}
-          step={1}
+          step={STEP}
           validValues="range"
           onChange={setHue}
           {...painted(SPECTRUM)}
@@ -90,7 +93,7 @@ export function ColorControls({ hsv, brightness, onCommit }: ColorControlsProps)
           value={localS}
           min={0}
           max={100}
-          step={1}
+          step={STEP}
           showValue
           validValues="range"
           valueSuffix="%"
@@ -104,7 +107,7 @@ export function ColorControls({ hsv, brightness, onCommit }: ColorControlsProps)
           value={briToPercent(localBri)}
           min={0}
           max={100}
-          step={1}
+          step={STEP}
           showValue
           validValues="range"
           valueSuffix="%"
