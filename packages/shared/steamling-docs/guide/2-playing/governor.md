@@ -455,7 +455,8 @@ Card** does the same; this section also shows what's on the card first.
 2. Press **Format SD Card**, change the name if you like, and type `format` to confirm.
 
 > **Caution:**
-> Formatting erases everything on the card, and the Windows folders of its games.
+> Formatting erases everything on the card, and its games' Windows folders on the handheld. Saves that
+> aren't in Steam Cloud are lost.
 
 **Windows Folders on the Handheld** is on by default. You still install games on the card as usual.
 Only the small Windows folder each one gets from Proton (about half a GB) is kept on built-in

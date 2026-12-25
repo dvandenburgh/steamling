@@ -35,7 +35,7 @@ const cardSummary = (card: SdcardInfo) =>
 
 // closeModal must not be forwarded to ConfirmModal: its OK handler would close the dialog
 // at once, and it has to stay open until the format finishes.
-function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: string; onConfirm: (label: string) => Promise<void>; closeModal?: () => void }) {
+function FormatConfirmModal({ summary, folders, onConfirm, closeModal }: { summary: string; folders: boolean; onConfirm: (label: string) => Promise<void>; closeModal?: () => void }) {
   const [label, setLabel] = useState("SDCARD");
   const [text, setText] = useState("");
   const [running, setRunning] = useState(false);
@@ -55,7 +55,9 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }: { summary: strin
       strDescription={
         running
           ? t("Formatting. This can take a minute; don't remove the card.")
-          : t("This erases everything on the card ({summary}) and formats it for Steam.", { summary })
+          : folders
+            ? t("This erases everything on the card ({summary}), and its games' Windows folders on the handheld. Saves that aren't in Steam Cloud are lost.", { summary })
+            : t("This erases everything on the card ({summary}) and formats it for Steam.", { summary })
       }
       strOKButtonText={running ? t("Formatting…") : t("Erase and Format")}
       bDestructiveWarning={true}
@@ -148,7 +150,8 @@ export function SdCard() {
       setBusy("");
     }
   };
-  const confirmFormat = () => card && showModal(<FormatConfirmModal summary={cardSummary(card)} onConfirm={runFormat} />);
+  const confirmFormat = () =>
+    card && showModal(<FormatConfirmModal summary={cardSummary(card)} folders={!!card.folders?.here} onConfirm={runFormat} />);
 
   // Nothing to name or format without a card, or on the one Steamling is running from.
   const formattable = !!card?.present && !card.bootDisk;

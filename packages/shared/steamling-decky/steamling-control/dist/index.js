@@ -1920,7 +1920,7 @@ function foldersState({ on, here, card, busy, note }) {
 const cardSummary = (card) => [card.label || t("no name"), cardSize(card), card.fstype].filter(Boolean).join(", ");
 // closeModal must not be forwarded to ConfirmModal: its OK handler would close the dialog
 // at once, and it has to stay open until the format finishes.
-function FormatConfirmModal({ summary, onConfirm, closeModal }) {
+function FormatConfirmModal({ summary, folders, onConfirm, closeModal }) {
     const [label, setLabel] = SP_REACT.useState("SDCARD");
     const [text, setText] = SP_REACT.useState("");
     const [running, setRunning] = SP_REACT.useState(false);
@@ -1937,7 +1937,9 @@ function FormatConfirmModal({ summary, onConfirm, closeModal }) {
     };
     return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Format SD Card"), strDescription: running
             ? t("Formatting. This can take a minute; don't remove the card.")
-            : t("This erases everything on the card ({summary}) and formats it for Steam.", { summary }), strOKButtonText: running ? t("Formatting…") : t("Erase and Format"), bDestructiveWarning: true, bOKDisabled: !armedRef.current || running, bCancelDisabled: running, bDisableBackgroundDismiss: true, bHideCloseIcon: true, onCancel: () => {
+            : folders
+                ? t("This erases everything on the card ({summary}), and its games' Windows folders on the handheld. Saves that aren't in Steam Cloud are lost.", { summary })
+                : t("This erases everything on the card ({summary}) and formats it for Steam.", { summary }), strOKButtonText: running ? t("Formatting…") : t("Erase and Format"), bDestructiveWarning: true, bOKDisabled: !armedRef.current || running, bCancelDisabled: running, bDisableBackgroundDismiss: true, bHideCloseIcon: true, onCancel: () => {
             if (!runningRef.current)
                 closeModal?.();
         }, onOK: start, children: !running ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.TextField, { label: t("Name"), value: label, onChange: (event) => setLabel(event.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16)) }), SP_JSX.jsx(DFL.TextField, { label: t("Type \"format\" to confirm"), value: text, focusOnMount: true, onChange: (event) => setText(event.target.value), onKeyDown: (event) => {
@@ -2012,7 +2014,7 @@ function SdCard() {
             setBusy("");
         }
     };
-    const confirmFormat = () => card && DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), onConfirm: runFormat }));
+    const confirmFormat = () => card && DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), folders: !!card.folders?.here, onConfirm: runFormat }));
     // Nothing to name or format without a card, or on the one Steamling is running from.
     const formattable = !!card?.present && !card.bootDisk;
     return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [formattable ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: card.label || t("No name"), value: cardSpace(card), description: cardState(card) }), card.mountpoint && card.folders ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Windows Folders on the Handheld"), description: foldersState(card.folders), checked: card.folders.on, disabled: busy !== "", onChange: keepFolders }) })) : null, SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Erases everything on it."), disabled: busy !== "", onClick: confirmFormat, children: busy === "format" ? t("Formatting…") : t("Format SD Card") }) })] })) : (SP_JSX.jsx(Info, { label: !card
