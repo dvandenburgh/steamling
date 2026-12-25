@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { suitsAutomatic } from "../backend";
 import { useQamVisible } from "./useQamVisible";
 
+export type Suits = boolean | "gave-up" | null;
+
 /** Whether Automatic upscales this game, as its last launch found: "gave-up" if the game wouldn't
  * run with it, and null if that isn't known, or `on` is false. */
-export function useSuitsAutomatic(appid: string, on: boolean): boolean | "gave-up" | null {
-  const [suits, setSuits] = useState<boolean | "gave-up" | null>(null);
+export function useSuitsAutomatic(appid: string, on: boolean): Suits {
+  const [suits, setSuits] = useState<Suits>(null);
   const visible = useQamVisible();
   useEffect(() => {
     setSuits(null);

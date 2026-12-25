@@ -687,6 +687,8 @@ const upscalerOptions = (npu) => [
 /** Automatic, for every game: the upscaler a game gets by itself when it ships DLSS, FSR or XeSS
  * and has no Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
 const autoOptions = [{ data: "", label: t("Off") }, ...gpuUpscalers];
+/** What the automatic upscaler is called. */
+const autoName = (upscaler) => autoOptions.find((option) => option.data === upscaler)?.label ?? "";
 /** The Upscaler list's entry for "no pick of its own": the setting is left out of the game's
  * settings, so Automatic decides. */
 const AUTOMATIC = "automatic";
@@ -2126,14 +2128,13 @@ function upscalerOn(props) {
 }
 /** What Automatic does for this game: it goes by whether the game ships DLSS, FSR or XeSS, as its
  * last launch found. */
-function useAutomaticNote(appid, on) {
-    const suits = useSuitsAutomatic(appid, on);
+function automaticNote(suits, upscaler) {
     if (suits === "gave-up")
-        return t("The game didn't get going with it twice, so it runs without. Pick an upscaler yourself to try again.");
+        return t("The game didn't get going with the {upscaler} twice, so it runs without.", { upscaler });
     if (suits === true)
-        return t("This game has an upscaler NeuralScale can take over, so it gets this one.");
+        return t("This game has an upscaler NeuralScale can take over, so it gets the {upscaler}.", { upscaler });
     if (suits === false)
-        return t("NeuralScale found nothing to take over in this game, so it runs without the upscaler.");
+        return t("NeuralScale found nothing to take over in this game, so it runs without.");
     return t("The game is checked for DLSS, FSR and XeSS the next time it starts.");
 }
 const STATUS_MS = 2000;
@@ -2185,13 +2186,12 @@ function UpscalerFields(props) {
     const { config, appid, values, patch, automatic = true } = props;
     const picks = upscalerOptions(Boolean(hw(config).npuUpscaler));
     const auto = automatic ? automaticUpscaler(config.tweaks.global) : "";
-    const autoName = autoOptions.find((option) => option.data === auto)?.label ?? "";
-    const options = auto ? [{ data: AUTOMATIC, label: t("Automatic ({upscaler})", { upscaler: autoName }) }, ...picks] : picks;
+    const options = auto ? [{ data: AUTOMATIC, label: t("Automatic") }, ...picks] : picks;
     const value = automaticFor(props) ? AUTOMATIC : pick(picks, values.upscaler);
     // Automatic leaves the setting out of the game's settings, which is what lets it decide.
     const change = (id) => patch({ upscaler: id === AUTOMATIC ? undefined : id });
-    const automaticNote = useAutomaticNote(appid, value === AUTOMATIC);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), description: value === AUTOMATIC ? automaticNote : undefined, value: value, options: options, onChange: change }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Sharpness"), value: pick(sharpnessOptions, values.upscalerSharpness), options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), isNpuBackend(value) ? (SP_JSX.jsx(SelectEdit, { label: t("NPU Power"), value: pick(powerOptions, values.upscalerPower), options: powerOptions, onChange: (id) => patch({ upscalerPower: id }) })) : null] })) : null, config.game?.appid === appid ? SP_JSX.jsx(UpscalerNow, { appid: appid }) : null] }));
+    const suits = useSuitsAutomatic(appid, value === AUTOMATIC);
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), description: value === AUTOMATIC ? [automaticNote(suits, autoName(auto)), suits === "gave-up" ? t("Pick one yourself to try again.") : ""].join(" ") : undefined, value: value, options: options, onChange: change }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Sharpness"), value: pick(sharpnessOptions, values.upscalerSharpness), options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), isNpuBackend(value) ? (SP_JSX.jsx(SelectEdit, { label: t("NPU Power"), value: pick(powerOptions, values.upscalerPower), options: powerOptions, onChange: (id) => patch({ upscalerPower: id }) })) : null] })) : null, config.game?.appid === appid ? SP_JSX.jsx(UpscalerNow, { appid: appid }) : null] }));
 }
 function Toggle({ label, description, checked, onChange }) {
     return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: label, description: description, checked: checked, onChange: onChange }) }));

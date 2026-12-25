@@ -23,6 +23,9 @@ export const upscalerOptions = (npu: boolean) => [
  * and has no Upscaler pick of its own. The GPU ones only, as steamling-game-launch's NS_AUTO_BACKENDS. */
 export const autoOptions = [{ data: "", label: t("Off") }, ...gpuUpscalers];
 
+/** What the automatic upscaler is called. */
+export const autoName = (upscaler: string) => autoOptions.find((option) => option.data === upscaler)?.label ?? "";
+
 /** The Upscaler list's entry for "no pick of its own": the setting is left out of the game's
  * settings, so Automatic decides. */
 export const AUTOMATIC = "automatic";
