@@ -7,6 +7,7 @@ import { checkUpdates, rebootSystem, snapshotStatus, startRollback, startUpdate,
 import { useQamVisible } from "../hooks/useQamVisible";
 import type { SnapshotStatus, UpdateInfo, UpdateStatus } from "../types";
 import { t } from "../i18n";
+import { currentGame } from "../lib/games";
 import { errorText } from "../lib/util";
 import { Info, Problem } from "../components/widgets";
 
@@ -143,6 +144,18 @@ export function System() {
     );
   };
   const reboot = () => rebootSystem().catch((err) => setError(errorText(err)));
+  const confirmReboot = () => {
+    const game = currentGame();
+    if (!game) return reboot();
+    showModal(
+      <ConfirmModal
+        strTitle={t("Restart Now")}
+        strDescription={t("{name} is running. Unsaved progress in it is lost.", { name: game.name })}
+        strOKButtonText={t("Restart")}
+        onOK={reboot}
+      />
+    );
+  };
 
   const finished = !running && status?.exitCode !== null && status?.exitCode !== undefined;
   const updated = finished && status!.exitCode === 0;
@@ -159,7 +172,7 @@ export function System() {
         });
   const restartNow = (description: string) => (
     <PanelSectionRow>
-      <ButtonItem layout="below" description={description} onClick={reboot}>{t("Restart Now")}</ButtonItem>
+      <ButtonItem layout="below" description={description} onClick={confirmReboot}>{t("Restart Now")}</ButtonItem>
     </PanelSectionRow>
   );
 

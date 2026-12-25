@@ -2738,6 +2738,12 @@ function System() {
                 " " + t("Restart after it completes."), strOKButtonText: t("Roll Back"), onOK: rollBack }));
     };
     const reboot = () => rebootSystem().catch((err) => setError(errorText(err)));
+    const confirmReboot = () => {
+        const game = currentGame();
+        if (!game)
+            return reboot();
+        DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Restart Now"), strDescription: t("{name} is running. Unsaved progress in it is lost.", { name: game.name }), strOKButtonText: t("Restart"), onOK: reboot }));
+    };
     const finished = !running && status?.exitCode !== null && status?.exitCode !== undefined;
     const updated = finished && status.exitCode === 0;
     const rolledBack = rollbackDone || !!snap?.rollbackPending;
@@ -2751,7 +2757,7 @@ function System() {
                 names: updates.slice(0, SHOWN_UPDATES).map((update) => update.name).join(", ") +
                     (updates.length > SHOWN_UPDATES ? " " + t("and {n} more", { n: updates.length - SHOWN_UPDATES }) : ""),
             });
-    const restartNow = (description) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: description, onClick: reboot, children: t("Restart Now") }) }));
+    const restartNow = (description) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: description, onClick: confirmReboot, children: t("Restart Now") }) }));
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: t("UPDATES"), children: [(updated || snap?.rebootRequired) && !running && !rolledBack ? restartNow(t("An update is installed. Restart to finish it.")) : null, rolledBack ? null : waiting.length > 0 ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lead, disabled: busyRef.current, onClick: confirmStart, children: t("Install Updates") }) })) : null, rolledBack ? (SP_JSX.jsx(Info, { label: t("Waiting for a restart"), description: t("The rollback below has to finish before anything can be updated.") })) : running ? (SP_JSX.jsx(Info, { label: t("Updating…"), description: t("Safe to close this menu. Don't turn the handheld off.") })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: waiting.length > 0 ? undefined : lead, disabled: busyRef.current, onClick: check, children: checking ? t("Checking…") : t("Check for Updates") }) })), finished && !updated ? SP_JSX.jsx(Problem, { children: t("The update failed (code {code}). The log says why.", { code: status.exitCode ?? "" }) }) : null, (running || (finished && !updated)) && status?.log ? (SP_JSX.jsx(Info, { label: t("Log"), description: SP_JSX.jsx("div", { className: "steamling-log", children: status.log }) })) : null, SP_JSX.jsx(Problem, { children: error })] }), snap?.supported ? (SP_JSX.jsxs(DFL.PanelSection, { title: t("ROLLBACK"), children: [rolledBack ? (restartNow(t("The system is rolled back. Restart to finish it."))) : onLastSnapshot ? (SP_JSX.jsx(Info, { label: t("Rolled Back"), description: t("The update of {date} is undone. The next one takes a new snapshot to go back to.", { date: fmtDate(lastSnapshot.created) }) })) : lastSnapshot ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: lastSnapshot.targets
                                 ? t("Undoes the update of {date}: {names}.", { date: fmtDate(lastSnapshot.created), names: lastSnapshot.targets.split(/\s+/).join(", ") })
                                 : t("Undoes the update of {date}.", { date: fmtDate(lastSnapshot.created) }), disabled: busyRef.current, onClick: confirmRollback, children: rollingBack ? t("Rolling back…") : t("Roll Back Last Update") }) })) : (SP_JSX.jsx(Info, { label: t("No snapshots yet"), description: t("Every update takes one first.") })), snap.lowSpace ? (SP_JSX.jsx(Problem, { children: t("Only {n} GB free, so the next update may not take a snapshot.", { n: gb(snap.freeBytes) }) })) : null, SP_JSX.jsx(Problem, { children: rollbackError })] })) : null, SP_JSX.jsx(PanelCalibration, {}), SP_JSX.jsx(GameMode, {}), SP_JSX.jsx(About, {})] }));
