@@ -18,7 +18,7 @@
 # fails until the two match.
 pkgname=neuralscale
 pkgver=20261225
-pkgrel=2
+pkgrel=3
 _commit=af4fd32782177b75ba916fdf0ed4dbebf879b777
 _rustver=1.99.0
 pkgdesc="Upscaling for Proton games with DLSS, FSR or XeSS: FSR 4 Lite, FSR 3, SGSR 2 and the Steamling Upscaler"
@@ -27,7 +27,7 @@ url="https://github.com/Steamling/neuralscale"
 license=('GPL-3.0-or-later' 'MIT' 'BSD-3-Clause')
 depends=('glibc')
 optdepends=('fastrpc: FSR 4 Lite on the NPU, with a Qualcomm QNN runtime you supply')
-makedepends=('git' 'clang' 'lld')
+makedepends=('git' 'clang' 'lld' 'sbsigntools' 'openssl' 'python')
 # !strip: the host's strip can't read the x86 ELF or the Windows DLL, and would fail on them.
 options=('!strip' '!debug' '!lto')
 
@@ -103,6 +103,10 @@ build() {
 
 package() {
   cp -a out/usr "${pkgdir}/usr"
+
+  # Sign the bridge DLL with a certificate of our own, so the in-game NGX loader will load it, and
+  # ship that certificate for steamling-game-launch to trust in each game's prefix. See sign-bridge.sh.
+  bash "${startdir}/sign-bridge.sh" "${pkgdir}/usr/share/neuralscale"
 
   # The x86 layer and its manifest wait here for fex-rootfs, which installs them in its image
   # under the paths the manifest names (/usr/lib, /usr/share/vulkan/explicit_layer.d).
