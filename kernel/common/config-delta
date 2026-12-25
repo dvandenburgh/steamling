@@ -130,3 +130,9 @@
 # two here, and Arch's own kernel makes the same choice.
 --disable SQUASHFS_COMPILE_DECOMP_SINGLE
 --enable SQUASHFS_COMPILE_DECOMP_MULTI_PERCPU
+
+# Wine watches which memory a Windows game writes to with userfaultfd (GetWriteWatch: the garbage
+# collectors of .NET and Unity games use it). Without this it falls back to write-protecting the
+# memory and taking a signal for every page written, which under FEX is slower still. CachyOS and
+# Valve's Steam Frame have it.
+--enable USERFAULTFD
