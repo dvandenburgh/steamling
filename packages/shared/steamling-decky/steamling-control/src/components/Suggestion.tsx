@@ -50,6 +50,9 @@ export function Suggestion({ config, appid, apply }: {
   const suggestion = config.suggestions?.[appid];
   if (!suggestion) return null;
   const lines = describe(config, suggestion);
+  const settings = usable(config, suggestion.settings);
+  const own = config.tweaks.games[appid];
+  const inUse = own?.enabled === true && Object.entries(settings).every(([key, value]) => own[key] === value);
   return (
     <PanelSection title={t("SUGGESTED SETTINGS")}>
       {suggestion.note ? <Note>{suggestion.note}</Note> : null}
@@ -57,11 +60,13 @@ export function Suggestion({ config, appid, apply }: {
       <PanelSectionRow>
         <ButtonItem
           layout="below"
-          description={suggestion.tested
+          description={inUse
+            ? t("In use. You can still change anything.")
+            : suggestion.tested
             ? t("Tested on {where}. You can still change anything afterwards.", { where: suggestion.tested })
             : t("You can still change anything afterwards.")}
           onClick={() => {
-            apply(usable(config, suggestion.settings));
+            apply(settings);
             if (suggestion.proton) setCompatTool(appid, suggestion.proton);
           }}
         >

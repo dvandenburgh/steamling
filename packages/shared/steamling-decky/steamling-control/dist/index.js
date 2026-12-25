@@ -3030,10 +3030,15 @@ function Suggestion({ config, appid, apply }) {
     if (!suggestion)
         return null;
     const lines = describe(config, suggestion);
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SUGGESTED SETTINGS"), children: [suggestion.note ? SP_JSX.jsx(Note, { children: suggestion.note }) : null, lines.map((line) => SP_JSX.jsx(Note, { children: line }, line)), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: suggestion.tested
-                        ? t("Tested on {where}. You can still change anything afterwards.", { where: suggestion.tested })
-                        : t("You can still change anything afterwards."), onClick: () => {
-                        apply(usable(config, suggestion.settings));
+    const settings = usable(config, suggestion.settings);
+    const own = config.tweaks.games[appid];
+    const inUse = own?.enabled === true && Object.entries(settings).every(([key, value]) => own[key] === value);
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SUGGESTED SETTINGS"), children: [suggestion.note ? SP_JSX.jsx(Note, { children: suggestion.note }) : null, lines.map((line) => SP_JSX.jsx(Note, { children: line }, line)), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: inUse
+                        ? t("In use. You can still change anything.")
+                        : suggestion.tested
+                            ? t("Tested on {where}. You can still change anything afterwards.", { where: suggestion.tested })
+                            : t("You can still change anything afterwards."), onClick: () => {
+                        apply(settings);
                         if (suggestion.proton)
                             setCompatTool(appid, suggestion.proton);
                     }, children: t("Use Suggested Settings") }) })] }));
