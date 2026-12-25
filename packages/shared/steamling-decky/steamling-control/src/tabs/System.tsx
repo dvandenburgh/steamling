@@ -166,7 +166,7 @@ export function System() {
   return (
     <>
       <PanelSection title={t("UPDATES")}>
-        {updated && !rolledBack ? restartNow(t("The update is installed. Restart to finish it.")) : null}
+        {(updated || snap?.rebootRequired) && !running && !rolledBack ? restartNow(t("An update is installed. Restart to finish it.")) : null}
         {rolledBack ? null : waiting.length > 0 ? (
           <PanelSectionRow>
             <ButtonItem layout="below" description={lead} disabled={busyRef.current} onClick={confirmStart}>{t("Install Updates")}</ButtonItem>
