@@ -144,6 +144,12 @@
 # Valve's Steam Frame have it.
 --enable USERFAULTFD
 
+# After a kernel crash, restart after 10 seconds instead of standing still with a frozen picture
+# until someone holds the power button. And when it's too hot and shutting down in order takes more
+# than 30 seconds, switch off anyway.
+--set-val PANIC_TIMEOUT 10
+--set-val THERMAL_EMERGENCY_POWEROFF_DELAY_MS 30000
+
 # What the synced config leaves out of the things people plug in or pair, all as modules that load
 # when the device shows up. First controllers: the Switch 2's by cable, Wii Remotes, Shield, Stadia
 # and Logitech's, wheels and their force feedback, adapters for old consoles' controllers, and the
