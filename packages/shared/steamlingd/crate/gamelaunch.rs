@@ -1653,8 +1653,9 @@ impl Launch {
         if !found.others.is_empty() && self.ns_swap(&target, id, &found.others)? {
             return self.ns_game_fixes(&settings);
         }
-        // Proton has no NGXCore registry path for a non-NVIDIA host, so the NGX loader in a game
-        // falls back to NVIDIA_WINE_DLL_DIR, besides system32. Proton only sets it on an NVIDIA host.
+        // Proton's wine.inf points the NGX loader's registry path (NGXCore\FullPath) at system32,
+        // where we put the core, on every host including this one. We also leave the core in an ngx
+        // folder named by NVIDIA_WINE_DLL_DIR, the loader's other search path, as a fallback.
         let ngx = py::join(&target, "ngx");
         py::mkdir(&ngx, 0o777, false, true).map_err(err)?;
         for name in NS_PREFIX_DLLS {
