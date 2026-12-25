@@ -96,3 +96,30 @@
 --disable ARM_SMMU_V3 --disable QCOM_HIDMA --disable QCOM_HIDMA_MGMT --disable QCOM_L2_PMU
 --disable QCOM_L3_PMU --disable QCOM_IRQ_COMBINER --disable PINCTRL_SINGLE
 --disable ARM_SCMI_PROTOCOL --disable ARM_SCPI_PROTOCOL --disable RPMSG_VIRTIO
+
+# Fixes for bugs in other processors. The handhelds have Cortex-A510, A710, A715 and X3 cores; the
+# rest only leaves gaps in the paths every system call and interrupt takes. Fixes that name one of
+# these four stay, and so does the one for Arm's interconnect.
+--disable ARM64_ERRATUM_826319 --disable ARM64_ERRATUM_827319 --disable ARM64_ERRATUM_824069
+--disable ARM64_ERRATUM_819472 --disable ARM64_ERRATUM_832075 --disable ARM64_ERRATUM_1742098
+--disable ARM64_ERRATUM_845719 --disable ARM64_ERRATUM_843419 --disable ARM64_ERRATUM_1024718
+--disable ARM64_ERRATUM_1418040 --disable ARM64_ERRATUM_1165522 --disable ARM64_ERRATUM_1319367
+--disable ARM64_ERRATUM_1530923 --disable ARM64_ERRATUM_1463225 --disable ARM64_ERRATUM_1508412
+--disable ARM64_ERRATUM_2067961 --disable ARM64_ERRATUM_3821522 --disable ARM64_ERRATUM_2966298
+--disable ARM64_ERRATUM_4193714 --disable ARM64_ERRATUM_858921
+--disable CAVIUM_ERRATUM_22375 --disable CAVIUM_ERRATUM_23154 --disable CAVIUM_ERRATUM_27456
+--disable CAVIUM_ERRATUM_30115 --disable CAVIUM_TX2_ERRATUM_219 --disable FUJITSU_ERRATUM_010001
+--disable HISILICON_ERRATUM_161600802 --disable HISILICON_ERRATUM_162100801
+--disable HISILICON_ERRATUM_162100125 --disable QCOM_FALKOR_ERRATUM_1003
+--disable QCOM_FALKOR_ERRATUM_1009 --disable QCOM_QDF2400_ERRATUM_0065
+--disable QCOM_FALKOR_ERRATUM_E1041 --disable NVIDIA_OLYMPUS_1027_ERRATUM
+--disable RENESAS_ERRATUM_GEN4GICITS1 --disable ROCKCHIP_ERRATUM_3568002
+--disable NXP_IMX8QM_ERRATUM_ERR050104 --disable SOCIONEXT_SYNQUACER_PREITS
+
+# Features of Arm processors newer than these (matrix math, guarded stacks, memory keys, the new
+# user access instructions, the access flag for page tables), and running as a virtual machine.
+--disable ARM64_SME --disable ARM64_GCS --disable ARM64_POE --disable ARM64_LSUI --disable ARM64_HAFT
+--disable PARAVIRT
+
+# Trace points in RCU's busiest paths, for debugging RCU itself.
+--disable RCU_TRACE
