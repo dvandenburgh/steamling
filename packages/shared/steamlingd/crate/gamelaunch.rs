@@ -1195,14 +1195,17 @@ impl Launch {
             return Ok(());
         }
         // On a game's first launch Proton has yet to make the prefix. It only fills in what isn't
-        // there, so the folder can be made ahead of it. A prefix that's half made is left to Proton.
+        // there, so the folder can be made ahead of it. Steam may have put saves from its cloud in
+        // already. A Windows folder that's half made is left to Proton.
         if !is_dir(&system32) {
             let drive = py::pjoin(compat, "pfx/drive_c");
-            if !is_dir(compat) || lexists(&drive) {
+            if !is_dir(compat) || lexists(&py::join(&drive, "windows")) {
                 return Ok(());
             }
-            py::mkdir(&drive, 0o777, true, true).map_err(err)?;
-            ignore_case(&drive);
+            if !lexists(&drive) {
+                py::mkdir(&drive, 0o777, true, true).map_err(err)?;
+                ignore_case(&drive);
+            }
             py::mkdir(&system32, 0o777, true, true).map_err(err)?;
         }
         let mut placed = Vec::new();
@@ -2490,8 +2493,13 @@ mod tests {
         assert!(
             NS_PREFIX_DLLS.iter().all(|n| there(n).as_deref() == Some("ours")) && there(NS_PREFIX_MARKER).is_some()
         );
-        // one that Proton hasn't finished isn't touched
+        // one with saves from Steam's cloud in it does, too
+        x.t.write("compatdata/1091500/pfx/drive_c/users/steamuser/save", "1");
         fs::remove_dir_all(format!("{compat}/pfx/drive_c/windows")).unwrap();
+        x.run(json!({"upscaler": "steamling"}), &env);
+        assert!(there("nvngx.dll").is_some());
+        // but one that Proton hasn't finished isn't touched
+        fs::remove_dir_all(format!("{compat}/pfx/drive_c/windows/system32")).unwrap();
         x.run(json!({"upscaler": "steamling"}), &env);
         assert!(there("nvngx.dll").is_none());
     }
