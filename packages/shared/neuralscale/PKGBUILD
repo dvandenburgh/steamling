@@ -18,8 +18,8 @@
 # fails until the two match.
 pkgname=neuralscale
 pkgver=20261225
-pkgrel=1
-_commit=8bfb201751bb07006c6a328ac1fe9bff7c96548f
+pkgrel=2
+_commit=af4fd32782177b75ba916fdf0ed4dbebf879b777
 _rustver=1.99.0
 pkgdesc="Upscaling for Proton games with DLSS, FSR or XeSS: FSR 4 Lite, FSR 3, SGSR 2 and the Steamling Upscaler"
 arch=('aarch64')
