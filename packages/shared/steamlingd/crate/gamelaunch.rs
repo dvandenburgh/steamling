@@ -118,6 +118,7 @@ pub struct Sys {
     ns_layer_x86: String,
     ns_cdsprpc: String,
     ns_dsp_base: String,
+    ns_status: String,
     model: String,
     /// Where microSD cards are mounted.
     cards: String,
@@ -138,6 +139,8 @@ impl Sys {
             ns_layer_x86: "/usr/share/fex-emu/neuralscale-x86".into(),
             ns_cdsprpc: "/usr/lib/libcdsprpc.so.1".into(),
             ns_dsp_base: "/usr/share/hexagon-dsp".into(),
+            // shared with the container games run in, as Steam itself needs it
+            ns_status: "/dev/shm/steamling-neuralscale".into(),
             model: "/proc/device-tree/model".into(),
             cards: "/run/media/".into(),
             systemctl: "/usr/bin/systemctl".into(),
@@ -1095,6 +1098,26 @@ impl Launch {
         Ok(target)
     }
 
+    /// The layer rewrites its status four times a second, so that's kept in memory, where it can't
+    /// keep the storage awake. A link stays where Governor and the overlay look for it.
+    fn ns_status_dir(&self, base: &str) -> io::Result<String> {
+        let link = py::join(base, "status");
+        let memory = &self.sys.ns_status;
+        let linked = py::mkdir(memory, 0o755, false, true).and_then(|()| {
+            if fs::read_link(&link).is_ok_and(|to| to.as_os_str() == memory.as_str()) {
+                return Ok(());
+            }
+            // it used to be a folder
+            let _ = if is_symlink(&link) { fs::remove_file(&link) } else { py::rmtree(&link) };
+            std::os::unix::fs::symlink(memory, &link)
+        });
+        if linked.is_ok() {
+            return Ok(memory.clone());
+        }
+        py::mkdir(&link, 0o777, false, true)?;
+        Ok(link)
+    }
+
     fn ns_place_dlls(&mut self, on: bool) -> Result<(), String> {
         // The NGX core bridge goes into the prefix's system32, where games look for DLSS. A
         // marker lists what we put there, so turning the upscaler off takes away only our files.
@@ -1508,8 +1531,7 @@ impl Launch {
                 self.log("upscaler: the NPU needs an ARM Proton, so FSR 4 Lite runs on the GPU instead");
             }
         }
-        let status = py::join(&base, "status");
-        py::mkdir(&status, 0o777, false, true).map_err(err)?;
+        let status = self.ns_status_dir(&base).map_err(err)?;
         let ctrl = py::join(&base, "ctrl");
         py::mkdir(&ctrl, 0o777, false, true).map_err(err)?;
         let sharpness = text_of(&settings, "upscalerSharpness");
@@ -1826,6 +1848,7 @@ mod tests {
             ns_layer_x86: t.p("neuralscale-x86"),
             ns_cdsprpc: t.p("lib/libcdsprpc.so.1"),
             ns_dsp_base: t.p("hexagon-dsp"),
+            ns_status: t.p("shm/neuralscale"),
             model: t.p("model"),
             cards: t.p("cards/"),
             systemctl: t.p("systemctl"),
@@ -2315,6 +2338,22 @@ mod tests {
         let y = ns();
         let l = y.run(json!({"upscalerAuto": "fsr4_1_lite_gpu"}), &[]);
         assert!(env_of(&l, "NEURALSCALE").is_none() && env_of(&l, "VK_INSTANCE_LAYERS").is_none());
+    }
+
+    #[test]
+    fn the_status_is_kept_in_memory() {
+        let x = ns();
+        x.ship_dlss("nvngx_dlss.dll");
+        let link = format!("{}/status", x.cache);
+        let told = || env_of(&x.run(json!({"upscalerAuto": "fsr3"}), &[]), "NEURALSCALE_STATUS_FILE").unwrap();
+        // with nowhere to do that, it's kept where it's looked for
+        assert_eq!(told(), format!("{link}/1091500.txt"));
+        fs::write(format!("{link}/1091500.txt"), "from before").unwrap();
+        x.t.mkdir("shm");
+        for _ in 0..2 {
+            assert_eq!(told(), x.t.p("shm/neuralscale/1091500.txt"));
+            assert_eq!(fs::read_link(&link).unwrap(), Path::new(&x.t.p("shm/neuralscale")));
+        }
     }
 
     #[test]
