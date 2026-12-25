@@ -1,8 +1,8 @@
 # dolphin-emu — GameCube/Wii emulator, built from source because ALARM carries no aarch64
 # build and upstream's Linux binaries are x86_64-only.
 pkgname=dolphin-emu
-pkgver=2609b
-pkgrel=4
+pkgver=2612
+pkgrel=1
 pkgdesc="GameCube / Wii emulator (native aarch64 build)"
 arch=('aarch64')
 url="https://dolphin-emu.org"
@@ -15,15 +15,23 @@ depends=('bluez-libs' 'bzip2' 'curl' 'enet' 'ffmpeg' 'glslang' 'hidapi' 'libspng
 makedepends=('alsa-lib' 'cmake' 'dbus' 'git' 'libevdev' 'libpulse' 'miniupnpc' 'ninja' 'pkgconf'
              'python' 'vulkan-headers')
 options=('!lto' '!emptydirs')   # !lto per Arch upstream (miscompiles)
-source=("dolphin::git+https://github.com/dolphin-emu/dolphin.git#tag=${pkgver}"
-        '0001-BBA-validate-receive-ring-pages.patch')
-sha256sums=('SKIP'
-            'SKIP')
+source=("dolphin::git+https://github.com/dolphin-emu/dolphin.git#tag=${pkgver}")
+sha256sums=('SKIP')
 
 prepare() {
   cd dolphin
   git submodule update --init --recursive
-  patch -p1 < "${srcdir}/0001-BBA-validate-receive-ring-pages.patch"
+  # Dolphin's CMake downloads these two itself while it configures, whole history and all. It uses
+  # a copy that is already there at the commit it wants, so fetch just that commit here.
+  local lib file src
+  for lib in cubeb mGBA; do
+    file="Externals/${lib}/CMakeLists.txt"
+    src=".FetchContent/${lib,,}"
+    git init -q "${src}"
+    git -C "${src}" fetch -q --depth 1 "$(awk '$1 == "GIT_REPOSITORY" {print $2}' "${file}")" \
+      "$(awk '$1 == "GIT_TAG" {print $2}' "${file}")"
+    git -C "${src}" checkout -q FETCH_HEAD
+  done
 }
 
 build() {
@@ -34,18 +42,20 @@ build() {
   # ENABLE_LLVM only adds a disassembler to the debugger. Left on, Dolphin links whatever LLVM
   # another package left in the build chroot without depending on it, and won't start once that
   # version is gone from the handheld.
+  # CARGO_BIN off: with a cargo in the chroot cubeb would build its PulseAudio backend in Rust, from
+  # crates it downloads. Its C one does the same job.
   # DolphinQt uses Qt's private GUI headers, so it only runs on the Qt it was built against; Qt
   # warns about that at configure time. The base pins Qt, and a Qt update means rebuilding this.
   cmake -S dolphin -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr \
-    -DENABLE_ALSA=ON \
     -DENABLE_AUTOUPDATE=OFF \
     -DENABLE_TESTS=OFF \
     -DENABLE_ANALYTICS=OFF \
     -DUSE_SYSTEM_ENET=ON \
     -DQT_NO_PRIVATE_MODULE_WARNING=ON \
     -DENABLE_LLVM=OFF \
+    -DCARGO_BIN=OFF \
     -DDISTRIBUTOR=steamling
   ninja -C build
 }
