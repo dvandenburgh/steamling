@@ -260,6 +260,7 @@ export function TweakFields({ config, appid, values, patch }: {
       {appid ? (
         <SelectEdit
           label={t("Proton Version")}
+          description={t("What runs Windows games here. Try another one if the game won't start.")}
           value={compatValue}
           options={compatOptions}
           onChange={(name) => {
@@ -271,14 +272,27 @@ export function TweakFields({ config, appid, values, patch }: {
       {appid ? <GraphicsFields config={config} appid={appid} values={values} patch={patch} /> : null}
       <SelectEdit
         label={t("FEX Preset")}
+        description={t("How PC code is translated. Fast for more speed, Compatible if a game crashes or acts up.")}
         value={fexValue}
         options={fexOptions}
         onChange={(id) => patch({ fexProfile: id })}
       />
       {appid && (config.mesaVersions || []).length > 0 ? (
-        <SelectEdit label={t("Mesa Version")} value={mesaValue} options={mesaOptions} onChange={(id) => patch({ mesaVersion: id })} />
+        <SelectEdit
+          label={t("Mesa Version")}
+          description={t("The graphics driver. Try another one if things are drawn wrong.")}
+          value={mesaValue}
+          options={mesaOptions}
+          onChange={(id) => patch({ mesaVersion: id })}
+        />
       ) : null}
-      <SelectEdit label={t("Audio Buffer")} value={audioValue} options={audioLatencyOptions} onChange={(id) => patch({ audioLatency: id })} />
+      <SelectEdit
+        label={t("Audio Buffer")}
+        description={t("Raise it if the sound crackles. The sound then comes a little later.")}
+        value={audioValue}
+        options={audioLatencyOptions}
+        onChange={(id) => patch({ audioLatency: id })}
+      />
       {appid && hw(config).padSwitch ? <GamepadTypeField values={values} patch={patch} /> : null}
       {hw(config).touchscreen ? <TouchField values={values} patch={patch} /> : null}
       <XaliaToggle values={values} patch={patch} />
