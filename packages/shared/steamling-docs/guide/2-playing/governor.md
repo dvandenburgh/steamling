@@ -53,7 +53,7 @@ apply at once.
 |---|---|
 | Made with **Unreal Engine** | The most: smaller and fewer shadows, simpler lighting and fog, less foliage, a shorter view distance and smaller textures, below what the game's own menu offers. **Lowest** also turns off Lumen, Unreal Engine 5's costly lighting, which can leave some places darker or flatter. |
 | With an upscaler that [NeuralScale](#neuralscale) runs | Draws a smaller picture than the game's menu offers: at most 58% of the width and height with **Low**, 42% with **Lowest**, whatever quality level the game is set to. |
-| Any Windows game | Coarser textures and simpler texture filtering, no ray tracing, and less tessellation. **Lowest** also turns off anti-aliasing in DirectX 10 and 11 games. Use the game's own menu for the rest. |
+| Any Windows game | Coarser textures and simpler texture filtering, no ray tracing, and less tessellation. The game sees 4 GB of video memory, so that it leaves some for itself. **Lowest** also turns off anti-aliasing in DirectX 10 and 11 games. Use the game's own menu for the rest. |
 
 - [Heavy PC games](heavy-games.md) says what else to change, game by game.
 - Start the game once before you turn it on, then again to see it.

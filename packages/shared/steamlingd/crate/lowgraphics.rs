@@ -307,6 +307,10 @@ pub fn neuralscale(level: Level) -> (&'static str, &'static str) {
     }
 }
 
+/// The video memory a game gets to see. Many choose their textures by it, and what they put there is
+/// memory the rest of the game can't have. Hardly any game asks for more than this.
+pub const VRAM_MB: &str = "4096";
+
 /// What DXVK can turn down in any Direct3D 9, 10 or 11 game, for DXVK_CONFIG.
 pub fn dxvk(level: Level) -> &'static str {
     match level {

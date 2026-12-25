@@ -1032,6 +1032,7 @@ impl Launch {
         let (textures, render) = lowgraphics::neuralscale(level);
         self.env.setdefault("NEURALSCALE_TEXTURES", textures)?;
         self.env.setdefault("NEURALSCALE_RENDER", render)?;
+        self.env.setdefault("NEURALSCALE_VRAM_MB", lowgraphics::VRAM_MB)?;
         if !self.ns_load_layer()? {
             self.env.set("NEURALSCALE", "off")?;
         }
@@ -2433,6 +2434,7 @@ mod tests {
         let run = |s: Value, env: &[(&str, &str)]| {
             let mut l = x.run(s.clone(), env);
             l.apply_low_graphics_layer(&settings(s), Some(&x.tool)).unwrap();
+            assert_eq!(env_of(&l, "NEURALSCALE_VRAM_MB").is_some(), env_of(&l, "NEURALSCALE_TEXTURES").is_some());
             ["NEURALSCALE", "NEURALSCALE_TEXTURES", "NEURALSCALE_RENDER", "VK_INSTANCE_LAYERS"].map(|k| env_of(&l, k))
         };
         let some = |all: [&str; 4]| all.map(|v| Some(v.to_string()));
