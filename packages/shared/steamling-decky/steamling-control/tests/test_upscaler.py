@@ -16,6 +16,8 @@ def launcher(name):
     value = re.search(rf"^const {name}: [^=]+= (.+);$", LAUNCHER.read_text(), re.M).group(1)
     if value.startswith("[("):
         return tuple(re.findall(r'\("([^"]*)", "([^"]*)"\)', value))
+    if value.isdigit():
+        return value
     if value[0] == "[":
         return tuple(re.findall(r'"([^"]*)"', value))
     return value[1:-1].replace("\\n", "\n")
@@ -64,8 +66,17 @@ class UpscalerTest(TempDirCase):
         upscaler.sync_upscaler("5", auto, base=self.tmp)
         self.assertEqual(ctrl.read_text(), "enabled=0\nsharpness=0.55\n")
 
+    def test_a_game_that_never_got_going(self):
+        self.write("dlss.json", '{"5": {"dlss": true}, "6": {"dlss": true}}')
+        self.write("trial/5", "3\n20261207-1 100 /proton\n")
+        self.write("trial/6", "2\n20261207-1 100 /proton\n")
+        self.assertEqual(upscaler.automatic_says("5", base=self.tmp), "gave-up")
+        self.assertIs(upscaler.automatic_says("6", base=self.tmp), True)
+        self.assertIsNone(upscaler.automatic_says("7", base=self.tmp))
+
     def test_automatic_upscalers_match_the_launcher(self):
         self.assertEqual(upscaler.AUTO_BACKENDS, launcher("NS_AUTO_BACKENDS"))
+        self.assertEqual(upscaler.TRIALS, int(launcher("NS_TRIALS")))
 
     def test_ctrl_text_matches_the_launcher(self):
         self.assertEqual(upscaler.ctrl_text("sgsr2", "40"), "enabled=1\nbackend=sgsr2\nsharpness=0.40\n")

@@ -44,7 +44,7 @@ export function upscalerOn(props: Props): boolean {
 /** What Automatic does for this game: it goes by whether the game ships DLSS, FSR or XeSS, as its
  * last launch found. */
 function useAutomaticNote(appid: string, on: boolean): string {
-  const [suits, setSuits] = useState<boolean | null>(null);
+  const [suits, setSuits] = useState<boolean | "gave-up" | null>(null);
   const visible = useQamVisible();
   useEffect(() => {
     setSuits(null);
@@ -59,6 +59,7 @@ function useAutomaticNote(appid: string, on: boolean): string {
       live = false;
     };
   }, [appid, visible, on]);
+  if (suits === "gave-up") return t("The game didn't get going with it twice, so it runs without. Pick an upscaler yourself to try again.");
   if (suits === true) return t("This game has an upscaler NeuralScale can take over, so it gets this one.");
   if (suits === false) return t("NeuralScale found nothing to take over in this game, so it runs without the upscaler.");
   return t("The game is checked for DLSS, FSR and XeSS the next time it starts.");

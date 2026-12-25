@@ -141,6 +141,9 @@ those games get, or **Off** (the default).
 - Next to anti-cheat it leaves FSR and XeSS alone. An upscaler you pick for the game yourself is used
   anyway, which is at your own risk in online games.
 - You still turn on DLSS, FSR or XeSS in the game's own graphics settings.
+- If a game closes within 45 seconds twice in a row, Automatic takes it that the game doesn't run
+  with it, and leaves it alone until the game, its Proton or NeuralScale is updated. The game's
+  settings say so. Pick an **Upscaler** for it to try again.
 
 ### One game
 
@@ -157,8 +160,7 @@ Pick a **Game** and turn on **Use Per-Game Settings** to set its own upscaler:
 - Keep the game's resolution at the screen's (1920x1080 on the RP6, the size FSR 4 Lite works at)
   and leave Steam's **Game Resolution** at its default. The quality level of DLSS, FSR or XeSS sets
   the size the game draws at.
-- Turning the upscaler on takes effect at the next launch. A new game sets up its Windows files on
-  its first launch, so give it two.
+- Turning the upscaler on takes effect at the next launch.
 - After that, switching upscaler, sharpness or **Off** takes effect while the game runs. **Right
   Now** shows which upscaler is working, and at what resolution.
 - If a game misbehaves while it thinks it has an RTX card, set **Upscaler** to **Off** and restart

@@ -15,6 +15,8 @@ BACKENDS = ("auto", "fsr4_1_lite_gpu", "fsr3", "sgsr2", "steamling", "fsr4_1_lit
 # FSR or XeSS and has no pick of its own. steamling-game-launch finds out at launch and notes the
 # answer in dlss.json, which this reads.
 AUTO_BACKENDS = ("fsr4_1_lite_gpu", "fsr3", "sgsr2", "steamling")
+# How often a game may fail to get going before Automatic leaves it alone, as in the launcher.
+TRIALS = 2
 # The status file is rewritten at least four times a second while the game upscales.
 LIVE_SECONDS = 3
 # steamling-game-launch ends the control file with this when the game's Steam launch options
@@ -33,6 +35,19 @@ def suits_automatic(appid, base=BASE):
     if not isinstance(dlss, bool):
         return None
     return dlss or (bool(entry.get("others")) and entry.get("antiCheat") is not True)
+
+
+def gave_up(appid, base=BASE):
+    # The game never got going with the upscaler Automatic turned on, a few times in a row, so
+    # steamling-game-launch started it without.
+    try:
+        return int((base / "trial" / str(appid)).read_text().split("\n")[0]) > TRIALS
+    except (OSError, ValueError):
+        return False
+
+
+def automatic_says(appid, base=BASE):
+    return "gave-up" if gave_up(appid, base) else suits_automatic(appid, base)
 
 
 def upscaler_for(tweaks, appid, base=BASE):

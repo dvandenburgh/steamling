@@ -2094,6 +2094,8 @@ function useAutomaticNote(appid, on) {
             live = false;
         };
     }, [appid, visible, on]);
+    if (suits === "gave-up")
+        return t("The game didn't get going with it twice, so it runs without. Pick an upscaler yourself to try again.");
     if (suits === true)
         return t("This game has an upscaler NeuralScale can take over, so it gets this one.");
     if (suits === false)

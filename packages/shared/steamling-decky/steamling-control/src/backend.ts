@@ -68,4 +68,4 @@ export const systemStats = () => call<[], SystemStats>("system_stats");
 export const upscalerStatus = (appid: string) => call<[string], UpscalerStatus | null>("upscaler_status", appid);
 /** Whether the game ships something Automatic can upscale with, as its last launch found; null until
  * it has been launched. */
-export const suitsAutomatic = (appid: string) => call<[string], boolean | null>("suits_automatic", appid);
+export const suitsAutomatic = (appid: string) => call<[string], boolean | "gave-up" | null>("suits_automatic", appid);

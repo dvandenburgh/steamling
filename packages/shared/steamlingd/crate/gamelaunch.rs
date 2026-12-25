@@ -69,7 +69,11 @@ const NS_LAUNCH_OPTIONS: [(&str, &str); 8] = [
 // layer skips lines it doesn't know.
 const NS_FROM_LAUNCH_OPTIONS: &str = "source=launch-options\n";
 // What lives in the cache folder besides one folder per package version.
-const NS_CACHE_KEEP: [&str; 3] = ["status", "ctrl", "logs"];
+const NS_CACHE_KEEP: [&str; 4] = ["status", "ctrl", "logs", "trial"];
+// A game that Automatic turned the upscaler on for is on trial until it has run for a while, which
+// the layer sees to. After this many starts in a row that came to nothing, it runs without, until
+// the game, its Proton or NeuralScale changes. Governor's upscaler.py has the same number.
+const NS_TRIALS: u32 = 2;
 // Automatic: Governor's pick for every game (upscalerAuto) turns the upscaler on by itself in a
 // game that ships DLSS, FSR or XeSS and has no Upscaler pick of its own. Only the GPU upscalers:
 // the NPU one needs a runtime the owner supplies and stays a pick per game.
@@ -1358,6 +1362,29 @@ impl Launch {
         Ok(found)
     }
 
+    /// Whether Automatic may turn the upscaler on once more. If so, leaves a note that the layer
+    /// takes away when the game runs.
+    fn ns_trial(&mut self, base: &str, id: &str, tool: Option<&str>) -> Result<bool, String> {
+        let err = |e: io::Error| e.to_string();
+        let version = fs::read_to_string(py::pjoin(&self.sys.ns_data, "VERSION")).unwrap_or_default();
+        let install = self.env.get_or("STEAM_COMPAT_INSTALL_PATH");
+        let build = Self::ns_game_build(&py::pathlib(install.trim_end_matches('/')), id).unwrap_or_default();
+        let of = format!("{} {build} {}", py::strip(&version), tool.unwrap_or(""));
+        let dir = py::join(base, "trial");
+        let note = py::join(&dir, id);
+        let before = fs::read_to_string(&note).unwrap_or_default();
+        let (tries, what) = before.split_once('\n').unwrap_or_default();
+        let tries = if py::strip(what) == of { tries.parse().unwrap_or(0) } else { 0u32 };
+        py::mkdir(&dir, 0o777, true, true).map_err(err)?;
+        // one more than there are tries tells Governor that it's over
+        fs::write(&note, format!("{}\n{of}\n", NS_TRIALS.min(tries) + 1)).at(&note).map_err(err)?;
+        if tries >= NS_TRIALS {
+            return Ok(false);
+        }
+        self.env.set("NEURALSCALE_TRIAL_FILE", &note)?;
+        Ok(true)
+    }
+
     /// Whether Wine gets to hear of a folder of ours. Older Protons put their own in its place.
     fn proton_takes_our_dlls(tool: Option<&str>) -> bool {
         tool.and_then(|t| fs::read_to_string(py::pjoin(t, "proton")).ok())
@@ -1520,9 +1547,16 @@ impl Launch {
             }
         }
         if automatic && found.for_automatic() {
-            backend = auto.clone();
-            let has = if found.dlss { "DLSS" } else { "FSR or XeSS" };
-            self.log(&format!("upscaler: {auto} on by itself, since the game ships {has}"));
+            let base = self.ns_cache_dir();
+            if self.ns_trial(&base, game_id.unwrap_or("global"), tool)? {
+                backend = auto.clone();
+                let has = if found.dlss { "DLSS" } else { "FSR or XeSS" };
+                self.log(&format!("upscaler: {auto} on by itself, since the game ships {has}"));
+            } else {
+                self.log(
+                    "upscaler: the game didn't get going with it, so Automatic leaves it alone until something changes",
+                );
+            }
         } else if automatic && !found.others.is_empty() {
             self.log("upscaler: the game has FSR or XeSS, but also anti-cheat, so Automatic leaves it alone");
         }
@@ -2366,6 +2400,31 @@ mod tests {
     }
 
     #[test]
+    fn a_game_that_never_gets_going_is_left_alone() {
+        let x = ns();
+        x.ship_dlss("nvngx_dlss.dll");
+        let auto = json!({"upscalerAuto": "steamling"});
+        let start = || {
+            let l = x.run(auto.clone(), &[]);
+            assert_eq!(env_of(&l, "NEURALSCALE").is_some(), env_of(&l, "NEURALSCALE_TRIAL_FILE").is_some());
+            env_of(&l, "NEURALSCALE_TRIAL_FILE")
+        };
+        let note = start().unwrap();
+        assert_eq!(note, format!("{}/trial/1091500", x.cache));
+        // the layer saw it run
+        fs::remove_file(&note).unwrap();
+        assert!(start().is_some() && start().is_some());
+        assert!(start().is_none() && start().is_none());
+        assert!(fs::read_to_string(&note).unwrap().starts_with("3\n"));
+        // a pick for the game itself is no trial
+        let l = x.run(json!({"upscalerAuto": "steamling", "upscaler": "steamling"}), &[]);
+        assert!(env_of(&l, "NEURALSCALE").is_some() && env_of(&l, "NEURALSCALE_TRIAL_FILE").is_none());
+        // it gets another try after an update
+        fs::write(&x.manifest, fs::read_to_string(&x.manifest).unwrap().replace("\"100\"", "\"101\"")).unwrap();
+        assert!(start().is_some());
+    }
+
+    #[test]
     fn a_first_launch_gets_the_dlls_too() {
         let x = ns();
         x.ship_dlss("nvngx_dlss.dll");
@@ -2393,7 +2452,7 @@ mod tests {
         let x = ns();
         x.ship_dlss("nvngx_dlss.dll");
         let link = format!("{}/status", x.cache);
-        let told = || env_of(&x.run(json!({"upscalerAuto": "fsr3"}), &[]), "NEURALSCALE_STATUS_FILE").unwrap();
+        let told = || env_of(&x.run(json!({"upscaler": "fsr3"}), &[]), "NEURALSCALE_STATUS_FILE").unwrap();
         // with nowhere to do that, it's kept where it's looked for
         assert_eq!(told(), format!("{link}/1091500.txt"));
         fs::write(format!("{link}/1091500.txt"), "from before").unwrap();
