@@ -5,7 +5,7 @@
 # frames, the menu) runs on the prime core.
 # epoch puts it ahead of the base's build of the same release, so installed systems move to it.
 # Bump = move pkgver and _commit to the new tag; the patches come from ALARM's extra/retroarch
-# (Arch's packaging, mirrored as arch-retroarch.git); 0001 is ours.
+# (Arch's packaging, mirrored as arch-retroarch.git); 0001 and 0002 are ours.
 pkgname=retroarch
 epoch=1
 pkgver=1.22.2
@@ -34,11 +34,13 @@ backup=('etc/retroarch.cfg')
 source=("RetroArch::git+https://github.com/libretro/RetroArch.git#commit=${_commit}"
         'retroarch-config.patch'
         'ffmpeg-9.patch'
-        '0001-save-replace-a-save-in-one-piece.patch')
+        '0001-save-replace-a-save-in-one-piece.patch'
+        '0002-runloop-let-the-frame-limiter-keep-exact-time.patch')
 sha256sums=('SKIP'
             '7857cff30c45721b66666828ca9edbb2923817c6c64591be3f58fe019277103e'
             '0872f05404dd1c93fbd2395755cec882d202d82baaf6f77c1b9c4e02f796423e'
-            '1c45011937de1f8dbeed92cf8013f15702325a70a5157475228d3c24ef9f3488')
+            '1c45011937de1f8dbeed92cf8013f15702325a70a5157475228d3c24ef9f3488'
+            '6a71f78b4e9f39a7db05156c9c63745274f4c6a0e0b63575284cff36d60acebb')
 
 prepare() {
   cd RetroArch
@@ -47,6 +49,7 @@ prepare() {
   # the recording driver on FFmpeg 9's API
   patch -p1 -i ../ffmpeg-9.patch
   patch -p1 -i ../0001-save-replace-a-save-in-one-piece.patch
+  patch -p1 -i ../0002-runloop-let-the-frame-limiter-keep-exact-time.patch
 }
 
 build() {

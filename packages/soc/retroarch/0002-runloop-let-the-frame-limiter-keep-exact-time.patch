@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "David J. Vandenburgh" <david@vandenburgh.co>
+Date: Fri, 25 Dec 2026 11:20:00 -0500
+Subject: [PATCH] runloop: let the frame limiter keep exact time
+
+The frame limiter slept in whole milliseconds, so a frame came up to one
+early, and a frame that took too long moved every later one back. With
+Sync to Exact Content Framerate, which paces everything by this limiter,
+the game then ran a little slow after each hitch and the sound ran out.
+
+Sleep to the microsecond on Linux, and make up for a late frame with the
+next ones, up to four frames behind.
+
+A test core at 59.73 fps, frame to frame: 16.2 to 17.5 ms before, 16.6 to
+16.9 ms now. With a 35 ms frame in every 47: 58.4 fps and 32 gaps in 33 s
+of sound before, 59.7 fps and 4 gaps now, none with a 120 ms audio buffer.
+---
+--- a/runloop.c
++++ b/runloop.c
+@@ -7486,31 +7486,46 @@ end:
+               || (runloop_st->flags & RUNLOOP_FLAG_PAUSED)))
+    {
+       const retro_time_t end_frame_time  = cpu_features_get_time_usec();
+-      const retro_time_t to_sleep_ms     = (
++      const retro_time_t to_sleep_us     =
+             (  runloop_st->frame_limit_last_time
+              + runloop_st->frame_limit_minimum_time)
+-            - end_frame_time) / 1000;
++            - end_frame_time;
+ 
+-      if (to_sleep_ms > 0)
++      if (to_sleep_us > 0)
+       {
+-         unsigned               sleep_ms = (unsigned)to_sleep_ms;
+-
+          /* Combat jitter a bit. */
+          runloop_st->frame_limit_last_time +=
+             runloop_st->frame_limit_minimum_time;
+ 
+-         if (sleep_ms > 0)
+-         {
+ #if defined(HAVE_COCOATOUCH)
+-            if (!(uico_state_get_ptr()->flags & UICO_ST_FLAG_IS_ON_FOREGROUND))
++         if (!(uico_state_get_ptr()->flags & UICO_ST_FLAG_IS_ON_FOREGROUND))
++#endif
++         {
++#ifdef __linux__
++            /* To the microsecond: in whole milliseconds a frame
++             * comes up to one early, which can put it in the
++             * display's refresh before its own */
++            struct timespec tv;
++            tv.tv_sec  = to_sleep_us / 1000000;
++            tv.tv_nsec = (to_sleep_us % 1000000) * 1000;
++            nanosleep(&tv, NULL);
++#else
++            if (to_sleep_us >= 1000)
++               retro_sleep((unsigned)(to_sleep_us / 1000));
+ #endif
+-               retro_sleep(sleep_ms);
+          }
+ 
+          return 1;
+       }
+ 
+-      runloop_st->frame_limit_last_time = end_frame_time;
++      /* A frame that took too long is made up for by the next ones,
++       * so the game keeps its speed and the sound doesn't run out.
++       * One that is far behind starts over. */
++      if (to_sleep_us > -4 * runloop_st->frame_limit_minimum_time)
++         runloop_st->frame_limit_last_time +=
++            runloop_st->frame_limit_minimum_time;
++      else
++         runloop_st->frame_limit_last_time = end_frame_time;
+    }
+ 
+    /* Frame delay */
