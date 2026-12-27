@@ -90,7 +90,7 @@
         <fullname>Nintendo 3DS</fullname>
         <path>%ROMPATH%/n3ds</path>
         <extension>.3ds .3DS .3dsx .3DSX .app .APP .axf .AXF .cci .CCI .cxi .CXI .elf .ELF .z3dsx .Z3DSX .zcci .ZCCI .zcxi .ZCXI</extension>
-        <command label="Azahar">/usr/lib/steamling/es-azahar %ROM%</command>
+        <command label="Azahar">/usr/lib/steamling/es-azahar -f %ROM%</command>
         <command label="Azahar (RetroArch)">/usr/lib/steamling/es-retroarch -L %CORE_RETROARCH%/azahar_libretro.so %ROM%</command>
         <command label="Citra">/usr/lib/steamling/es-retroarch -L %CORE_RETROARCH%/citra_libretro.so %ROM%</command>
         <command label="Citra 2018">/usr/lib/steamling/es-retroarch -L %CORE_RETROARCH%/citra2018_libretro.so %ROM%</command>

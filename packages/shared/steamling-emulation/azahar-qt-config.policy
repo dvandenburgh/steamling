@@ -62,3 +62,21 @@ was Renderer/async_shader_compilation\default true
 # roms-init works out per device (4 on the RP6). Azahar's own is 1x, native 400x240.
 was Renderer/resolution_factor 1
 was Renderer/resolution_factor\default true
+# Screens: the top one large with the bottom one beside it (2), where Azahar has them one above the
+# other, each half as high as the handheld's. At 2.5 to 1 the top one is 1450 pixels wide on the RP6
+# and the bottom one 465, still large enough to read and touch. The layouts that Toggle Screen
+# Layout goes through leave out the one with two windows, which game mode can't show.
+was Layout/layout_option 0
+was Layout/layout_option\default true
+was Layout/large_screen_proportion 4
+was Layout/large_screen_proportion @Variant(\0\0\0\x87@\x80\0\0)
+was Layout/large_screen_proportion\default true
+was Layout/layouts_to_cycle 0, 1, 2, 3, 4, 5, 6
+was Layout/layouts_to_cycle\default true
+# No questions that need a mouse to answer, and no mouse pointer over the game.
+was UI/confirmClose true
+was UI/confirmClose\default true
+was UI/saveStateWarning true
+was UI/saveStateWarning\default true
+was UI/hideInactiveMouse false
+was UI/hideInactiveMouse\default true

@@ -98,7 +98,7 @@ fn player(system: &str, label: impl Fn() -> String) -> Option<Player> {
         "ps2" => Alone("armsx2", &["-batch", "-fullscreen", "--"]),
         "ps3" => Alone("rpcs3", &["--no-gui"]),
         "xbox" => Alone("xemu", &["-full-screen", "-dvd_path"]),
-        "n3ds" | "3ds" => Alone("azahar", &[]),
+        "n3ds" | "3ds" => Alone("azahar", &["-f"]),
         "switch" if label().contains("Ryujinx") => Alone("ryujinx", &[]),
         "switch" => Alone("eden", &["-f", "-g"]),
         "psvita" => Alone("vita3k", &["-r"]),
