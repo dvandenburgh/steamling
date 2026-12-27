@@ -3,7 +3,8 @@
 // logged-in account (favorites as `steamling-play <system> "<rom>"` entries). MUST run while
 // Steam is DOWN: Steam rewrites shortcuts.vdf wholesale on exit. Entries carry
 // DevkitGameID="steamling" and each run replaces exactly that owned subset, so a user's own
-// shortcuts survive.
+// shortcuts survive, and so does what Steam and the user put in ours: when it was last played, an
+// icon, whether it's hidden, launch options in front of our own.
 use crate::xml;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -286,6 +287,28 @@ fn favorites(home: &str) -> Vec<Vdf> {
         .collect()
 }
 
+/// What Steam's file has for one of our entries, with only what makes it ours brought up to date.
+fn renewed(old: &Vdf, new: &Vdf) -> Vdf {
+    const OURS: [&str; 5] = ["appid", "appname", "exe", "StartDir", "DevkitGameID"];
+    let (Vdf::Map(old), Vdf::Map(new)) = (old, new) else { return new.clone() };
+    let mut out = old.clone();
+    for (key, value) in new {
+        // Steam has spelled some of them "AppName" and "Exe"
+        let Some((_, there)) = out.iter_mut().find(|(k, _)| k.eq_ignore_ascii_case(key)) else {
+            out.push((key.clone(), value.clone()));
+            continue;
+        };
+        let keep = match (key.as_str(), &*there, value) {
+            ("LaunchOptions", Vdf::Str(there), Vdf::Str(ours)) => there.ends_with(ours.as_str()),
+            _ => !OURS.contains(&key.as_str()),
+        };
+        if !keep {
+            *there = value.clone();
+        }
+    }
+    Vdf::Map(out)
+}
+
 fn sync(cfgdir: &Path, desired: &[Vdf]) -> std::io::Result<()> {
     let path = cfgdir.join("shortcuts.vdf");
     let mut shortcuts: Vec<(String, Vdf)> = Vec::new();
@@ -308,11 +331,12 @@ fn sync(cfgdir: &Path, desired: &[Vdf]) -> std::io::Result<()> {
         }
     }
     // legacy ES-DE entries carry no DevkitGameID, so they are matched by appname instead.
+    let owned = |v: &Vdf| matches!(v.get("DevkitGameID"), Some(Vdf::Str(s)) if s == OWNER);
     let kept: Vec<Vdf> = shortcuts
         .iter()
         .map(|(_, v)| v.clone())
         .filter(|v| matches!(v, Vdf::Map(_)))
-        .filter(|v| !matches!(v.get("DevkitGameID"), Some(Vdf::Str(s)) if s == OWNER))
+        .filter(|v| !owned(v))
         .filter(|v| {
             let name = match v.get("appname").or_else(|| v.get("AppName")) {
                 Some(Vdf::Str(s)) => s.clone(),
@@ -322,8 +346,10 @@ fn sync(cfgdir: &Path, desired: &[Vdf]) -> std::io::Result<()> {
             name.to_lowercase() != "es-de"
         })
         .collect();
+    let before = |new: &Vdf| shortcuts.iter().map(|(_, v)| v).find(|v| owned(v) && v.get("appid") == new.get("appid"));
+    let ours = desired.iter().map(|new| before(new).map_or_else(|| new.clone(), |old| renewed(old, new)));
     let merged: Vec<(String, Vdf)> =
-        kept.iter().chain(desired).cloned().enumerate().map(|(i, e)| (i.to_string(), e)).collect();
+        kept.iter().cloned().chain(ours).enumerate().map(|(i, e)| (i.to_string(), e)).collect();
     let mut blob = vec![TYPE_MAP];
     blob.extend_from_slice(b"shortcuts\0");
     dump_map(&merged, &mut blob);
@@ -399,6 +425,49 @@ mod tests {
         assert_eq!(stem("/r/x/.hidden"), ".hidden");
         assert_eq!(stem("/r/x/a.b.c"), "a.b");
         assert_eq!(normpath("/a//b/./c/../d"), "/a/b/d");
+    }
+
+    #[test]
+    fn what_steam_and_the_user_put_in_our_shortcuts_stays() {
+        let dir = std::env::temp_dir().join(format!("steamlingd-shortcuts-{}/42/config", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("shortcuts.vdf");
+        let game = |rom: &str| make_entry("/home/deck", "Tetris", "\"play\"", &format!("{LAUNCH} gb {rom}"));
+        let heroic = || make_entry("/home/deck", "Heroic", "\"/usr/bin/heroic\"", "");
+        sync(&dir, &[game("/a.gb"), heroic()]).unwrap();
+        let set = |n: usize, key: &str, value: Vdf| {
+            let data = fs::read(&file).unwrap();
+            let mut all = parse_map(&data, 11).unwrap().0;
+            let Vdf::Map(entry) = &mut all[n].1 else { panic!() };
+            insert(entry, key.into(), value);
+            let mut blob = b"\0shortcuts\0".to_vec();
+            dump_map(&all, &mut blob);
+            blob.push(END);
+            fs::write(&file, blob).unwrap();
+        };
+        let get = |n: usize, key: &str| {
+            let all = parse_map(&fs::read(&file).unwrap(), 11).unwrap().0;
+            all[n].1.get(key).cloned()
+        };
+        let text = |t: &str| Some(Vdf::Str(t.into()));
+        // Steam notes when it was played, and the user gives it an icon and more in front
+        set(0, "LastPlayTime", Vdf::Int(1_700_000_000));
+        set(0, "icon", Vdf::Str("/icon.png".into()));
+        set(0, "LaunchOptions", Vdf::Str(format!("MANGOHUD=1 {LAUNCH} gb /a.gb")));
+        set(1, "LaunchOptions", Vdf::Str("LANG=de_DE.UTF-8 %command%".into()));
+        set(1, "sortas", Vdf::Str("a".into()));
+        let before = fs::read(&file).unwrap();
+        sync(&dir, &[game("/a.gb"), heroic()]).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), before);
+        // the game has moved, so its options are ours again
+        sync(&dir, &[game("/b.gb"), heroic()]).unwrap();
+        assert_eq!(get(0, "LaunchOptions"), text(&format!("{LAUNCH} gb /b.gb")));
+        assert_eq!((get(0, "LastPlayTime"), get(0, "icon")), (Some(Vdf::Int(1_700_000_000)), text("/icon.png")));
+        assert_eq!((get(1, "LaunchOptions"), get(1, "sortas")), (text("LANG=de_DE.UTF-8 %command%"), text("a")));
+        // no longer a favorite
+        sync(&dir, &[heroic()]).unwrap();
+        assert_eq!((get(0, "appname"), get(0, "sortas")), (text("Heroic"), text("a")));
+        fs::remove_dir_all(dir.parent().unwrap().parent().unwrap()).unwrap();
     }
 
     #[test]
