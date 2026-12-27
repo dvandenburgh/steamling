@@ -2,7 +2,7 @@
 # which live here rather than in the image overlay so fixes reach fielded SDs on -Syu (#34).
 pkgname=steamling-tools
 pkgver=0.2.2
-pkgrel=1
+pkgrel=2
 pkgdesc="Steamling maintenance app: snapshot rollback, base mode switch, internal install, SSH, file sharing and USB file transfer toggles, emulation layer, desktop picker, first-boot diagnostics and root expansion"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -18,12 +18,13 @@ source=('steamling-tools' 'steamling-tools.desktop' 'steamling-installer-gui'
         'steamling-internal-boot-rename' 'steamling-internal-boot-rename.service'
         'steamling-ssh' '53-steamling-ssh.rules' '10-steamling-no-root-login.conf'
         'steamling-share' '55-steamling-share.rules' 'smb.conf' 'steamling-smb.service'
+        '10-steamling-smb-ipv4.conf'
         'steamling-layer' '56-steamling-layer.rules'
         'steamling-diag' 'steamling-diag.service' 'steamling-expand-root' 'steamling-expand-root.service'
         'steamling-mtp' 'steamling-mtp.service' 'steamling-mtp-awake.service' 'steamling-bench')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP')
+            'SKIP' 'SKIP')
 backup=('etc/ssh/sshd_config.d/10-steamling-no-root-login.conf'
         'etc/samba/smb.conf')
 
@@ -56,6 +57,8 @@ package() {
   install -Dm644 "${srcdir}/smb.conf" "${pkgdir}/etc/samba/smb.conf"
   install -Dm644 "${srcdir}/steamling-smb.service" \
     "${pkgdir}/etc/avahi/services/steamling-smb.service"
+  install -Dm644 "${srcdir}/10-steamling-smb-ipv4.conf" \
+    "${pkgdir}/usr/lib/systemd/system/smb.service.d/10-steamling-smb-ipv4.conf"
 
   # Before-and-after measurements for system changes (docs/benchmarking.md).
   install -Dm755 "${srcdir}/steamling-bench" "${pkgdir}/usr/bin/steamling-bench"
