@@ -128,7 +128,6 @@ fpuFullMode = false
 
 
 [EmuCore/GS]
-UpscaleMultiplier = 2.5
 VsyncEnable = false
 DisableMailboxPresentation = false
 ExtendedUpscalingMultipliers = false
@@ -234,7 +233,7 @@ OsdFontPath =
 OsdMessagesPos = 1
 OsdPerformancePos = 3
 Renderer = 14
-upscale_multiplier = 1
+upscale_multiplier = 2.5
 hw_mipmap = true
 HWAccurateAlphaTest = false
 HWAA1 = false
