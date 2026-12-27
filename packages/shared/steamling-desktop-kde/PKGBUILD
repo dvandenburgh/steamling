@@ -2,7 +2,7 @@
 # Build with ./nodeps: makepkg -s would drag all of KDE/Qt into the chroot for a data package.
 pkgname=steamling-desktop-kde
 pkgver=0.2.2
-pkgrel=1
+pkgrel=2
 pkgdesc="steamling KDE defaults shared by the Plasma desktop flavours"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -19,8 +19,8 @@ depends=('bash'
 conflicts=('steamling-desktop<0.1.0-27' 'steamling-desktop-plasma<0.1.0-1.1')
 source=('steamling-desktop-rotate' 'steamling-desktop-rotate.desktop'
         'ksplashrc' 'powerdevilrc' 'kscreenlockerrc' '50-kde-power-key.sh'
-        'kwinrc' 'plasmakeyboardrc')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'kwinrc' 'plasmakeyboardrc' 'plasma-powerdevil-no-ddc.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-desktop-rotate"   "${pkgdir}/usr/bin/steamling-desktop-rotate"
@@ -28,6 +28,8 @@ package() {
     "${pkgdir}/etc/xdg/autostart/steamling-desktop-rotate.desktop"
   install -Dm644 "${srcdir}/ksplashrc"                "${pkgdir}/etc/xdg/ksplashrc"
   install -Dm644 "${srcdir}/powerdevilrc"             "${pkgdir}/etc/xdg/powerdevilrc"
+  install -Dm644 "${srcdir}/plasma-powerdevil-no-ddc.conf" \
+    "${pkgdir}/usr/lib/systemd/user/plasma-powerdevil.service.d/10-steamling-no-ddc.conf"
   install -Dm644 "${srcdir}/kscreenlockerrc"          "${pkgdir}/etc/xdg/kscreenlockerrc"
   install -Dm644 "${srcdir}/kwinrc"                   "${pkgdir}/etc/xdg/kwinrc"
   install -Dm644 "${srcdir}/plasmakeyboardrc"         "${pkgdir}/etc/xdg/plasmakeyboardrc"
