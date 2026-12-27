@@ -1152,7 +1152,15 @@ impl Launch {
                 return Ok(());
             }
         }
-        py::copy2(src, dst)
+        // Moved into place whole: a game that's still running may have the old one loaded, and writing
+        // into that would crash it.
+        let tmp = format!("{dst}.{}.tmp", std::process::id());
+        let copied =
+            py::copy2(src, &tmp).and_then(|()| fs::rename(&tmp, dst).map_err(|e| py::oserr(e, &tmp, Some(dst))));
+        if copied.is_err() {
+            let _ = py::unlink_missing_ok(&tmp);
+        }
+        copied
     }
 
     fn ns_stage_assets(&mut self, base: &str) -> Result<String, String> {
@@ -2079,6 +2087,23 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn a_new_library_leaves_the_one_a_game_has_open() {
+        use std::io::Read;
+        let t = Tmp::new("ns-copy");
+        let (src, dst) = (t.write("share/lib.so", "newer"), t.write("cache/lib.so", "old"));
+        let mut open = fs::File::open(&dst).unwrap();
+        Launch::ns_copy(&src, &dst).unwrap();
+        let mut had = String::new();
+        open.read_to_string(&mut had).unwrap();
+        assert_eq!((had.as_str(), fs::read_to_string(&dst).unwrap().as_str()), ("old", "newer"));
+        // one that can't be put there leaves nothing beside it
+        fs::remove_file(&dst).unwrap();
+        t.mkdir("cache/lib.so/sub");
+        assert!(Launch::ns_copy(&src, &dst).is_err());
+        assert_eq!(fs::read_dir(t.p("cache")).unwrap().count(), 1);
     }
 
     fn sys(t: &Tmp) -> Sys {
