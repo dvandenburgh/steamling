@@ -732,9 +732,11 @@ pub fn run() -> Result<()> {
             .name(BUS)?
             .build()
             .await?;
-        let _ = CONN.set(conn);
-        std::future::pending::<()>().await;
-        Ok(())
+        let _ = CONN.set(conn.clone());
+        // zbus stops reading after a message it can't make sense of, and any program on the bus can
+        // send one. The name would stay ours with nobody answering, so systemd starts this again.
+        conn.closed().await;
+        Err("the connection to D-Bus was cut".into())
     })
 }
 

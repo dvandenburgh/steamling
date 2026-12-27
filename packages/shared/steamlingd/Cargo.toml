@@ -15,7 +15,7 @@ path = "crate/main.rs"
 [dependencies]
 libc = "0.2"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
-zbus = { version = "5.12", default-features = false, features = ["async-io"] }
+zbus = { version = "5.18", default-features = false, features = ["async-io"] }
 x11rb = { version = "0.13", default-features = false }
 png = "0.18"
 
