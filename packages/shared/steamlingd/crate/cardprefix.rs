@@ -69,17 +69,26 @@ enum Stamp {
 
 impl Stamp {
     fn of(path: &Path) -> Option<Stamp> {
-        let m = fs::symlink_metadata(path).ok()?;
-        if m.is_file() {
+        Stamp::read(path).ok().flatten()
+    }
+
+    /// None for what's not there and what's neither a file nor a link. One that can't be read is an
+    /// error, so that it doesn't pass for one that was deleted.
+    fn read(path: &Path) -> io::Result<Option<Stamp>> {
+        let m = match fs::symlink_metadata(path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            m => m?,
+        };
+        Ok(if m.is_file() {
             Some(Stamp::File {
                 size: m.size(),
                 time: i128::from(m.mtime()) * 1_000_000_000 + i128::from(m.mtime_nsec()),
             })
         } else if m.file_type().is_symlink() {
-            Some(Stamp::Link(fs::read_link(path).ok()?.into()))
+            Some(Stamp::Link(fs::read_link(path)?.into()))
         } else {
             None
-        }
+        })
     }
 
     fn newer_than(&self, other: &Stamp) -> bool {
@@ -248,7 +257,7 @@ fn mirror(from: &Path, to: &Path, lasting: bool, interrupted: Interrupted) -> Do
         names.insert(key(Path::new(&e.file_name())));
         if is_dir(&a) {
             changed += mirror(&a, &b, lasting, interrupted)?;
-        } else if let Some(stamp) = Stamp::of(&a) {
+        } else if let Some(stamp) = Stamp::read(&a).at(&a)? {
             if Stamp::of(&b).as_ref() != Some(&stamp) {
                 if interrupted(false) {
                     return Err(Stop::Game);
@@ -320,7 +329,7 @@ fn saves(prefix: &Path) -> Done<Files> {
             }
             if is_dir(&e.path()) {
                 walk(prefix, &rel, found)?;
-            } else if let Some(stamp) = Stamp::of(&e.path()) {
+            } else if let Some(stamp) = Stamp::read(&e.path()).at(&e.path())? {
                 found.insert(key(&rel), (rel, stamp));
             }
         }
@@ -330,7 +339,7 @@ fn saves(prefix: &Path) -> Done<Files> {
     walk(prefix, Path::new("pfx/drive_c"), &mut found)?;
     // Some games keep their settings in the registry. This is the user's part of it.
     let registry = PathBuf::from("pfx/user.reg");
-    if let Some(stamp) = Stamp::of(&prefix.join(&registry)) {
+    if let Some(stamp) = Stamp::read(&prefix.join(&registry)).at(prefix)? {
         found.insert(key(&registry), (registry, stamp));
     }
     Ok(found)
@@ -544,7 +553,7 @@ impl Card {
         for (k, (rel, our)) in ours {
             let to = raw.join(&rel);
             if known.get(&k).is_none_or(|(_, s)| *s != our) {
-                let there = Stamp::of(&to);
+                let there = Stamp::read(&to).at(&to)?;
                 if there.as_ref() != Some(&our) {
                     if there.is_some() && there.as_ref() != known.get(&k).map(|(_, s)| s) {
                         self.keep_aside(id, &to, &rel, "card")?;
