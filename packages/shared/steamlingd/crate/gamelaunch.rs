@@ -72,7 +72,7 @@ const NS_FROM_LAUNCH_OPTIONS: &str = "source=launch-options\n";
 const NS_CACHE_KEEP: [&str; 4] = ["status", "ctrl", "logs", "trial"];
 // A game that Automatic turned the upscaler on for is on trial until it has run for a while, which
 // the layer sees to. After this many starts in a row that came to nothing, it runs without, until
-// the game, its Proton or NeuralScale changes. Governor's upscaler.py has the same number.
+// the game, its drive, its Proton or NeuralScale changes. Governor's upscaler.py has the same number.
 const NS_TRIALS: u32 = 2;
 // Automatic: Governor's pick for every game (upscalerAuto) turns the upscaler on by itself in a
 // game that ships DLSS, FSR or XeSS and has no Upscaler pick of its own. Only the GPU upscalers:
@@ -355,6 +355,20 @@ fn same_drive(path: &str, other: &str) -> io::Result<bool> {
         p = parent(&p);
     }
     Ok(fs::metadata(&p).at(&p)?.dev() == fs::metadata(other).at(other)?.dev())
+}
+
+/// Which filesystem a folder is on. Two microSD cards called the same are mounted in the same place,
+/// and what was found out about a game on one doesn't hold on the other.
+fn drive_of(path: &str) -> String {
+    let Ok(path) = CString::new(path) else { return String::new() };
+    let mut about = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: the path ends in a NUL, and `about` is only read when it was filled in.
+    unsafe {
+        if libc::statvfs(path.as_ptr(), about.as_mut_ptr()) != 0 {
+            return String::new();
+        }
+        format!("{:x}", about.assume_init().f_fsid)
+    }
 }
 
 /// The upscalers a game brings along.
@@ -1420,9 +1434,9 @@ impl Launch {
         let root = py::pathlib(install);
         let Some(build) = Self::ns_game_build(&root, id) else { return Ok(None) };
         let cache = Self::ns_known(base);
-        let about = json!({"path": install, "build": build});
+        let about = json!({"path": install, "build": build, "drive": drive_of(&root)});
         let entry = cache.get(id).and_then(Value::as_object);
-        let same = entry.is_some_and(|e| ["path", "build"].iter().all(|k| e.get(*k) == about.get(*k)));
+        let same = entry.is_some_and(|e| ["path", "build", "drive"].iter().all(|k| e.get(*k) == about.get(*k)));
         if let Some(e) = entry.filter(|_| same) {
             let yes = |key: &str| e.get(key) == Some(&Value::Bool(true));
             if yes("dlss") {
@@ -1502,12 +1516,12 @@ impl Launch {
         let root = py::pathlib(install);
         let found = (self.find_upscalers)(&root, Instant::now() + Duration::from_secs_f64(NS_LOOK_SECONDS));
         let found = found.ok_or("the game's folder can't be looked through")?;
-        // An update may have come in between, and then this is about something else.
-        let build = Self::ns_game_build(&root, id);
-        if build.as_deref() != entry["build"].as_str() {
+        // An update or another card may have come in between, and then this is about something else.
+        let (build, drive) = (Self::ns_game_build(&root, id), drive_of(&root));
+        if build.as_deref() != entry["build"].as_str() || Some(drive.as_str()) != entry["drive"].as_str() {
             return Ok(());
         }
-        let mut record = json!({"path": install, "build": build});
+        let mut record = json!({"path": install, "build": build, "drive": drive});
         Self::ns_found(&mut record, &found, true);
         self.ns_remember(&base, id, record).map_err(|e| e.to_string())
     }
@@ -1520,7 +1534,7 @@ impl Launch {
         let install = self.env.get_or("STEAM_COMPAT_INSTALL_PATH");
         let root = py::pathlib(install.trim_end_matches('/'));
         let build = Self::ns_game_build(&root, id).unwrap_or_default();
-        let of = format!("{} {build} {}", py::strip(&version), tool.unwrap_or(""));
+        let of = format!("{} {build} {} {}", py::strip(&version), drive_of(&root), tool.unwrap_or(""));
         let dir = py::join(base, "trial");
         let note = py::join(&dir, id);
         let before = fs::read_to_string(&note).unwrap_or_default();
@@ -2478,7 +2492,7 @@ mod tests {
         l.find_upscalers = |_, _| panic!("looked again");
         assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), Some(DLSS));
         let saved = read_json(&format!("{}/dlss.json", x.cache)).unwrap();
-        assert_eq!(saved["1091500"], json!({"path": x.game, "build": "100", "dlss": true}));
+        assert_eq!(saved["1091500"], json!({"path": x.game, "build": "100", "drive": drive_of(&x.game), "dlss": true}));
         assert!(fs::read_to_string(format!("{}/dlss.json", x.cache))
             .unwrap()
             .starts_with("{\n \"1091500\": {\n  \"build\""));
@@ -2588,6 +2602,25 @@ mod tests {
         l.ns_look("1091500").unwrap();
         let saved = read_json(&format!("{}/dlss.json", x.cache)).unwrap();
         assert_eq!((&saved["1091500"]["build"], &saved["1091500"]["dlss"]), (&json!("100"), &Value::Null));
+    }
+
+    #[test]
+    fn another_card_with_the_same_name_is_looked_through() {
+        let x = ns();
+        x.ship_dlss("nvngx_dlss.dll");
+        let old = |found: Value| {
+            let mut e = settings(json!({"path": x.game, "build": "100", "drive": "abc"}));
+            e.extend(settings(found));
+            fs::create_dir_all(&x.cache).unwrap();
+            fs::write(format!("{}/dlss.json", x.cache), json!({"1091500": e}).to_string()).unwrap();
+            x.launch(&[]).ns_upscalers(Some("1091500"), &x.cache).unwrap()
+        };
+        assert_eq!(old(json!({"dlss": null, "tries": NS_DLSS_TRIES})), Some(DLSS));
+        assert_eq!(old(json!({"dlss": false, "others": [], "antiCheat": false, "slow": true})), Some(DLSS));
+        assert!(
+            !drive_of(&x.game).is_empty() && drive_of(&x.game) == drive_of("/tmp") && drive_of("/nowhere").is_empty()
+        );
+        assert_eq!(find_upscalers("/nowhere", Instant::now() + Duration::from_secs(5)), None);
     }
 
     #[test]
