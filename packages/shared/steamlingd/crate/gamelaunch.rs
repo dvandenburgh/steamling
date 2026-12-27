@@ -1266,18 +1266,22 @@ impl Launch {
             }
             placed.push(name);
         }
-        fs::write(&marker, placed.join("\n") + "\n").at(&marker).map_err(err)
+        // The folder may be on a microSD card, where every write holds up what the game reads.
+        let list = placed.join("\n") + "\n";
+        if fs::read_to_string(&marker).is_ok_and(|now| now == list) {
+            return Ok(());
+        }
+        fs::write(&marker, list).at(&marker).map_err(err)
     }
 
     fn ns_trust_cert(&self) -> Result<(), String> {
         // NVIDIA's NGX loader is linked into every DLSS game, and before it loads the core
-        // (our nvngx.dll) it checks the file carries a valid NVIDIA signature. Our bridge is signed
-        // at build time with a certificate of our own that names NVIDIA Corporation, and the game's
-        // prefix has to trust that certificate for the loader to accept the bridge. Without this the
-        // loader finds the core in system32 and turns it away, so DLSS never starts. Both the signing
-        // and this trust stay inside the user's own prefix and cover only our own code; the loader
-        // never sees a real NVIDIA binary. The thumbprint and a ready-to-merge registry fragment ship
-        // beside the bridge.
+        // (our nvngx.dll) it checks the file carries an NVIDIA signature. One without is turned away,
+        // and DLSS never starts. Our bridge is signed at build time with a certificate of our own
+        // that names NVIDIA Corporation. A loader may also ask whether that certificate is trusted, so
+        // the game's prefix gets to trust it. Both the signing and this trust stay inside the user's
+        // own prefix and cover only our own code; the loader never sees a real NVIDIA binary. The
+        // thumbprint and a ready-to-merge registry fragment ship beside the bridge.
         let sha1 = fs::read_to_string(py::pjoin(&self.sys.ns_data, "ngx-ca.sha1"));
         let frag = fs::read_to_string(py::pjoin(&self.sys.ns_data, "ngx-ca.reg"));
         let (Ok(sha1), Ok(frag)) = (sha1, frag) else { return Ok(()) };
@@ -1290,10 +1294,10 @@ impl Launch {
         if compat.is_empty() {
             return Ok(());
         }
-        // Proton writes system.reg when it first builds the prefix, overwriting anything we left in
-        // its place, so there's nothing safe to append to until it exists; the cert then goes in on
-        // the next launch. Wine reads system.reg once at launch, before the game runs, so appending
-        // here reaches the game on this same launch.
+        // On a game's first launch Proton has yet to make system.reg, so the cert goes in on the next
+        // one. The loaders seen so far only want the signature to be there, and take the bridge on
+        // the first launch as well. Wine reads system.reg once at launch, before the game runs, so
+        // appending here reaches the game on this same launch.
         let sysreg = py::pjoin(compat, "pfx/system.reg");
         if !is_file(&sysreg) {
             return Ok(());
