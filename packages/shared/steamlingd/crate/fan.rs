@@ -28,6 +28,8 @@ const HYST: i64 = 5000;
 const NEAR_TRIP: [(i64, u32); 3] = [(3000, 255), (6000, 204), (10000, 153)];
 /// How many ticks the distance to a trip is averaged over.
 const TRIP_TICKS: usize = 3;
+/// With no sensor to go by the fan stays as it was for this many ticks, and then runs at full speed.
+const BLIND_TICKS: u32 = 5;
 
 fn curve(mode: &str) -> [i64; 8] {
     match mode {
@@ -67,13 +69,12 @@ fn mode_in(args: &[&str], file: &Path) -> i32 {
 }
 
 /// The game's override while its process lives, else the saved mode ("" when there is none).
-pub fn effective(game_mode: Option<&str>, saved: Option<&str>, alive: impl Fn(&str) -> bool, field: usize) -> String {
+fn effective(game_mode: Option<&str>, saved: Option<&str>, alive: impl Fn(&str) -> bool) -> String {
     if let Some(line) = game_mode.and_then(|t| t.lines().next()) {
-        let words: Vec<&str> = line.split_whitespace().collect();
-        if let Some(pid) = words.first() {
-            let value = words.get(field).copied().unwrap_or("");
-            if value != "-" && alive(pid) {
-                return value.to_string();
+        let mut words = line.split_whitespace();
+        if let (Some(pid), Some(mode)) = (words.next(), words.next()) {
+            if MODES.contains(&mode) && alive(pid) {
+                return mode.to_string();
             }
         }
     }
@@ -140,9 +141,27 @@ impl NearTrip {
 struct Fan {
     curve: Curve,
     near_trip: NearTrip,
+    speed: u32,
+    /// Ticks in a row without a temperature.
+    blind: u32,
 }
 
 impl Fan {
+    /// One tick's speed. No sensor that can be read isn't a cold handheld.
+    fn tick(&mut self, mode: &str, heat: Option<(i64, Option<i64>)>) -> u32 {
+        match heat {
+            Some((mean, left)) => (self.blind, self.speed) = (0, self.pick(mode, mean, left)),
+            None if self.blind == BLIND_TICKS => self.speed = SPEEDS[0],
+            None => {
+                self.blind += 1;
+                if self.blind == BLIND_TICKS {
+                    println!("steamlingd fancontrol: no temperature can be read, running at full speed");
+                }
+            }
+        }
+        self.speed
+    }
+
     fn pick(&mut self, mode: &str, mean: i64, left: Option<i64>) -> u32 {
         let speed = self.curve.pick(mode, mean);
         if mode != "performance" {
@@ -179,12 +198,12 @@ fn sensors(thermal: &str) -> Vec<Sensor> {
     sys::list_paths(thermal, |n| n.starts_with("thermal_zone")).into_iter().filter_map(sensor).collect()
 }
 
-/// The mean of the readable sensors (0 if none), and how far the one closest to its trip is from it,
-/// both in millidegC.
-fn read(sensors: &[Sensor]) -> (i64, Option<i64>) {
+/// The mean of the readable sensors, and how far the one closest to its trip is from it, both in
+/// millidegC. None if none can be read.
+fn read(sensors: &[Sensor]) -> Option<(i64, Option<i64>)> {
     let temps: Vec<(i64, Option<i64>)> = sensors.iter().filter_map(|s| Some((number(&s.temp)?, s.trip))).collect();
-    let mean = temps.iter().map(|(temp, _)| temp).sum::<i64>() / temps.len().max(1) as i64;
-    (mean, temps.iter().filter_map(|(temp, trip)| Some((*trip)? - temp)).min())
+    let mean = temps.iter().map(|(temp, _)| temp).sum::<i64>().checked_div(temps.len() as i64)?;
+    Some((mean, temps.iter().filter_map(|(temp, trip)| Some((*trip)? - temp)).min()))
 }
 
 fn pid_alive(pid: &str) -> bool {
@@ -218,9 +237,8 @@ pub fn run() -> Result<()> {
     while !sys::stopping() {
         let game = fs::read_to_string(GAME_MODE_FILE).ok();
         let saved = fs::read_to_string(MODE_FILE).ok();
-        let mode = effective(game.as_deref(), saved.as_deref(), pid_alive, 1);
-        let (mean, left) = read(&sensors);
-        let speed = fan.pick(&mode, mean, left);
+        let mode = effective(game.as_deref(), saved.as_deref(), pid_alive);
+        let speed = fan.tick(&mode, read(&sensors));
         if last != Some(speed) {
             let _ = fs::write(&pwm, format!("{speed}\n"));
             last = Some(speed);
@@ -340,19 +358,32 @@ mod tests {
         let mut trips: Vec<_> = found.iter().map(|s| s.trip).collect();
         trips.sort();
         assert_eq!(trips, [None, None, Some(85000), Some(85000)]);
-        assert_eq!(read(&found), (74000, Some(5000)));
-        assert_eq!(read(&[]), (0, None));
+        assert_eq!(read(&found), Some((74000, Some(5000))));
+        assert_eq!((read(&found[3..]), read(&[])), (None, None));
         fs::remove_dir_all(&t).unwrap();
+    }
+
+    #[test]
+    fn no_temperature_is_not_a_cold_one() {
+        let mut fan = Fan::default();
+        assert_eq!(fan.tick("", Some((76000, None))), 119);
+        // it stays as it was, as after waking up, when the sensors may take a moment
+        assert!((1..BLIND_TICKS).all(|_| fan.tick("", None) == 119));
+        assert_eq!(fan.tick("", Some((76000, None))), 119);
+        // for good, it's full speed
+        assert!((0..BLIND_TICKS).all(|_| fan.tick("", None) == 119));
+        assert_eq!((fan.tick("", None), fan.tick("", None)), (255, 255));
+        assert_eq!(fan.tick("", Some((50000, None))), 0);
     }
 
     #[test]
     fn a_game_override_counts_while_its_process_lives() {
         let alive = |p: &str| p == "42";
-        assert_eq!(effective(Some("42 performance autopilot\n"), Some("quiet\n"), alive, 1), "performance");
-        assert_eq!(effective(Some("42 performance powersave\n"), None, alive, 2), "powersave");
-        assert_eq!(effective(Some("41 performance -\n"), Some("moderate\n"), alive, 1), "moderate");
-        assert_eq!(effective(Some("42 - balanced\n"), Some("moderate"), alive, 1), "moderate");
-        assert_eq!(effective(Some("42\n"), Some("moderate"), alive, 1), "");
-        assert_eq!(effective(None, None, alive, 1), "");
+        assert_eq!(effective(Some("42 performance autopilot\n"), Some("quiet\n"), alive), "performance");
+        assert_eq!(effective(Some("41 performance -\n"), Some("moderate\n"), alive), "moderate");
+        for line in ["42 - balanced\n", "42\n", "42 loud -\n", ""] {
+            assert_eq!(effective(Some(line), Some("moderate"), alive), "moderate", "{line}");
+        }
+        assert_eq!(effective(None, None, alive), "");
     }
 }
