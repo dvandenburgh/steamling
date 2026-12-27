@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::fs;
+use std::io;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -88,12 +89,29 @@ fn hidden(name: &OsStr) -> bool {
     name.as_bytes().first() == Some(&b'.')
 }
 
-/// The names in a folder that aren't hidden, sorted.
-fn names(dir: &Path) -> Vec<OsString> {
-    let mut v: Vec<OsString> =
-        fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name()).filter(|n| !hidden(n)).collect();
+/// Whether an error means there are no games to be had there, and not that the drive failed.
+fn nothing(e: &io::Error) -> bool {
+    matches!(e.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR | libc::EACCES | libc::ELOOP))
+}
+
+/// The names in a folder that aren't hidden, sorted. All of them or an error: games on a drive that
+/// fails aren't gone.
+fn names(dir: &Path) -> io::Result<Vec<OsString>> {
+    let entries = match fs::read_dir(dir) {
+        Err(e) if nothing(&e) => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut v = entries.map(|e| e.map(|e| e.file_name())).collect::<io::Result<Vec<_>>>()?;
+    v.retain(|n| !hidden(n));
     v.sort();
-    v
+    Ok(v)
+}
+
+fn is_dir(path: &Path) -> io::Result<bool> {
+    match fs::metadata(path) {
+        Err(e) if nothing(&e) => Ok(false),
+        m => Ok(m?.is_dir()),
+    }
 }
 
 type Game = (OsString, OsString);
@@ -115,16 +133,18 @@ fn read_away(path: &Path) -> BTreeMap<Game, PathBuf> {
         .collect()
 }
 
-pub fn sync(emu: &Path, cards: &Path, mounts: &HashSet<PathBuf>) -> std::io::Result<()> {
+/// `mounts` says what's mounted now. It's asked again once the games are known.
+pub fn sync(emu: &Path, cards: &Path, mounts: &dyn Fn() -> HashSet<PathBuf>) -> io::Result<()> {
     let (local, lib) = (emu.join("ROMs"), emu.join("Library"));
     // Sources, highest priority first: the handheld, then each mounted card. A read-only card still
     // gets what is on it listed.
     let mut sources = vec![local.clone()];
+    let now = mounts();
     let mounted: Vec<PathBuf> =
-        names(cards).into_iter().map(|n| cards.join(n)).filter(|d| mounts.contains(d)).collect();
+        names(cards).unwrap_or_default().into_iter().map(|n| cards.join(n)).filter(|d| now.contains(d)).collect();
     for card in &mounted {
         let roms = card.join("Emulation/ROMs");
-        if fs::create_dir_all(&roms).is_ok() || roms.is_dir() {
+        if fs::create_dir_all(&roms).is_ok() || is_dir(&roms)? {
             sources.push(roms);
         }
     }
@@ -134,9 +154,42 @@ pub fn sync(emu: &Path, cards: &Path, mounts: &HashSet<PathBuf>) -> std::io::Res
         for s in SYSTEMS {
             let _ = fs::create_dir_all(src.join(s));
         }
-        systems.extend(names(src).into_iter().filter(|n| src.join(n).is_dir()));
+        for name in names(src)? {
+            if is_dir(&src.join(&name))? {
+                systems.insert(name);
+            }
+        }
     }
     fs::create_dir_all(&lib)?;
+
+    // Every game there should be a link to, or None for a folder that can't be read.
+    let mut games: BTreeMap<&OsString, Option<BTreeMap<OsString, PathBuf>>> = BTreeMap::new();
+    for system in &systems {
+        let mut wanted = Some(BTreeMap::new());
+        for src in &sources {
+            let dir = src.join(system);
+            match (names(&dir), &mut wanted) {
+                (Ok(names), Some(wanted)) => {
+                    for name in names {
+                        let game = dir.join(&name);
+                        wanted.entry(name).or_insert(game); // the handheld's copy wins
+                    }
+                }
+                (Err(e), _) => {
+                    eprintln!("steamling-roms-sync: {}: {e}; its games stay as they were", dir.display());
+                    wanted = None;
+                }
+                (_, None) => {}
+            }
+        }
+        games.insert(system, wanted);
+    }
+    // A card that's pulled out while it's read looks like one whose games were deleted, and Steam's
+    // shortcuts to the favorites among them would go. Its going out has another sync look again.
+    let now = mounts();
+    if let Some(gone) = mounted.iter().find(|m| !now.contains(*m)) {
+        return Err(io::Error::other(format!("{} went out meanwhile", gone.display())));
+    }
 
     let card_out = |target: &Path| target.starts_with(cards) && !mounted.iter().any(|m| target.starts_with(m));
     let away_file = lib.join(".away");
@@ -144,22 +197,14 @@ pub fn sync(emu: &Path, cards: &Path, mounts: &HashSet<PathBuf>) -> std::io::Res
     away.retain(|_, target| card_out(target));
 
     // A folder of the user's that no source has any more can still hold links of ours.
-    let stale = names(&lib).into_iter().filter(|n| !systems.contains(n)).collect::<Vec<_>>();
+    let stale = names(&lib)?.into_iter().filter(|n| !systems.contains(n)).collect::<Vec<_>>();
     for system in systems.iter().chain(&stale) {
         let dir = lib.join(system);
         let known = systems.contains(system);
         if known {
             let _ = fs::create_dir_all(&dir);
         }
-        let mut wanted: BTreeMap<OsString, PathBuf> = BTreeMap::new();
-        if known {
-            for src in &sources {
-                for name in names(&src.join(system)) {
-                    let game = src.join(system).join(&name);
-                    wanted.entry(name).or_insert(game); // the handheld's copy wins
-                }
-            }
-        }
+        let Some(wanted) = games.remove(system).unwrap_or(Some(BTreeMap::new())) else { continue };
         // What's in Library's folder now: links with their targets, and real files, left alone.
         let mut there: HashSet<OsString> = HashSet::new();
         let Ok(entries) = fs::read_dir(&dir) else { continue };
@@ -232,7 +277,7 @@ pub fn run(args: &[&str]) -> i32 {
     }
     let home = std::env::var_os("HOME").filter(|v| !v.is_empty());
     let home = home.unwrap_or_else(|| crate::py::passwd_home().into());
-    match sync(&Path::new(&home).join("Emulation"), &cards(), &mounted()) {
+    match sync(&Path::new(&home).join("Emulation"), &cards(), &mounted) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("steamling-roms-sync: {e}");
@@ -267,7 +312,7 @@ mod tests {
             fs::write(p, "x").unwrap();
         }
         fn sync(&self) {
-            sync(&self.emu, &self.cards, &self.mounts).unwrap();
+            sync(&self.emu, &self.cards, &|| self.mounts.clone()).unwrap();
         }
         fn link(&self, rel: &str) -> Option<String> {
             let t = fs::read_link(self.emu.join("Library").join(rel)).ok()?;
@@ -333,6 +378,30 @@ mod tests {
         w.sync();
         assert!(w.link("gba/Card.gba").is_some());
         assert_eq!(w.away(), "");
+    }
+
+    #[test]
+    fn a_card_pulled_out_while_its_read_keeps_its_games() {
+        let w = World::new("pulled");
+        w.put("media/card/Emulation/ROMs/gba/Card.gba");
+        w.sync();
+        // it's there when the sync starts, and its games aren't when it looks
+        let card = w.cards.join("card");
+        let asked = std::cell::Cell::new(0);
+        let mounts = || {
+            asked.set(asked.get() + 1);
+            if asked.get() == 1 {
+                fs::rename(&card, w.root.join("pulled")).unwrap();
+                fs::create_dir(&card).unwrap();
+                return w.mounts.clone();
+            }
+            HashSet::new()
+        };
+        assert!(sync(&w.emu, &w.cards, &mounts).is_err());
+        assert_eq!(w.link("gba/Card.gba").as_deref(), Some("media/card/Emulation/ROMs/gba/Card.gba"));
+        // the sync that follows its going out
+        sync(&w.emu, &w.cards, &HashSet::new).unwrap();
+        assert!(w.link("gba/Card.gba").is_none() && w.away().starts_with("gba/Card.gba\t"));
     }
 
     #[test]

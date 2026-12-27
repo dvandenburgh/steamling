@@ -542,7 +542,8 @@ impl Init {
         // The folders for each system, on the handheld and on any mounted card, and the links in Library.
         let mounted = romsync::mounted();
         self.part("the shared games list", || {
-            attempt("can't update the shared games list", romsync::sync(&emulation, &self.cards, &mounted)).is_some()
+            attempt("can't update the shared games list", romsync::sync(&emulation, &self.cards, &romsync::mounted))
+                .is_some()
         });
         // A folder the user pointed ES-DE at gets them too, except on a card that isn't mounted: an
         // empty mount point is not the card.
