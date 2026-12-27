@@ -1,9 +1,9 @@
 [package]
 name = "steamlingd"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.85"
-description = "Steamling's resident helpers: power log, motion server, volume rocker, power profiles, power button"
+description = "Steamling's own services and tools in one program: power, fan and sleep, game launches, emulators, controls"
 license = "GPL-2.0-or-later"
 publish = false
 # crate/, not src/: makepkg owns src/ in a package folder.
