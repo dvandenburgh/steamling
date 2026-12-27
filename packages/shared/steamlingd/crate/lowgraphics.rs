@@ -266,10 +266,11 @@ pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result
     if before.is_empty() && files.is_empty() {
         return Ok(None);
     }
-    if !files.is_empty() {
+    let more: Vec<&PathBuf> = files.iter().filter(|f| !before.contains(f)).collect();
+    if !more.is_empty() {
         // first, so that a file is never changed without a note of it
-        let all: Vec<&PathBuf> = before.iter().chain(files.iter().filter(|f| !before.contains(f))).collect();
-        fs::write(&record, all.iter().map(|f| format!("{}\n", f.display())).collect::<String>())?;
+        let all = before.iter().chain(more);
+        fs::write(&record, all.map(|f| format!("{}\n", f.display())).collect::<String>())?;
     }
     for file in before.iter().filter(|f| !files.contains(f)) {
         let Ok(old) = fs::read(file) else { continue };
@@ -286,7 +287,11 @@ pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result
         return Ok(None);
     };
     for file in &files {
-        let old = fs::read(file).unwrap_or_default();
+        let old = match fs::read(file) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
+            // one that's there and can't be read has the game's settings in it
+            old => old?,
+        };
         let (text, how) = read(&old);
         let new = stored(&with(&text, before.contains(file), level), how);
         if new != old {
@@ -395,6 +400,23 @@ mod tests {
         assert_eq!(g.set("Expedition 33", None), None);
         assert_eq!(fs::read_to_string(&ini).unwrap(), own);
         assert!(!g.0.join("data").join(RECORD).exists());
+    }
+
+    #[test]
+    fn a_start_that_changes_nothing_writes_nothing() {
+        let g = Game::new("quiet", "Expedition 33", "Sandfall");
+        let ini = g.write(INI, "[Core.System]\r\n");
+        g.set("Expedition 33", Some(Level::Low)).unwrap();
+        let record = g.0.join("data").join(RECORD);
+        let written = || [&ini, &record].map(|f| fs::metadata(f).unwrap().modified().unwrap());
+        let before = written();
+        g.set("Expedition 33", Some(Level::Low)).unwrap();
+        assert_eq!(written(), before);
+        // a link to itself: it's there, and reading it fails
+        fs::remove_file(&ini).unwrap();
+        std::os::unix::fs::symlink(&ini, &ini).unwrap();
+        assert!(unreal(&g.0.join("data"), &g.0.join("common/Expedition 33"), Some(Level::Low)).is_err());
+        assert!(fs::read_link(&ini).is_ok());
     }
 
     #[test]
