@@ -1,6 +1,8 @@
 // fancontrol - the fan curve, run as root. Nothing else takes PWM control of the fan, so without
 // this it never spins and the device cooks. /var/lib/steamling/fan-mode is re-read every tick,
 // so switching curves is a bare file write with no service restart.
+//   steamlingd fancontrol           the curve (steamling-fancontrol.service)
+//   steamling-fan-mode [MODE]       prints the saved curve, or saves another
 use crate::sys::{self, Result};
 use std::collections::VecDeque;
 use std::fs;
@@ -8,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const MODE_FILE: &str = "/var/lib/steamling/fan-mode";
+const MODES: [&str; 3] = ["quiet", "moderate", "performance"];
 /// Per-game override, "<pid> <fan> <lavd> <appid>" from steamling-game-launch, and from Governor
 /// when a pick is changed while the game runs; "-" = not overridden. The
 /// pid IS the game session, so a dead pid means no override and exits need no cleanup step.
@@ -31,6 +34,35 @@ fn curve(mode: &str) -> [i64; 8] {
         "performance" => [80000, 75000, 70000, 65000, 60000, 55000, 50000, 0],
         "moderate" => [85000, 80000, 75000, 70000, 65000, 60000, 55000, 0],
         _ => [95000, 85000, 80000, 75000, 70000, 65000, 60000, 0], // quiet (default)
+    }
+}
+
+/// steamling-fan-mode: the curve is looked at every tick, so saving it is all there is to do.
+pub fn mode(args: &[&str]) -> i32 {
+    mode_in(args, Path::new(MODE_FILE))
+}
+
+fn mode_in(args: &[&str], file: &Path) -> i32 {
+    match args {
+        [] => {
+            let saved = fs::read_to_string(file).unwrap_or_default();
+            println!("{}", saved.lines().next().map(str::trim).filter(|m| MODES.contains(m)).unwrap_or(MODES[0]));
+            0
+        }
+        [m] if MODES.contains(m) => match sys::atomic_write(file, &format!("{m}\n")) {
+            Ok(()) => {
+                println!("fan mode: {m}");
+                0
+            }
+            Err(e) => {
+                eprintln!("steamling-fan-mode: cannot write {} (run as root): {e}", file.display());
+                1
+            }
+        },
+        _ => {
+            eprintln!("usage: steamling-fan-mode [{}]", MODES.join("|"));
+            2
+        }
     }
 }
 
@@ -213,6 +245,17 @@ pub fn run() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_curve_is_saved() {
+        let dir = std::env::temp_dir().join(format!("steamlingd-fan-mode-{}", std::process::id()));
+        let file = dir.join("fan-mode");
+        assert_eq!(mode_in(&["moderate"], &file), 0);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "moderate\n");
+        assert_eq!((mode_in(&[], &file), mode_in(&["loud"], &file)), (0, 2));
+        assert_eq!(fs::read_to_string(&file).unwrap(), "moderate\n");
+        let _ = fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn steps_and_modes() {

@@ -1,6 +1,9 @@
 // lavd - keeps scx_lavd running in the power mode picked in Governor (/var/lib/steamling/lavd-mode)
 // or, while a game with its own pick runs, that game's mode. Tasks fall back to EEVDF for the
-// moment scx_lavd is down. steamling-lavd-mode reads and sets the mode; this runs the scheduler.
+// moment scx_lavd is down.
+//   steamlingd lavd                          runs the scheduler (steamling-lavd.service)
+//   steamling-lavd-mode [MODE|toggle]        prints the saved mode, or saves another and has the
+//                                            running scheduler switch to it at once
 use crate::fan::GAME_MODE_FILE;
 use crate::sys::{self, Result};
 use std::fs;
@@ -13,6 +16,7 @@ const SCX_LAVD: &str = "/usr/bin/scx_lavd";
 const DEFAULT: &str = "autopilot";
 const MODES: [&str; 4] = ["autopilot", "performance", "balanced", "powersave"];
 const TICK: Duration = Duration::from_secs(3);
+const UNIT: &str = "steamling-lavd.service";
 
 /// The saved mode; anything else would start `scx_lavd --<garbage>` and crash-loop.
 fn saved(text: Option<&str>) -> &str {
@@ -43,6 +47,8 @@ fn stop(child: &mut Option<Child>) {
 
 pub fn run() -> Result<()> {
     sys::catch_stop();
+    // steamling-lavd-mode's way to say the mode changed
+    sys::catch_wake();
     let alive = |pid: &str| pid.bytes().all(|b| b.is_ascii_digit()) && Path::new("/proc").join(pid).is_dir();
     let mut child: Option<Child> = None;
     let mut running = String::new();
@@ -74,9 +80,74 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
+/// steamling-lavd-mode: only the running scheduler is told, the unit is never restarted. systemd
+/// lets it start five times in two minutes, and a few clicks in Governor would use that up and
+/// leave the handheld without the scheduler until the next boot.
+pub fn mode(args: &[&str]) -> i32 {
+    mode_in(args, Path::new(MODE_FILE), &tell)
+}
+
+fn mode_in(args: &[&str], file: &Path, tell: &dyn Fn()) -> i32 {
+    let current = || saved(fs::read_to_string(file).ok().as_deref()).to_string();
+    let pick = match args {
+        [] => {
+            println!("{}", current());
+            return 0;
+        }
+        ["toggle"] => {
+            if current() == "performance" {
+                DEFAULT
+            } else {
+                "performance"
+            }
+        }
+        [m] if MODES.contains(m) => m,
+        _ => {
+            eprintln!("usage: steamling-lavd-mode [{}|toggle]", MODES.join("|"));
+            return 2;
+        }
+    };
+    if let Err(e) = sys::atomic_write(file, &format!("{pick}\n")) {
+        eprintln!("steamling-lavd-mode: cannot write {} (run as root): {e}", file.display());
+        return 1;
+    }
+    tell();
+    println!("scx_lavd mode: {pick}");
+    0
+}
+
+/// Has the running scheduler look at the mode now, or starts it if it isn't running.
+fn tell() {
+    let systemctl = |args: &[&str]| Command::new("systemctl").args(args).status().is_ok_and(|s| s.success());
+    if systemctl(&["is-active", "--quiet", UNIT]) {
+        systemctl(&["kill", "--kill-whom=main", "--signal=SIGUSR1", UNIT]);
+    } else {
+        // down after too many starts, it would stay down until the next boot
+        systemctl(&["reset-failed", UNIT]);
+        systemctl(&["start", "--no-block", UNIT]);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mode_is_saved_and_the_scheduler_told() {
+        let dir = std::env::temp_dir().join(format!("steamlingd-lavd-mode-{}", std::process::id()));
+        let file = dir.join("lavd-mode");
+        let told = std::cell::Cell::new(0);
+        let run = |args: &[&str]| mode_in(args, &file, &|| told.set(told.get() + 1));
+        assert_eq!(run(&[]), 0);
+        assert_eq!(run(&["toggle"]), 0);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "performance\n");
+        assert_eq!(run(&["toggle"]), 0);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "autopilot\n");
+        assert_eq!(run(&["powersave"]), 0);
+        assert_eq!((run(&["turbo"]), run(&["a", "b"])), (2, 2));
+        assert_eq!((fs::read_to_string(&file).unwrap().as_str(), told.get()), ("powersave\n", 3));
+        let _ = fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn modes() {

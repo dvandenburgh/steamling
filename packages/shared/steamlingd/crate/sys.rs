@@ -156,10 +156,27 @@ pub fn stopping() -> bool {
     STOP.load(Ordering::SeqCst)
 }
 
-/// Sleeps for `d`, returning early if a stop signal arrives.
+static WAKE: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_wake(_: libc::c_int) {
+    WAKE.store(true, Ordering::SeqCst);
+}
+
+/// SIGUSR1 cuts a sleep short, so that a setting someone just changed is acted on at once.
+pub fn catch_wake() {
+    // SAFETY: installs an async-signal-safe handler that only stores to an atomic.
+    unsafe {
+        let mut sa: libc::sigaction = std::mem::zeroed();
+        sa.sa_sigaction = on_wake as *const () as usize;
+        libc::sigemptyset(&mut sa.sa_mask);
+        libc::sigaction(libc::SIGUSR1, &sa, std::ptr::null_mut());
+    }
+}
+
+/// Sleeps for `d`, returning early if a stop signal arrives, or SIGUSR1 once `catch_wake` is on.
 pub fn sleep_unless_stopped(d: Duration) {
     let mut ts = libc::timespec { tv_sec: d.as_secs() as _, tv_nsec: d.subsec_nanos() as _ };
-    while !stopping() {
+    while !stopping() && !WAKE.swap(false, Ordering::SeqCst) {
         let mut rem = libc::timespec { tv_sec: 0, tv_nsec: 0 };
         // SAFETY: nanosleep reads ts and writes rem.
         if unsafe { libc::nanosleep(&ts, &mut rem) } == 0 {
@@ -247,6 +264,16 @@ pub fn atomic_write(path: &Path, text: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wake_cuts_a_sleep_short() {
+        catch_wake();
+        // SAFETY: the handler only sets a flag.
+        unsafe { libc::raise(libc::SIGUSR1) };
+        let since = monotonic();
+        sleep_unless_stopped(Duration::from_secs(20));
+        assert!(monotonic() - since < Duration::from_secs(5));
+    }
 
     #[test]
     fn a_part_that_hangs_or_crashes_stays_apart() {

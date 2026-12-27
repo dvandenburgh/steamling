@@ -14,6 +14,8 @@
 //   steamlingd emulators       each emulator and where it is
 // and, under the names of the scripts they replaced (symlinks to this binary):
 //   steamling-gamepad-target   which virtual pad InputPlumber publishes
+//   steamling-lavd-mode        the CPU scheduler's mode, saved and switched to at once
+//   steamling-fan-mode         the fan curve
 //   steamling-perf             command-line client for perfd
 //   steamling-x-window-size    the X screen's size and some windows' (game mode's splash)
 //   steamling-steam-sync       ES-DE, its favorites and the streaming apps as Steam shortcuts
@@ -71,8 +73,10 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | game-cores | emulators | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
-const APPLETS: [(&str, &str); 11] = [
+const APPLETS: [(&str, &str); 13] = [
     ("steamling-gamepad-target", "gamepad-target"),
+    ("steamling-lavd-mode", "lavd-mode"),
+    ("steamling-fan-mode", "fan-mode"),
     ("steamling-perf", "perf"),
     ("steamling-x-window-size", "x-window-size"),
     ("steamling-steam-sync", "steam-sync"),
@@ -113,6 +117,8 @@ fn main() -> ExitCode {
     }
     let result = match args.as_slice() {
         ["gamepad-target", rest @ ..] => return ExitCode::from(padtarget::run(rest) as u8),
+        ["lavd-mode", rest @ ..] => return ExitCode::from(lavd::mode(rest) as u8),
+        ["fan-mode", rest @ ..] => return ExitCode::from(fan::mode(rest) as u8),
         ["perf", rest @ ..] => return ExitCode::from(perfcli::run(rest) as u8),
         ["x-window-size", rest @ ..] => return ExitCode::from(xwin::run(rest) as u8),
         ["steam-sync", rest @ ..] => return ExitCode::from(steamsync::run(rest) as u8),
