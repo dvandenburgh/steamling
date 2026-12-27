@@ -27,8 +27,9 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         # FLAT names: makepkg cannot retrieve local sources from subdirectory paths, so
         # package() maps retroarch-<Core>-<file> back into the retroarch-config/<Core>/ tree.
         'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp' 'retroarch-pixels.slangp'
-        'retroarch-smooth.cfg' 'retroarch-melonDS-melonDS.opt' 'retroarch-melonDS.policy')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'retroarch-smooth.cfg' 'retroarch-melonDS-melonDS.opt' 'retroarch-melonDS.policy'
+        'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -99,7 +100,7 @@ package() {
   local core
   for core in FCEUmm Snes9x Gambatte mGBA 'Genesis Plus GX' PicoDrive 'Beetle PCE Fast' \
               'Beetle SuperGrafx' 'FinalBurn Neo' 'MAME 2003-Plus' Stella ProSystem Handy \
-              'Virtual Jaguar' 'Beetle WonderSwan' 'Beetle NeoPop' 'Beetle VB' melonDS; do
+              'Virtual Jaguar' 'Beetle WonderSwan' 'Beetle NeoPop' 'Beetle VB' melonDS YabaSanshiro; do
     install -Dm644 "${srcdir}/retroarch-pixels.slangp" \
       "${pkgdir}/usr/share/steamling-emulation/retroarch-config/${core}/${core}.slangp"
   done
@@ -111,7 +112,7 @@ package() {
   done
   # The cores' own options. es-retroarch follows two of them: SwanStation's renderer, where "OpenGL"
   # drags the session onto GL, and Mupen64Plus-Next's RDP, which is ParaLLEl's (Vulkan).
-  for core in SwanStation Mupen64Plus-Next Flycast melonDS; do
+  for core in SwanStation Mupen64Plus-Next Flycast melonDS YabaSanshiro; do
     install -Dm644 "${srcdir}/retroarch-${core}-${core}.opt" \
       "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/${core}.opt"
     install -Dm644 "${srcdir}/retroarch-${core}.policy" \
