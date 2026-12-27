@@ -22,12 +22,14 @@ need_root() { [ "$(id -u)" -eq 0 ] || { echo "steamling-mtp: must run as root" >
 
 # The microSD card only when it isn't the root filesystem: then it's already the home folder.
 mounted_sd() {
-  local root_src
+  local root_src target
   root_src="$(findmnt -n -o SOURCE / 2>/dev/null || true)"
   case "${root_src}" in /dev/mmcblk*) return 1 ;; esac
-  findmnt -rn -o SOURCE,TARGET 2>/dev/null \
-    | awk '$1 ~ /^\/dev\/mmcblk[0-9]+p[0-9]+$/ && $2 ~ /^\/run\/media\// { print $2; exit }' \
-    | grep .
+  target="$(findmnt -rn -o SOURCE,TARGET 2>/dev/null \
+    | awk '$1 ~ /^\/dev\/mmcblk[0-9]+p[0-9]+$/ && $2 ~ /^\/run\/media\// { print $2; exit }')"
+  [ -n "${target}" ] || return 1
+  # findmnt writes a space in the name as \x20
+  printf '%b\n' "${target}"
 }
 
 unbind() {
