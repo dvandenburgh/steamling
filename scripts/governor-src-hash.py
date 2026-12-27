@@ -4,11 +4,13 @@
 steamling-decky packages steamling-control/dist/index.js as committed (no node at package build
 time), so a change to src/ that nobody rebuilt never reaches a handheld. `npm run build` ends by
 running this with --write, which stores a hash of everything that goes into the bundle in
-dist/.src-hash; scripts/check.sh runs it with --check and fails when src/ has moved on.
+dist/.src-hash; scripts/check.sh runs it with --check and fails when src/ has moved on, or when the
+source map isn't the one GitHub's own build gets.
 
     governor-src-hash.py [--write | --check]
 """
 import hashlib
+import json
 import pathlib
 import sys
 
@@ -44,6 +46,12 @@ def main():
             return 1
         if built != now:
             print("dist/index.js is older than src/: run npm run build in steamling-control and commit dist/")
+            return 1
+        # with a node_modules that's only a link, the map names the folder it leads to
+        named = json.loads((PLUGIN / "dist/index.js.map").read_bytes())["sources"]
+        if away := [f for f in named if ".." in f.split("/")]:
+            print(f"dist/index.js.map names a file outside the plugin ({away[0]}): "
+                  "run npm ci and npm run build in steamling-control and commit dist/")
             return 1
         return 0
     print(now)
