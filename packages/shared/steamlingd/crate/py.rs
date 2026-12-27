@@ -577,7 +577,7 @@ pub fn copytree(
     copy: fn(&str, &str) -> io::Result<()>,
     exist_ok: bool,
 ) -> io::Result<()> {
-    let entries: Vec<fs::DirEntry> = fs::read_dir(src).at(src)?.filter_map(Result::ok).collect();
+    let entries = fs::read_dir(src).at(src)?.collect::<io::Result<Vec<_>>>().at(src)?;
     if exist_ok {
         fs::create_dir_all(dst).at(dst)?;
     } else {
