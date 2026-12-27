@@ -1,0 +1,47 @@
+From 0dd1b3040756086e1e2c04012b9aa6b9e80e0160 Mon Sep 17 00:00:00 2001
+From: Yichao Yu <yyc1992@gmail.com>
+Date: Sat, 26 Dec 2026 00:32:45 -0500
+Subject: [PATCH] freedreno: fix blitter saving of scissor state
+
+d9150eab287 changed the convention used in freedreno to store
+the scissor coordinates according to hardware convention.
+However, it missed a place where the scissor state is saved and then restored
+through generic gallium code and the coordinate convention
+should be converted back.
+Fix this by converting back to the generic gallium convention before saving.
+Without the fix, the scissor range shrinks by 1x1 pixels
+every time blit is scissored through the generic gallium path
+(e.g. 16bit float formats since df55ea8c51d).
+
+Fixes: d9150eab287 ("freedreno: Massage scissor state at bind time")
+Generated-by: LLM
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47790>
+---
+ src/gallium/drivers/freedreno/freedreno_blitter.c | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/src/gallium/drivers/freedreno/freedreno_blitter.c b/src/gallium/drivers/freedreno/freedreno_blitter.c
+index cf66d338fc47..12cdb55e710d 100644
+--- a/src/gallium/drivers/freedreno/freedreno_blitter.c
++++ b/src/gallium/drivers/freedreno/freedreno_blitter.c
+@@ -80,7 +80,16 @@ fd_blitter_pipe_begin(struct fd_context *ctx, bool render_cond) assert_dt
+                                 ctx->streamout.targets, MESA_PRIM_UNKNOWN);
+    util_blitter_save_rasterizer(ctx->blitter, ctx->rasterizer);
+    util_blitter_save_viewport(ctx->blitter, &ctx->viewport[0]);
+-   util_blitter_save_scissor(ctx->blitter, &ctx->scissor[0]);
++   // `scissor` is passed to `fd_set_scissor_states` during restore,
++   // which assumes the gallium convention
++   // and converts it to the driver's internal convention
++   // (inclusive bounds) by subtracting one from maxx/maxy.
++   // Convert them back to gallium convention before the save
++   // to match that expectation.
++   struct pipe_scissor_state scissor = ctx->scissor[0];
++   scissor.maxx++;
++   scissor.maxy++;
++   util_blitter_save_scissor(ctx->blitter, &scissor);
+    util_blitter_save_fragment_shader(ctx->blitter, ctx->prog.fs);
+    util_blitter_save_blend(ctx->blitter, ctx->blend);
+    util_blitter_save_depth_stencil_alpha(ctx->blitter, ctx->zsa);
+-- 
+2.34.1
+
