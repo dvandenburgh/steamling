@@ -44,7 +44,8 @@ fn write(out: &Path, small: &[usize]) {
     let text = format!("[Service]\nCPUAffinity={}\n", cores.join(" "));
     for unit in UNITS {
         let folder = out.join(format!("{unit}.d"));
-        let written = fs::create_dir_all(&folder).and_then(|()| fs::write(folder.join("50-steamling-small-cores.conf"), &text));
+        let written =
+            fs::create_dir_all(&folder).and_then(|()| fs::write(folder.join("50-steamling-small-cores.conf"), &text));
         if let Err(e) = written {
             eprintln!("{unit}: {e}");
         }

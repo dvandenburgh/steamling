@@ -57,7 +57,7 @@ fn set_line(text: &str, start: &str, line: &str) -> String {
 /// The device a section of a Dolphin pad file is bound to: "evdev/0/..." for a controller.
 fn pad_device<'a>(ini: &'a str, section: &str) -> Option<&'a str> {
     let inside = ini.lines().skip_while(|l| l.strip_prefix('[').and_then(|l| l.strip_suffix(']')) != Some(section));
-    let device = |l: &'a str| Some(l.strip_prefix("Device")?.trim_start_matches(' ').strip_prefix('=')?);
+    let device = |l: &'a str| l.strip_prefix("Device")?.trim_start_matches(' ').strip_prefix('=');
     inside.skip(1).take_while(|l| !l.starts_with('[')).find_map(device).map(|d| d.trim_start_matches(' '))
 }
 
