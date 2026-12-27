@@ -302,29 +302,38 @@ fn unimportant(rel: &Path) -> bool {
     }
 }
 
-/// What a player would miss of a prefix: saves and settings.
-fn saves(prefix: &Path) -> Files {
-    fn walk(prefix: &Path, dir: &Path, found: &mut Files) {
-        for e in fs::read_dir(prefix.join(dir)).into_iter().flatten().flatten() {
+/// What a player would miss of a prefix: saves and settings. All of them or an error: a folder that
+/// couldn't be read would otherwise look like one whose saves the player had deleted.
+fn saves(prefix: &Path) -> Done<Files> {
+    fn walk(prefix: &Path, dir: &Path, found: &mut Files) -> Done<()> {
+        let at = prefix.join(dir);
+        let entries = match fs::read_dir(&at) {
+            // gone since its own folder was read, or never there
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            entries => entries.at(&at)?,
+        };
+        for e in entries {
+            let e = e.at(&at)?;
             let rel = dir.join(e.file_name());
             if rel.strip_prefix("pfx/drive_c").is_ok_and(unimportant) {
                 continue;
             }
             if is_dir(&e.path()) {
-                walk(prefix, &rel, found);
+                walk(prefix, &rel, found)?;
             } else if let Some(stamp) = Stamp::of(&e.path()) {
                 found.insert(key(&rel), (rel, stamp));
             }
         }
+        Ok(())
     }
     let mut found = Files::new();
-    walk(prefix, Path::new("pfx/drive_c"), &mut found);
+    walk(prefix, Path::new("pfx/drive_c"), &mut found)?;
     // Some games keep their settings in the registry. This is the user's part of it.
     let registry = PathBuf::from("pfx/user.reg");
     if let Some(stamp) = Stamp::of(&prefix.join(&registry)) {
         found.insert(key(&registry), (registry, stamp));
     }
-    found
+    Ok(found)
 }
 
 /// The ids Steam has a game running for, with the process that lasts as long as the game does.
@@ -483,8 +492,15 @@ impl Card {
     /// Takes over what changed on the card since it was last in this handheld.
     fn take_from_card(&self, id: &str) -> Done<()> {
         let (raw, here) = (self.raw.join(id), self.here(id));
-        let (known, ours) = (self.known(id), saves(&here));
-        for (k, (rel, theirs)) in saves(&raw) {
+        let (known, ours, theirs) = match (saves(&here), saves(&raw)) {
+            (Ok(ours), Ok(theirs)) => (self.known(id), ours, theirs),
+            // The other games' still can be. `save` puts what's new on the card aside, not over it.
+            (Err(why), _) | (_, Err(why)) => {
+                eprintln!("{id}: saves not taken from the card: {why:?}");
+                return Ok(());
+            }
+        };
+        for (k, (rel, theirs)) in theirs {
             if known.get(&k).is_some_and(|(_, s)| *s == theirs) {
                 continue;
             }
@@ -514,7 +530,7 @@ impl Card {
         if !is_dir(&here) {
             return Ok(0);
         }
-        let mut ours = saves(&here);
+        let mut ours = saves(&here)?;
         let known = self.known(id);
         if ours == known {
             return Ok(0);
@@ -598,7 +614,7 @@ impl Card {
         }
         exchange(&moving, &here).at(&here)?;
         fs::remove_file(&moving).at(&moving)?;
-        self.remember(id, &saves(&here)).at(&here)
+        self.remember(id, &saves(&here)?).at(&here)
     }
 
     /// From here to the card, all of it.
@@ -939,6 +955,36 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_that_cant_be_read_isnt_one_without_saves() {
+        // Root reads everything, so this thread is somebody else. The calls themselves are, unlike
+        // libc's, only for the thread.
+        let root = unsafe { libc::geteuid() } == 0;
+        if root {
+            assert_eq!(unsafe { libc::syscall(libc::SYS_setresuid, -1, 65534, -1) }, 0);
+        }
+        let t = Test::new("unread");
+        t.prefix("7");
+        t.card.prepare().unwrap();
+        t.card.settle(true, &|| None);
+        let games = t.card.here("7").join(SAVE).parent().unwrap().to_path_buf();
+        t.write(&t.card.here("7"), "pfx/drive_c/users/steamuser/Documents/two.sav", "two", 1);
+        fs::set_permissions(&games, fs::Permissions::from_mode(0o300)).unwrap();
+        assert!(t.card.save("7").is_err());
+        assert_eq!(t.there("7", SAVE), "one");
+        // and what another handheld saved isn't put over a file that can't be seen
+        t.write(&t.card.raw.join("7"), SAVE, "elsewhere", 5);
+        t.card.prepare().unwrap();
+        assert_eq!(t.here("7", SAVE), "one");
+        fs::set_permissions(&games, fs::Permissions::from_mode(0o700)).unwrap();
+        t.card.prepare().unwrap();
+        assert_eq!(t.here("7", SAVE), "elsewhere");
+        drop(t);
+        if root {
+            assert_eq!(unsafe { libc::syscall(libc::SYS_setresuid, -1, 0, -1) }, 0);
+        }
+    }
+
+    #[test]
     fn a_new_game_leaves_its_saves_on_the_card_without_passing_for_a_whole_prefix() {
         let t = Test::new("new");
         t.card.prepare().unwrap();
@@ -1111,7 +1157,7 @@ mod tests {
             }
             t.card.prepare().unwrap();
             t.card.save("7").unwrap();
-            let (ours, theirs) = (saves(&here), saves(&raw));
+            let (ours, theirs) = (saves(&here).unwrap(), saves(&raw).unwrap());
             assert_eq!(ours, theirs, "round {round}");
             let aside = t.aside();
             for (n, text) in last.iter().flatten() {
