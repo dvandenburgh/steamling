@@ -2,7 +2,7 @@
 # ./nodeps: makepkg -s would drag all of KDE/Qt into the chroot for a data package.
 pkgname=steamling-desktop-plasma-mobile
 pkgver=0.2.2
-pkgrel=1
+pkgrel=2
 pkgdesc="steamling desktop flavour: Plasma Mobile"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -19,8 +19,9 @@ provides=('steamling-desktop-flavour')
 conflicts=('steamling-desktop<0.1.0-27')
 install='steamling-desktop-plasma-mobile.install'
 source=('steamling-desktop-remove-taskpanel' 'steamling-desktop-remove-taskpanel.desktop'
-        'steamling-panel-touchfix' '98-steamling-panel-touchfix.hook')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'steamling-panel-touchfix' '98-steamling-panel-touchfix.hook'
+        'plasma-settingsrc')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-desktop-remove-taskpanel" \
@@ -30,4 +31,5 @@ package() {
   install -Dm755 "${srcdir}/steamling-panel-touchfix" "${pkgdir}/usr/bin/steamling-panel-touchfix"
   install -Dm644 "${srcdir}/98-steamling-panel-touchfix.hook" \
     "${pkgdir}/usr/share/libalpm/hooks/98-steamling-panel-touchfix.hook"
+  install -Dm644 "${srcdir}/plasma-settingsrc" "${pkgdir}/etc/xdg/plasma-settingsrc"
 }

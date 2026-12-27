@@ -46,15 +46,16 @@ click with the pointer.
 
 ## Turning it off
 
-- **Desktop Plasma:** **System Settings → Game Controller**, switch off **Allow using as pointer
-  and keyboard**.
-- **Either desktop:** run this in Konsole, then switch to game mode and back:
+Run this in Konsole, then switch to game mode and back:
 
-  ```sh
-  kwriteconfig6 --file kwinrc --group Plugins --key gamecontrollerEnabled false
-  ```
+```sh
+kwriteconfig6 --file kwinrc --group Plugins --key gamecontrollerEnabled false
+```
 
-  Set it to `true` (or delete the line from `~/.config/kwinrc`) to turn it back on.
+Set it to `true` (or delete the line from `~/.config/kwinrc`) to turn it back on.
+
+KDE's own **Game Controller** page is hidden from the settings app for now. It kept the controller
+to itself for as long as settings was open, which stopped the pointer.
 
 The on-screen keyboard's D-pad navigation is a separate switch: **Keyboard navigation** in the
 virtual keyboard's settings.

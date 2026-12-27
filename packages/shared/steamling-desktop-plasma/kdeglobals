@@ -2,3 +2,9 @@
 # immutably in ~/.config/plasma-mobile/kdeglobals, so that flavour keeps Breeze.
 [KDE]
 LookAndFeelPackage=com.valve.vapor.desktop
+
+# The Game Controller page opens every controller as soon as System Settings starts, and KWin's
+# controller pointer stops while anything else has the pad open, so the pointer was dead until
+# Settings closed (KDE bug 530563). The page is hidden until KDE opens them only while it's shown.
+[KDE Control Module Restrictions]
+kcm_gamecontroller=false
