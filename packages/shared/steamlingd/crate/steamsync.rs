@@ -360,8 +360,9 @@ fn sync(cfgdir: &Path, desired: &[Vdf]) -> std::io::Result<()> {
         return Ok(());
     }
     let tmp = cfgdir.join("shortcuts.vdf.steamling-tmp");
-    fs::write(&tmp, &blob)?;
-    fs::rename(&tmp, &path)?;
+    fs::write(&tmp, &blob).and_then(|()| fs::rename(&tmp, &path)).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })?;
     println!("[steamling-steam-sync] {account}: {} steamling entries + {} untouched", desired.len(), kept.len());
     Ok(())
 }

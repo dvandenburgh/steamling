@@ -250,13 +250,13 @@ pub fn atomic_write(path: &Path, text: &str) -> io::Result<()> {
         path.file_name().and_then(|n| n.to_str()).unwrap_or("state"),
         std::process::id()
     ));
-    {
-        let mut f = fs::File::create(&tmp)?;
+    let written = fs::File::create(&tmp).and_then(|mut f| {
         f.write_all(text.as_bytes())?;
-        f.sync_all()?;
-    }
-    fs::set_permissions(&tmp, fs::Permissions::from_mode(0o644))?;
-    fs::rename(&tmp, path).inspect_err(|_| {
+        f.set_permissions(fs::Permissions::from_mode(0o644))?;
+        f.sync_all()
+    });
+    // a full disk stops it halfway, and what's there would only take up more of it
+    written.and_then(|()| fs::rename(&tmp, path)).inspect_err(|_| {
         let _ = fs::remove_file(&tmp);
     })
 }

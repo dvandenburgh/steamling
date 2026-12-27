@@ -59,12 +59,13 @@ impl Ctx {
             fs::create_dir_all(dir).map_err(|e| oserr(e, &dir.to_string_lossy(), None))?;
         }
         let tmp = format!("{path}.steamling-tmp");
-        fs::write(&tmp, data).map_err(|e| oserr(e, &tmp, None))?;
-        if let Some(m) = like.and_then(|l| fs::metadata(l).ok()) {
-            fs::set_permissions(&tmp, fs::Permissions::from_mode(m.permissions().mode() & 0o7777))
-                .map_err(|e| oserr(e, &tmp, None))?;
-        }
-        fs::rename(&tmp, path).map_err(|e| oserr(e, &tmp, Some(path)))
+        let mode = like.and_then(|l| fs::metadata(l).ok()).map(|m| m.permissions().mode() & 0o7777);
+        let written = fs::write(&tmp, data)
+            .and_then(|()| mode.map_or(Ok(()), |m| fs::set_permissions(&tmp, fs::Permissions::from_mode(m))))
+            .map_err(|e| oserr(e, &tmp, None));
+        written.and_then(|()| fs::rename(&tmp, path).map_err(|e| oserr(e, &tmp, Some(path)))).inspect_err(|_| {
+            let _ = fs::remove_file(&tmp);
+        })
     }
 
     fn remove(&self, path: &str) -> io::Result<()> {
