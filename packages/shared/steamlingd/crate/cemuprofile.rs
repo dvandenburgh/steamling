@@ -126,7 +126,14 @@ pub fn run() -> i32 {
     }
     let home = std::env::var("HOME").ok().filter(|h| !h.is_empty()).unwrap_or_else(crate::py::passwd_home);
     let path = Path::new(&home).join(".config/Cemu/controllerProfiles/controller0.xml");
-    let profile = fs::read_to_string(&path).ok();
+    let profile = match fs::read_to_string(&path) {
+        // it's there, so it isn't ours to write anew
+        Err(e) if !matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidData) => {
+            eprintln!("steamling: {}: {e}", path.display());
+            return 1;
+        }
+        profile => profile.ok(),
+    };
     if let Some(text) = updated(profile.as_deref(), fs::read_to_string(TEMPLATE).ok().as_deref(), &pads) {
         if let Err(e) = crate::sys::atomic_write(&path, &text) {
             eprintln!("steamling: {}: {e}", path.display());

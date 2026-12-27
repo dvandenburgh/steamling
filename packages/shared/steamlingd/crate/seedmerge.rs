@@ -82,11 +82,21 @@ fn read(path: &str) -> Option<Vec<u8>> {
     fs::read(path).ok()
 }
 
+/// The user's file, or None if there is none. One that's there and can't be read (made by root, or on
+/// a failing drive) is an error: the shipped settings would otherwise take its place.
+fn read_user(path: &str) -> io::Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(data) => Ok(Some(data)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(oserr(e, path, None)),
+    }
+}
+
 // ---------------------------------------------------------------------------- class a
 
 fn class_a_file(c: &Ctx, src: &str, dst: &str, fallback: Option<&str>) -> io::Result<bool> {
     let Some(new) = read(src) else { return Ok(false) };
-    let (cur, base) = (read(dst), c.baseline_for(dst));
+    let (cur, base) = (read_user(dst)?, c.baseline_for(dst));
     let pn = format!("{dst}.steamlingnew");
     let mut old = read(&base);
     if old.is_none() {
@@ -128,7 +138,7 @@ fn class_a(c: &Ctx, src: &str, dst: &str, fallback: Option<&str>) -> io::Result<
         return Ok(());
     }
     // a directory of pad profiles is hundreds of files: log the changes, count the rest
-    let mut current = 0;
+    let (mut current, mut failed) = (0, None);
     let mut dirs = vec![String::new()];
     while let Some(rel_dir) = dirs.pop() {
         let dir = if rel_dir.is_empty() { src.to_string() } else { format!("{src}/{rel_dir}") };
@@ -147,8 +157,10 @@ fn class_a(c: &Ctx, src: &str, dst: &str, fallback: Option<&str>) -> io::Result<
                 continue;
             }
             let fb = fallback.map(|f| format!("{f}/{rel}"));
-            if class_a_file(c, &s, &format!("{dst}/{rel}"), fb.as_deref())? {
-                current += 1;
+            // one file that fails doesn't keep the rest from getting there
+            match class_a_file(c, &s, &format!("{dst}/{rel}"), fb.as_deref()) {
+                Ok(same) => current += usize::from(same),
+                Err(e) => failed = failed.or(Some(e)),
             }
         }
         subdirs.reverse();
@@ -157,7 +169,7 @@ fn class_a(c: &Ctx, src: &str, dst: &str, fallback: Option<&str>) -> io::Result<
     if current > 0 {
         c.log(dst, &format!("{current} file(s) current"));
     }
-    Ok(())
+    failed.map_or(Ok(()), Err)
 }
 
 // ---------------------------------------------------------------------------- values
@@ -810,10 +822,12 @@ fn class_b(
     mode: &str,
     fallback: Option<&str>,
 ) -> Result<(), String> {
+    fn io<T>(r: io::Result<T>) -> Result<T, String> {
+        r.map_err(|e| e.to_string())
+    }
     let Some(seed_data) = read(seed_path) else { return Ok(()) };
     let base_path = c.baseline_for(dst);
-    let io = |r: io::Result<()>| r.map_err(|e| e.to_string());
-    let Some(cur) = read(dst) else {
+    let Some(cur) = io(read_user(dst))? else {
         io(c.write(dst, &seed_data, None))?;
         io(c.write(&base_path, &seed_data, None))?;
         c.log(dst, "seeded");
@@ -1059,6 +1073,27 @@ mod tests {
         let before = fs::metadata(&dst).unwrap().modified().unwrap();
         class_b(&c, "ini", &seed, &dst, Some(&pol), "merge", None).unwrap();
         assert_eq!(fs::metadata(&dst).unwrap().modified().unwrap(), before);
+    }
+
+    #[test]
+    fn settings_that_cant_be_read_are_not_replaced() {
+        let h = Home::new("unreadable");
+        let c = h.ctx(false, true);
+        let seed = h.put("seed", "a = 1\n");
+        h.put("share/dir/a.cfg", "new");
+        h.put("share/dir/b.cfg", "new");
+        // a link to itself: it's there, and reading it fails
+        let there = |rel: &str| {
+            let path = format!("{}/{rel}", h.0);
+            fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(&path, &path).unwrap();
+            path
+        };
+        let (merged, whole) = (there("app.cfg"), there("cfg/dir/a.cfg"));
+        assert!(class_b(&c, "ini", &seed, &merged, None, "merge", None).is_err());
+        assert!(class_a(&c, &format!("{}/share/dir", h.0), &format!("{}/cfg/dir", h.0), None).is_err());
+        assert!([merged, whole].iter().all(|f| fs::read_link(f).is_ok()));
+        assert_eq!(h.get("cfg/dir/b.cfg").unwrap(), "new");
     }
 
     #[test]
