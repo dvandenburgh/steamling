@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "David J. Vandenburgh" <david@vandenburgh.co>
+Date: Sun, 27 Dec 2026 17:30:00 -0500
+Subject: [PATCH] Type a letter once in GTK 3 apps that handle keys themselves
+
+The module committed a letter when its key came up, and never told the app
+that the key going down had been used. GTK's own text fields ignore a key
+press the input method passes on, but Chromium and Electron apps type
+it, so there every letter appeared twice.
+
+Build on GTK's simple input method and leave the typing to it: it commits on
+the press and marks the press as used. All that stays ours is opening
+Steam's keyboard when a text field gets the focus.
+---
+ gtk3/steam-imcontext-gtk.c | 25 ++++---------------------
+ gtk3/steam-imcontext-gtk.h |  4 ++--
+ 2 files changed, 6 insertions(+), 23 deletions(-)
+
+diff --git a/gtk3/steam-imcontext-gtk.c b/gtk3/steam-imcontext-gtk.c
+index 17bb5c4..a682da6 100644
+--- a/gtk3/steam-imcontext-gtk.c
++++ b/gtk3/steam-imcontext-gtk.c
+@@ -35,7 +35,6 @@ static void steam_im_context_class_init(SteamIMContextClass *klass, gpointer cla
+ static void steam_im_context_init(SteamIMContext *steam_im_context, GTypeClass *g_class);
+ 
+ static void steam_im_context_focus_in(GtkIMContext *context);
+-static gboolean steam_im_context_filter_keypress(GtkIMContext *, GdkEventKey *);
+ 
+ GType steam_im_context_get_type()
+ {
+@@ -60,7 +59,10 @@ void steam_im_context_register_type(GTypeModule *type_module)
+     if (_steam_im_context_type)
+         return;
+ 
+-    _steam_im_context_type = g_type_module_register_type(type_module, GTK_TYPE_IM_CONTEXT, "SteamIMContext", &steam_im_context_info, (GTypeFlags)0);
++    // GTK's own input method does the typing: a letter is committed when its key goes down, and the
++    // app is told that the key press has been used. Committing it on the release instead, with the
++    // press left to the app, made Chromium and Electron apps type every letter twice.
++    _steam_im_context_type = g_type_module_register_type(type_module, GTK_TYPE_IM_CONTEXT_SIMPLE, "SteamIMContext", &steam_im_context_info, (GTypeFlags)0);
+ }
+ 
+ GtkIMContext *steam_im_context_new(void)
+@@ -93,7 +95,6 @@ static void steam_im_context_class_init(SteamIMContextClass *klass, gpointer cla
+     gobject_class->finalize = steam_im_context_finalize;
+ 
+     imclass->focus_in = steam_im_context_focus_in;
+-    imclass->filter_keypress = steam_im_context_filter_keypress;
+ }
+ 
+ static void steam_im_context_init(SteamIMContext *self, GTypeClass *g_class)
+@@ -125,21 +126,3 @@ static void steam_im_context_focus_in(GtkIMContext *context)
+         g_warning("Error opening Steam keyboard: %s", error->message);
+     }
+ }
+-
+-static gboolean steam_im_context_filter_keypress(GtkIMContext *context, GdkEventKey *event)
+-{
+-    SteamIMContext *im_context = STEAM_IM_CONTEXT(context);
+-
+-    if (event->type == GDK_KEY_RELEASE) {
+-        gunichar ch = gdk_keyval_to_unicode (event->keyval);
+-        if (ch != 0 && !g_unichar_iscntrl (ch)) {
+-            gchar keyval_utf8[7];
+-            gint length = g_unichar_to_utf8(gdk_keyval_to_unicode(event->keyval), keyval_utf8);
+-            keyval_utf8[length] = '\0';
+-            g_signal_emit_by_name(im_context, "commit", keyval_utf8);
+-            return TRUE;
+-        }
+-    }
+-    return FALSE;
+-}
+-
+diff --git a/gtk3/steam-imcontext-gtk.h b/gtk3/steam-imcontext-gtk.h
+index 4cb38bf..73f769a 100644
+--- a/gtk3/steam-imcontext-gtk.h
++++ b/gtk3/steam-imcontext-gtk.h
+@@ -30,12 +30,12 @@ typedef struct _SteamIMContext SteamIMContext;
+ typedef struct _SteamIMContextClass SteamIMContextClass;
+ 
+ struct _SteamIMContext {
+-    GtkIMContext parent;
++    GtkIMContextSimple parent;
+     gchar* steamExecutable;
+ };
+ 
+ struct _SteamIMContextClass {
+-    GtkIMContextClass parent;
++    GtkIMContextSimpleClass parent;
+ };
+ 
+ #define STEAM_TYPE_IM_CONTEXT            (steam_im_context_get_type())

@@ -3,11 +3,11 @@
 # settings). steamling-steam already sets QT_IM_MODULE=steam and GTK_IM_MODULE=Steam; this is
 # what those names load. Each plugin runs `steam -ifrunning steam://open/keyboard`.
 # Valve builds the Qt plugin against Qt 5, which isn't on the system and which no app here uses:
-# 0001 (PATCHES.md) builds it against Qt 6. The GTK 3 module needs no change; GTK 4 isn't in
-# the base, so its module isn't built.
+# 0001 (PATCHES.md) builds it against Qt 6. 0002 stops the GTK 3 module from typing every letter
+# twice in Heroic and other Chromium-based apps. GTK 4 isn't in the base, so its module isn't built.
 pkgname=steam-im-modules
 pkgver=20240131
-pkgrel=1
+pkgrel=2
 _tag=jupiter-20240131
 _commit=eab7d4c13bbe1372b7b28731b8209c12037e91af   # jupiter-20240131
 pkgdesc="Steam on-screen keyboard input method for Qt 6 and GTK 3 apps"
@@ -17,8 +17,9 @@ license=('LGPL-2.1-or-later')
 depends=('qt6-base' 'gtk3' 'glib2')
 makedepends=('git' 'cmake' 'extra-cmake-modules')
 source=("steam-qt-keyboard-plugin::git+https://github.com/valve-project/steam-qt-keyboard-plugin.git#commit=${_commit}"
-        '0001-Build-the-Qt-plugin-against-Qt-6.patch')
-sha256sums=('SKIP' 'SKIP')
+        '0001-Build-the-Qt-plugin-against-Qt-6.patch'
+        '0002-Type-a-letter-once-in-GTK-3-apps-that-handle-keys-them.patch')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd steam-qt-keyboard-plugin
