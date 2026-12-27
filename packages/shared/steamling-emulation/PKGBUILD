@@ -26,8 +26,9 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'dolphin-WiimoteNew.ini.in' 'rpcs3-Default.yml.in'
         # FLAT names: makepkg cannot retrieve local sources from subdirectory paths, so
         # package() maps retroarch-<Core>-<file> back into the retroarch-config/<Core>/ tree.
-        'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp' 'retroarch-pixels.slangp')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp' 'retroarch-pixels.slangp'
+        'retroarch-smooth.cfg')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -102,6 +103,12 @@ package() {
               'Virtual Jaguar' 'Beetle WonderSwan' 'Beetle NeoPop' 'Beetle VB' melonDS; do
     install -Dm644 "${srcdir}/retroarch-pixels.slangp" \
       "${pkgdir}/usr/share/steamling-emulation/retroarch-config/${core}/${core}.slangp"
+  done
+  # The ones drawn in 3D come at a resolution of their own, near the screen's but not on it.
+  # RetroArch would drop or double whole lines to make up for the difference, so these blend.
+  for core in SwanStation Mupen64Plus-Next Flycast; do
+    install -Dm644 "${srcdir}/retroarch-smooth.cfg" \
+      "${pkgdir}/usr/share/steamling-emulation/retroarch-config/${core}/${core}.cfg"
   done
   # SwanStation's own renderer option; "OpenGL" drags the session onto GL (see es-retroarch).
   install -Dm644 "${srcdir}/retroarch-SwanStation-SwanStation.opt" "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/SwanStation.opt"
