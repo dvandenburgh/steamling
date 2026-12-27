@@ -45,7 +45,7 @@ def set_fan_mode(mode):
 def set_lavd_mode(mode):
     if mode not in LAVD_MODES:
         raise ValueError(f"unknown lavd mode: {mode!r}")
-    # The helper persists the mode and restarts steamling-lavd.service (live scheduler swap).
+    # The helper saves the mode, and the running scheduler switches to it at once.
     proc = run_cmd(["/usr/bin/steamling-lavd-mode", mode], timeout=30)
     if proc is None or proc.returncode != 0:
         detail = ((proc.stderr if proc else "") or "").strip()[-300:]
