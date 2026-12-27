@@ -1,0 +1,9 @@
+# The top screen large on the left and the bottom one half its size beside it, which fills a wide
+# screen. One above the other, as the core has them, each is only half as high as the screen. R2
+# swaps the two.
+melonds_screen_layout = "Hybrid Top"
+# The right stick moves the stylus and a click of it (R3) taps. The core's own is a mouse, which a
+# handheld doesn't have.
+melonds_touch_mode = "Joystick"
+# 3D on a core of its own, so a heavy scene doesn't hold up the rest of the game.
+melonds_threaded_renderer = "enabled"

@@ -1,0 +1,5 @@
+# read by steamling-seed-merge (verbs documented there)
+# melonDS's own values, so a device that never changed them takes the seed's once.
+was melonds_screen_layout "Top/Bottom"
+was melonds_touch_mode "Mouse"
+was melonds_threaded_renderer "disabled"

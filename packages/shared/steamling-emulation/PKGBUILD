@@ -27,8 +27,8 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         # FLAT names: makepkg cannot retrieve local sources from subdirectory paths, so
         # package() maps retroarch-<Core>-<file> back into the retroarch-config/<Core>/ tree.
         'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp' 'retroarch-pixels.slangp'
-        'retroarch-smooth.cfg')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'retroarch-smooth.cfg' 'retroarch-melonDS-melonDS.opt' 'retroarch-melonDS.policy')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -73,8 +73,7 @@ package() {
     "${pkgdir}/usr/share/steamling-emulation/azahar-qt-config.ini.in"
   local pol
   for pol in cemu-settings armsx2-PCSX2 eden-qt-config retroarch es_settings ryujinx-Config \
-             azahar-qt-config dolphin-GCPadNew ppsspp dolphin-GFX \
-             retroarch-SwanStation retroarch-Flycast retroarch-Mupen64Plus-Next; do
+             azahar-qt-config dolphin-GCPadNew ppsspp dolphin-GFX; do
     install -Dm644 "${srcdir}/${pol}.policy" "${pkgdir}/usr/share/steamling-emulation/${pol}.policy"
   done
   install -Dm644 "${srcdir}/cemu-settings.xml.in" \
@@ -110,10 +109,12 @@ package() {
     install -Dm644 "${srcdir}/retroarch-smooth.cfg" \
       "${pkgdir}/usr/share/steamling-emulation/retroarch-config/${core}/${core}.cfg"
   done
-  # SwanStation's own renderer option; "OpenGL" drags the session onto GL (see es-retroarch).
-  install -Dm644 "${srcdir}/retroarch-SwanStation-SwanStation.opt" "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/SwanStation.opt"
-  # N64 on ParaLLEl-RDP and ParaLLEl-RSP (Vulkan); es-retroarch follows the RDP choice.
-  install -Dm644 "${srcdir}/retroarch-Mupen64Plus-Next-Mupen64Plus-Next.opt" \
-    "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/Mupen64Plus-Next.opt"
-  install -Dm644 "${srcdir}/retroarch-Flycast-Flycast.opt" "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/Flycast.opt"
+  # The cores' own options. es-retroarch follows two of them: SwanStation's renderer, where "OpenGL"
+  # drags the session onto GL, and Mupen64Plus-Next's RDP, which is ParaLLEl's (Vulkan).
+  for core in SwanStation Mupen64Plus-Next Flycast melonDS; do
+    install -Dm644 "${srcdir}/retroarch-${core}-${core}.opt" \
+      "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/${core}.opt"
+    install -Dm644 "${srcdir}/retroarch-${core}.policy" \
+      "${pkgdir}/usr/share/steamling-emulation/retroarch-${core}.policy"
+  done
 }
