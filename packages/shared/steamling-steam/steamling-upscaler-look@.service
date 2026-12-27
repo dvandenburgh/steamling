@@ -1,0 +1,9 @@
+[Unit]
+Description=Look through a game's folder for DLSS, FSR and XeSS (%i)
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/steamling/steamlingd upscaler-look %i
+# the game that just started comes first
+Nice=19
+IOSchedulingClass=idle

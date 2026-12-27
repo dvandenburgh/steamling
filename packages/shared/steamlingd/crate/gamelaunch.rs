@@ -98,9 +98,13 @@ const NS_MORE_THAN_UPSCALING: &str = "amd_fidelityfx_";
 // What anti-cheat leaves in a game's folder. It may take a library that isn't the game's own for a
 // cheat, so Automatic keeps away from FSR and XeSS there.
 const NS_ANTI_CHEAT: [&str; 4] = ["easyanticheat", "battleye", "beclient_x64.dll", "start_protected_game.exe"];
-// How long a first look through a game's folder may take before the launch goes on without it.
-// A look cut short is tried again at the next launches, a few times, then not until an update.
+// How long a first look through a game's folder may take before the launch goes on without it. A
+// microSD card that's busy with a download can take minutes. So a look cut short is finished while
+// the game runs (NS_LOOK_UNIT), for the next launch. If that doesn't work out either, launches try
+// it again a few times, then not until an update.
 const NS_DLSS_SECONDS: f64 = 1.5;
+const NS_LOOK_UNIT: &str = "steamling-upscaler-look";
+const NS_LOOK_SECONDS: f64 = 1800.0;
 const NS_DLSS_TRIES: i64 = 3;
 // A folder that's looked through faster than this is looked through at every launch, so an
 // upscaler that came with a mod is noticed right away.
@@ -369,13 +373,28 @@ impl Upscalers {
     }
 }
 
-/// Looks for upscalers anywhere in the game's folder, or gives up when the time is over. DLSS alone
-/// is enough. Linked folders aren't followed.
+/// Looks for upscalers anywhere in the game's folder, or gives up when the time is over or the drive
+/// fails. DLSS alone is enough. Linked folders aren't followed.
 fn find_upscalers(root: &str, deadline: Instant) -> Option<Upscalers> {
+    // a card that was pulled out says nothing about the game
+    let failed = |e: &io::Error| !matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied);
     let (mut stack, mut seen, mut found) = (vec![root.to_string()], 0u64, Upscalers::default());
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = fs::read_dir(&dir) else { continue };
-        for entry in entries.flatten() {
+        // opening a folder is what a slow drive takes its time for
+        if Instant::now() > deadline {
+            return None;
+        }
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if failed(&e) || dir == root => return None,
+            Err(_) => continue,
+        };
+        for entry in entries {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(e) if failed(&e) => return None,
+                Err(_) => continue,
+            };
             seen += 1;
             if seen % 256 == 0 && Instant::now() > deadline {
                 return None;
@@ -777,11 +796,14 @@ impl Launch {
         if is_symlink(compat) || !(self.same_drive)(compat, &self.home()).map_err(|e| e.to_string())? {
             return Ok(());
         }
-        let unit = format!("steamling-card-saves@{id}.service");
+        self.start_unit(&format!("steamling-card-saves@{id}.service"))
+    }
+
+    fn start_unit(&self, unit: &str) -> Result<(), String> {
         let runtime = self.env.get_or("XDG_RUNTIME_DIR");
         // nothing else of Steam's: systemctl would load its libraries
         let env = [("PATH", "/usr/bin:/bin"), ("XDG_RUNTIME_DIR", runtime.as_str())].map(|(k, v)| (k.into(), v.into()));
-        let start = [self.sys.systemctl.as_str(), "--user", "start", "--no-block", unit.as_str()];
+        let start = [self.sys.systemctl.as_str(), "--user", "start", "--no-block", unit];
         run_capture(&start, &env, Duration::from_secs(3)).map(drop)
     }
 
@@ -1397,15 +1419,10 @@ impl Launch {
         let Some(id) = game_id.filter(|_| install.starts_with('/')) else { return Ok(None) };
         let root = py::pathlib(install);
         let Some(build) = Self::ns_game_build(&root, id) else { return Ok(None) };
-        let cache_file = py::pjoin(base, "dlss.json");
-        let mut cache = match read_json(&cache_file) {
-            Ok(Value::Object(m)) => m,
-            _ => Map::new(),
-        };
+        let cache = Self::ns_known(base);
+        let about = json!({"path": install, "build": build});
         let entry = cache.get(id).and_then(Value::as_object);
-        let same = entry.is_some_and(|e| {
-            e.get("path") == Some(&Value::from(install)) && e.get("build") == Some(&Value::from(build.as_str()))
-        });
+        let same = entry.is_some_and(|e| ["path", "build"].iter().all(|k| e.get(*k) == about.get(*k)));
         if let Some(e) = entry.filter(|_| same) {
             let yes = |key: &str| e.get(key) == Some(&Value::Bool(true));
             if yes("dlss") {
@@ -1427,30 +1444,72 @@ impl Launch {
         }
         let started = Instant::now();
         let found = (self.find_upscalers)(&root, started + Duration::from_secs_f64(NS_DLSS_SECONDS));
-        let mut record = json!({"path": install, "build": build, "dlss": found.as_ref().map(|f| f.dlss)});
+        let mut record = about;
         match &found {
             None => {
                 self.log(
-                    "upscaler: the game's folder took too long to look through for DLSS; trying again next launch",
+                    "upscaler: the game's folder took too long to look through for DLSS, so that goes on while the game runs",
                 );
+                record["dlss"] = Value::Null;
                 record["tries"] = json!(tries + 1);
             }
-            Some(f) if !f.dlss => {
-                record["others"] = json!(f.others);
-                record["antiCheat"] = json!(f.anti_cheat);
-                record["slow"] = json!(started.elapsed() > NS_DLSS_QUICK);
-            }
-            Some(_) => {}
+            Some(f) => Self::ns_found(&mut record, f, started.elapsed() > NS_DLSS_QUICK),
         }
         if cache.get(id) != Some(&record) {
-            cache.insert(id.into(), record);
-            py::mkdir(base, 0o777, true, true).map_err(|e| e.to_string())?;
-            let tmp = py::pjoin(base, &format!(".dlss.json.{}", self.pid));
-            if fs::write(&tmp, dump(&Value::Object(cache), 1)).and_then(|()| fs::rename(&tmp, &cache_file)).is_err() {
-                let _ = py::unlink_missing_ok(&tmp);
-            }
+            self.ns_remember(base, id, record).map_err(|e| e.to_string())?;
+        }
+        if found.is_none() {
+            let _ = self.start_unit(&format!("{NS_LOOK_UNIT}@{id}.service"));
         }
         Ok(found)
+    }
+
+    /// What's known about the games' upscalers.
+    fn ns_known(base: &str) -> Map<String, Value> {
+        match read_json(&py::pjoin(base, "dlss.json")) {
+            Ok(Value::Object(m)) => m,
+            _ => Map::new(),
+        }
+    }
+
+    fn ns_found(record: &mut Value, found: &Upscalers, slow: bool) {
+        record["dlss"] = json!(found.dlss);
+        if !found.dlss {
+            record["others"] = json!(found.others);
+            record["antiCheat"] = json!(found.anti_cheat);
+            record["slow"] = json!(slow);
+        }
+    }
+
+    fn ns_remember(&self, base: &str, id: &str, record: Value) -> io::Result<()> {
+        py::mkdir(base, 0o777, true, true)?;
+        let mut cache = Self::ns_known(base);
+        cache.insert(id.into(), record);
+        let tmp = py::pjoin(base, &format!(".dlss.json.{}", self.pid));
+        let saved = fs::write(&tmp, dump(&Value::Object(cache), 1))
+            .and_then(|()| fs::rename(&tmp, py::pjoin(base, "dlss.json")));
+        if saved.is_err() {
+            let _ = py::unlink_missing_ok(&tmp);
+        }
+        Ok(())
+    }
+
+    /// Finishes a look through a game's folder that its launch had no time for.
+    fn ns_look(&mut self, id: &str) -> Result<(), String> {
+        let base = self.ns_cache_dir();
+        let entry = Self::ns_known(&base).get(id).cloned().unwrap_or_default();
+        let Some(install) = entry["path"].as_str().filter(|_| entry["dlss"].is_null()) else { return Ok(()) };
+        let root = py::pathlib(install);
+        let found = (self.find_upscalers)(&root, Instant::now() + Duration::from_secs_f64(NS_LOOK_SECONDS));
+        let found = found.ok_or("the game's folder can't be looked through")?;
+        // An update may have come in between, and then this is about something else.
+        let build = Self::ns_game_build(&root, id);
+        if build.as_deref() != entry["build"].as_str() {
+            return Ok(());
+        }
+        let mut record = json!({"path": install, "build": build});
+        Self::ns_found(&mut record, &found, true);
+        self.ns_remember(&base, id, record).map_err(|e| e.to_string())
     }
 
     /// Whether Automatic may turn the upscaler on once more. If so, leaves a note that the layer
@@ -1459,7 +1518,8 @@ impl Launch {
         let err = |e: io::Error| e.to_string();
         let version = fs::read_to_string(py::pjoin(&self.sys.ns_data, "VERSION")).unwrap_or_default();
         let install = self.env.get_or("STEAM_COMPAT_INSTALL_PATH");
-        let build = Self::ns_game_build(&py::pathlib(install.trim_end_matches('/')), id).unwrap_or_default();
+        let root = py::pathlib(install.trim_end_matches('/'));
+        let build = Self::ns_game_build(&root, id).unwrap_or_default();
         let of = format!("{} {build} {}", py::strip(&version), tool.unwrap_or(""));
         let dir = py::join(base, "trial");
         let note = py::join(&dir, id);
@@ -1948,6 +2008,21 @@ pub fn run(args: &[OsString]) -> i32 {
     }));
     launch.prepare(args);
     launch.exec(args)
+}
+
+/// `steamling-upscaler-look@ID.service`: what a launch had no time for.
+pub fn look(args: &[&str]) -> i32 {
+    let [id] = args else {
+        eprintln!("usage: steamlingd upscaler-look APPID");
+        return 2;
+    };
+    match Launch::new(Env::from_process(), Sys::real()).ns_look(id) {
+        Ok(()) => 0,
+        Err(why) => {
+            eprintln!("{NS_LOOK_UNIT}: {why}");
+            1
+        }
+    }
 }
 
 #[cfg(test)]
@@ -2470,6 +2545,49 @@ mod tests {
             assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), None);
         }
         assert_eq!(LOOKS.with(Cell::get), NS_DLSS_TRIES);
+    }
+
+    /// systemctl that writes down what it's asked for.
+    fn systemctl(t: &Tmp) {
+        t.write("systemctl", &format!("#!/bin/sh\necho \"$*\" >> {}\n", t.p("calls")));
+        fs::set_permissions(t.p("systemctl"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+
+    #[test]
+    fn a_look_cut_short_is_finished_while_the_game_runs() {
+        let x = ns();
+        systemctl(&x.t);
+        x.ship_dlss("libxess.dll");
+        let mut l = x.launch(&[]);
+        l.find_upscalers = |_, _| None;
+        assert_eq!(l.ns_upscalers(Some("1091500"), &x.cache).unwrap(), None);
+        let calls = fs::read_to_string(x.t.p("calls")).unwrap();
+        assert_eq!(calls, "--user start --no-block steamling-upscaler-look@1091500.service\n");
+        // what that runs
+        l.find_upscalers = find_upscalers;
+        l.ns_look("1091500").unwrap();
+        // and the next launch goes by it, without a look of its own
+        l.find_upscalers = |_, _| panic!("looked again");
+        let found = l.ns_upscalers(Some("1091500"), &x.cache).unwrap().unwrap();
+        assert!(!found.dlss && found.others.len() == 1);
+        // nothing to do for a game that's known, or that isn't
+        l.ns_look("1091500").unwrap();
+        l.ns_look("5").unwrap();
+    }
+
+    #[test]
+    fn a_look_that_was_overtaken_says_nothing() {
+        let x = ns();
+        let mut l = x.launch(&[]);
+        l.find_upscalers = |_, _| None;
+        l.ns_upscalers(Some("1091500"), &x.cache).unwrap();
+        // the card was pulled out meanwhile
+        assert!(l.ns_look("1091500").is_err());
+        l.find_upscalers = |_, _| Some(Upscalers::default());
+        fs::write(&x.manifest, fs::read_to_string(&x.manifest).unwrap().replace("\"100\"", "\"101\"")).unwrap();
+        l.ns_look("1091500").unwrap();
+        let saved = read_json(&format!("{}/dlss.json", x.cache)).unwrap();
+        assert_eq!((&saved["1091500"]["build"], &saved["1091500"]["dlss"]), (&json!("100"), &Value::Null));
     }
 
     #[test]

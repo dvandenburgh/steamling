@@ -2,7 +2,7 @@
 # gamescope launcher, and the ARM-Proton compat-tool plumbing.
 pkgname=steamling-steam
 pkgver=0.2.2
-pkgrel=3
+pkgrel=4
 pkgdesc="Native ARM64 Steam Big Picture (gamescope) for the RP6 — installer + launcher"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -24,7 +24,7 @@ depends=('steamling-base' 'steamling-steam-full' 'steamling-bsp-common>=0.1.0-24
          'xcb-util-cursor'  # Qt's xcb platform: KDE's file picker portal in game mode
          # Game mode's on-screen keyboard for Qt and GTK apps, its desktop portals and notifications.
          'steam-im-modules' 'xdg-desktop-portal' 'xdg-desktop-portal-holo' 'xdg-desktop-portal-gamescope'
-         'steam_notif_daemon' 'steamlingd>=0.1.0-27')
+         'steam_notif_daemon' 'steamlingd>=0.1.0-33')
 install=steamling-steam.install
 source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash.sh' 'steam' 'steam.desktop'
         'steam-256.png' 'steam-512.png'
@@ -35,10 +35,10 @@ source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash.sh' 
         'steamling-oobe-marker' 'steamling-oobe-marker.service'
         'steamling-steam-overlay.conf'
         'steamling-gamemode.target' 'gamescope-portals.conf' 'kde.portal'
-        'gamescope-session.service')
+        'gamescope-session.service' 'steamling-upscaler-look@.service')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-steam-install" "${pkgdir}/usr/bin/steamling-steam-install"
@@ -65,6 +65,8 @@ package() {
   # Named bare in every game's launch options (Governor), so it must stay on PATH under
   # this name: never move or rename it. steamlingd answers to it.
   ln -sf ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-game-launch"
+  install -Dm644 "${srcdir}/steamling-upscaler-look@.service" \
+    "${pkgdir}/usr/lib/systemd/user/steamling-upscaler-look@.service"
   install -Dm644 "${srcdir}/steamling-steam-env"             "${pkgdir}/usr/lib/steamling/steamling-steam-env"
   ln -sf steamlingd "${pkgdir}/usr/lib/steamling/steamling-steam-channel"
   install -Dm755 "${srcdir}/steamling-proton-wrapper"        "${pkgdir}/usr/lib/steamling/steamling-proton-wrapper"

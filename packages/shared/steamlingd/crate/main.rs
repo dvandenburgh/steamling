@@ -12,6 +12,7 @@
 // and two that only answer a question:
 //   steamlingd game-cores      the cores games run on, for steamling-steam-env
 //   steamlingd emulators       each emulator and where it is
+//   steamlingd upscaler-look   which upscalers a game has, when its launch had no time to find out
 // and, under the names of the scripts they replaced (symlinks to this binary):
 //   steamling-gamepad-target   which virtual pad InputPlumber publishes
 //   steamling-lavd-mode        the CPU scheduler's mode, saved and switched to at once
@@ -128,6 +129,7 @@ fn main() -> ExitCode {
         ["seed-merge", rest @ ..] => return ExitCode::from(seedmerge::run(rest) as u8),
         ["roms-init", rest @ ..] => return ExitCode::from(romsinit::run(rest) as u8),
         ["roms-sync", rest @ ..] => return ExitCode::from(romsync::run(rest) as u8),
+        ["upscaler-look", rest @ ..] => return ExitCode::from(gamelaunch::look(rest) as u8),
         ["emulators"] => return ExitCode::from(emulaunch::list() as u8),
         ["gamepad-calibration", rest @ ..] => return ExitCode::from(padcal::run(rest) as u8),
         ["panel-calibration", rest @ ..] => return ExitCode::from(panelcal::run(rest) as u8),

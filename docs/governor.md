@@ -165,7 +165,8 @@ alone that has no upscaler of its own picked below.
 - A game follows Automatic until you pick an **Upscaler** for it (**Off** included). Picking
   **Automatic** in its list hands it back.
 - The game's folder is checked for DLSS, FSR and XeSS when it starts. Pick the game under **One Game**
-  to see the result.
+  to see the result. If a busy microSD card makes that take too long, the check finishes while you
+  play, and the upscaler comes on the next time you start the game.
 - While the game runs, **Right Now** there says whether the upscaler is working.
 - Next to anti-cheat it leaves FSR and XeSS alone. An upscaler you pick for the game yourself is used
   anyway, which is at your own risk in online games.
