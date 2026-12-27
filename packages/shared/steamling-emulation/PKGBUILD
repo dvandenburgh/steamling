@@ -26,8 +26,8 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'dolphin-WiimoteNew.ini.in' 'rpcs3-Default.yml.in'
         # FLAT names: makepkg cannot retrieve local sources from subdirectory paths, so
         # package() maps retroarch-<Core>-<file> back into the retroarch-config/<Core>/ tree.
-        'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp' 'retroarch-pixels.slangp')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -92,6 +92,17 @@ package() {
     "${pkgdir}/usr/share/steamling-emulation/rpcs3-Default.yml.in"
   install -Dm644 "${srcdir}/retroarch-mGBA-gba.cfg"    "${pkgdir}/usr/share/steamling-emulation/retroarch-config/mGBA/gba.cfg"
   install -Dm644 "${srcdir}/retroarch-mGBA-gba.slangp" "${pkgdir}/usr/share/steamling-emulation/retroarch-config/mGBA/gba.slangp"
+  # The consoles that draw in pixels: every pixel comes out the same size, however the picture is
+  # scaled, for next to no GPU time. Without it a Super Nintendo game on a 1080-line screen has
+  # pixels 5 wide beside others 6 wide, which shimmers as it scrolls. A folder is called what its
+  # core calls itself.
+  local core
+  for core in FCEUmm Snes9x Gambatte mGBA 'Genesis Plus GX' PicoDrive 'Beetle PCE Fast' \
+              'Beetle SuperGrafx' 'FinalBurn Neo' 'MAME 2003-Plus' Stella ProSystem Handy \
+              'Virtual Jaguar' 'Beetle WonderSwan' 'Beetle NeoPop' 'Beetle VB' melonDS; do
+    install -Dm644 "${srcdir}/retroarch-pixels.slangp" \
+      "${pkgdir}/usr/share/steamling-emulation/retroarch-config/${core}/${core}.slangp"
+  done
   # SwanStation's own renderer option; "OpenGL" drags the session onto GL (see es-retroarch).
   install -Dm644 "${srcdir}/retroarch-SwanStation-SwanStation.opt" "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/SwanStation.opt"
   # N64 on ParaLLEl-RDP and ParaLLEl-RSP (Vulkan); es-retroarch follows the RDP choice.

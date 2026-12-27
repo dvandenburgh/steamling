@@ -6,6 +6,8 @@ never ~^video_(window|fullscreen_x|fullscreen_y)
 was core_updater_buildbot_cores_url ""
 was libretro_info_path "~/.config/retroarch/cores"
 was libretro_info_path ":/info"
+# RetroArch's own, with no core shader to load.
+was video_shader_enable "false"
 # RetroArch's own autosave interval: saves only on exit.
 was autosave_interval "0"
 # RetroArch's own: frames paced by the sound, which wants a buffer half this size.
