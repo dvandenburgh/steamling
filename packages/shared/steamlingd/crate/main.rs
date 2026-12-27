@@ -9,6 +9,9 @@
 //   steamlingd fancontrol      the fan curve
 //   steamlingd lavd            keeps scx_lavd running in the picked power mode
 //   steamlingd rt-ladder       realtime priorities for the GPU, display and audio kernel threads
+// and two that only answer a question:
+//   steamlingd game-cores      the cores games run on, for steamling-steam-env
+//   steamlingd emulators       each emulator and where it is
 // and, under the names of the scripts they replaced (symlinks to this binary):
 //   steamling-gamepad-target   which virtual pad InputPlumber publishes
 //   steamling-perf             command-line client for perfd
@@ -65,7 +68,7 @@ mod xwin;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | gamepad-target <kind>|--apply|--dock";
+const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | game-cores | emulators | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
 const APPLETS: [(&str, &str); 11] = [

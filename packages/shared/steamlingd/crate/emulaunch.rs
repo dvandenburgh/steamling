@@ -4,7 +4,7 @@
 //   es-<emulator> [args...]         ES-DE's way to each standalone emulator (es_systems.xml). ES-DE
 //                                   doesn't come through steamling-play: keep the two aligned
 //   es-retroarch [args...]          every RetroArch start, from either
-//   steamlingd emulators            each emulator and where it is, for steamling-roms-init
+//   steamlingd emulators            each emulator and where it is, as steamling-roms-init finds them
 //
 // Each cleans Steam's settings out of the environment, writes the emulator's log, moves onto the
 // game cores and becomes the emulator.
@@ -467,7 +467,6 @@ pub fn wrapper(name: &str, args: &[OsString]) -> Option<i32> {
     EMULATORS.iter().find(|e| e.wrapper == name).map(|e| Launch::new().emulator(e, args))
 }
 
-/// Every emulator we know, one a line, with where it is after a tab, or nothing there.
 /// Every emulator there is, and where this handheld has it.
 pub fn found() -> Vec<(&'static str, Option<PathBuf>)> {
     let launch = Launch::new();
@@ -479,6 +478,7 @@ pub fn command(name: &str) -> bool {
     Launch::new().on_path(name).is_some()
 }
 
+/// Every emulator we know, one a line, with where it is after a tab, or nothing there.
 pub fn list() -> i32 {
     let mut out = Vec::new();
     for (name, path) in found() {
