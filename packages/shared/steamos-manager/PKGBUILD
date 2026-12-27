@@ -2,7 +2,7 @@
 # upstream Rust is needed because the locked base carries no rust/cargo.
 pkgname=steamos-manager
 pkgver=26.4.1.r52.g2c51fc8
-pkgrel=6
+pkgrel=7
 _commit=2c51fc82eabc95f9a61235ca98d4a5249c14239f
 _rustver=1.99.0
 pkgdesc="SteamOS Manager daemon (Steam's system-integration D-Bus service)"
@@ -17,16 +17,15 @@ source=("steamos-manager::git+https://gitlab.steamos.cloud/holo/steamos-manager.
         '0001-Allow-CpuScaling1-to-be-served-by-a-remote-interface.patch'
         '0002-inputplumber-Only-manage-target-devices-when-configu.patch'
         '0003-wifi-Never-switch-the-backend.patch'
-        '0004-remote-Relay-property-changes-for-remotes-present-at.patch'
         '0005-ds_inhibit-Default-to-disabled.patch'
         '0006-screenreader-Make-speech-dispatcher-an-optional-defa.patch'
-        '0007-remote-Keep-configured-remotes-exported-across-owner.patch'
         '0008-power-Add-a-power_supply-battery-charge-limit-method.patch'
         '0009-power-Read-an-end-threshold-of-100-back-as-no-limit.patch'
+        '0010-remote-Export-configured-remotes-once.patch'
         'platform.toml' 'steamling-remotes.toml' '10-steamling.conf')
 sha256sums=('SKIP'
             '5a30ce742be0835d9b23fc862db5cbbbc71464e1c9b1fca22917e10e4ba32a92'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP')
 
 _toolchain() {
@@ -43,7 +42,7 @@ prepare() {
   cd steamos-manager
   # Patch numbers are never reused; dropped ones are listed in PATCHES.md.
   local p
-  for p in "${srcdir}"/000[1-9]-*.patch; do
+  for p in "${srcdir}"/00[0-9][0-9]-*.patch; do
     patch -p1 < "${p}"
   done
   cargo fetch --locked
