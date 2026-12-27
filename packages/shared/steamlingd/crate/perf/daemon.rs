@@ -115,9 +115,14 @@ impl Hardware {
         for (name, value, last) in steps {
             if Some(value) != last {
                 write(format!("{gpu}/{name}"), value)?;
+                // noted one by one: the next change has to know what went in if the other one didn't
+                if name == "max_freq" {
+                    self.gpu_req.1 = Some(value);
+                } else {
+                    self.gpu_req.0 = Some(value);
+                }
             }
         }
-        self.gpu_req = (Some(lo), Some(hi));
         Ok(())
     }
 
@@ -257,11 +262,15 @@ impl Perf {
         }
     }
 
-    fn save_state(&self) -> Io<()> {
+    /// For the next boot. The clocks are in force already, so a full disk is no reason to tell Steam
+    /// they aren't.
+    fn save_state(&self) {
         let text = json!({"profile": self.profile, "gpu_level": self.gpu_level, "manual_mhz": self.manual_mhz})
             .to_string()
             + "\n";
-        sys::atomic_write(Path::new(STATE), &text).map_err(|e| e.to_string())
+        if let Err(e) = sys::atomic_write(Path::new(STATE), &text) {
+            log(&format!("the pick won't outlast a restart: {STATE}: {e}"));
+        }
     }
 
     fn resolved(&self, eff: &Eff, pid: &str) -> pp::Resolved {
@@ -380,11 +389,13 @@ impl Perf {
         }
         let old = std::mem::replace(&mut self.profile, pid.to_string());
         if let Err(e) = self.apply() {
-            // Report what is still in force, not a profile whose clocks never went in.
+            // Report what is still in force, not a profile whose clocks never went in, and take back
+            // the ones that did.
             self.profile = old;
+            let _ = self.apply();
             return Err(e);
         }
-        self.save_state()?;
+        self.save_state();
         Ok(true)
     }
 
@@ -404,9 +415,10 @@ impl Perf {
         }
         if let Err(e) = self.apply() {
             (self.gpu_level, self.manual_mhz) = old;
+            let _ = self.apply();
             return Err(e);
         }
-        self.save_state()?;
+        self.save_state();
         Ok(true)
     }
 
@@ -456,7 +468,11 @@ impl Perf {
                 if now { "on external power" } else { "on battery" },
                 self.running_profile()
             ));
-            self.apply()?;
+            if let Err(e) = self.apply() {
+                // so that the next event tries again
+                self.external_power = !now;
+                return Err(e);
+            }
         }
         Ok(json!({"external_power": now, "changed": true}))
     }
@@ -742,9 +758,38 @@ pub fn run() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::external_power_in;
+    use super::{external_power_in, Hardware};
+    use std::collections::{BTreeMap, HashMap};
     use std::fs;
     use std::path::PathBuf;
+
+    #[test]
+    fn half_a_clock_change_is_not_forgotten() {
+        let gpu = std::env::temp_dir().join(format!("steamlingd-gpu-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&gpu);
+        fs::create_dir_all(&gpu).unwrap();
+        let mut hw = Hardware {
+            policies: BTreeMap::new(),
+            gpu: Some(gpu.display().to_string()),
+            gpu_freqs: vec![100, 300, 680],
+            cpu_req: HashMap::new(),
+            gpu_req: (None, None),
+            soc: String::new(),
+        };
+        let now = || ["min_freq", "max_freq"].map(|f| fs::read_to_string(gpu.join(f)).unwrap_or_default());
+        hw.set_gpu_range(100, 680).unwrap();
+        assert_eq!(now(), ["100", "680"]);
+        // the minimum doesn't take
+        fs::remove_file(gpu.join("min_freq")).unwrap();
+        fs::create_dir(gpu.join("min_freq")).unwrap();
+        assert!(hw.set_gpu_range(200, 300).is_err());
+        assert_eq!(now()[1], "300");
+        // the old range is asked for again, and the maximum has to go back up for that
+        fs::remove_dir(gpu.join("min_freq")).unwrap();
+        hw.set_gpu_range(100, 680).unwrap();
+        assert_eq!(now()[1], "680");
+        fs::remove_dir_all(gpu).unwrap();
+    }
 
     fn tree(name: &str, supplies: &[(&str, &[(&str, &str)])]) -> PathBuf {
         let root = std::env::temp_dir().join(format!("steamlingd-psy-{name}-{}", std::process::id()));
