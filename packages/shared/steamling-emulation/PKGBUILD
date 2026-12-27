@@ -29,8 +29,8 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp' 'retroarch-pixels.slangp'
         'retroarch-smooth.cfg' 'retroarch-melonDS-melonDS.opt' 'retroarch-melonDS.policy'
         'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy' 'retroarch-mGBA-mGBA.opt'
-        'retroarch-mGBA.policy')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'retroarch-mGBA.policy' 'dolphin-Hotkeys.ini.in')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -90,6 +90,8 @@ package() {
     "${pkgdir}/usr/share/steamling-emulation/dolphin-GCPadNew.ini.in"
   install -Dm644 "${srcdir}/dolphin-WiimoteNew.ini.in" \
     "${pkgdir}/usr/share/steamling-emulation/dolphin-WiimoteNew.ini.in"
+  install -Dm644 "${srcdir}/dolphin-Hotkeys.ini.in" \
+    "${pkgdir}/usr/share/steamling-emulation/dolphin-Hotkeys.ini.in"
   install -Dm644 "${srcdir}/rpcs3-Default.yml.in" \
     "${pkgdir}/usr/share/steamling-emulation/rpcs3-Default.yml.in"
   install -Dm644 "${srcdir}/retroarch-mGBA-gba.cfg"    "${pkgdir}/usr/share/steamling-emulation/retroarch-config/mGBA/gba.cfg"

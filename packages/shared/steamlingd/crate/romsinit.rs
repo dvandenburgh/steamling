@@ -30,11 +30,12 @@ const LABELS: [(&str, &str); 10] = [
     ("rpcs3", "RPCS3 (PS3)"),
 ];
 /// Dolphin's files: ours, and how the policy that goes with it is called.
-const DOLPHIN: [(&str, Option<&str>); 4] = [
+const DOLPHIN: [(&str, Option<&str>); 5] = [
     ("Dolphin.ini", None),
     ("GFX.ini", Some("dolphin-GFX")),
     ("GCPadNew.ini", Some("dolphin-GCPadNew")),
     ("WiimoteNew.ini", None),
+    ("Hotkeys.ini", None),
 ];
 /// Far longer than any part takes.
 const PART_LIMIT: Duration = Duration::from_secs(60);
@@ -517,6 +518,7 @@ impl Init {
                 ".config/dolphin-emu/GFX.ini",
                 ".config/dolphin-emu/GCPadNew.ini",
                 ".config/dolphin-emu/WiimoteNew.ini",
+                ".config/dolphin-emu/Hotkeys.ini",
             ],
             "cemu" => &[".config/Cemu/settings.xml"],
             "ppsspp" => &[".config/ppsspp/PSP/SYSTEM/ppsspp.ini"],

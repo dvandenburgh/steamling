@@ -1,0 +1,18 @@
+# Dolphin hotkeys seed (-> ~/.config/dolphin-emu/Hotkeys.ini). Dolphin's own are on a keyboard only,
+# so none of them worked in game mode. Held with Select, R1 saves the state, L1 loads it and R2 is
+# fast forward, as in the other emulators, and X pauses, since Dolphin has no menu of its own over a
+# game. @(a+b) also keeps b from the game while a is held. The pad is spelled out in each (see
+# dolphin-GCPadNew.ini.in for its name and its letters), so that Device can stay the keyboard: with
+# this file there Dolphin no longer fills in its own keys, and these are the ones that matter on a
+# desktop.
+[Hotkeys]
+Device = XInput2/0/Virtual core pointer
+General/Toggle Pause = F10 | @(`evdev/0/Microsoft X-Box 360 pad 0:SELECT`+`evdev/0/Microsoft X-Box 360 pad 0:WEST`)
+General/Stop = Escape
+General/Toggle Fullscreen = @(Alt+Return)
+General/Take Screenshot = F9
+Emulation Speed/Disable Emulation Speed Limit = Tab | @(`evdev/0/Microsoft X-Box 360 pad 0:SELECT`+`evdev/0/Microsoft X-Box 360 pad 0:Full Axis 5+`)
+Load State/Load State Slot 1 = F1 | @(`evdev/0/Microsoft X-Box 360 pad 0:SELECT`+`evdev/0/Microsoft X-Box 360 pad 0:TL`)
+Save State/Save State Slot 1 = @(Shift+F1) | @(`evdev/0/Microsoft X-Box 360 pad 0:SELECT`+`evdev/0/Microsoft X-Box 360 pad 0:TR`)
+Other State Hotkeys/Undo Load State = F12
+Other State Hotkeys/Undo Save State = @(Shift+F12)
