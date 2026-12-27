@@ -80,3 +80,16 @@ was UI/saveStateWarning true
 was UI/saveStateWarning\default true
 was UI/hideInactiveMouse false
 was UI/hideInactiveMouse\default true
+# Azahar has none of its hotkeys on the pad. L3, which a 3DS game can't use, swaps the screens. The
+# rest are held with Select as in the other emulators: L2 goes through the screen layouts, R1 saves
+# the state, L1 loads it, and R2 is fast forward.
+was UI/Shortcuts\Main%20Window\Swap%20Screens\controller_keyseq
+was UI/Shortcuts\Main%20Window\Swap%20Screens\controller_keyseq\default true
+was UI/Shortcuts\Main%20Window\Toggle%20Screen%20Layout\controller_keyseq
+was UI/Shortcuts\Main%20Window\Toggle%20Screen%20Layout\controller_keyseq\default true
+was UI/Shortcuts\Main%20Window\Quick%20Save\controller_keyseq
+was UI/Shortcuts\Main%20Window\Quick%20Save\controller_keyseq\default true
+was UI/Shortcuts\Main%20Window\Quick%20Load\controller_keyseq
+was UI/Shortcuts\Main%20Window\Quick%20Load\controller_keyseq\default true
+was UI/Shortcuts\Main%20Window\Turbo%20Mode%20%28Hold%29\controller_keyseq
+was UI/Shortcuts\Main%20Window\Turbo%20Mode%20%28Hold%29\controller_keyseq\default true
