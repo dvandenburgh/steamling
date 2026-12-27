@@ -8,6 +8,8 @@ was libretro_info_path "~/.config/retroarch/cores"
 was libretro_info_path ":/info"
 # RetroArch's own, with no core shader to load.
 was video_shader_enable "false"
+# RetroArch's own: Close Content leaves its empty menu open.
+was quit_on_close_content "0"
 # RetroArch's own autosave interval: saves only on exit.
 was autosave_interval "0"
 # RetroArch's own: frames paced by the sound, which wants a buffer half this size.
