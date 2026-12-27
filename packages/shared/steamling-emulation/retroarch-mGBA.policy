@@ -1,0 +1,3 @@
+# read by steamling-seed-merge (verbs documented there)
+# mGBA's own, so a device that never changed it takes the seed's once.
+was mgba_interframe_blending "OFF"

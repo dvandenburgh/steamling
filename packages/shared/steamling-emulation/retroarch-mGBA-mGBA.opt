@@ -1,0 +1,4 @@
+# Some games show a sprite on every other frame to make it look see-through, which the GBA's slow
+# screen blurred together. An OLED shows it as harsh flicker, so mGBA blends those pixels, and only
+# those.
+mgba_interframe_blending = "mix_smart"

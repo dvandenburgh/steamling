@@ -28,8 +28,9 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         # package() maps retroarch-<Core>-<file> back into the retroarch-config/<Core>/ tree.
         'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp' 'retroarch-pixels.slangp'
         'retroarch-smooth.cfg' 'retroarch-melonDS-melonDS.opt' 'retroarch-melonDS.policy'
-        'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy' 'retroarch-mGBA-mGBA.opt'
+        'retroarch-mGBA.policy')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -112,7 +113,7 @@ package() {
   done
   # The cores' own options. es-retroarch follows two of them: SwanStation's renderer, where "OpenGL"
   # drags the session onto GL, and Mupen64Plus-Next's RDP, which is ParaLLEl's (Vulkan).
-  for core in SwanStation Mupen64Plus-Next Flycast melonDS YabaSanshiro; do
+  for core in SwanStation Mupen64Plus-Next Flycast melonDS YabaSanshiro mGBA; do
     install -Dm644 "${srcdir}/retroarch-${core}-${core}.opt" \
       "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/${core}.opt"
     install -Dm644 "${srcdir}/retroarch-${core}.policy" \
