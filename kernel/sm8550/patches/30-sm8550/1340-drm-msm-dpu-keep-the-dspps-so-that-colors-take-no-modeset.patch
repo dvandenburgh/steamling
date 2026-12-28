@@ -1,0 +1,79 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] drm/msm/dpu: keep the DSPPs, so that colors take no modeset
+
+A CRTC only gets the DSPPs, the blocks that change colors, while one of its
+color properties is set. Setting the first one or clearing the last one is
+therefore a full modeset, and with a DSI panel that turns the panel off and
+on again. The Retroid Pocket 6's panel needs almost 0.4 s for that.
+
+That happens twice while a handheld starts. The boot splash (plymouth) sets
+a linear gamma table before its first picture, and the compositor after it
+clears that table with its own first picture, which goes black instead of
+taking over.
+
+The DSPPs are wired to the mixers one to one, so nothing else can use the
+ones behind a CRTC's mixers. Take them along with the mixers right away.
+Setting and clearing a color property then only writes to them. A display
+that finds only mixers without a DSPP still works as before: it does without
+until a color property is set, which takes a modeset.
+
+[steamling: ours, to send upstream]
+---
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+@@ -51,6 +51,13 @@
+ 	       to_dpu_crtc_state(crtc_state)->lut3d;
+ }
+ 
++static bool dpu_crtc_state_has_dspp(const struct drm_crtc_state *crtc_state)
++{
++	const struct dpu_crtc_state *cstate = to_dpu_crtc_state(crtc_state);
++
++	return cstate->num_mixers && cstate->mixers[0].hw_dspp;
++}
++
+ static struct dpu_kms *_dpu_crtc_get_kms(struct drm_crtc *crtc)
+ {
+ 	struct msm_drm_private *priv = crtc->dev->dev_private;
+@@ -1571,7 +1578,8 @@
+ 	 *
+ 	 * If DSC is enabled, use 2 LMs for 2:2:1 topology
+ 	 *
+-	 * Add dspps to the reservation requirements if ctm or gamma_lut are requested
++	 * Add dspps to the reservation requirements even if no color property is
++	 * in use, so that setting or clearing one later doesn't take a modeset
+ 	 *
+ 	 * Only hardcode num_lm to 2 for cases where num_intf == 2 and CWB is not
+ 	 * enabled. This is because in cases where CWB is enabled, num_intf will
+@@ -1591,7 +1599,7 @@
+ 	else
+ 		topology.num_lm = 1;
+ 
+-	if (dpu_crtc_state_needs_dspp(crtc_state))
++	if (dpu_kms->catalog->dspp_count)
+ 		topology.num_dspp = topology.num_lm;
+ 
+ 	return topology;
+@@ -1628,6 +1636,13 @@
+ 	topology = dpu_crtc_get_topology(crtc, dpu_kms, crtc_state);
+ 	ret = dpu_rm_reserve(&dpu_kms->rm, global_state,
+ 			     crtc_state->crtc, &topology);
++	if (ret && topology.num_dspp && !dpu_crtc_state_needs_dspp(crtc_state)) {
++		/* no mixers with a dspp left: do without, for now */
++		dpu_rm_release(global_state, crtc);
++		topology.num_dspp = 0;
++		ret = dpu_rm_reserve(&dpu_kms->rm, global_state,
++				     crtc_state->crtc, &topology);
++	}
+ 	if (ret) {
+ 		/*
+ 		 * Release on reserve failure to since partial reservation will prevent
+@@ -1691,7 +1706,7 @@
+ 	    (!clone_mode_requested && clone_mode_enabled))
+ 		new_crtc_state->mode_changed = true;
+ 
+-	if (dpu_crtc_state_needs_dspp(old_crtc_state) != dpu_crtc_state_needs_dspp(new_crtc_state))
++	if (dpu_crtc_state_needs_dspp(new_crtc_state) && !dpu_crtc_state_has_dspp(old_crtc_state))
+ 		new_crtc_state->mode_changed = true;
+ 
+ 	return 0;
