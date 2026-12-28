@@ -11,3 +11,7 @@ object_path = "/org/steamling/Perf"
 [CpuScaling1]
 bus_name = "org.steamling.Perf"
 object_path = "/org/steamling/Perf"
+
+[BatteryChargeLimit1]
+bus_name = "org.steamling.Perf"
+object_path = "/org/steamling/Perf"
