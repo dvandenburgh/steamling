@@ -103,6 +103,8 @@ if [ "${STATE}" = mixed ]; then say "WARNING: the two slots differ from each oth
 on_ac=0; battery=""
 for ps in /sys/class/power_supply/*; do
   [ -r "${ps}/type" ] || continue
+  # a controller's battery says nothing about the handheld's
+  [ "$(cat "${ps}/scope" 2>/dev/null || true)" != Device ] || continue
   case "$(cat "${ps}/type")" in
     Mains|USB|USB_PD|USB_PD_DRP) [ "$(cat "${ps}/online" 2>/dev/null || echo 0)" = 1 ] && on_ac=1 || true ;;
     Battery) battery="$(cat "${ps}/capacity" 2>/dev/null || true)" ;;

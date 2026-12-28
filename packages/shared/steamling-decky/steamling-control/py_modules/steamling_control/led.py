@@ -3,7 +3,7 @@ import json
 import threading
 from pathlib import Path
 
-from .system import atomically_write
+from .system import atomically_write, batteries
 
 # Stick RGB rings are multicolor LED-class devices; sysfs resets on reboot, so state is
 # persisted here and re-applied from Plugin._main on load. The RP6 names four ring segments per
@@ -131,10 +131,8 @@ YELLOW, ORANGE, RED = (255, 125, 0), (255, 20, 0), (255, 0, 0)
 
 def battery_state(supply_dir=None):
     """(capacity, charging) of the battery, or None when there is none to read."""
-    for supply in sorted((supply_dir or POWER_SUPPLY_DIR).glob("*")):
+    for supply in batteries(supply_dir or POWER_SUPPLY_DIR):
         try:
-            if (supply / "type").read_text(encoding="utf-8").strip() != "Battery":
-                continue
             capacity = int((supply / "capacity").read_text(encoding="utf-8").strip())
             status = (supply / "status").read_text(encoding="utf-8").strip()
         except (OSError, ValueError):

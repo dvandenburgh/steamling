@@ -17,10 +17,6 @@ const KEEP_DAYS: u64 = 30;
 const LOG_DIR: &str = "/var/log/steamling/power";
 const FLUSH_EVERY: u32 = 6; // lines: one write a minute, not one every sample
 
-fn battery() -> Option<PathBuf> {
-    sys::list_paths("/sys/class/power_supply", |_| true).into_iter().find(|d| read_or(d.join("type"), "") == "Battery")
-}
-
 fn zones() -> (Vec<PathBuf>, Vec<PathBuf>) {
     let (mut cpu, mut gpu) = (Vec::new(), Vec::new());
     for z in sys::list_paths("/sys/devices/virtual/thermal", |n| n.starts_with("thermal_zone")) {
@@ -110,7 +106,7 @@ pub fn run() -> Result<()> {
     sys::catch_stop();
     fs::create_dir_all(LOG_DIR)?;
     prune();
-    let bat = battery();
+    let bat = sys::battery(Path::new("/sys/class/power_supply"));
     let (cpu_zones, gpu_zones) = zones();
     let pols = policies();
     let gpu = sys::list_paths("/sys/class/devfreq", |n| n.contains("gpu")).into_iter().next();

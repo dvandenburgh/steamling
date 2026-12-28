@@ -194,7 +194,7 @@ def cmd_boot(_args):
 
 def battery():
     for d in glob.glob("/sys/class/power_supply/*"):
-        if read(f"{d}/type") == "Battery":
+        if read(f"{d}/type") == "Battery" and read(f"{d}/scope") != "Device":  # not a controller's
             return d
     return None
 

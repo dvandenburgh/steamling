@@ -30,6 +30,15 @@ class StatsTest(TempDirCase):
             self.write(f"thermal/thermal_zone{n}/temp", str(temp))
         self.assertEqual(stats.temperatures(self.tmp / "thermal"), {"cpu": 55, "gpu": 48})
 
+    def test_battery_is_the_handhelds_not_a_controllers(self):
+        self.write("ps/ps-controller-battery-aa/type", "Battery")
+        self.write("ps/ps-controller-battery-aa/scope", "Device")
+        self.write("ps/ps-controller-battery-aa/capacity", "100")
+        self.assertIsNone(stats.battery(self.tmp / "ps"))
+        self.write("ps/qcom-battmgr-bat/type", "Battery")
+        self.write("ps/qcom-battmgr-bat/capacity", "37")
+        self.assertEqual(stats.battery(self.tmp / "ps")["percent"], 37)
+
     def test_battery_prefers_current_times_voltage(self):
         self.write("ps/battery/type", "Battery")
         self.write("ps/battery/capacity", "84")

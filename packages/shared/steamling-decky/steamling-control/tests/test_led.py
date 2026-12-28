@@ -62,6 +62,13 @@ class BatteryLedTest(TempDirCase):
         self.assertEqual(led.battery_look(50, True), (led.ORANGE, False))
         self.assertEqual(led.battery_look(96, True), (None, False))
 
+    def test_a_controllers_battery_doesnt_count(self):
+        self.write("power_supply/a-controller/type", "Battery\n")
+        self.write("power_supply/a-controller/scope", "Device\n")
+        self.write("power_supply/a-controller/capacity", "3\n")
+        self.write("power_supply/a-controller/status", "Discharging\n")
+        self.assertEqual(led.battery_state(self.supplies), (80, False))
+
     def test_reads_the_battery_not_the_charger(self):
         self.assertEqual(led.battery_state(self.supplies), (80, False))
 

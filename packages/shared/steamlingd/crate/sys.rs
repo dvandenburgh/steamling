@@ -37,6 +37,14 @@ pub fn list_paths(dir: &str, keep: impl Fn(&str) -> bool) -> Vec<PathBuf> {
     list(dir).into_iter().filter(|n| keep(n)).map(|n| Path::new(dir).join(n)).collect()
 }
 
+/// The handheld's own battery in a power_supply folder. A connected controller brings one along too, and
+/// so does the DualSense pad InputPlumber makes: those say "Device" for whose power it is.
+pub fn battery(supplies: &Path) -> Option<PathBuf> {
+    let is = |s: &Path, file: &str, what: &str| read_or(s.join(file), "") == what;
+    let mut all = list(supplies).into_iter().map(|n| supplies.join(n));
+    all.find(|s| is(s, "type", "Battery") && !is(s, "scope", "Device"))
+}
+
 pub fn monotonic() -> Duration {
     let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     // SAFETY: clock_gettime writes the timespec it is handed.
@@ -264,6 +272,22 @@ pub fn atomic_write(path: &Path, text: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_controllers_battery_isnt_the_handhelds() {
+        let dir = std::env::temp_dir().join(format!("steamling-battery-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let put = |name: &str, file: &str, text: &str| {
+            fs::create_dir_all(dir.join(name)).unwrap();
+            fs::write(dir.join(name).join(file), text).unwrap();
+        };
+        put("ps-controller-battery-aa", "type", "Battery\n");
+        put("ps-controller-battery-aa", "scope", "Device\n");
+        assert_eq!(battery(&dir), None);
+        put("qcom-battmgr-bat", "type", "Battery\n");
+        assert_eq!(battery(&dir), Some(dir.join("qcom-battmgr-bat")));
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn a_wake_cuts_a_sleep_short() {

@@ -182,10 +182,10 @@ fn came_back(host: &Host) -> Result<(), String> {
 const DRAIN: &str = "/run/steamling/drain-log";
 
 /// When it went to sleep and with how much charge. The time of day, since the monotonic clock stops
-/// in sleep. The battery is whichever supply says it is one, and its charge is in uAh.
+/// in sleep. The charge is in uAh.
 fn note_charge(host: &Host) -> Result<(), String> {
     let class = host.at("/sys/class/power_supply");
-    let battery = sys::list(&class).into_iter().find(|n| read_or(class.join(n).join("type"), "") == "Battery");
+    let battery = sys::battery(&class).and_then(|b| Some(b.file_name()?.to_str()?.to_string()));
     let charge = battery.as_ref().map(|b| read_or(class.join(b).join("charge_counter"), "")).filter(|c| !c.is_empty());
     let _ = fs::create_dir_all(host.at("/run/steamling"));
     let (charge, battery) = (charge.unwrap_or("-".into()), battery.unwrap_or("-".into()));

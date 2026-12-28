@@ -1,6 +1,8 @@
 import threading
 from pathlib import Path
 
+from .system import batteries
+
 # Plain sysfs/procfs reads only, no processes spawned: the panel asks every couple of seconds
 # while the monitor is shown.
 CPUFREQ = Path("/sys/devices/system/cpu/cpufreq")
@@ -102,9 +104,7 @@ def temperatures(base=THERMAL):
 
 
 def battery(base=POWER_SUPPLY):
-    for ps in sorted(base.glob("*")):
-        if _read(ps / "type") != "Battery":
-            continue
+    for ps in batteries(base):
         watts = None
         power = _int(ps / "power_now")
         current, voltage = _int(ps / "current_now"), _int(ps / "voltage_now")

@@ -62,10 +62,7 @@ impl Charge {
     }
 
     fn at(supplies: &Path, file: &Path) -> Self {
-        let battery = sys::list(supplies)
-            .into_iter()
-            .map(|n| supplies.join(n))
-            .find(|b| sys::read_or(b.join("type"), "") == "Battery")
+        let battery = sys::battery(supplies)
             .filter(|b| b.join("constant_charge_current").exists() && max_of(b).is_some_and(|m| m > 0));
         let limit =
             battery.as_ref().and_then(|_| fs::read_to_string(file).ok()?.trim().parse().ok()).and_then(limit_of);

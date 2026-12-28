@@ -19,6 +19,18 @@ def atomically_write(path, text, mode=None):
             pass
 
 
+def batteries(power_supply):
+    """The handheld's own battery under a power_supply folder, as a list. A connected controller
+    brings one along too, and so does the DualSense pad InputPlumber makes: their scope is Device."""
+    def read(path):
+        try:
+            return path.read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
+    return [s for s in sorted(power_supply.glob("*"))
+            if read(s / "type") == "Battery" and read(s / "scope") != "Device"]
+
+
 def _clean_env():
     # PyInstaller points LD_LIBRARY_PATH at the bundle's own extracted libs, so any
     # child re-resolving against them dies on symbol mismatches. It stashes the real value in
