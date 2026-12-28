@@ -11,7 +11,6 @@ packages/shared/wxwidgets-steamling/PKGBUILD :: version :: >=3\.3
 packages/soc/cemu/PKGBUILD :: version :: >=3\.3
 packages/shared/steamling-decky/steamling-control/py_modules/steamling_control/calibration.py :: provenance/status :: GPcal
 packages/shared/steamlingd/crate/panelcal.rs :: provenance/status :: ROCKNIX
-config/steamling.conf :: provenance/status :: borrowed from
 config/local.conf.example :: dead path :: config/local\.conf
 config/local.conf.example :: dead path :: config/steamling-repo\.asc
 scripts/lib.sh :: dead path :: config/local\.conf

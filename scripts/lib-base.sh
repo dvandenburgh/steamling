@@ -55,7 +55,7 @@ base_sync_flags() {
   if [ -n "${STEAMLING_BASE_SNAPSHOT}" ]; then printf -- '-Syuu'; else printf -- '-Syu'; fi
 }
 
-# The repo name every base we cut ourselves goes by (the borrowed one is [pocknix-base]).
+# The repo name of every base we cut.
 STEAMLING_OWN_BASE_REPO=steamling-base
 
 # The base section of pacman.conf. A base spread over GitHub releases lists the parts after the

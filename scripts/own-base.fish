@@ -1,7 +1,7 @@
 #!/usr/bin/env fish
-# own-base.fish - cut Steamling's own frozen Arch Linux ARM base on an Arch or CachyOS x86_64 host,
-# so builds and devices stop borrowing Pocknix's. docs/building/own-base.md explains each step;
-# this runs them.
+# own-base.fish - cut a new frozen Arch Linux ARM base for Steamling, or one of your own for a fork.
+# Runs on any build host (docs/building/linux-host.md, wsl.md). docs/building/own-base.md explains
+# each step; this runs them.
 #
 #   scripts/own-base.fish [--github <owner/repo>] [--remote <rclone destination>] [--url <public url>]
 #                         [--id <label>] [--yes]
@@ -60,18 +60,22 @@ set -l conf config/steamling.conf
 step "checking the host"
 set -l uploader rclone
 test -n "$github"; and set uploader github-cli
-for t in git make (string replace github-cli gh -- $uploader) repo-add curl sudo
-    command -q $t; or fail "$t is missing: sudo pacman -S --needed git make $uploader pacman curl sudo"
+# pacman being there says nothing: a Debian or Ubuntu host has it too, for repo-add
+set -l install "sudo pacman -S --needed git make $uploader pacman curl zstd python sudo"
+test -e /etc/arch-release
+or set install "sudo apt install git make "(string replace github-cli gh -- $uploader)" pacman-package-manager curl zstd python3 sudo"
+for t in git make (string replace github-cli gh -- $uploader) repo-add curl zstd python3 sudo
+    command -q $t; or fail "$t is missing: $install"
 end
 switch (uname -m)
     case x86_64
         test -e /proc/sys/fs/binfmt_misc/qemu-aarch64
-        or fail "aarch64 programs can't run here yet: sudo pacman -S --needed qemu-user-static qemu-user-static-binfmt, then reboot (docs/building/linux-host.md)"
+        or fail "aarch64 programs can't run here yet: run make host-setup (docs/building/linux-host.md)"
     case aarch64
     case '*'
         fail "this needs an x86_64 or aarch64 host, not "(uname -m)
 end
-command -q ccache; or echo "note: no ccache on this host, so kernel rebuilds start from scratch (sudo pacman -S ccache)"
+command -q ccache; or echo "note: no ccache on this host, so kernel rebuilds start from scratch (make host-setup installs it)"
 # A rerun finds the config already pointing here (the first run did that), so only a fresh run
 # insists on a clean config.
 if not grep -q "STEAMLING_BASE_URL:=$url}" $conf

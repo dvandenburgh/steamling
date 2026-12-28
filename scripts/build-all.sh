@@ -116,7 +116,7 @@ done
 # --build-base: own-base.fish cuts the base and runs `make image` itself (twice), and those builds
 # read the options above from the environment, so it takes over from here.
 if [ "${build_base}" = 1 ] && [ "${as_root}" = 0 ]; then
-  command -v fish >/dev/null 2>&1 || bad "--build-base runs scripts/own-base.fish, which needs fish (sudo pacman -S fish)"
+  command -v fish >/dev/null 2>&1 || bad "--build-base runs scripts/own-base.fish, which needs fish (sudo apt install fish, or sudo pacman -S fish)"
   exec fish "$(dirname "$0")/own-base.fish" --yes
 fi
 

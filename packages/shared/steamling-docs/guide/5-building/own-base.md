@@ -6,8 +6,7 @@ changes daily, so Steamling uses a frozen snapshot of it: every build and handhe
 same versions.
 
 Steamling's base is on [Steamling/base](https://github.com/Steamling/base), and builds use it with
-no setup. (It used to borrow Pocknix's, until Pocknix cut a new one at the same address and builds
-moved onto it overnight; it's been Steamling's own since November 2026.) This page is for:
+no setup. This page is for:
 
 - **cutting a newer base**, when it's time to move Steamling forward, and
 - **hosting your own base** for a fork, so it only moves when you move it.
