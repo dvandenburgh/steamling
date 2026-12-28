@@ -5,7 +5,7 @@ _srctag=GE-Proton11-20
 _ver=${_srctag#GE-Proton}
 _major=${_ver%%-*}
 pkgver=${_ver//-/.}
-pkgrel=1
+pkgrel=2
 pkgdesc="GE-Proton (official ARM64 build) as a system Steam compatibility tool"
 arch=('aarch64')
 url="https://github.com/GloriousEggroll/proton-ge-custom"
@@ -15,11 +15,21 @@ options=('!strip' 'emptydirs')
 source=("https://github.com/GloriousEggroll/proton-ge-custom/releases/download/${_srctag}/${_srctag}-aarch64.tar.gz"
         'compatibilitytool.vdf.in'
         'toolmanifest.vdf'
-        'steamling-proton')
+        'steamling-proton'
+        '0001-protonfixes-don-t-download-at-every-start.patch')
 sha512sums=('5a6df6321cefea1a84ed3915bb7862f471b61be0b1fb01246fb8e5797e7c8d8805acc5a0b289546d9166b8b947b8704bec4459a37bc29d871341d2c3b489a0eb'
             'SKIP'
             'SKIP'
+            'SKIP'
             'SKIP')
+
+prepare() {
+  cd "${srcdir}"/GE-Proton*/
+  local p
+  for p in "${srcdir}"/000[1-9]-*.patch; do
+    patch -p1 < "${p}"
+  done
+}
 
 build() {
   sed "s|@VER@|${_major}|" compatibilitytool.vdf.in > compatibilitytool.vdf

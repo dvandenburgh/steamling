@@ -1,0 +1,46 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] protonfixes: don't download at every start
+
+protonfixes can replace a game's DLSS, XeSS or FSR files with newer ones. At
+every start it also cleans up after that, for whoever turned it off again, and
+to know what to clean it downloads the list of all versions there are.
+
+So every start of every game waits for a web server, whether anything of this
+was ever used or not. With Wi-Fi on and no internet behind it that is up to ten
+seconds for each of the server's addresses.
+
+What was put into the prefix is written down in the prefix. Look there first,
+and leave it at that if there's nothing.
+
+[steamling: ours, to send to umu-protonfixes]
+---
+--- a/protonfixes/upscalers.py
++++ b/protonfixes/upscalers.py
+@@ -699,18 +699,22 @@
+     compat_dir: str,
+     prefix_dir: str,
+ ) -> bool:
+-    try:
+-        _, section = __get_items(name, 'default')
+-    except Exception:
++    # This runs at every start, for what nobody asked for. Finding out that there's nothing to
++    # clean must not take a download, which a game waits for.
++    section = {'ffx4': __ffx4_section, 'streamline': __nvsl_section}[name]
++    if not os.path.exists(os.path.join(compat_dir, __version_file)):
+         return False
+ 
+-    log.info(f'Cleaning {name} files.')
+-
+     try:
+         tracked_items = __get_tracked_items(compat_dir, section)
+     except Exception:
+         return False
+ 
++    if not tracked_items:
++        return False
++
++    log.info(f'Cleaning {name} files.')
++
+     __set_tracked_items(compat_dir, section, {})
+ 
+     for path in tracked_items:
