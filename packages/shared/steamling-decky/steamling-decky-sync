@@ -10,7 +10,6 @@
 #  - this UI's major installed: replaced only by a strictly newer bundled one, so a newer loader
 #    Decky updated itself to is never downgraded.
 # A UI that can't be told (its files missing mid-update) keeps what is there.
-# From armada (armada-decky-loader).
 #
 # With --check, run when Steam rewrites its UI files (steamling-decky-ui.path): waits for them to
 # settle, and swaps the loader, restarting it, only when it no longer fits.

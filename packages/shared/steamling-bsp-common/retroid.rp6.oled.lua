@@ -2,8 +2,8 @@
 -- The panel exposes no EDID: gamescope synthesizes one (patch 0012) and matches this profile
 -- on GAMESCOPE_INTERNAL_DEVICE_ID, which steamling-steam sets to the board's STEAMLING_DEVICE
 -- (0013). It supplies the colorimetry (nominal DCI-P3, not measured) and the HDR range;
--- Steam's display settings turn HDR on and off. Values from armada-os/armada's profile for
--- the same panel. The board's STEAMLING_PANEL_HDR_NITS must match max_content_light_level.
+-- Steam's display settings turn HDR on and off. The board's STEAMLING_PANEL_HDR_NITS must match
+-- max_content_light_level.
 gamescope.config.known_displays.steamling_rp6_vtdr6130 = {
     pretty_name = "Retroid Pocket 6 OLED (Visionox VTDR6130)",
     colorimetry = {

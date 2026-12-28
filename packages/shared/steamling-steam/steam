@@ -43,7 +43,7 @@ channel="$(/usr/lib/steamling/steamling-steam-channel "${STEAM}")" && [ -n "${ch
 
 # Steam's workaround for XRRGetOutputInfo/XRRGetCrtcInfo looks the real functions up in an
 # already loaded libXrandr, and the ARM client never loads it, so every output change fails and
-# plugging or unplugging a display crashes Steam on the desktop. From armada.
+# plugging or unplugging a display crashes Steam on the desktop.
 if [ -f /usr/lib/libXrandr.so.2 ]; then
   export LD_PRELOAD="/usr/lib/libXrandr.so.2${LD_PRELOAD:+:${LD_PRELOAD}}"
 fi
