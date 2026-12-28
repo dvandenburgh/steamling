@@ -1237,6 +1237,9 @@ impl Launch {
         tool: Option<&str>,
     ) -> Result<(), String> {
         let off = self.env.get("STEAMLING_GAME_FIXES").is_some_and(|v| matches!(py::strip(&v), "0" | "off"));
+        if off {
+            self.env.setdefault("PROTON_GAME_FIXES", "0")?; // Armada Proton has a few of its own
+        }
         let Some(at) = Self::windows_program(args).filter(|_| tool.is_some() && !off) else { return Ok(()) };
         let eac = self.env.get_or("PROTON_EAC_RUNTIME");
         match gamefixes::past_launcher(Path::new(&args[at]), &args[at + 1..], is_arm(tool), Path::new(&eac)) {
@@ -1275,7 +1278,10 @@ impl Launch {
         }
         // Proton-CachyOS downloads AMD's FSR 4 driver library into the prefix of every game, and
         // reads all of it at every start. It's of no use without a Radeon.
-        self.env.setdefault("PROTON_FSR4_UPGRADE", "0")
+        self.env.setdefault("PROTON_FSR4_UPGRADE", "0")?;
+        // Armada Proton asks Vulkan about the GPU at every start, to put an older DXVK on the ones
+        // that can't run the current one. The Adreno 740 can.
+        self.env.setdefault("PROTON_DXVK_SAREK", "0")
     }
 
     fn ns_cache_dir(&self) -> String {
@@ -3321,7 +3327,10 @@ mod tests {
             (env_of(&l, "PULSE_LATENCY_MSEC").as_deref(), env_of(&l, "PROTON_USE_XALIA").as_deref()),
             (Some("60"), Some("1"))
         );
-        assert_eq!(env_of(&l, "PROTON_FSR4_UPGRADE").as_deref(), Some("0"));
+        assert_eq!(
+            (env_of(&l, "PROTON_FSR4_UPGRADE").as_deref(), env_of(&l, "PROTON_DXVK_SAREK").as_deref()),
+            (Some("0"), Some("0"))
+        );
         assert!(!Launch::merged_settings(&tweaks, Some("6")).unwrap().contains_key("envVars"));
     }
 
@@ -3353,6 +3362,7 @@ mod tests {
         assert_eq!(env_of(&l, "VKD3D_FEATURE_LEVEL").as_deref(), Some("12_1"));
         let (l, _) = run("292030", "/g/witcher3.exe", &[], &[("STEAMLING_GAME_FIXES", "0")]);
         assert!(!l.env.has("VKD3D_FEATURE_LEVEL") && !l.env.has("DOTNET_EnableWriteXorExecute"));
+        assert_eq!(env_of(&l, "PROTON_GAME_FIXES").as_deref(), Some("0"));
         let (l, added) = run("2868840", "/g/SlayTheSpire2.exe", &[], &[("WINEDLLOVERRIDES", "dxgi=n")]);
         assert_eq!(added, ["--rendering-driver", "vulkan"]);
         assert_eq!(env_of(&l, "WINEDLLOVERRIDES").as_deref(), Some("dxgi=n;tabtip.exe=d"));
