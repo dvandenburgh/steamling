@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hui Zhu <zhuhui@kylinos.cn>
+Date: Thu, 10 Dec 2026 16:38:55 +0800
+Subject: [PATCH] Revert "mm: memcg: skip the RCU lock when the memcg is not
+ dying"
+
+This reverts commit 7c0a645068deaf4c3a8c619ddbb8b84c477f9a9a.
+
+Commit 7c0a645068de ("mm: memcg: skip the RCU lock when the memcg is
+not dying") assumed that the RCU read lock is only needed for the walk
+from a dying memcg up to a non-dying ancestor, and skipped the RCU read
+lock when the memcg is not dying.
+
+The commit overlooked that the RCU read lock is required to guarantee
+that non-hierarchical stats are reparented and do not get lost. As a
+result, it broke the ordering between stat updates and reparenting.
+
+The sequence of memcg offlining is as follows:
+
+  1. Set CSS_DYING
+  2. Wait for RCU grace period
+  3. Do reparenting via mem_cgroup_css_offline()
+
+Paired with rcu_read_lock()/rcu_read_unlock() in the stat update path,
+this guarantees that either:
+
+  1) the updater sees CSS_DYING flag and redirects it to the first
+     non-dying ancestor, or
+
+  2) the update is applied to a memcg that may be dying, but if the
+     memcg dies in the meantime, RCU guarantees that the update
+     completes before reparenting, so it is reparented correctly.
+
+Without RCU, reparenting can complete between the dying check and the
+stat update, and the update is then lost in the dying memcg because its
+stats have already been moved to the parent.
+
+Revert the commit to ensure non-hierarchical stats do not get lost.
+
+[harry@kernel.org: redo changelog]
+Link: https://patch.msgid.link/20261210083855.482119-1-hui.zhu@linux.dev
+Fixes: 7c0a645068de ("mm: memcg: skip the RCU lock when the memcg is not dying")
+Signed-off-by: Hui Zhu <zhuhui@kylinos.cn>
+Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+Reported-by: Muchun Song <muchun.song@linux.dev>
+Closes: https://sashiko.dev/#/bug/linux-af13cf54-9e88-4cbe-98b0-9232cb232a7a
+Acked-by: Muchun Song (ByteDance) <muchun.song@linux.dev>
+Acked-by: Shakeel Butt <shakeel.butt@linux.dev>
+Reviewed-by: Harry Yoo (Meta) <harry@kernel.org>
+Cc: Johannes Weiner <hannes@cmpxchg.org>
+Cc: Michal Hocko <mhocko@kernel.org>
+Cc: Roman Gushchin <roman.gushchin@linux.dev>
+Cc: <stable@vger.kernel.org>
+
+ mm/memcontrol.c |   14 --------------
+ 1 file changed, 14 deletions(-)
+---
+ mm/memcontrol.c | 14 --------------
+ 1 file changed, 14 deletions(-)
+
+diff --git a/mm/memcontrol.c b/mm/memcontrol.c
+index ec5acc3f8303..af03074bc88e 100644
+--- a/mm/memcontrol.c
++++ b/mm/memcontrol.c
+@@ -895,17 +895,6 @@ static long memcg_state_val_in_pages(int idx, long val)
+ static inline struct mem_cgroup *
+ get_non_dying_memcg_start(struct mem_cgroup *memcg, bool *rcu_locked)
+ {
+-	/*
+-	 * Fast path: the caller holds a reference to @memcg, so reading
+-	 * its CSS_DYING flag without the RCU lock is safe.  The RCU lock
+-	 * is only needed to walk up to a non-dying ancestor, which
+-	 * happens only while a memcg is actually being offlined.
+-	 */
+-	if (!memcg_is_dying(memcg)) {
+-		*rcu_locked = false;
+-		return memcg;
+-	}
+-
+ 	rcu_read_lock();
+ 	*rcu_locked = true;
+ 
+@@ -917,9 +906,6 @@ get_non_dying_memcg_start(struct mem_cgroup *memcg, bool *rcu_locked)
+ 
+ static inline void get_non_dying_memcg_end(bool rcu_locked)
+ {
+-	if (!rcu_locked)
+-		return;
+-
+ 	rcu_read_unlock();
+ }
+ 
+-- 
+2.34.1
+

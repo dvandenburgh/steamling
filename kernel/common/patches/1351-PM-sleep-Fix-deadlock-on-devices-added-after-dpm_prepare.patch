@@ -1,0 +1,75 @@
+From 5aa5a599e51e7f6006aaa499bbabebb10fc86900 Mon Sep 17 00:00:00 2001
+From: Oleksii Voronov <alex0plays007@gmail.com>
+Date: Tue, 22 Dec 2026 01:10:22 +0200
+Subject: [PATCH] PM: sleep: Fix deadlock on devices added after dpm_prepare()
+
+Hibernation hangs hard if a USB device is connected while the image
+memory is being preallocated. The last messages on the console are:
+
+  PM: hibernation: Preallocating image memory
+  usb 1-2: new full-speed USB device number 5 using xhci_hcd
+  usb 1-2: PM: parent usb1 should not be sleeping
+  PM: hibernation: Allocated 4799091 pages for snapshot
+  Freezing remaining freezable tasks completed (elapsed 0.001 seconds)
+  printk: Suspending console(s) (use no_console_suspend to debug)
+
+Nothing is reported afterwards, because the hung task detector is
+disabled during hibernation.
+
+Commit 3855941f1e40 ("PM: sleep: Use complete() in
+device_pm_sleep_init()") made the initial state of power.completion
+satisfy only one waiter, on the grounds that dpm_clear_async_state()
+reinitializes it before every transition. This is not the case for
+devices added after dpm_prepare(). They are put on dpm_list, while the
+suspend phases only walk the lists of devices that have been prepared, so
+their completion is neither reinitialized nor completed. The parent waits
+for all of its children in each phase: it consumes the only token in
+dpm_suspend() and then blocks forever in dpm_suspend_late().
+
+This used to be hard to hit, but since commit 783c81098445 ("PM:
+hibernate: call preallocate_image() after freeze prepare") and
+commit 41112a787f91 ("PM: hibernate: Freeze kernel threads after image
+preallocation") the image memory is preallocated after dpm_prepare() and
+with kernel threads still running. That takes about 3 seconds on the
+affected machine, during which the USB hub workqueue can add devices.
+
+Call complete_all() from device_pm_add(), so that nobody blocks on a
+device which is not handled by the transition in progress. The next
+transition reinitializes the completion as usual. Unlike
+device_pm_sleep_init(), device_pm_add() acquires a mutex, so it is never
+called from atomic context. This keeps the original fix for PREEMPT_RT
+intact.
+
+The root cause analysis, the fix and this changelog were produced with
+the help of an AI assistant (Claude Code). The reproduction and the
+testing were done by hand on real hardware.
+
+Fixes: 3855941f1e40 ("PM: sleep: Use complete() in device_pm_sleep_init()")
+Link: https://lore.kernel.org/all/20260829094750.574649-1-mdawid@gmail.com/
+Cc: stable@vger.kernel.org # 6.18+
+Link: https://lore.kernel.org/all/179789462207.15228.13611865095687990943@gmail.com/
+Link: https://github.com/CachyOS/linux-cachyos/issues/1253
+Signed-off-by: Oleksii Voronov <alex0plays007@gmail.com>
+---
+ drivers/base/power/main.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/base/power/main.c b/drivers/base/power/main.c
+index 88a31e09e4f3..5d6ce0d0f2ae 100644
+--- a/drivers/base/power/main.c
++++ b/drivers/base/power/main.c
+@@ -153,6 +153,11 @@ void device_pm_add(struct device *dev)
+ 	pr_debug("Adding info for %s:%s\n",
+ 		 dev->bus ? dev->bus->name : "No Bus", dev_name(dev));
+ 	device_pm_check_callbacks(dev);
++	/*
++	 * A device added after dpm_prepare() is not handled by the transition
++	 * in progress, but its parent may still wait for it in every phase.
++	 */
++	complete_all(&dev->power.completion);
+ 	mutex_lock(&dpm_list_mtx);
+ 	if (dev->parent && dev->parent->power.is_prepared)
+ 		dev_warn(dev, "parent %s should not be sleeping\n",
+-- 
+2.34.1
+
