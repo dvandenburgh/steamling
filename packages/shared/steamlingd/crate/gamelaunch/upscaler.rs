@@ -454,8 +454,14 @@ impl Launch {
         }
         // Rewrite in one atomic step so a stop midway can't leave system.reg half-written.
         let tmp = format!("{sysreg}.steamling.{}", self.pid);
-        fs::write(&tmp, text).at(&tmp).map_err(err)?;
-        fs::rename(&tmp, &sysreg).map_err(|e| py::oserr(e, &tmp, Some(&sysreg)).to_string())
+        let done = fs::write(&tmp, text)
+            .at(&tmp)
+            .and_then(|()| fs::rename(&tmp, &sysreg).map_err(|e| py::oserr(e, &tmp, Some(&sysreg))));
+        if done.is_err() {
+            // some megabytes at every start, on a drive that's full already
+            let _ = py::unlink_missing_ok(&tmp);
+        }
+        done.map_err(err)
     }
 
     fn ns_device_dsp_dir(&self) -> Result<Option<String>, String> {
