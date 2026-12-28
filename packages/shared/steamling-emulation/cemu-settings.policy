@@ -10,6 +10,9 @@ never pad_*
 never GameList/*
 never RecentLaunchFiles
 never RecentNFCFiles
-never Hotkeys/*
+# Held with Select: R2 is fast forward, and L2 swaps the TV's screen for the GamePad's. The second
+# number is the pad's button, and -1 is none, which is how it was before.
+was Hotkeys/modifiers 0 -1
+was Hotkeys/ToggleFastForward 0 -1
 never console_language
 never Input/DSUC@*

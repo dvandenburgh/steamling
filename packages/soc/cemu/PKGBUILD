@@ -3,7 +3,7 @@
 # and set pkgver to <last release>.<commit date>.<short sha>, which vercmp orders by date.
 pkgname=cemu
 pkgver=2.6.20261217.2a7f632
-pkgrel=2
+pkgrel=3
 _commit=2a7f632d26fb1e3d02a07d6a8055c1bb2a391c13
 pkgdesc="Cemu — Wii U emulator (native aarch64 build with the ARM64 recompiler)"
 arch=('aarch64')
@@ -16,11 +16,14 @@ depends=('boost-libs' 'fmt' 'libzip' 'libpng' 'pugixml' 'sdl3' 'wxwidgets-gtk3>=
          'wayland' 'bluez-libs' 'libsodium' 'hidapi' 'sdl2' 'glslang' 'speexdsp')
 makedepends=('git' 'cmake' 'clang' 'llvm' 'ninja' 'boost' 'glslang' 'glm' 'rapidjson'
              'vulkan-headers' 'glu' 'libpulse' 'wayland-protocols')
-source=("cemu::git+https://github.com/cemu-project/Cemu.git#commit=${_commit}")
-sha256sums=('SKIP')
+source=("cemu::git+https://github.com/cemu-project/Cemu.git#commit=${_commit}"
+        '0001-hotkey-to-swap-the-screens.patch')
+sha256sums=('SKIP'
+            'b069df1f8251d89e24c6f41370f859e5d147542c50621b05f3df6045d7daceb2')
 
 prepare() {
   cd cemu
+  patch -Np1 -i "${srcdir}/0001-hotkey-to-swap-the-screens.patch"
   git submodule update --init --recursive
   # System fmt is linked (not header-only), there is no system cubeb, and glm's imported
   # target is unnamespaced here.

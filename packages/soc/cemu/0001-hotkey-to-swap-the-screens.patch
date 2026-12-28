@@ -1,0 +1,65 @@
+Add a hotkey that swaps the TV and GamePad screens
+
+Cemu has one for the keyboard (Ctrl+Tab) and a mapping for a button of the GamePad, which needs a
+button that no game uses. A pad has none left, so this makes it one of the hotkeys that are held
+together with the modifier.
+
+diff --git a/src/gui/wxgui/input/HotkeySettings.cpp b/src/gui/wxgui/input/HotkeySettings.cpp
+index d84ffa1..9e2569b 100644
+--- a/src/gui/wxgui/input/HotkeySettings.cpp
++++ b/src/gui/wxgui/input/HotkeySettings.cpp
+@@ -1,4 +1,5 @@
+ #include "wxgui/input/HotkeySettings.h"
++#include "Cafe/HW/Latte/Core/Latte.h"
+ #include "Cafe/HW/Latte/Renderer/Renderer.h"
+ #include "interface/WindowSystem.h"
+ #include <config/ActiveSettings.h>
+@@ -158,6 +159,7 @@ HotkeySettings::HotkeySettings(wxWindow* parent)
+ 	CreateHotkeyRow(_tr("Toggle fullscreen"), s_cfgHotkeys.toggleFullscreen);
+ 	CreateHotkeyRow(_tr("Take screenshot"), s_cfgHotkeys.takeScreenshot);
+ 	CreateHotkeyRow(_tr("Toggle fast-forward"), s_cfgHotkeys.toggleFastForward);
++	CreateHotkeyRow(_tr("Swap TV and GamePad screens"), s_cfgHotkeys.swapScreens);
+ #ifdef CEMU_DEBUG_ASSERT
+ 	CreateHotkeyRow(_tr("End emulation"), s_cfgHotkeys.endEmulation);
+ #endif
+@@ -197,6 +199,9 @@ void HotkeySettings::Init(MainWindow* mainWindowFrame)
+ 		{&s_cfgHotkeys.toggleFastForward, [](void) {
+ 			 ActiveSettings::SetTimerShiftFactor((ActiveSettings::GetTimerShiftFactor() < 3) ? 3 : 1);
+ 		 }},
++		{&s_cfgHotkeys.swapScreens, [](void) {
++			 LatteGPUState.isDRCPrimary = !LatteGPUState.isDRCPrimary;
++		 }},
+ 		{&s_cfgHotkeys.exitApplication, [](void) {
+ 			auto closeEvent = new wxCloseEvent{wxEVT_CLOSE_WINDOW, s_mainWindow->GetId()};
+ 			closeEvent->SetCanVeto(false);
+diff --git a/src/gui/wxgui/wxCemuConfig.cpp b/src/gui/wxgui/wxCemuConfig.cpp
+index b43cff1..2a52f55 100644
+--- a/src/gui/wxgui/wxCemuConfig.cpp
++++ b/src/gui/wxgui/wxCemuConfig.cpp
+@@ -115,6 +115,7 @@ void wxCemuConfig::Load(XMLConfigParser& parser)
+ 	hotkeys.toggleFullscreenAlt = xml_hotkeys.get("ToggleFullscreenAlt", sHotkeyCfg{uKeyboardHotkey{WXK_CONTROL_M, true}}); // ALT+ENTER
+ 	hotkeys.takeScreenshot = xml_hotkeys.get("TakeScreenshot", sHotkeyCfg{uKeyboardHotkey{WXK_F12}});
+ 	hotkeys.toggleFastForward = xml_hotkeys.get("ToggleFastForward", sHotkeyCfg{});
++	hotkeys.swapScreens = xml_hotkeys.get("SwapScreens", sHotkeyCfg{});
+ 	hotkeys.exitApplication = xml_hotkeys.get("ExitApplication", sHotkeyCfg{});
+ #ifdef CEMU_DEBUG_ASSERT
+ 	hotkeys.endEmulation = xml_hotkeys.get("EndEmulation", sHotkeyCfg{uKeyboardHotkey{WXK_F5}});
+@@ -186,5 +187,6 @@ void wxCemuConfig::Save(XMLConfigParser& config)
+ 	xml_hotkeys.set("ToggleFullscreenAlt", hotkeys.toggleFullscreenAlt);
+ 	xml_hotkeys.set("TakeScreenshot", hotkeys.takeScreenshot);
+ 	xml_hotkeys.set("ToggleFastForward", hotkeys.toggleFastForward);
++	xml_hotkeys.set("SwapScreens", hotkeys.swapScreens);
+ 	xml_hotkeys.set("ExitApplication", hotkeys.exitApplication);
+ }
+diff --git a/src/gui/wxgui/wxCemuConfig.h b/src/gui/wxgui/wxCemuConfig.h
+index 9fede16..92b2798 100644
+--- a/src/gui/wxgui/wxCemuConfig.h
++++ b/src/gui/wxgui/wxCemuConfig.h
+@@ -126,6 +126,7 @@ struct wxCemuConfig
+ 		sHotkeyCfg exitFullscreen;
+ 		sHotkeyCfg takeScreenshot;
+ 		sHotkeyCfg toggleFastForward;
++		sHotkeyCfg swapScreens;
+ 		sHotkeyCfg exitApplication;
+ #ifdef CEMU_DEBUG_ASSERT
+ 		sHotkeyCfg endEmulation;

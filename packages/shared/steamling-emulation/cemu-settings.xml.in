@@ -127,12 +127,13 @@
     <RecentLaunchFiles/>
     <RecentNFCFiles/>
     <Hotkeys>
-        <modifiers>0 -1</modifiers>
+        <modifiers>0 4</modifiers>
         <ExitFullscreen>0 -1</ExitFullscreen>
         <ToggleFullscreen>0 -1</ToggleFullscreen>
         <ToggleFullscreenAlt>0 -1</ToggleFullscreenAlt>
         <TakeScreenshot>0 -1</TakeScreenshot>
-        <ToggleFastForward>0 -1</ToggleFastForward>
+        <ToggleFastForward>0 43</ToggleFastForward>
+        <SwapScreens>0 42</SwapScreens>
         <ExitApplication>0 -1</ExitApplication>
     </Hotkeys>
 </content>
