@@ -25,8 +25,10 @@ source=("https://github.com/CachyOS/proton-cachyos/releases/download/cachyos-${_
         'compatibilitytool.vdf.in'
         'toolmanifest.vdf'
         'steamling-proton'
-        '0001-protonfixes-don-t-download-at-every-start.patch')
+        '0001-protonfixes-don-t-download-at-every-start.patch'
+        '0002-protonfixes-show-the-wait-dialog-only-when-there-s-a-wait.patch')
 sha512sums=('56600ade06596c9d49f399cedfa3af2201ad8f577198556264ed57bd084a4bf888d79f441d27fbc9e98bea24a33945380b713b5316e8b025e5d4c61d18a4ab84'
+            'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
