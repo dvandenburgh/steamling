@@ -95,9 +95,6 @@ const NS_WINE_DLLS: [&str; 8] = [
 const NS_WINE_DIR: &str = "wine/x86_64-windows";
 // Of those, the ones that may also have frame generation in them, which stays the game's own.
 const NS_MORE_THAN_UPSCALING: &str = "amd_fidelityfx_";
-// What anti-cheat leaves in a game's folder. It may take a library that isn't the game's own for a
-// cheat, so Automatic keeps away from FSR and XeSS there.
-const NS_ANTI_CHEAT: [&str; 4] = ["easyanticheat", "battleye", "beclient_x64.dll", "start_protected_game.exe"];
 // How long a first look through a game's folder may take before the launch goes on without it. A
 // microSD card that's busy with a download can take minutes. So a look cut short is finished while
 // the game runs (NS_LOOK_UNIT), for the next launch. If that doesn't work out either, launches try
@@ -382,13 +379,12 @@ struct Upscalers {
     dlss: bool,
     /// Where AMD's and Intel's libraries are, if there's no DLSS.
     others: Vec<String>,
-    anti_cheat: bool,
 }
 
 impl Upscalers {
     /// Whether Automatic turns NeuralScale on.
     fn for_automatic(&self) -> bool {
-        self.dlss || (!self.others.is_empty() && !self.anti_cheat)
+        self.dlss || !self.others.is_empty()
     }
 }
 
@@ -420,7 +416,6 @@ fn find_upscalers(root: &str, deadline: Instant) -> Option<Upscalers> {
             }
             let path = || entry.path().to_string_lossy().into_owned();
             let name = entry.file_name().to_string_lossy().to_lowercase();
-            found.anti_cheat |= NS_ANTI_CHEAT.iter().any(|a| name.starts_with(a));
             match entry.file_type() {
                 Ok(t) if t.is_dir() => stack.push(path()),
                 Ok(_) if name == NS_DLSS_FILE => return Some(Upscalers { dlss: true, ..Default::default() }),
@@ -1599,7 +1594,7 @@ impl Launch {
             }
             if let (true, Some(Value::Array(others))) = (yes("slow"), e.get("others")) {
                 let others = others.iter().filter_map(Value::as_str).map(String::from).collect();
-                return Ok(Some(Upscalers { dlss: false, others, anti_cheat: yes("antiCheat") }));
+                return Ok(Some(Upscalers { dlss: false, others }));
             }
         }
         // isinstance(x, int) holds for true and false too
@@ -1645,7 +1640,6 @@ impl Launch {
         record["dlss"] = json!(found.dlss);
         if !found.dlss {
             record["others"] = json!(found.others);
-            record["antiCheat"] = json!(found.anti_cheat);
             record["slow"] = json!(slow);
         }
     }
@@ -1876,8 +1870,6 @@ impl Launch {
                     "upscaler: the game didn't get going with it, so Automatic leaves it alone until something changes",
                 );
             }
-        } else if automatic && !found.others.is_empty() {
-            self.log("upscaler: the game has FSR or XeSS, but also anti-cheat, so Automatic leaves it alone");
         }
         let known = NS_BACKENDS.contains(&backend.as_str());
         let on = known && installed;
@@ -2834,7 +2826,7 @@ mod tests {
         assert_eq!(find_upscalers(&x.game, Instant::now() - Duration::from_secs(1)), None);
     }
 
-    const DLSS: Upscalers = Upscalers { dlss: true, others: Vec::new(), anti_cheat: false };
+    const DLSS: Upscalers = Upscalers { dlss: true, others: Vec::new() };
 
     fn nothing_after_a_while(_: &str, _: Instant) -> Option<Upscalers> {
         std::thread::sleep(NS_DLSS_QUICK * 2);
@@ -2974,7 +2966,7 @@ mod tests {
             x.launch(&[]).ns_upscalers(Some("1091500"), &x.cache).unwrap()
         };
         assert_eq!(old(json!({"dlss": null, "tries": NS_DLSS_TRIES})), Some(DLSS));
-        assert_eq!(old(json!({"dlss": false, "others": [], "antiCheat": false, "slow": true})), Some(DLSS));
+        assert_eq!(old(json!({"dlss": false, "others": [], "slow": true})), Some(DLSS));
         assert!(
             !drive_of(&x.game).is_empty() && drive_of(&x.game) == drive_of("/tmp") && drive_of("/nowhere").is_empty()
         );
@@ -3170,15 +3162,14 @@ mod tests {
     }
 
     #[test]
-    fn automatic_leaves_fsr_alone_next_to_anti_cheat() {
+    fn anti_cheat_makes_no_difference_to_automatic() {
         let x = ns();
         x.ship_dlss("ffx_fsr2_api_x64.dll");
         fs::create_dir(format!("{}/EasyAntiCheat", x.game)).unwrap();
         x.t.mkdir("neuralscale/wine/x86_64-windows");
         x.t.write("neuralscale/wine/x86_64-windows/ffx_fsr2_api_x64.dll", "ours");
-        assert!(env_of(&x.run(json!({"upscalerAuto": "fsr3"}), &[]), "NEURALSCALE").is_none());
-        // whoever picks an upscaler for the game itself gets it
-        let l = x.run(json!({"upscaler": "fsr3"}), &[]);
+        let l = x.run(json!({"upscalerAuto": "fsr3"}), &[]);
+        assert_eq!(env_of(&l, "NEURALSCALE").as_deref(), Some("fsr3"));
         assert_eq!(env_of(&l, "WINEDLLOVERRIDES").as_deref(), Some("ffx_fsr2_api_x64=b,n"));
     }
 

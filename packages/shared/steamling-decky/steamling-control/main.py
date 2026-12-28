@@ -267,8 +267,7 @@ class Plugin:
         return await asyncio.to_thread(upscaler_status, str(appid))
 
     # Whether the game ships something Automatic can upscale with, as its last launch found: true,
-    # false, "anti-cheat" if that keeps it away, "gave-up" if the game wouldn't run with it, or
-    # null if not known yet.
+    # false, "gave-up" if the game wouldn't run with it, or null if not known yet.
     async def suits_automatic(self, appid):
         return await asyncio.to_thread(automatic_says, str(appid))
 

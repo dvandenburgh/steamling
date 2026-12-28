@@ -86,7 +86,7 @@ export function NeuralScale({ config, setConfig }: {
         </Note>
         <SelectEdit
           label={t("Automatic")}
-          description={t("For every game with DLSS, and most with FSR or XeSS, unless you pick an upscaler for it below.")}
+          description={t("For every game with DLSS, FSR or XeSS, unless you pick an upscaler for it below.")}
           value={automaticUpscaler(config.tweaks.global)}
           options={autoOptions}
           onChange={setAutomatic}

@@ -33,16 +33,14 @@ class UpscalerTest(TempDirCase):
         self.assertEqual(upscaler.upscaler_for(tweaks("fsr3", enabled=False), "5"), ("", ""))
         self.assertEqual(upscaler.upscaler_for(tweaks("dlss"), "5"), ("", ""))
 
-    def test_fsr_and_xess_count_too_but_not_next_to_anti_cheat(self):
-        self.write("dlss.json", '{"5": {"dlss": false, "others": ["/g/libxess.dll"], "antiCheat": false},'
+    def test_fsr_and_xess_count_too(self):
+        # anti-cheat makes no difference
+        self.write("dlss.json", '{"5": {"dlss": false, "others": ["/g/libxess.dll"]},'
                    ' "6": {"dlss": false, "others": ["/g/libxess.dll"], "antiCheat": true},'
                    ' "7": {"dlss": false, "others": []}}')
         self.assertIs(upscaler.suits_automatic("5", base=self.tmp), True)
-        self.assertIs(upscaler.suits_automatic("6", base=self.tmp), False)
+        self.assertIs(upscaler.suits_automatic("6", base=self.tmp), True)
         self.assertIs(upscaler.suits_automatic("7", base=self.tmp), False)
-        # the player gets to know which of the two it is
-        says = [upscaler.automatic_says(game, base=self.tmp) for game in "5678"]
-        self.assertEqual(says, [True, "anti-cheat", False, None])
 
     def test_automatic_fills_in_for_a_game_with_dlss_and_no_pick(self):
         auto = {"global": {"upscalerAuto": "fsr4_1_lite_gpu"}, "games": {"5": {"enabled": True}}}
