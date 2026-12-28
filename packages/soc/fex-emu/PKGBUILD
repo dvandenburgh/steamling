@@ -5,7 +5,7 @@
 pkgname=fex-emu
 _commit=89de358992ff7d14a789010f320d067866d9697d
 pkgver=2612.1
-pkgrel=5
+pkgrel=6
 pkgdesc="Fast usermode x86/x86-64 emulator for AArch64, built with host+guest thunks"
 arch=('aarch64')
 url="https://github.com/FEX-Emu/FEX"
@@ -35,6 +35,8 @@ source=("fex::git+https://github.com/FEX-Emu/FEX.git#commit=${_commit}"
         'toolchain_x86_32.cmake'
         'Config.json'
         '0010-FEXCore-Release-block-link-pages-on-allocator-destruction.patch'
+        '0011-Utils-tell-the-compiler-that-SetJump-returns-twice.patch'
+        '0012-Steam-configs-for-Split-Second-and-Feral-s-launchers.patch'
         "fexsysroot-glibc.pkg.tar.zst::${_arch}/g/glibc/glibc-${_glibc}-x86_64.pkg.tar.zst"
         "fexsysroot-lib32-glibc.pkg.tar.zst::${_arch}/l/lib32-glibc/lib32-glibc-${_glibc}-x86_64.pkg.tar.zst"
         "fexsysroot-gcc.pkg.tar.zst::${_arch}/g/gcc/gcc-${_gcc}-x86_64.pkg.tar.zst"
@@ -49,7 +51,7 @@ noextract=('fexsysroot-glibc.pkg.tar.zst'
            'fexsysroot-linux-api-headers.pkg.tar.zst')
 # The sysroot files are pinned by checksum too, so make publish-sources can keep copies of them
 # (the archive is the only other place they live). Moving _glibc, _gcc or _apihdr means new sums.
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             '2c20828b3a571b272697671c90b1e3a8c426d6a7e7fb99a242099373f2710fe1'
             '23180e188d93640712c7e3ba81c08eb517011454f4b2a389354f6338e3a0d831'
             '80ecc89c7ca567a2c1d460803e1efa434040861f824c34d8fe7000bf27ad82c0'
@@ -148,9 +150,15 @@ package() {
   install -dm0755 "${pkgdir}/usr/share/fex-emu/RootFS"
   install -dm0755 "${pkgdir}/usr/share/fex-emu/overlays"
 
+  # FEX's fixes for single games. It only installs them in its build for Steam, but looks for them
+  # in every build.
+  install -Dm0644 -t "${pkgdir}/usr/share/fex-emu/AppConfig" Source/Steam/AppConfig/*.json
+
   # The global config sets only what differs from FEX's own defaults, so a FEX update's better
   # defaults reach us: the rootfs, reduced x87 precision (as ARM Proton's FEX has it), atomics
-  # that stay whole across a 16-byte boundary as they do on a PC, and ThunksDB all-zero: a
+  # that stay whole across a 16-byte boundary as they do on a PC, x86's random number instructions
+  # done in software (no core of these chips has any, some programs won't start without, and the
+  # numbers are the kernel's), and ThunksDB all-zero: a
   # non-zero entry makes pressure-vessel's graphics capture copy guest thunk stubs into the SLR
   # container, which FEX then refuses to bless ("NoExec instruction in entry block"). Re-enable
   # per-app via FEX_APP_CONFIG, not here. ARM Proton's FEX reads Proton's own config instead, and

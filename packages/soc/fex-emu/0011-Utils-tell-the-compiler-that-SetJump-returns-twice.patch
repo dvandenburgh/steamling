@@ -1,0 +1,26 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] Utils: tell the compiler that SetJump returns twice
+
+FEX has its own setjmp and longjmp. The C library's setjmp is marked as a
+function that can return twice, but this one isn't, so the compiler is free
+to reuse the caller's stack between the two returns. FEX jumps back this
+way when a thread exits and when a block of code turns out too large, and
+both go on to use what was there before.
+
+Upstream marked LongJump instead (430bc73b5, for issue 6254), which is the
+half that never returns. Drop this when a release has SetJump marked.
+
+---
+--- a/FEXCore/include/FEXCore/Utils/LongJump.h
++++ b/FEXCore/include/FEXCore/Utils/LongJump.h
+@@ -33,7 +33,9 @@ struct JumpBuf {
+ };
+ #endif
+ 
+-[[nodiscard]] FEX_DEFAULT_VISIBILITY uint64_t SetJump(JumpBuf& Buffer);
++// As with setjmp, the compiler has to know that this can return a second time, after everything that
++// followed the first one. Otherwise it may have used the caller's stack for something else by then.
++[[nodiscard]] FEX_DEFAULT_VISIBILITY __attribute__((returns_twice)) uint64_t SetJump(JumpBuf& Buffer);
+ [[noreturn]] FEX_DEFAULT_VISIBILITY void LongJump(const JumpBuf& Buffer, uint64_t Value);
+ FEX_DEFAULT_VISIBILITY void ManuallyLoadJumpBuf(const JumpBuf& Buffer, uint64_t Value, uint64_t* GPRs, __uint128_t* FPRs, uint64_t* PC);
+ } // namespace FEXCore::UncheckedLongJump

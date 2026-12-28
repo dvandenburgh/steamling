@@ -1,0 +1,37 @@
+From: Ryan Houdek <Sonicadvance1@gmail.com>, Justin Becker <jubecker@nvidia.com>
+Subject: [PATCH] Steam: configs for Split/Second and Feral's launchers
+
+Two of upstream's fixes for single games from after 2612.1: 64396e15b (the
+SecuROM in Split/Second needs the x87 instruction pointer) and c4740cebc
+(the launcher of Shadow of the Tomb Raider's Linux version asserts that it
+has a single thread, and the disk cache is a second one).
+
+---
+diff --git a/Source/Steam/AppConfig/Steam_297860_SplitSecond.exe.json b/Source/Steam/AppConfig/Steam_297860_SplitSecond.exe.json
+new file mode 100644
+--- /dev/null
++++ b/Source/Steam/AppConfig/Steam_297860_SplitSecond.exe.json
+@@ -0,0 +1,8 @@
++{
++  "Comment": [
++    "This version of SecuROM requires x87 FIP emulation"
++  ],
++  "Config": {
++    "JITFeatures": "enablex87fip"
++  }
++}
+diff --git a/Source/Steam/AppConfig/Steam_750920_FeralCefSubprocess.json b/Source/Steam/AppConfig/Steam_750920_FeralCefSubprocess.json
+new file mode 100644
+--- /dev/null
++++ b/Source/Steam/AppConfig/Steam_750920_FeralCefSubprocess.json
+@@ -0,0 +1,10 @@
++{
++  "Comment": [
++    "The launcher FeralCefSubprocess is a CEF subprocess. It has an assert early in startup",
++    "that checks for the number of threads in the process. If greater than 1, it will assert and crash.",
++    "To workaround, just disable the disk cache thread." 
++  ],
++  "Config": {
++    "DiskCache": "0"
++  }
++}
