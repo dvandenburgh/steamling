@@ -25,7 +25,8 @@ EXCLUDE = re.compile(
     r"|^(\.github|docs|vendor|build)/|/patches/|/dist/|/dts/|README|provenance|rocknix-reference"
     r"|linux\.aarch64\.conf$|kernel-firmware\.dat$|package-lock|LICENSE"
 )
-SLASH = re.compile(r"\.(ts|tsx|js|vdf)$|polkit-1/rules\.d/")
+SLASH = re.compile(r"\.(rs|c|h|ts|tsx|js|vdf)$|polkit-1/rules\.d/")
+DASH = re.compile(r"\.lua$")
 XML = re.compile(r"\.xml$")
 PYTHON = re.compile(r"\.py$")
 
@@ -38,7 +39,8 @@ PROVENANCE_RE = re.compile(
     r"\b(modell?ed on|ported from|borrowed from|adapted from|verbatim from|lifted from|copied from"
     r"|same as (armada|ROCKNIX|Valve|SteamOS)|like (armada|ROCKNIX|Valve|SteamOS) (does|do)"
     r"|(armada|ROCKNIX|Valve|SteamOS) (does|do) (this|the same|it)|(armada|ROCKNIX|SteamOS)'s)\b"
-    r"|\b(from|per|follows?|mirrors?) (armada|ROCKNIX)\b"
+    r"|\b(from|per|follows?|mirrors?) (armada|ROCKNIX)\b",
+    re.I,
 )
 STATUS_RE = re.compile(
     r"\b(UNVERIFIED|unverified|untested|VALIDATE on|validated on|validated by|tested on|verified on"
@@ -92,6 +94,8 @@ def comment_lines(path, text):
         starts, block = ("//", "/*", "*"), ("/*", "*/")
     elif XML.search(path):
         starts, block = ("<!--",), ("<!--", "-->")
+    elif DASH.search(path):
+        starts, block = ("--",), None
     elif python:
         starts, block = ("#", '"""'), ('"""', '"""')
     else:
@@ -213,7 +217,18 @@ def selftest(allow_rules):
         ]
         with open(target, "a", encoding="utf-8") as f:
             f.write("\n" + "\n".join(planted) + "\n")
+        # Rust and Lua comments count too, and so does a sentence that starts with the lineage.
+        others = {"packages/shared/steamlingd/crate/main.rs": "// From armada, like the rest of it.",
+                  "packages/shared/steamling-bsp-common/retroid.rp6.oled.lua": "-- Values from ROCKNIX."}
+        for rel, line in others.items():
+            with open(os.path.join(tmp, rel), "a", encoding="utf-8") as f:
+                f.write(line + "\n")
         hits = scan(tmp, allow_rules)
+        missed = [rel for rel in others if not any(h[0] == rel and h[2] == "provenance/status" for h in hits)]
+        if missed:
+            print("selftest FAILED: no hit planted in %s" % ", ".join(missed))
+            return 1
+        hits = [h for h in hits if h[0] not in others]
         kinds = sorted({h[2] for h in hits if h[0] == "scripts/lib.sh" and h[3] in
                         ("scripts/does-not-exist.sh", "steamling-notes", "ported from", "26.2.3",
                          "mesa 26.2")})

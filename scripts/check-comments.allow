@@ -21,3 +21,9 @@ devices/*/packages/steamling-firmware-*/PKGBUILD :: version :: CDSP\.HT\.
 devices/*/packages/steamling-firmware-*/steamling-*.yaml :: version :: CDSP\.HT\.
 # The restore image is OpenABL 1.2 by definition: the version is the subject, not a pin.
 scripts/make-openabl-restore.py :: version :: v1\.2
+# mesaVersion's own format, given by example.
+packages/shared/steamlingd/crate/gamelaunch.rs :: version :: 25\.2\.1
+# An NTSTATUS code, not a commit.
+packages/shared/steamlingd/crate/gamelaunch/prefix.rs :: version :: c000007b
+# What the package is: the Proton build armada makes.
+packages/shared/proton-armada/PKGBUILD :: provenance/status :: Armada's build
