@@ -31,6 +31,7 @@ if have python3; then
   bg_start deps python3 "${STEAMLING_ROOT}/scripts/check-base-deps.py"
   bg_start comments python3 "${STEAMLING_ROOT}/scripts/check-comments.py"
   bg_start device_tests sh -c 'cd "$1/tests/device" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .' sh "${STEAMLING_ROOT}"
+  bg_start build_tests sh -c 'cd "$1/tests/build" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .' sh "${STEAMLING_ROOT}"
 fi
 bg_start docs "${STEAMLING_ROOT}/scripts/check-docs.sh"
 # Package scripts too: a stray quote in a message once left a whole notice blank. Libraries
@@ -195,6 +196,14 @@ if command -v python3 >/dev/null; then
   fi
 else
   skipped "device script tests" "no python3"
+fi
+
+# The build's own checks that can't be tried on a real base: tests/build/.
+if command -v python3 >/dev/null; then
+  if bg_result build_tests; then note "build script tests" "ok ($(grep -o 'Ran [0-9]* tests' <<< "${_out}" | grep -o '[0-9]*'))"
+  else note "build script tests" "FAILED"; printf '%s\n' "${_out}" | tail -30 | sed 's/^/    /'; fail=1; fi
+else
+  skipped "build script tests" "no python3"
 fi
 
 # steamling-decky ships the committed dist/index.js, so a src/ change nobody rebuilt would never

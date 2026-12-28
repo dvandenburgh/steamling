@@ -136,8 +136,15 @@ or fail "the build against the frozen base failed; fix it and run this again"
 
 echo
 step "done: base $id is live at $url"
-echo "  Next: git add $conf packages/shared/steamling-base-lock/steamling-base.lock"
+# make snapshot raised the pkgrel of what the base moved under
+set -l raised (git diff --name-only -- packages devices | string match '*/PKGBUILD')
+echo "  Next: git add $conf packages/shared/steamling-base-lock/steamling-base.lock $raised"
 echo "        git commit -m \"base: our own snapshot $id\""
 echo "  Handhelds move onto it the next time you update them from this build (docs/building/updating-from-your-pc.md)."
+echo "  Ones on the package repo get the new base from now on, but Steamling's packages for it only once"
+echo "  they're published, so publish soon: make publish-changed"
+if test (count $raised) -gt 0
+    echo "  Until then these don't start on a handheld that has updated: "(path basename (path dirname $raised) | string join ", ")
+end
 string match -q live -- (local_conf STEAMLING_BASE_SNAPSHOT)
 and echo "  config/local.conf still says STEAMLING_BASE_SNAPSHOT=live: delete that line, or later builds skip your base."

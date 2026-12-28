@@ -96,12 +96,27 @@ If a step fails, fix it and run the same command; finished work isn't redone, an
 upload carries on. The base is labelled with the date, so on a later day pass the first day's
 label (`--id 20261025`), or it cuts a fresh base.
 
-When it's done, commit what it changed:
+When it's done, commit what it changed. It prints the exact command, which looks like this:
 
 ```fish
-git add config/steamling.conf packages/shared/steamling-base-lock/steamling-base.lock
+git add config/steamling.conf packages/shared/steamling-base-lock/steamling-base.lock packages/soc/cemu/PKGBUILD
 git commit -m "base: our own snapshot"
 ```
+
+**Publish soon after.** Handhelds that use the package repo get the new base with their next update,
+but Steamling's own packages built for it only once you publish them (`make publish-changed`).
+
+### What it checks for handhelds
+
+A handheld moves to a new base by updating, not by being flashed again, and that can go wrong in two
+ways that an image never shows. Step 4 checks for both before anything is uploaded:
+
+- **A library moved.** When the base brings a new version of, say, Boost, every program that uses it
+  has to be built again, and handhelds only fetch a package again when its version number goes up.
+  The script raises `pkgrel` in those `PKGBUILD`s for you, and the second build uses the new numbers.
+- **A package was dropped.** It stays on handhelds that have it, and if it insists on an old version
+  of something, pacman refuses the whole update. The script stops, and shows the line to add to
+  `packages/shared/steamling-base-lock/PKGBUILD` that removes it. Add it and run the command again.
 
 Every build after that uses your base. To move it forward (for a newer Plasma or Mesa, say), run
 the script again. The previous base is kept as `base-prev`, so the last release can still be

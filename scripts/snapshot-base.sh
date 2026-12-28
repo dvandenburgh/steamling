@@ -380,6 +380,51 @@ if ! gaps="$(python3 "$(dirname "$0")/check-depends.py" --missing "${repos[@]}" 
 fi
 ok "our packages find everything they need in base ${ID}"
 
+# --- the handhelds on the base that is live now ---------------------------------
+# They get here with pacman -Syu, not a fresh image: a package of ours compiled against a library
+# this base moved needs a new release number, or they keep the copy linked to the old one, and a
+# package this base dropped can make pacman refuse the whole update. scripts/base-upgrade.py has
+# the details. After an interrupted publish the live base is already this one, so compare with
+# the one it replaced.
+outgoing="${STEAMLING_BASE_URL}"
+[ "$(curl -fsSL --retry 3 "${outgoing}/SNAPSHOT_ID" 2>/dev/null | head -1 | tr -d '[:space:]')" != "${ID}" ] \
+  || outgoing+="-prev"
+again="${tmp}/rerelease"; : > "${again}"
+have_outgoing=1
+mkdir -p "${tmp}/outgoing"
+for k in db files; do
+  code="$(curl -sSL --retry 3 -o "${tmp}/outgoing/${k}" -w '%{http_code}' "${outgoing}/${BASE_REPO}.${k}.tar.gz")" \
+    || die "couldn't read the base handhelds run now (${outgoing}); run the same command again"
+  case "${code}" in
+    200|000) ;;   # 000: a file:// address
+    404) have_outgoing=0; break ;;
+    *) die "couldn't read the base handhelds run now (${outgoing}: HTTP ${code}); run the same command again" ;;
+  esac
+done
+if [ "${have_outgoing}" = 1 ]; then
+  log "what this base does to handhelds on the current one"
+  ours_dbs=()
+  for db in "${BUILD_DIR}"/localrepo/*/steamling*.db.tar.gz; do
+    [ -f "${db/.db.tar.gz/.files.tar.gz}" ] && ours_dbs+=(--ours "${db}:${db/.db.tar.gz/.files.tar.gz}")
+  done
+  rc=0
+  while IFS='|' read -r repo d p v a; do
+    f="$(artifact_file "${repo}" "${p}-${v}-${a}")" || continue
+    printf '%s|%s|%s\n' "${d}" "${p}" "${f}"
+  done < <(local_artifacts) \
+    | python3 "$(dirname "$0")/base-upgrade.py" check --old "${tmp}/outgoing/db:${tmp}/outgoing/files" \
+        --new "${OUT}/${BASE_DB}:${OUT}/${BASE_REPO}.files.tar.gz" "${ours_dbs[@]}" \
+        --roots "${CONFIG_DIR}/packages/base.list" --roots "${EXTRAS_LIST}" --rerelease "${again}" \
+    | sed 's/^/  /' || rc=$?
+  case "${rc}" in
+    0) ;;
+    3) die "handhelds couldn't update to base ${ID} (above). Make that change, then run the same command again" ;;
+    *) die "scripts/base-upgrade.py failed (above)" ;;
+  esac
+else
+  log "no base at ${outgoing} yet, so no handheld to move onto this one"
+fi
+
 # --- lockfile ----------------------------------------------------------------
 # Header is machine-read: steamling-base-lock's PKGBUILD takes its pkgver from the
 # snapshot id here, so the device's "which base am I on" answer can never
@@ -459,8 +504,18 @@ fi
 
 # --- pin the checkout --------------------------------------------------------
 # STEAMLING_BASE_URL is NOT pinned here: it is stable across snapshots by design.
-cp -f "${OUT}/steamling-base.lock" "${LOCKFILE}"
 conf="${STEAMLING_ROOT}/config/steamling.conf"
+# The new release numbers, before the build against this base, so that one is what gets published.
+# Once per base: a config already pinned to it had them raised the first time.
+raised=""
+if [ -s "${again}" ] && ! grep -qF "STEAMLING_BASE_SNAPSHOT:=${ID}}" "${conf}"; then
+  mapfile -t dirs < "${again}"
+  log "new release numbers for what base ${ID} moved"
+  python3 "$(dirname "$0")/base-upgrade.py" bump "${dirs[@]}" | sed 's/^/  /' \
+    || warn "couldn't raise every pkgrel (above): raise the ones it didn't name by hand before building"
+  raised=" + pkgrel of ${dirs[*]##*/}"
+fi
+cp -f "${OUT}/steamling-base.lock" "${LOCKFILE}"
 sed -i \
   -e "s|^: \"\${STEAMLING_BASE_SNAPSHOT:=.*}\"|: \"\${STEAMLING_BASE_SNAPSHOT:=${ID}}\"|" \
   -e "s|^: \"\${STEAMLING_BASE_REPO:=.*}\"|: \"\${STEAMLING_BASE_REPO:=${BASE_REPO}}\"|" \
@@ -470,4 +525,4 @@ sed -i \
   -e "s|^: \"\${STEAMLING_ALARM_TARBALL_URL:=.*}\"|: \"\${STEAMLING_ALARM_TARBALL_URL:=${STEAMLING_BASE_URL}/${DATED_TARBALL}}\"|" \
   "${conf}"
 ok "snapshot ${ID}: ${#want[@]} packages published to ${WHERE}"
-ok "pinned: config/steamling.conf + ${LOCKFILE#"${STEAMLING_ROOT}/"} — rebuild steamling-base-lock, review, commit"
+ok "pinned: config/steamling.conf + ${LOCKFILE#"${STEAMLING_ROOT}/"}${raised} — rebuild them, review, commit"
