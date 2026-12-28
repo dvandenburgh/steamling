@@ -1,0 +1,32 @@
+From: Steamling
+Subject: [PATCH] input: rsinput: let the devicetree set the trigger range
+
+A trigger reads as fully pulled only when its raw value gets to 0, 0x610
+away from the release reference. One that is a little worn, or whose
+magnet sits a little off, stops short of that and never reads full.
+
+Retroid's own input library leaves the last 5% of the travel out for this
+reason. Read a trigger-range next to axis-range, so a board can put full
+pull a little before the end. Values past the range are clamped to it
+already.
+---
+ drivers/input/joystick/rsinput.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/input/joystick/rsinput.c b/drivers/input/joystick/rsinput.c
+--- a/drivers/input/joystick/rsinput.c
++++ b/drivers/input/joystick/rsinput.c
+@@ -642,6 +642,13 @@
+ 
+             dev_info(&serdev->dev, "DT axis-range override applied: ±%u\n", range);
+         }
++
++        if (!device_property_read_u32(&serdev->dev, "trigger-range", &range)) {
++            trigger_left_max = range;
++            trigger_right_max = range;
++
++            dev_info(&serdev->dev, "DT trigger-range override applied: %u\n", range);
++        }
+     }
+ 
+     {

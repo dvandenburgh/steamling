@@ -140,8 +140,14 @@
 	};
 };
 
+/*
+ * The factory calibration of the RP6 and the Nova puts a stick's edge at 1000, and a trigger is
+ * all the way down at 0, 1552 from where it starts to count. 5% short of both: not every stick
+ * or trigger gets all the way there, and one that doesn't never reads as fully pushed.
+ */
 &gamepad {
-	axis-range = <1024>;
+	axis-range = <950>;
+	trigger-range = <1475>;
 };
 
 /*
