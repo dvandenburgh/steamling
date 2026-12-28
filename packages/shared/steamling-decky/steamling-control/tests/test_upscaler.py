@@ -8,7 +8,7 @@ from steamling_control import upscaler
 # The launcher (steamling-game-launch, in steamlingd) writes the first control file and the plugin
 # rewrites it mid-game, so the two have to agree on the backends and the file's lines. Its own
 # tests check its control file against the same text these expect.
-LAUNCHER = Path(__file__).resolve().parents[3] / "steamlingd" / "crate" / "gamelaunch.rs"
+LAUNCHER = Path(__file__).resolve().parents[3] / "steamlingd" / "crate" / "gamelaunch" / "upscaler.rs"
 
 
 def launcher(name):

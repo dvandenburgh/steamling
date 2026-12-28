@@ -10,7 +10,7 @@ Left out on purpose:
 - Qualcomm's QNN runtime and Hexagon skels: Qualcomm's binaries, under Qualcomm's terms.
   `docs/npu.md` shows how to add them.
 
-How the DLL reaches a game (`gamelaunch.rs` in steamlingd):
+How the DLL reaches a game (`gamelaunch/upscaler.rs` in steamlingd):
 
 - For DLSS it goes in the prefix as `nvngx.dll` and `_nvngx.dll`.
 - FSR and XeSS come in the game's own folder, which stays as it is. Wine takes
