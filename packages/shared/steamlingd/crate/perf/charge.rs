@@ -49,8 +49,6 @@ pub fn limit_of(asked: i32) -> Option<i32> {
 }
 
 pub struct Charge {
-    /// The battery's folder in /sys, if its charge current can be set.
-    battery: Option<PathBuf>,
     supplies: PathBuf,
     file: PathBuf,
     limit: Option<i32>,
@@ -62,26 +60,45 @@ impl Charge {
     }
 
     fn at(supplies: &Path, file: &Path) -> Self {
-        let battery = sys::battery(supplies)
-            .filter(|b| b.join("constant_charge_current").exists() && max_of(b).is_some_and(|m| m > 0));
-        let limit =
-            battery.as_ref().and_then(|_| fs::read_to_string(file).ok()?.trim().parse().ok()).and_then(limit_of);
-        Charge { battery, supplies: supplies.to_path_buf(), file: file.to_path_buf(), limit }
+        let limit = fs::read_to_string(file).ok().and_then(|l| l.trim().parse().ok()).and_then(limit_of);
+        Charge { supplies: supplies.to_path_buf(), file: file.to_path_buf(), limit }
+    }
+
+    /// The battery's folder in /sys, if its charge current can be set. Looked for each time, since early
+    /// in a boot it isn't there yet, or its driver still has no answers (`answers`).
+    fn battery(&self) -> Option<PathBuf> {
+        sys::battery(&self.supplies)
+            .filter(|b| b.join("constant_charge_current").exists() && max_of(b).is_some_and(|m| m > 0))
+    }
+
+    /// Whether the power supplies can be read. The battery is looked after by firmware that comes up a
+    /// few seconds into the boot. Until then its driver has nothing to say about it or a charger, and
+    /// nothing tells when that changes.
+    pub fn answers(&self) -> bool {
+        sys::battery(&self.supplies).is_some_and(|b| sys::read(b.join("capacity")).is_ok())
     }
 
     pub fn available(&self) -> bool {
-        self.battery.is_some()
+        self.battery().is_some()
     }
 
     pub fn limit(&self) -> Option<i32> {
         self.limit
     }
 
-    /// Keeps a new limit, or none, and acts on it at once.
+    /// Keeps a new limit, or none, and acts on it at once. One that doesn't take isn't kept.
     pub fn set_limit(&mut self, limit: Option<i32>) -> io::Result<()> {
-        if self.battery.is_none() {
+        if !self.available() {
             return Err(io::Error::new(io::ErrorKind::Unsupported, "this battery's charge current can't be set"));
         }
+        let old = self.limit;
+        self.keep(limit)?;
+        self.update().inspect_err(|_| {
+            let _ = self.keep(old);
+        })
+    }
+
+    fn keep(&mut self, limit: Option<i32>) -> io::Result<()> {
         match limit {
             Some(l) => sys::atomic_write(&self.file, &format!("{l}\n"))?,
             None => {
@@ -94,14 +111,14 @@ impl Charge {
             }
         }
         self.limit = limit;
-        self.update()
+        Ok(())
     }
 
     /// Stops or starts the charging as the battery's charge now calls for. Nothing is written when
     /// nothing changes, and without a limit only a rest this left behind is undone, never one of
     /// somebody else's.
     pub fn update(&mut self) -> io::Result<()> {
-        let Some(battery) = &self.battery else { return Ok(()) };
+        let Some(battery) = self.battery() else { return Ok(()) };
         let current = battery.join("constant_charge_current");
         let resting = sys::read(&current)?.parse::<i64>().map_err(io::Error::other)? == 0;
         let capacity = sys::read(battery.join("capacity"))?.parse::<i32>().map_err(io::Error::other)?;
@@ -111,7 +128,7 @@ impl Charge {
         } else if !want && resting && self.limit.is_some() {
             fs::write(
                 &current,
-                max_of(battery).ok_or_else(|| io::Error::other("no charge current to go back to"))?.to_string(),
+                max_of(&battery).ok_or_else(|| io::Error::other("no charge current to go back to"))?.to_string(),
             )?;
         }
         Ok(())
@@ -120,16 +137,16 @@ impl Charge {
     /// When perfd stops, whatever the reason: the battery charges again, so a limit never outlives
     /// the daemon that keeps it. Only a rest of the limit's is undone.
     pub fn release(&self) -> io::Result<()> {
-        let Some(battery) = &self.battery else { return Ok(()) };
+        let Some(battery) = self.battery() else { return Ok(()) };
         if self.limit.is_none() || sys::read(battery.join("constant_charge_current"))? != "0" {
             return Ok(());
         }
-        let max = max_of(battery).ok_or_else(|| io::Error::other("no charge current to go back to"))?;
+        let max = max_of(&battery).ok_or_else(|| io::Error::other("no charge current to go back to"))?;
         fs::write(battery.join("constant_charge_current"), max.to_string())
     }
 
     pub fn status(&self) -> serde_json::Value {
-        let Some(battery) = &self.battery else { return serde_json::Value::Null };
+        let Some(battery) = self.battery() else { return serde_json::Value::Null };
         let read = |a: &str| sys::read(battery.join(a)).ok();
         serde_json::json!({
             "limit": self.limit,
@@ -227,6 +244,41 @@ mod tests {
         fs::remove_file(bat.join("constant_charge_current_max")).unwrap();
         let mut charge = Charge::at(&root.join("psy"), &file);
         assert!(!charge.available() && charge.set_limit(Some(80)).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_battery_that_comes_late_still_has_its_limit() {
+        let root = std::env::temp_dir().join(format!("steamlingd-charge-late-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (supplies, bat, file) = (root.join("psy"), root.join("psy/qcom-battmgr-bat"), root.join("charge-limit"));
+        fs::create_dir_all(&supplies).unwrap();
+        fs::write(&file, "80\n").unwrap();
+        let mut charge = Charge::at(&supplies, &file);
+        charge.update().unwrap();
+        assert!(!charge.available() && !charge.answers());
+        // its driver is there, and has no answers yet
+        fs::create_dir_all(bat.join("capacity")).unwrap();
+        fs::create_dir_all(bat.join("constant_charge_current_max")).unwrap();
+        fs::write(bat.join("type"), "Battery\n").unwrap();
+        fs::write(bat.join("constant_charge_current"), "3000000\n").unwrap();
+        fs::create_dir_all(supplies.join("usb")).unwrap();
+        fs::write(supplies.join("usb/type"), "USB\n").unwrap();
+        fs::write(supplies.join("usb/online"), "1\n").unwrap();
+        charge.update().unwrap();
+        assert!(!charge.available() && !charge.answers());
+        for (attr, value) in [("capacity", "90"), ("constant_charge_current_max", "3000000")] {
+            fs::remove_dir(bat.join(attr)).unwrap();
+            fs::write(bat.join(attr), format!("{value}\n")).unwrap();
+        }
+        assert!(charge.available() && charge.answers());
+        charge.update().unwrap();
+        assert_eq!(fs::read_to_string(bat.join("constant_charge_current")).unwrap(), "0");
+        assert_eq!(charge.limit(), Some(80));
+        // a limit that can't be acted on isn't kept
+        fs::remove_file(bat.join("capacity")).unwrap();
+        assert!(charge.set_limit(Some(60)).is_err());
+        assert_eq!((charge.limit(), fs::read_to_string(&file).unwrap()), (Some(80), "80\n".into()));
         fs::remove_dir_all(root).unwrap();
     }
 }

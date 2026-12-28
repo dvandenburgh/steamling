@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 use zbus::zvariant::{OwnedValue, Value as ZValue};
 use zbus::{fdo, interface, Connection};
 
@@ -790,8 +791,29 @@ pub fn reset_stock() -> Result<()> {
     Ok(charged?)
 }
 
+/// Started before the power supplies could be read, perfd took the handheld for one that's not on a
+/// charger, and left the battery to charge past its limit. This looks again once they can be.
+fn look_again(perf: &Shared) {
+    for _ in 0..120 {
+        let mut perf = perf.lock().unwrap();
+        if perf.charge.answers() {
+            if let Err(e) = perf.power_changed() {
+                log(&format!("the power supplies came late: {e}"));
+            }
+            return;
+        }
+        drop(perf);
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+
 pub fn run() -> Result<()> {
+    let early = !Charge::probe().answers();
     let perf: Shared = Arc::new(Mutex::new(Perf::new(Hardware::probe())));
+    if early {
+        let perf = perf.clone();
+        std::thread::spawn(move || look_again(&perf));
+    }
     zbus::block_on(async {
         let conn = zbus::connection::Builder::system()?
             .serve_at(OBJ, Native(perf.clone()))?
