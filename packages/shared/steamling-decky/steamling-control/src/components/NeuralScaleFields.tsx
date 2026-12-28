@@ -49,9 +49,17 @@ export function upscalerOn(props: Props): boolean {
  * last launch found. */
 export function automaticNote(suits: Suits, upscaler: string): string {
   if (suits === "gave-up") return t("The game didn't get going with the {upscaler} twice, so it runs without.", { upscaler });
+  if (suits === "anti-cheat") return t("This game has FSR or XeSS, but also anti-cheat, so Automatic leaves it alone.");
   if (suits === true) return t("This game has an upscaler NeuralScale can take over, so it gets the {upscaler}.", { upscaler });
   if (suits === false) return t("NeuralScale found nothing to take over in this game, so it runs without.");
   return t("The game is checked for DLSS, FSR and XeSS the next time it starts.");
+}
+
+/** What to do when Automatic leaves the game alone but an upscaler might still work. */
+function whatThen(suits: Suits): string {
+  if (suits === "gave-up") return t("Pick one yourself to try again.");
+  if (suits === "anti-cheat") return t("Pick one yourself to use it anyway, but not in online games.");
+  return "";
 }
 
 const STATUS_MS = 2000;
@@ -116,7 +124,7 @@ export function UpscalerFields(props: Props) {
     <>
       <SelectEdit
         label={t("Upscaler")}
-        description={value === AUTOMATIC ? [automaticNote(suits, autoName(auto)), suits === "gave-up" ? t("Pick one yourself to try again.") : ""].join(" ") : undefined}
+        description={value === AUTOMATIC ? [automaticNote(suits, autoName(auto)), whatThen(suits)].join(" ") : undefined}
         value={value}
         options={options}
         onChange={change}

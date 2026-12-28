@@ -24,17 +24,21 @@ LIVE_SECONDS = 3
 FROM_LAUNCH_OPTIONS = "source=launch-options"
 
 
-def suits_automatic(appid, base=BASE):
-    # True or False once the game has been launched since it was installed or updated, else None.
-    # The same rule as steamling-game-launch: next to anti-cheat only DLSS counts.
+def found_in(appid, base=BASE):
+    # What the game's last launch found in its folder, or None if it hasn't been launched since it
+    # was installed or updated.
     try:
         entry = json.loads((base / "dlss.json").read_text(encoding="utf-8")).get(str(appid))
     except (OSError, ValueError, AttributeError):
         return None
-    dlss = entry.get("dlss") if isinstance(entry, dict) else None
-    if not isinstance(dlss, bool):
-        return None
-    return dlss or (bool(entry.get("others")) and entry.get("antiCheat") is not True)
+    return entry if isinstance(entry, dict) and isinstance(entry.get("dlss"), bool) else None
+
+
+def suits_automatic(appid, base=BASE):
+    # True, False, or None if it isn't known yet. The same rule as steamling-game-launch: next to
+    # anti-cheat only DLSS counts.
+    found = found_in(appid, base)
+    return found and (found["dlss"] or (bool(found.get("others")) and found.get("antiCheat") is not True))
 
 
 def gave_up(appid, base=BASE):
@@ -47,7 +51,11 @@ def gave_up(appid, base=BASE):
 
 
 def automatic_says(appid, base=BASE):
-    return "gave-up" if gave_up(appid, base) else suits_automatic(appid, base)
+    if gave_up(appid, base):
+        return "gave-up"
+    suits = suits_automatic(appid, base)
+    # there's an upscaler, and only the anti-cheat keeps Automatic from it
+    return "anti-cheat" if suits is False and found_in(appid, base).get("others") else suits
 
 
 def upscaler_for(tweaks, appid, base=BASE):

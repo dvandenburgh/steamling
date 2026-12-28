@@ -40,6 +40,9 @@ class UpscalerTest(TempDirCase):
         self.assertIs(upscaler.suits_automatic("5", base=self.tmp), True)
         self.assertIs(upscaler.suits_automatic("6", base=self.tmp), False)
         self.assertIs(upscaler.suits_automatic("7", base=self.tmp), False)
+        # the player gets to know which of the two it is
+        says = [upscaler.automatic_says(game, base=self.tmp) for game in "5678"]
+        self.assertEqual(says, [True, "anti-cheat", False, None])
 
     def test_automatic_fills_in_for_a_game_with_dlss_and_no_pick(self):
         auto = {"global": {"upscalerAuto": "fsr4_1_lite_gpu"}, "games": {"5": {"enabled": True}}}

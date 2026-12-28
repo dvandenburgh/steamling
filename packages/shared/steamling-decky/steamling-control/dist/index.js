@@ -643,8 +643,9 @@ function resolveCompatTool(wanted, tools) {
     return { tool: fallback?.name || "", fallback: true };
 }
 
-/** Whether Automatic upscales this game, as its last launch found: "gave-up" if the game wouldn't
- * run with it, and null if that isn't known, or `on` is false. */
+/** Whether Automatic upscales this game, as its last launch found: "anti-cheat" if that keeps it
+ * away, "gave-up" if the game wouldn't run with it, and null if that isn't known, or `on` is
+ * false. */
 function useSuitsAutomatic(appid, on) {
     const [suits, setSuits] = SP_REACT.useState(null);
     const visible = useQamVisible();
@@ -2167,11 +2168,21 @@ function upscalerOn(props) {
 function automaticNote(suits, upscaler) {
     if (suits === "gave-up")
         return t("The game didn't get going with the {upscaler} twice, so it runs without.", { upscaler });
+    if (suits === "anti-cheat")
+        return t("This game has FSR or XeSS, but also anti-cheat, so Automatic leaves it alone.");
     if (suits === true)
         return t("This game has an upscaler NeuralScale can take over, so it gets the {upscaler}.", { upscaler });
     if (suits === false)
         return t("NeuralScale found nothing to take over in this game, so it runs without.");
     return t("The game is checked for DLSS, FSR and XeSS the next time it starts.");
+}
+/** What to do when Automatic leaves the game alone but an upscaler might still work. */
+function whatThen(suits) {
+    if (suits === "gave-up")
+        return t("Pick one yourself to try again.");
+    if (suits === "anti-cheat")
+        return t("Pick one yourself to use it anyway, but not in online games.");
+    return "";
 }
 const STATUS_MS = 2000;
 /** While the game runs: what the upscaler is doing, read from the layer's status file. `expected`:
@@ -2230,7 +2241,7 @@ function UpscalerFields(props) {
     // Automatic leaves the setting out of the game's settings, which is what lets it decide.
     const change = (id) => patch({ upscaler: id === AUTOMATIC ? undefined : id });
     const suits = useSuitsAutomatic(appid, value === AUTOMATIC);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), description: value === AUTOMATIC ? [automaticNote(suits, autoName(auto)), suits === "gave-up" ? t("Pick one yourself to try again.") : ""].join(" ") : undefined, value: value, options: options, onChange: change }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Sharpness"), value: pick(sharpnessOptions, values.upscalerSharpness), options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), isNpuBackend(value) ? (SP_JSX.jsx(SelectEdit, { label: t("NPU Power"), value: pick(powerOptions, values.upscalerPower), options: powerOptions, onChange: (id) => patch({ upscalerPower: id }) })) : null] })) : null] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Upscaler"), description: value === AUTOMATIC ? [automaticNote(suits, autoName(auto)), whatThen(suits)].join(" ") : undefined, value: value, options: options, onChange: change }), value ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Sharpness"), value: pick(sharpnessOptions, values.upscalerSharpness), options: sharpnessOptions, onChange: (id) => patch({ upscalerSharpness: id }) }), isNpuBackend(value) ? (SP_JSX.jsx(SelectEdit, { label: t("NPU Power"), value: pick(powerOptions, values.upscalerPower), options: powerOptions, onChange: (id) => patch({ upscalerPower: id }) })) : null] })) : null] }));
 }
 function Toggle({ label, description, checked, onChange }) {
     return (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: label, description: description, checked: checked, onChange: onChange }) }));
