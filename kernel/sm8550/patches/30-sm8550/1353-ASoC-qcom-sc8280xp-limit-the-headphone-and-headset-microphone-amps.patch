@@ -1,0 +1,41 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] ASoC: qcom: sc8280xp: limit the headphone and headset
+ microphone amplifiers
+
+A sound server takes the top of a control's range for 100%, and here
+that's more than the hardware should be asked for.
+
+The WCD938x headphone amplifier goes up to +6 dB, where a full-scale
+signal clips. armada-os/armada found static and distortion at full volume
+on the AYN Odin 2, which has the same codec, and keeps it at 0 dB
+(216889c). LineageOS's mixer paths for the Retroid Pocket 6 do as well.
+
+The headset microphone's amplifier goes up to +30 dB, with another +12 dB
+from the decimator behind it. LineageOS uses +18 dB for the amplifier.
+
+---
+--- a/sound/soc/qcom/sc8280xp.c
++++ b/sound/soc/qcom/sc8280xp.c
+@@ -254,12 +254,22 @@
+ 		snd_soc_limit_volume(card, "SpkrLeft PA Volume", 17);
+ 		snd_soc_limit_volume(card, "SpkrRight PA Volume", 17);
+ 		break;
++	case RX_CODEC_DMA_RX_0:
++		/*
++		 * 0 dB. The headphone amplifier goes up to +6 dB, which clips
++		 * a full-scale signal, and sound servers take that for 100%.
++		 */
++		snd_soc_limit_volume(card, "HPHL Volume", 20);
++		snd_soc_limit_volume(card, "HPHR Volume", 20);
++		break;
+ 	case TX_CODEC_DMA_TX_3:
+ 		/*
+ 		 * Sound servers record at the highest volume there is, and
+ 		 * +40 dB distorts. LineageOS's raw recordings use +18 dB.
+ 		 */
+ 		snd_soc_limit_volume(card, "TX_DEC0 Volume", 102);
++		/* The headset microphone's amplifier: +18 dB there as well. */
++		snd_soc_limit_volume(card, "ADC2 Volume", 12);
+ 		break;
+ 	case DISPLAY_PORT_RX_0:
+ 		/* DISPLAY_PORT dai ids are not contiguous */
