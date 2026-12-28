@@ -51,6 +51,30 @@ The game ignores the file **Lower Graphics** writes to, until a small mod lets i
 
 The game is close to 100 GB, so make sure it fits first.
 
+## Games that refuse to start
+
+Some games look at the handheld first and say no, though they would run. Steamling takes care of the
+ones below by itself, whichever Proton you use:
+
+| Game | What it does here | With Steamling |
+|---|---|---|
+| **Hades II**, **Final Fantasy Tactics: The Ivalice Chronicles**, **The Witcher 3** (DirectX 12), **Final Fantasy VII Rebirth** | Says the graphics card isn't good enough | Starts. Rebirth is still very heavy. |
+| **Elden Ring**, **Armored Core VI** and others with Easy Anti-Cheat | The anti-cheat has no version for ARM, so it stops with "Failed to load the anti-cheat module" | Starts without it, for playing **offline**. Playing online doesn't work. |
+| **Borderlands 2**, **Borderlands: The Pre-Sequel** | Stuck in 2K's launcher | Starts the game itself |
+
+Another game says that your graphics card or DirectX 12 isn't supported? Open it in Governor's
+[This Game](governor.md#this-game) tab, put this in **Environment Variables** and start it again:
+
+```
+VKD3D_FEATURE_LEVEL=12_0
+```
+
+If that doesn't do it, try `12_2` instead of `12_0`. If it works, tell us in an issue, so it can be
+done for everyone. If the game crashes with it, take it out again.
+
+Does one of these games act up since? `STEAMLING_GAME_FIXES=0` in the same place turns all of this
+off for it.
+
 ## Games that can't run
 
 No setting helps when a game needs something the handheld doesn't have:
@@ -58,8 +82,7 @@ No setting helps when a game needs something the handheld doesn't have:
 | It needs | For example |
 |---|---|
 | **Ray tracing, always on** | Indiana Jones and the Great Circle, DOOM: The Dark Ages |
-| **Mesh shaders** (a newer way to draw) | Final Fantasy VII Rebirth |
-| **Anti-cheat that only works on Windows** | Fortnite, Valorant, most big online shooters |
+| **Anti-cheat, to play online** | Fortnite, Valorant, most big online shooters |
 
 A game made for the newest consoles alone often needs more CPU than there is, even when it starts.
 [Streaming it](game-streaming.md) from a PC or console, or from the [cloud](cloud-gaming.md), works
