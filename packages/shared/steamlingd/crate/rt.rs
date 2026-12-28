@@ -13,12 +13,18 @@ const PASSES: u32 = 90;
 const KTHREADS: [&str; 4] = ["gpu-worker", "crtc_event:", "card0-crtc", "atomic-worker-"];
 const IRQS: [&str; 3] = ["soundwire", "swr", "iris"];
 const SCHED_RR: i64 = 2;
+/// The pid every kernel thread has for its parent.
+const KTHREADD: &str = "2";
 
-/// comm, rt_priority and policy from /proc/<pid>/stat (fields 2, 40 and 41).
+/// comm, rt_priority and policy from /proc/<pid>/stat (fields 2, 40 and 41), of a kernel thread: any
+/// program can go by a name like theirs, but only those are children of kthreadd.
 fn parse_stat(text: &str) -> Option<(&str, i64, i64)> {
     let (open, close) = (text.find('(')?, text.rfind(')')?);
     let fields: Vec<&str> = text.get(close + 1..)?.split_whitespace().collect();
-    // fields[0] is field 3 (state), so field 40 is fields[37] and field 41 fields[38]
+    // fields[0] is field 3 (state), so the parent is fields[1], field 40 fields[37] and field 41 fields[38]
+    if fields.get(1) != Some(&KTHREADD) {
+        return None;
+    }
     Some((text.get(open + 1..close)?, fields.get(37)?.parse().ok()?, fields.get(38)?.parse().ok()?))
 }
 
@@ -74,6 +80,8 @@ mod tests {
                     18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 0 4 50 1 0 0 0 0 0 0 0 0 0 0 0\n";
         assert_eq!(parse_stat(line), Some(("irq/215-soundwire", 50, 1)));
         assert_eq!(parse_stat("1 (odd) name) S"), None);
+        // a program that calls itself that
+        assert_eq!(parse_stat(&line.replace(" S 2 ", " S 1200 ")), None);
     }
 
     #[test]
