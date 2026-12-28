@@ -9,7 +9,7 @@ What doesn't work, or doesn't work well, yet. Found something that isn't listed?
 
 | Issue | Details and workaround |
 |---|---|
-| **Game mode is slow to start the first time** | The first start, or the first after a Steam update, can take a long while, especially from an SD card. The Steamling logo stays up meanwhile (a short black gap before it is normal). Leave it be. |
+| **Game mode is slow to start the first time** | The first start, or the first after a Steam update, can take a long while, especially from an SD card. The steamling, or Steam's own loading screen, stays up meanwhile. Leave it be. |
 | **Steam's Add a Non-Steam Game dialog doesn't work** | Use [Governor → Files](governor.md#adding-non-steam-games) instead. |
 | **The performance overlay costs a little performance** | Use it to dial in settings, then turn it off to play. |
 | **NeuralScale upscaling is new** | It's on by itself in games it can upscale. For DLSS it tells the game it has an NVIDIA RTX card, so a game may start with graphics settings meant for one, offer some the handheld can't run (ray tracing, Reflex) or take a path that fails. Set the game to Low yourself. If a game looks wrong, try the [Game fixes](governor.md#if-something-looks-wrong); if it crashes or still looks wrong, set **Upscaler** to **Off** and restart it. Anti-cheat may object. |

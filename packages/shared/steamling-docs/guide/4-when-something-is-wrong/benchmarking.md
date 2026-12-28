@@ -25,8 +25,8 @@ version, kernel, graphics driver and so on), so runs can be told apart later.
 ### Boot
 
 Reads the current boot's log: systemd's startup times, then each step of game mode starting, in
-seconds since power-on and since game mode's launcher began. The last step, "Steam window
-mapped", is when Steam appears. In desktop mode there are no game mode steps.
+seconds since power-on and since game mode's launcher began. The last step, "Steam's
+menus are up", is when Steam appears. In desktop mode there are no game mode steps.
 
 ### Sleep
 
