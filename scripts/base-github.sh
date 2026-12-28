@@ -17,6 +17,7 @@
 # moves its files with it, so nothing is uploaded twice.
 
 GH_PART_CAP=900     # files planned per part; the rest of GitHub's 1000 is room for extend-base
+GH_PART_FULL=980    # as full as a part gets to spare handhelds another one (gh_parts_to_use)
 GH_ASSET_LIMIT=1000
 
 gh_base_init() {
@@ -124,6 +125,24 @@ gh_prune_others() {  # $1 tag, then the paths it should hold
 # How many parts a set of packages needs ($1 = number of packages; each comes with a .sig).
 gh_parts_for() { local files=$(( $1 * 2 + 8 )); printf '%d' $(( (files + GH_PART_CAP - 1) / GH_PART_CAP )); }
 
+# How many parts to publish them in. Handhelds look in as many as their pacman.conf lists, which
+# is what steamling-lock-migrate was built with: files in one more would be a 404 to every one of
+# them, and the update that tells them about it would fail on the same files. So the parts fill up
+# before there's another, and another one has to be announced first.
+gh_parts_to_use() {
+  local parts known="${STEAMLING_BASE_PARTS:-1}"
+  parts="$(gh_parts_for "$1")"
+  if [ "${parts}" -gt "${known}" ] && gh_release_exists "${GH_TAG}"; then
+    [ $(( $1 * 2 + 8 )) -le $(( known * GH_PART_FULL )) ] \
+      || die "this base has $1 packages, more than the ${known} releases handhelds know about can hold.
+Tell them about another one first: set STEAMLING_BASE_PARTS to ${parts} in config/steamling.conf, raise pkgrel in
+packages/shared/steamling-lock-migrate/PKGBUILD, build and publish it (make publish-changed), and cut the
+base once handhelds have had time to update. Until then the extra release is only an address with nothing there"
+    parts="${known}"
+  fi
+  printf '%d' "${parts}"
+}
+
 # Publish a fresh cut. $1 snapshot dir, $2 id, $3 repo name, $4 dated tarball name.
 # Prints nothing; sets GH_PARTS for the caller to pin.
 gh_publish_cut() {
@@ -131,7 +150,7 @@ gh_publish_cut() {
   local pkgs=() p
   for p in "${out}"/*.pkg.tar.*; do case "${p}" in *.sig) ;; *) pkgs+=("${p}") ;; esac; done
   [ "${#pkgs[@]}" -gt 0 ] || die "no packages in ${out}"
-  GH_PARTS="$(gh_parts_for "${#pkgs[@]}")"
+  GH_PARTS="$(gh_parts_to_use "${#pkgs[@]}")"
 
   if [ "$(gh_live_id)" = "${id}" ]; then
     warn "the live base on ${GH_REPO} is already snapshot ${id}; nothing to publish"
