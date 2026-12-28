@@ -1,0 +1,46 @@
+From: "David J. Vandenburgh" <david@vandenburgh.co>
+Subject: [PATCH] steamcompmgr: leave video to the display's scaler
+
+SGSR can't read YCbCr video, so ResolveUpscaleFilter() turns it into plain
+linear there, which the display hardware does for free. The check for
+scaling a frame early looked at the filter before that: it saw SGSR, and
+had the GPU stretch every frame of a fullscreen video to the screen's size
+with the linear filter.
+
+That only happened to someone who picked SGSR, until linear_means_sgsr
+made it what every window gets.
+
+Resolve the filter first.
+---
+--- a/src/commit.cpp
++++ b/src/commit.cpp
+@@ -143,14 +143,17 @@
+     if ( !fifo )
+         return false;
+ 
++    if ( !vulkanTex )
++        return false;
++
++    // Judge the filter the commit really gets: SGSR can't read YCbCr video, which stays linear.
++    eFilter = ResolveUpscaleFilter( eFilter, colorspace(), vulkanTex->isYcbcr() );
++
+     // If we support the upscaling filter in hardware, don't
+     // pre-emptively do it via shaders.
+     if ( DoesHardwareSupportUpscaleFilter( eFilter ) )
+         return false;
+ 
+-    if ( !vulkanTex )
+-        return false;
+-
+     float flScaleX = 1.0f;
+     float flScaleY = 1.0f;
+     // I wish this function was more programatic with its inputs, but it does do exactly what we want right now...
+@@ -158,7 +161,7 @@
+     calc_scale_factor( eScaler, flScaleX, flScaleY, vulkanTex->width(), vulkanTex->height() );
+ 
+     // The pre-emptive paint forces the global scale to one, so judge magnification without it and on both axes like the paint path.
+-    if ( ResolveUpscaleFilter( eFilter, colorspace(), vulkanTex->isYcbcr() ) == GamescopeUpscaleFilter::SGSR )
++    if ( eFilter == GamescopeUpscaleFilter::SGSR )
+     {
+         float flUpscaleX = 1.0f;
+         float flUpscaleY = 1.0f;
