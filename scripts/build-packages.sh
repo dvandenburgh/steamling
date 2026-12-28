@@ -514,11 +514,13 @@ main() {
 
   # Try whatever failed again: a download that dropped, or a compiler qemu crashed, works the
   # second time, and so does a package whose dependency only built on the retry. Loop until a full
-  # pass makes no progress (then they're real failures).
+  # pass makes no progress (then they're real failures). What was forced stays forced, or a copy
+  # from an earlier build would pass for the one that just failed.
+  [ "${#want[@]}" -eq 0 ] && [ "${STEAMLING_FORCE_REBUILD:-0}" != 1 ] && force=0 || force=1
   while [ "${#failed[@]}" -gt 0 ]; do
     local -a retry=("${failed[@]}"); failed=(); local progress=0
     for pkgdir in "${retry[@]}"; do
-      if try_build "${pkgdir}"; then progress=1; else failed+=("${pkgdir}"); fi
+      if try_build "${pkgdir}" "${force}"; then progress=1; else failed+=("${pkgdir}"); fi
     done
     [ "${progress}" -eq 1 ] || break
   done
