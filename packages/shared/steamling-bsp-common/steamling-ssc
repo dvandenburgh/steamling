@@ -45,15 +45,27 @@ mkdir -p "${state}"
 cp -a "${root}/." "${state}/"
 
 # The ADSP has one FastRPC node; the devicetree decides whether it is the secure one. It shows
-# up once the ADSP has booted, a few seconds into boot. Checked five times a second, since the
-# sensor process only waits a short while for the file server after the ADSP comes up.
-i=0
-while [ "${i}" -lt 300 ]; do
+# up once the ADSP has booted, a few seconds into boot. steamlingd sleeps until then, since the
+# sensor process only waits a short while for the file server after the ADSP comes up; if it can't,
+# this looks five times a second.
+node_there() {
   for node in /dev/fastrpc-adsp /dev/fastrpc-adsp-secure; do
-    [ -e "${node}" ] && exec hexagonrpcd -f "${node}" -d adsp -s -R "${state}"
+    [ -e "${node}" ] && return 0
   done
+  return 1
+}
+/usr/lib/steamling/steamlingd wait --any 60 /dev/fastrpc-adsp /dev/fastrpc-adsp-secure
+rc=$?
+i=0
+until node_there; do
+  if [ "${rc}" -le 1 ] || [ "${i}" -ge 300 ]; then
+    echo "steamling-ssc: the ADSP's FastRPC node never appeared" >&2
+    exit 1
+  fi
   sleep 0.2
   i=$((i + 1))
 done
-echo "steamling-ssc: the ADSP's FastRPC node never appeared" >&2
-exit 1
+# The driver shows the node before the rest of it is set up, and one opened in between has no
+# session to give, which would leave this boot without a gyro. So it gets a moment to finish.
+sleep 0.1
+exec hexagonrpcd -f "${node}" -d adsp -s -R "${state}"
