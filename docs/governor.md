@@ -64,7 +64,7 @@ apply at once.
 | With an upscaler that [NeuralScale](#neuralscale) runs | Draws a smaller picture than the game's menu offers: at most 58% of the width and height with **Low**, 42% with **Lowest**, whatever quality level the game is set to. |
 | Any Windows game | Coarser textures and simpler texture filtering, no ray tracing, and less tessellation. The game sees 4 GB of video memory, so that it leaves some for itself. **Lowest** also turns off anti-aliasing in DirectX 10 and 11 games. Use the game's own menu for the rest. |
 
-- [Heavy PC games](heavy-games.md) says what else to change, game by game.
+- [Heavy PC games](heavy-games.md) says what else to change.
 - Start the game once before you turn it on, then again to see it.
 - Set the game's own menu to Low as well.
 - **Off** puts everything back. Your own changes to the game's `Engine.ini` are kept, and win.
