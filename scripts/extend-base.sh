@@ -34,7 +34,7 @@ tree_id="$(sed -n 's/^#.*snapshot \([0-9][0-9.]*\).*/\1/p' "${LOCKFILE}" | head 
 [ -n "${tree_id}" ] || die "cannot read the snapshot id from ${LOCKFILE}"
 [ "${STEAMLING_BASE_SNAPSHOT}" = "${tree_id}" ] \
   || die "config/steamling.conf pins ${STEAMLING_BASE_SNAPSHOT:-<unpinned>} but the lockfile is snapshot ${tree_id} — commit or revert first"
-live_id="$(live_snapshot_id)"
+live_id="$(live_snapshot_id)" || live_id=""
 [ "${live_id}" = "${tree_id}" ] \
   || die "live base is snapshot ${live_id:-<none>}, the tree is ${tree_id} — pull main (or finish the interrupted publish) first"
 case "${tree_id}" in

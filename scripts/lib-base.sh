@@ -11,7 +11,7 @@ fetch_alarm_tarball() {
   # Unpinned: ALARM's rolling "latest" keeps its name when it moves, so the cached copy is
   # checked against the .md5 ALARM publishes beside it and fetched again when it differs.
   if [ -z "${STEAMLING_ALARM_SHA256}" ]; then
-    md5="$(curl -fsSL --retry 3 "${STEAMLING_ALARM_TARBALL_URL}.md5" 2>/dev/null | awk 'NR==1{print $1}')"
+    md5="$(curl -fsSL --retry 3 "${STEAMLING_ALARM_TARBALL_URL}.md5" 2>/dev/null | awk 'NR==1{print $1}')" || md5=""
     if [ -z "${md5}" ]; then
       warn "could not read ${STEAMLING_ALARM_TARBALL_URL}.md5 — using the tarball as is"
     elif [ -f "${tarball}" ] && ! echo "${md5}  ${tarball}" | md5sum -c - >/dev/null 2>&1; then

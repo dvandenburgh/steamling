@@ -490,7 +490,7 @@ if [ -n "$(rclone lsf --max-depth 1 "${RCLONE_DEST}" 2>/dev/null | head -1)" ]; 
   # A re-run after a failed publish must NEVER rotate: the live base is then this
   # same (half-written) snapshot, and copying it over -prev destroys the previous
   # release's only rebuild source. Equal ids = resume; unknown/older id = real rotation.
-  live_id="$(rclone cat "${RCLONE_DEST}/SNAPSHOT_ID" 2>/dev/null | head -1 | tr -d '[:space:]')"
+  live_id="$(rclone cat "${RCLONE_DEST}/SNAPSHOT_ID" 2>/dev/null | head -1 | tr -d '[:space:]')" || live_id=""
   if [ "${live_id}" = "${ID}" ]; then
     warn "live base is ALREADY snapshot ${ID} — resuming a previous publish, NOT rotating (${RCLONE_PREV} keeps the last release)"
   else
