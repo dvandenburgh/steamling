@@ -4,14 +4,15 @@
 # nanopb and jerasure come from its own submodules, as upstream builds them. curl is the base's:
 # the submodule's copy is too old for OpenSSL 4, whose ASN.1 types it still reaches into, and the
 # base's curl has WebSockets, which is all chiaki-ng needs from its own.
-# nanopb's generator needs Python's protobuf module, which the base doesn't carry, so the
-# pure-Python release matching the base's protoc rides along as a source and only the build sees
-# it. Bump protobuf with the base's protobuf, so the two versions keep matching.
+# nanopb's generator needs Python's protobuf module, which the base doesn't carry, so a pure-Python
+# release rides along as a source and only the build sees it. It reads what an older protoc wrote
+# and refuses what a newer one did, so it has to be at least as new as the base's protobuf (its
+# 7.N.x goes with protoc N.x).
 # Bump = pkgver; the tag pins the submodules.
 pkgname=chiaki-ng
 pkgver=1.10.1
 pkgrel=1
-_pyprotobuf=7.36.2
+_pyprotobuf=7.37.1
 pkgdesc="PlayStation Remote Play client, for playing a PS5 or PS4 on the handheld"
 arch=('aarch64')
 url="https://streetpea.github.io/chiaki-ng/"
@@ -27,9 +28,15 @@ source=("chiaki-ng::git+https://github.com/streetpea/chiaki-ng.git#tag=v${pkgver
         'cpp-steam-tools::git+https://github.com/streetpea/cpp-steam-tools.git'
         "https://files.pythonhosted.org/packages/source/p/protobuf/protobuf-${_pyprotobuf}.tar.gz")
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            '497d0463ff3316681da6c0b9e8d06cb465d61abce00b613ab42226175644d1bb')
+            '31850dc4fd9169be656bcf8f02821cf58f952e50470e5d528490e07d0cdf6019')
 
 prepare() {
+  # Said here, in words: the generator's own error comes partway through the compile.
+  local protoc; protoc="$(protoc --version)"; protoc="${protoc##* }"
+  if [ "$(vercmp "${_pyprotobuf#*.}" "${protoc}")" -lt 0 ]; then
+    echo "the base's protoc is ${protoc}: _pyprotobuf has to be 7.${protoc} or newer" >&2
+    return 1
+  fi
   cd chiaki-ng
   # Only the submodules a Linux build reads: not the tests', Android's, the Switch's or curl.
   local m
