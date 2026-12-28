@@ -195,9 +195,9 @@ fn note_charge(host: &Host) -> Result<(), String> {
 fn drain_line(slept: i64, before: Option<i64>, after: Option<i64>, irq: &str, interrupts: &str) -> String {
     let used = match (before, after) {
         (Some(before), Some(after)) => {
-            let mah = (before - after) / 1000;
-            let ma = if slept > 0 { mah * 3600 / slept } else { 0 };
-            format!("{mah} mAh ({ma} mA avg)")
+            let uah = before - after;
+            let ma = if slept > 0 { uah * 3600 / slept / 1000 } else { 0 };
+            format!("{} mAh ({ma} mA avg)", uah / 1000)
         }
         _ => "battery charge unavailable".into(),
     };
@@ -356,6 +356,8 @@ mod tests {
             line(0, Some(1), None, ""),
             "004-drain-log: slept 0s, battery charge unavailable, woke by irq none \n"
         );
+        // a short one that used less than 1 mAh still used something
+        assert!(line(120, Some(3_000_000), Some(2_999_200), "9").contains(" 0 mAh (24 mA avg)"));
         assert!(line(0, Some(2_000_000), Some(3_000_000), "9").contains("-1000 mAh (0 mA avg), woke by irq 9 \n"));
     }
 
