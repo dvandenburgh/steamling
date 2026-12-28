@@ -44,7 +44,7 @@ No setting helps when a game needs one of these:
 | It needs | What that means here |
 |---|---|
 | **Ray tracing, always on** | The graphics chip is far too slow at it. |
-| **Anti-cheat, to play online** | Easy Anti-Cheat and BattlEye don't come in a version for Proton on ARM. Steamling starts games with Easy Anti-Cheat without it, so online play isn't possible in them. |
+| **Anti-cheat, to play online** | Easy Anti-Cheat and BattlEye don't come in a version for Proton on ARM. Steamling always starts a game without Easy Anti-Cheat, so you can play it offline if the game allows that. `STEAMLING_GAME_FIXES=0`, as above, gives the game its own launcher back. |
 
 [Streaming](game-streaming.md) from a PC or console, or from the [cloud](cloud-gaming.md), is another
 way to play such a game.

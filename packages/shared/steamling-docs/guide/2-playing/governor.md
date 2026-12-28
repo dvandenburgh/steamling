@@ -158,8 +158,8 @@ alone that has no upscaler of its own picked below.
   to see the result. If a busy microSD card makes that take too long, the check finishes while you
   play, and the upscaler comes on the next time you start the game.
 - While the game runs, **Right Now** there says whether the upscaler is working.
-- Next to anti-cheat it leaves FSR and XeSS alone. An upscaler you pick for the game yourself is used
-  anyway, which is at your own risk in online games.
+- Games with anti-cheat are upscaled like any other. If you play one online, set its **Upscaler** to
+  **Off**, since the anti-cheat may take an upscaler that isn't the game's own for a cheat.
 - **You still turn on DLSS, FSR or XeSS in the game's own graphics settings.** Its quality level sets how
   small the game draws: **Quality** for the best picture, **Performance** for the most speed.
 - If a game closes within 45 seconds twice in a row, Automatic takes it that the game doesn't run
