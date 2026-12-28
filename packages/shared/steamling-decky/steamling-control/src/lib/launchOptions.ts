@@ -5,8 +5,6 @@
 // Bare name: Steam runs launch options through a shell with the system PATH (/usr/bin).
 const LAUNCHER = "steamling-game-launch";
 const COMMAND = "%command%";
-// Written by this plugin before the launcher existed; the launcher exports it itself now.
-const FEX_TOKEN = /STEAM_COMPAT_FEX_CONFIG=("[^"]*"|\S*)\s*/g;
 
 /** The game's launch options as Steam has them; null when they can't be read. */
 export function getLaunchOptions(appid: string): Promise<string | null> {
@@ -37,11 +35,11 @@ export function getLaunchOptions(appid: string): Promise<string | null> {
 
 /** null = already wrapped. Keeps the user's own options around %command%. */
 function wrapLaunchOptions(current: string): string | null {
-  const stripped = current.replace(FEX_TOKEN, "").trim();
-  if (stripped.includes(LAUNCHER)) return stripped === current.trim() ? null : stripped;
-  if (stripped.includes(COMMAND)) return stripped.replace(COMMAND, `${LAUNCHER} ${COMMAND}`);
+  const own = current.trim();
+  if (own.includes(LAUNCHER)) return null;
+  if (own.includes(COMMAND)) return own.replace(COMMAND, `${LAUNCHER} ${COMMAND}`);
   // Without %command% Steam appends bare options as arguments, so they stay after it.
-  return [`${LAUNCHER} ${COMMAND}`, stripped].filter(Boolean).join(" ");
+  return [`${LAUNCHER} ${COMMAND}`, own].filter(Boolean).join(" ");
 }
 
 // NeuralScale's own launch options (lib/neuralscale.ts), wherever they sit.
