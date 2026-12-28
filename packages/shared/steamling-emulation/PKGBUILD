@@ -29,8 +29,8 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp' 'retroarch-pixels.slangp'
         'retroarch-smooth.cfg' 'retroarch-melonDS-melonDS.opt' 'retroarch-melonDS.policy'
         'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy' 'retroarch-mGBA-mGBA.opt'
-        'retroarch-mGBA.policy' 'dolphin-Hotkeys.ini.in')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'retroarch-mGBA.policy' 'dolphin-Hotkeys.ini.in' 'ppsspp-controls.ini.in' 'ppsspp-controls.policy')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -69,13 +69,15 @@ package() {
     "${pkgdir}/usr/share/steamling-emulation/eden-qt-config.ini.in"
   install -Dm644 "${srcdir}/ppsspp.ini.in" \
     "${pkgdir}/usr/share/steamling-emulation/ppsspp.ini.in"
+  install -Dm644 "${srcdir}/ppsspp-controls.ini.in" \
+    "${pkgdir}/usr/share/steamling-emulation/ppsspp-controls.ini.in"
   install -Dm644 "${srcdir}/ryujinx-Config.json.in" \
     "${pkgdir}/usr/share/steamling-emulation/ryujinx-Config.json.in"
   install -Dm644 "${srcdir}/azahar-qt-config.ini.in" \
     "${pkgdir}/usr/share/steamling-emulation/azahar-qt-config.ini.in"
   local pol
   for pol in cemu-settings armsx2-PCSX2 eden-qt-config retroarch es_settings ryujinx-Config \
-             azahar-qt-config dolphin-GCPadNew ppsspp dolphin-GFX; do
+             azahar-qt-config dolphin-GCPadNew ppsspp ppsspp-controls dolphin-GFX; do
     install -Dm644 "${srcdir}/${pol}.policy" "${pkgdir}/usr/share/steamling-emulation/${pol}.policy"
   done
   install -Dm644 "${srcdir}/cemu-settings.xml.in" \

@@ -1,0 +1,6 @@
+# read by steamling-seed-merge (verbs documented there)
+# PPSSPP's own layout, which it saves the first time it closes.
+was ControlMapping/L 1-45,10-194
+was ControlMapping/R 1-51,10-195
+was ControlMapping/Pause 1-111,10-109,10-104,10-4034
+was ControlMapping/Fast-forward 1-61

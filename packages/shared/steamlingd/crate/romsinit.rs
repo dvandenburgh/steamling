@@ -295,6 +295,7 @@ impl Init {
         // The largest multiple of 272 lines, give or take the 8 that 4x is over on 1080.
         let ppsspp = format!("InternalResolution = {}", ((self.lines + 8) / 272).max(1));
         copy("ppsspp.ini.in", "ppsspp.ini", &set("InternalResolution = ", ppsspp))?;
+        copy("ppsspp-controls.ini.in", "controls.ini", &same)?;
         // RetroArch's core options are merged key by key. Earlier packages kept them under
         // retroarch-config/<Core>/, so the previous package's copy is looked for there too.
         let config = from.join("retroarch-config");
@@ -399,7 +400,11 @@ impl Init {
             // That the file is there is what skips Cemu's wizard. The controller profile depends on the
             // session, so it's written when Cemu starts (cemuprofile.rs).
             "cemu" => self.settings("xml", "settings.xml", self.config("Cemu/settings.xml"), Some("cemu-settings")),
-            "ppsspp" => self.settings("ini", "ppsspp.ini", self.config("ppsspp/PSP/SYSTEM/ppsspp.ini"), Some("ppsspp")),
+            "ppsspp" => {
+                let system = self.config("ppsspp/PSP/SYSTEM");
+                self.settings("ini", "ppsspp.ini", system.join("ppsspp.ini"), Some("ppsspp"));
+                self.settings("ini", "controls.ini", system.join("controls.ini"), Some("ppsspp-controls"));
+            }
             // Azahar's own defaults are keyboard keys, which the policy turns into the pad's.
             "azahar" => {
                 let to = self.config("azahar-emu/qt-config.ini");
@@ -521,7 +526,7 @@ impl Init {
                 ".config/dolphin-emu/Hotkeys.ini",
             ],
             "cemu" => &[".config/Cemu/settings.xml"],
-            "ppsspp" => &[".config/ppsspp/PSP/SYSTEM/ppsspp.ini"],
+            "ppsspp" => &[".config/ppsspp/PSP/SYSTEM/ppsspp.ini", ".config/ppsspp/PSP/SYSTEM/controls.ini"],
             "azahar" => &[".config/azahar-emu/qt-config.ini"],
             "rpcs3" => &[".config/rpcs3/input_configs/global/Default.yml"],
             _ => &[],

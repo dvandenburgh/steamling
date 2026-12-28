@@ -1,0 +1,39 @@
+# PPSSPP controls seed (-> ~/.config/ppsspp/PSP/SYSTEM/controls.ini). Its own layout has the PSP's L
+# and R on two buttons that no pad sends through SDL, so they did nothing, and its menu on the
+# guide button, which belongs to Steam. Here L and R are on both the bumpers and the triggers. Held
+# with Select, X opens the menu, R1 saves the state, L1 loads it and R2 is fast forward, as in the
+# other emulators, and L3+R3 opens the menu too, as in RetroArch.
+# Each entry is device-key, 1 for the keyboard and 10 for the first pad, with : between buttons that
+# are held together. A line that's missing is a button that does nothing, so they're all here, the
+# keyboard's as PPSSPP has them.
+[ControlMapping]
+Up = 1-19,10-19
+Down = 1-20,10-20
+Left = 1-21,10-21
+Right = 1-22,10-22
+Circle = 1-52,10-190
+Cross = 1-54,10-189
+Square = 1-29,10-191
+Triangle = 1-47,10-188
+Start = 1-62,10-197
+Select = 1-66,10-196
+L = 1-45,10-193,10-4008
+R = 1-51,10-192,10-4010
+An.Up = 1-37,10-4003
+An.Down = 1-39,10-4002
+An.Left = 1-38,10-4001
+An.Right = 1-40,10-4000
+RightAn.Up = 10-4007
+RightAn.Down = 10-4006
+RightAn.Left = 10-4005
+RightAn.Right = 10-4004
+Analog limiter = 1-60
+RapidFire = 1-59
+Fast-forward = 1-61,10-196:10-4010
+Pause = 1-111,10-196:10-188,10-106:10-107
+Pause (no menu) = 1-138
+SpeedToggle = 1-68
+Rewind = 1-67
+Save State = 10-196:10-192
+Load State = 10-196:10-193
+Toggle Debugger = 1-142
