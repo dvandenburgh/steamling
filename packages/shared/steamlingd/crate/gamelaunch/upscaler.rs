@@ -322,7 +322,8 @@ impl Launch {
             if is_dir(&old)
                 && name != version
                 && !NS_CACHE_KEEP.contains(&name.as_str())
-                && mtime(&old).map_err(|e| e.to_string())? < now() - 86400.0
+                // another game's launch may be taking it away right now
+                && mtime(&old).is_ok_and(|m| m < now() - 86400.0)
             {
                 let _ = py::rmtree(&old);
             }
