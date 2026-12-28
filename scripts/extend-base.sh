@@ -48,7 +48,7 @@ log "extending base ${tree_id} -> ${ID} with: $*"
 
 # --- the live db, and what it already serves --------------------------------
 if [ -n "${STEAMLING_BASE_GITHUB}" ]; then
-  for f in "${BASE_DB}" "${BASE_FILES}"; do curl -fsSL --retry 3 -o "${OUT}/${f}" "${STEAMLING_BASE_URL}/${f}" || true; done
+  for f in "${BASE_DB}" "${BASE_FILES}"; do curl -fsSL --retry 3 -o "${OUT}/${f}" "${STEAMLING_BASE_URL}/${f}?fresh=$(date +%s%N)" || true; done
 else
   rclone copy --include "${BASE_DB}" --include "${BASE_FILES}" "${RCLONE_DEST}" "${OUT}"
 fi

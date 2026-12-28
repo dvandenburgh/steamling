@@ -38,8 +38,9 @@ Set it to ${prefix}base (or another tag name) in config/local.conf." ;;
 # part N's tag (N=1 is the bare tag); $1 part, $2 optional suffix (-next, -prev)
 gh_part_tag() { if [ "$1" -eq 1 ]; then printf '%s%s' "${GH_TAG}" "${2:-}"; else printf '%s%s-%d' "${GH_TAG}" "${2:-}" "$1"; fi; }
 
-# The live base's id, read the way a client would (the asset, not the API).
-gh_live_id() { curl -fsSL --retry 3 "${STEAMLING_BASE_URL}/SNAPSHOT_ID" 2>/dev/null | head -1 | tr -d '[:space:]'; }
+# The live base's id, read the way a client would (the asset, not the API). GitHub can hand out the
+# old file for minutes after it was replaced; with a query no earlier request had, it's the current one.
+gh_live_id() { curl -fsSL --retry 3 "${STEAMLING_BASE_URL}/SNAPSHOT_ID?fresh=$(date +%s%N)" 2>/dev/null | head -1 | tr -d '[:space:]'; }
 
 # whether a release's title says it belongs to snapshot $2 ("base <id> (part ...")
 gh_title_is() { case "$(gh release view "$1" --repo "${GH_REPO}" --json name --jq .name 2>/dev/null)" in "base $2 "*) return 0 ;; esac; return 1; }

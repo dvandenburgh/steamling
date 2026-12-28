@@ -27,6 +27,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 
 sys.dont_write_bytecode = True
@@ -76,8 +77,11 @@ def base_db(path=None):
     cache = ROOT / "build/cache/base-db" / label / f"{repo}.db"
     if cache.is_file() and cache.stat().st_size > 0:
         return cache, None
+    # Kept under this snapshot's name from here on, so it has to be this one: GitHub can hand out the
+    # file it replaced for minutes, but not to an address with a query it hasn't seen.
+    fresh = f"?fresh={time.time_ns()}" if url.startswith("http") else ""
     try:
-        with urllib.request.urlopen(f"{url}/{repo}.db", timeout=30) as r:
+        with urllib.request.urlopen(f"{url}/{repo}.db{fresh}", timeout=30) as r:
             data = r.read()
     except OSError as e:
         return None, f"base {label}: no cached database and the download failed ({e})"

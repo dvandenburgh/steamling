@@ -110,8 +110,8 @@ note "staged" "${nstaged} packages"
 if [ -n "${STEAMLING_BASE_GITHUB}" ] && [ "${STEAMLING_STAGE_CHECK_OFFLINE:-0}" = "1" ] && [ -f "${DBCACHE}/base.db" ]; then
   note "db: base" "cached (offline)"
 elif [ -n "${STEAMLING_BASE_GITHUB}" ]; then
-  # a GitHub release has no CDN in front to go stale, so the public address is fine here
-  curl -fsSL --retry 3 -o "${DBCACHE}/base.db" "${STEAMLING_BASE_URL}/${STEAMLING_BASE_REPO}.db" \
+  # the query for the same reason as in fetch_db: the base may just have been extended or replaced
+  curl -fsSL --retry 3 -o "${DBCACHE}/base.db" "${STEAMLING_BASE_URL}/${STEAMLING_BASE_REPO}.db?fresh=$(date +%s%N)" \
     || die "no base db at ${STEAMLING_BASE_URL}"
   note "db: base" "fetched"
 else
@@ -406,7 +406,7 @@ if [ "${#added[@]}" -gt 0 ]; then
   if [ "${STEAMLING_STAGE_CHECK_OFFLINE:-0}" = "1" ] && [ -f "${DBCACHE}/base.files.db" ]; then
     note "db: base files" "cached (offline)"
   elif [ -n "${STEAMLING_BASE_GITHUB}" ]; then
-    curl -fsSL --retry 3 -o "${DBCACHE}/base.files.db" "${STEAMLING_BASE_URL}/${STEAMLING_BASE_REPO}.files.tar.gz" \
+    curl -fsSL --retry 3 -o "${DBCACHE}/base.files.db" "${STEAMLING_BASE_URL}/${STEAMLING_BASE_REPO}.files.tar.gz?fresh=$(date +%s%N)" \
       && note "db: base files" "fetched" || files_ok=0
   else
     fetch_db base.files "${STEAMLING_BASE_RCLONE_REMOTE}/${STEAMLING_BASE_REPO}.files.tar.gz" || files_ok=0
