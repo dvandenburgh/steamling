@@ -15,7 +15,6 @@ android-tools        # adb and fastboot on the handheld: flashing the bootloader
 # --- emulation layer (opt-in: no image installs it, Steamling Tools does) ---
 # Its ALARM deps, the optional emulators' included. Derive changes from an orphan set on a
 # device, not from the snapshot guard: that reads the metas' depends= only.
-retroarch
 libretro-core-info
 ppsspp
 ppsspp-assets        # ppsspp's own deps from here down
@@ -45,9 +44,11 @@ plasma-pa
 pulseaudio-qt
 qt6-sensors
 
+# --- build tools ---
+sbsigntools          # NeuralScale signs its bridge DLL with it
+
 # --- shadowed by our own builds ---
 # The image installs ALARM's copies from base.list to get started, then [steamling]'s epoch-2
 # builds replace them; the base has to host the ALARM ones or the image can't start.
 mesa
 vulkan-freedreno
-sbsigntools

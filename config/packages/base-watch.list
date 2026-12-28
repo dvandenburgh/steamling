@@ -3,7 +3,7 @@
 # any of these the new lockfile moves. Tracker: owner/repo = GitHub, searched for open
 # issues; a URL = printed for a by-hand look. Name may be a glob. Keep it short.
 
-scx-scheds        sched-ext/scx      # scx_lavd with custom flags is our CPU scheduler
+glibc             https://sourceware.org/bugzilla/buglist.cgi?product=glibc&bug_status=__open__  # every heap on the system (50-steamling-malloc.conf)
 linux-firmware*   https://gitlab.com/kernel-firmware/linux-firmware/-/issues  # sm8550 wifi overlay shadows its paths
 systemd           systemd/systemd    # session switch, logind, suspend
 pipewire          https://gitlab.freedesktop.org/pipewire/pipewire/-/issues
@@ -14,5 +14,5 @@ sdl2-compat       libsdl-org/sdl2-compat
 libinput          https://gitlab.freedesktop.org/libinput/libinput/-/issues  # touch + gamepad-as-mouse
 qt6-base          https://bugreports.qt.io   # plasma-mobile links Qt private ABI
 kwin              https://bugs.kde.org/buglist.cgi?product=kwin&bug_status=__open__
-plasma-mobile     https://invent.kde.org/plasma/plasma-mobile/-/issues
+libplasma         https://bugs.kde.org/buglist.cgi?product=plasmashell&bug_status=__open__  # our plasma-mobile is built for one minor release of it
 waydroid          waydroid/waydroid

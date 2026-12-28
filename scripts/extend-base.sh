@@ -180,9 +180,14 @@ fi
 # a build bootstraps from
 cp -f "${OUT}/steamling-base.lock" "${LOCKFILE}"
 sed -i -e "s|^: \"\${STEAMLING_BASE_SNAPSHOT:=.*}\"|: \"\${STEAMLING_BASE_SNAPSHOT:=${ID}}\"|" "${conf}"
+# Under a heading of their own: at the end of the file they'd read as part of its last group.
+added=()
 for x in "$@"; do
-  grep -qx "${x}" <<< "$(read_pkglist "${EXTRAS_LIST}")" || printf '%s\n' "${x}" >> "${EXTRAS_LIST}"
+  grep -qx "${x}" <<< "$(read_pkglist "${EXTRAS_LIST}")" || added+=("${x}")
 done
+if [ "${#added[@]}" -gt 0 ]; then
+  { printf '\n# --- added with make extend-base: say what for, or move to a group above ---\n'; printf '%s\n' "${added[@]}"; } >> "${EXTRAS_LIST}"
+fi
 ok "base ${ID}: +$* published to ${WHERE} (additive; ${tree_id} was not rotated)"
 ok "pinned: config/steamling.conf + lockfile; ${EXTRAS_LIST#"${STEAMLING_ROOT}/"} lists the extras (group/comment them, then commit)"
 log "next: sudo make packages PKG=steamling-base-lock, then stage + publish it to shared AND every SoC (it is dual-published)"
