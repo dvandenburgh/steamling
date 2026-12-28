@@ -2,6 +2,13 @@
 # The resolution, 2.5 times the PlayStation 2's 448 lines, which is a little over the 1080 of the
 # screen. Earlier seeds had it under a name ARMSX2 doesn't read, next to its own native one.
 was EmuCore/GS/upscale_multiplier 1
+# ARMSX2's own hotkeys, on a keyboard only. The seed adds the pad's: held with Select, X opens the
+# menu, R1 saves the state, L1 loads it and R2 is fast forward, as in the other emulators. Not
+# RetroArch's L3+R3 for the menu, which PlayStation 2 games use themselves (God of War's rage).
+was Hotkeys/OpenPauseMenu Keyboard/Escape
+was Hotkeys/SaveStateToSlot Keyboard/F1
+was Hotkeys/LoadStateFromSlot Keyboard/F3
+was Hotkeys/HoldTurbo Keyboard/Period
 never UI/DisplayWindowGeometry
 never GameListTableView/HeaderState
 never MemoryCards/*
@@ -10,5 +17,4 @@ never SPU2/Output/*Volume
 never SPU2/Output/OutputMuted
 never SPU2/Output/DriverName
 never SPU2/Output/DeviceName
-never Hotkeys/*
 never ~^Folders/(?!Bios$)
