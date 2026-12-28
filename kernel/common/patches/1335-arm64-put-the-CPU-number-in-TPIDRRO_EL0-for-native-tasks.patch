@@ -1,0 +1,106 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] arm64: put the CPU number in TPIDRRO_EL0 for native tasks
+
+Windows on Arm keeps the number of the CPU a thread runs on in TPIDRRO_EL0,
+which user space can read but not write. Linux keeps a zero there.
+
+FEX needs it for x86's RDPID and RDTSCP. A Linux program can get by with a
+getcpu() system call for each one, at 130 times the cost. Under Wine it can't
+do that, so FEX tells Windows games that the CPU has neither instruction, and
+a game that uses one anyway crashes. FEX asks for the register with a
+prctl of its own, PR_GET_TPIDRRO_CPU, and uses it when that returns 1.
+
+Set it on the way out to user space rather than when a task is switched in.
+The vectors that clear the branch history, which this chip's big cores need,
+borrow the register on every entry and leave it at zero. On the way out the
+number is also always that of the CPU the task is on. It costs a load and a
+register write.
+
+A compat task keeps its TLS pointer there, as before.
+
+Checked in QEMU with those vectors (Cortex-A710), with KPTI forced on and
+with neither: twelve threads moving between four CPUs never read a wrong
+number, after system calls, page faults, signals and exec, and a 32-bit
+program keeps its TLS pointer.
+
+[steamling: ours. Upstream has other plans for the register, so FEX carries a
+kernel patch for the same prctl.]
+---
+--- a/arch/arm64/include/asm/processor.h
++++ b/arch/arm64/include/asm/processor.h
+@@ -446,5 +446,8 @@ int set_tsc_mode(unsigned int val);
+ int set_unalign_atomic_ctl(unsigned int val);
+ #define ARM64_SET_UNALIGN_ATOMIC_CTL(val)	set_unalign_atomic_ctl((val))
+ 
++/* A native task finds the number of its CPU in TPIDRRO_EL0 (kernel_exit). */
++#define GET_TPIDRRO_CPU()	(is_compat_task() ? 0 : 1)
++
+ #endif /* __ASSEMBLER__ */
+ #endif /* __ASM_PROCESSOR_H */
+--- a/arch/arm64/kernel/entry.S
++++ b/arch/arm64/kernel/entry.S
+@@ -376,6 +376,16 @@ alternative_else_nop_endif
+ 	.if	\el == 0
+ 	ldr	x23, [sp, #S_SP]		// load return stack pointer
+ 	msr	sp_el0, x23
++
++	/*
++	 * A native task reads which CPU it runs on here. The spectre-BHB and
++	 * KPTI vectors borrow the register on every entry, so it's set again on
++	 * every exit, which covers a task that was moved as well.
++	 */
++	tbnz	w22, #4, 4f			// compat: its TLS pointer
++	ldr	w23, [tsk, #TSK_TI_CPU]
++	msr	tpidrro_el0, x23
++4:
+ 	tst	x22, #PSR_MODE32_BIT		// native task?
+ 	b.eq	3f
+ 
+--- a/arch/arm64/kernel/process.c
++++ b/arch/arm64/kernel/process.c
+@@ -265,8 +265,10 @@ static void tls_thread_flush(void)
+ 		 * with a stale shadow state during context switch.
+ 		 */
+ 		barrier();
+-		write_sysreg(0, tpidrro_el0);
+ 	}
++
++	/* A native task had its CPU number in here, which isn't for a compat one. */
++	write_sysreg(0, tpidrro_el0);
+ }
+ 
+ static void flush_tagged_addr_state(void)
+--- a/include/uapi/linux/prctl.h
++++ b/include/uapi/linux/prctl.h
+@@ -426,4 +426,7 @@ struct prctl_mm_map {
+ # define PR_ARM64_UNALIGN_ATOMIC_BACKPATCH	(1UL << 1)
+ # define PR_ARM64_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS	(1UL << 2)
+ 
++/* 1 if TPIDRRO_EL0 holds the number of the CPU, as it does on Windows */
++#define PR_GET_TPIDRRO_CPU	0x7F1DBB0
++
+ #endif /* _LINUX_PRCTL_H */
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -161,6 +161,9 @@
+ #ifndef ARM64_SET_UNALIGN_ATOMIC_CTL
+ # define ARM64_SET_UNALIGN_ATOMIC_CTL(a)		(-EINVAL)
+ #endif
++#ifndef GET_TPIDRRO_CPU
++# define GET_TPIDRRO_CPU()		(-EINVAL)
++#endif
+ /*
+  * this is where the system-wide overflow UID and GID are defined, for
+  * architectures that now have 32-bit UID/GID but didn't in the past
+@@ -2930,6 +2933,11 @@ SYSCALL_DEFINE5(prctl, int, option, unsi
+ 	case PR_ARM64_SET_UNALIGN_ATOMIC:
+ 		error = ARM64_SET_UNALIGN_ATOMIC_CTL(arg2);
+ 		break;
++	case PR_GET_TPIDRRO_CPU:
++		if (arg2 || arg3 || arg4 || arg5)
++			return -EINVAL;
++		error = GET_TPIDRRO_CPU();
++		break;
+ 	default:
+ 		trace_task_prctl_unknown(option, arg2, arg3, arg4, arg5);
+ 		error = -EINVAL;
