@@ -7,8 +7,10 @@
 //   steamlingd emulators            each emulator and where it is, as steamling-roms-init finds them
 //
 // Each cleans Steam's settings out of the environment, writes the emulator's log, moves onto the
-// game cores and becomes the emulator.
+// game cores and becomes the emulator, with a watcher beside it for the buttons that close it
+// (quitcombo.rs).
 use crate::board::{self, Board};
+use crate::quitcombo::{self, Ask};
 use crate::{cemuprofile, sys};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions};
@@ -330,7 +332,7 @@ impl Launch {
         }
         let mut command = Command::new("retroarch");
         command.args(["-f", "--appendconfig"]).arg(&pacing).args(args);
-        become_it(command, &board)
+        become_it(command, &board, Ask::Signal(libc::SIGTERM))
     }
 
     fn emulator(&self, emulator: &Emulator, args: &[OsString]) -> i32 {
@@ -358,7 +360,12 @@ impl Launch {
         }
         let mut command = Command::new(exe);
         command.args(args);
-        become_it(command, &Board::read())
+        let ask = match emulator.name {
+            "armsx2" | "dolphin" | "ppsspp" | "xemu" => Ask::Signal(libc::SIGTERM),
+            "eden" => Ask::Signal(libc::SIGINT),
+            _ => Ask::Window,
+        };
+        become_it(command, &Board::read(), ask)
     }
 }
 
@@ -406,7 +413,8 @@ fn clean_env(env: Vec<(OsString, OsString)>, on_path: impl Fn(&str) -> bool) -> 
 /// Moves onto the game cores and becomes the command; returns only if that failed. Heavy emulators
 /// need the cores: scx_lavd parks the critical thread on a little one otherwise, and the sound
 /// crackles. Unlike the pin for Steam's games, a board without the key gets the guess.
-fn become_it(mut command: Command, board: &Board) -> i32 {
+fn become_it(mut command: Command, board: &Board, ask: Ask) -> i32 {
+    quitcombo::watch(ask);
     board::pin(&board.big_cores());
     command.env_clear().envs(child_env());
     let e = sys::exec(&mut command);

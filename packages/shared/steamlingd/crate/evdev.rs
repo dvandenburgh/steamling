@@ -13,6 +13,17 @@ pub const fn eviocg(nr: u32, len: usize) -> libc::c_ulong {
     ((2u32 << 30) | ((len as u32) << 16) | ((b'E' as u32) << 8) | nr) as libc::c_ulong
 }
 
+/// struct input_mask, with the bits' address as a number.
+#[repr(C)]
+struct Mask {
+    kind: u32,
+    len: u32,
+    bits: u64,
+}
+
+const EVIOCSMASK: libc::c_ulong =
+    ((1u32 << 30) | ((size_of::<Mask>() as u32) << 16) | ((b'E' as u32) << 8) | 0x93) as libc::c_ulong;
+
 pub fn bit(bits: &[u8], code: u16) -> bool {
     bits.get(code as usize / 8).is_some_and(|b| b >> (code % 8) & 1 == 1)
 }
@@ -40,6 +51,19 @@ impl Dev {
     /// Whether the device can send any of `codes` (EVIOCGBIT(EV_KEY)).
     pub fn has_any_key(&self, codes: &[u16]) -> bool {
         self.ioctl_bits(eviocg(0x20 + EV_KEY as u32, KEY_BYTES)).is_some_and(|b| codes.iter().any(|&c| bit(&b, c)))
+    }
+
+    /// Has the kernel pass on only these keys, so nothing else wakes the reader. What's down can still
+    /// be asked for every key.
+    pub fn only_keys(&self, codes: &[u16]) {
+        let mut keys = [0u8; KEY_BYTES];
+        codes.iter().for_each(|&c| keys[c as usize / 8] |= 1 << (c % 8));
+        // the first says which types of event there are at all
+        for (kind, bits) in [(0, &[1u8 << EV_KEY][..]), (EV_KEY as u32, &keys[..])] {
+            let mask = Mask { kind, len: bits.len() as u32, bits: bits.as_ptr() as u64 };
+            // SAFETY: the mask and the bits it points at outlive the call.
+            unsafe { libc::ioctl(self.fd.as_raw_fd(), EVIOCSMASK as _, &mask) };
+        }
     }
 
     /// Whether `code` is down now (EVIOCGKEY); None if the device has gone.
@@ -88,6 +112,7 @@ mod tests {
         // EVIOCGKEY(96) and EVIOCGBIT(EV_KEY, 96), as <linux/input.h> builds them
         assert_eq!(eviocg(0x18, 96), 0x8060_4518);
         assert_eq!(eviocg(0x21, 96), 0x8060_4521);
+        assert_eq!(EVIOCSMASK, 0x4010_4593);
     }
 
     #[test]

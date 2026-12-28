@@ -56,6 +56,7 @@ mod powerlog;
 mod py;
 mod pylit;
 mod pyre;
+mod quitcombo;
 mod romsinit;
 mod romsync;
 mod rt;
