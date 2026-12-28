@@ -14,6 +14,7 @@ use crate::py::{json_dumps, oserr, relpath};
 use crate::pyre::{fnmatch, is_space, Regex};
 use crate::xml::{self, Element};
 use serde_json::{Map, Value};
+use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -360,6 +361,8 @@ impl LineDoc {
             Some(e) => e.1 = i,
             None => ends.push((sec.clone(), i)),
         };
+        // where each key is in the two lists: retroarch.cfg has more than 3000
+        let mut place: HashMap<String, usize> = HashMap::new();
         let mut section: Option<String> = None;
         for (i, line) in self.lines.iter().enumerate() {
             let s = trim(line);
@@ -382,13 +385,13 @@ impl LineDoc {
                     Some(sec) if !sec.is_empty() => format!("{sec}/{name}"),
                     _ => name.to_string(),
                 };
-                match keys.iter_mut().find(|(k, _)| *k == key) {
-                    Some(e) => e.1.push(i),
-                    None => keys.push((key.clone(), vec![i])),
-                }
-                match section_of.iter_mut().find(|(k, _)| *k == key) {
-                    Some(e) => e.1 = section.clone(),
-                    None => section_of.push((key, section.clone())),
+                if let Some(&at) = place.get(&key) {
+                    keys[at].1.push(i);
+                    section_of[at].1 = section.clone();
+                } else {
+                    place.insert(key.clone(), keys.len());
+                    keys.push((key.clone(), vec![i]));
+                    section_of.push((key, section.clone()));
                 }
             }
         }
