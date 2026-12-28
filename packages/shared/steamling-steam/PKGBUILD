@@ -2,7 +2,7 @@
 # gamescope launcher, and the ARM-Proton compat-tool plumbing.
 pkgname=steamling-steam
 pkgver=0.2.2
-pkgrel=6
+pkgrel=7
 pkgdesc="Native ARM64 Steam Big Picture (gamescope) for the RP6 — installer + launcher"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -24,7 +24,7 @@ depends=('steamling-base' 'steamling-steam-full' 'steamling-bsp-common>=0.1.0-24
          'xcb-util-cursor'  # Qt's xcb platform: KDE's file picker portal in game mode
          # Game mode's on-screen keyboard for Qt and GTK apps, its desktop portals and notifications.
          'steam-im-modules' 'xdg-desktop-portal' 'xdg-desktop-portal-holo' 'xdg-desktop-portal-gamescope'
-         'steam_notif_daemon' 'steamlingd>=0.1.0-33')
+         'steam_notif_daemon' 'steamlingd>=0.2.0-13')
 install=steamling-steam.install
 source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash.sh' 'steam' 'steam.desktop'
         'steam-256.png' 'steam-512.png'

@@ -212,10 +212,14 @@ GS_LOG="${HOME}/steamling-steam.log"
 # connection), and Steam needs the session bus, so wait for both sockets; they are already
 # there on a session switch. 5 s at most: a system without them still gets its game mode.
 _rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-for _ in $(seq 1 50); do
-  [ -S "${_rt}/pipewire-0" ] && [ -S "${_rt}/bus" ] && break
-  sleep 0.1
-done
+_rc=0
+/usr/lib/steamling/steamlingd wait 5 "${_rt}/pipewire-0" "${_rt}/bus" || _rc=$?
+if [ "${_rc}" -gt 1 ]; then  # it can't tell
+  for _ in $(seq 1 50); do
+    [ -S "${_rt}/pipewire-0" ] && [ -S "${_rt}/bus" ] && break
+    sleep 0.1
+  done
+fi
 mark "user services ready"
 # Desktop portals for apps in game mode, set up as Valve does: the portal frontend only
 # looks in gamescope-portals, where Valve's holo and gamescope backends and KDE's file picker are
