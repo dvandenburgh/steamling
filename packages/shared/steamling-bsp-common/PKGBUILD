@@ -3,11 +3,11 @@
 # live in devices/<name>/packages/steamling-bsp-<name>, which depends on this package.
 pkgname=steamling-bsp-common
 pkgver=0.2.2
-pkgrel=9
+pkgrel=10
 pkgdesc="steamling shared board support: what happens around sleep, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
 arch=('any')
 url="https://github.com/Steamling/steamling"
-license=('GPL-2.0-or-later')
+license=('GPL-2.0-or-later' 'MIT')   # MIT: steamling-audio-group.lua, from WirePlumber
 # steamling-core rides along so a plain -Syu delivers the mandatory layer to devices that
 # predate it: a new package name only reaches installed devices via a dep edge.
 depends=('bash' 'sudo' 'steamling-core' 'steamlingd>=0.1.0-31' 'steamling-base' 'diffutils' 'wireplumber' 'python' 'cpio' 'zram-generator')
@@ -51,8 +51,9 @@ source=('20-steamling-powerkey.conf'
         '61-steamling-sd-writeback.rules'
         'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log.service' 'steamling-power-report'
-        'steamling-dsu.service')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'steamling-dsu.service'
+        'steamling-audio-group.lua' '60-steamling-audio-group.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -197,6 +198,11 @@ package() {
     "${pkgdir}/usr/lib/systemd/system/steamling-volumed.service"
   ln -sf "../steamling-volumed.service" \
     "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/steamling-volumed.service"
+  # Surround sound and the microphone in games that Steam starts.
+  install -Dm644 "${srcdir}/steamling-audio-group.lua" \
+    "${pkgdir}/usr/share/wireplumber/scripts/node/steamling-audio-group.lua"
+  install -Dm644 "${srcdir}/60-steamling-audio-group.conf" \
+    "${pkgdir}/usr/share/wireplumber/wireplumber.conf.d/60-steamling-audio-group.conf"
   install -Dm644 "${srcdir}/10-steamling-journal.conf" \
     "${pkgdir}/usr/lib/systemd/journald.conf.d/10-steamling-journal.conf"
 

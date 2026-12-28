@@ -52,6 +52,7 @@ not and cannot relicense them. The main ones:
 | FEX-Emu | `packages/soc/fex-emu` | MIT |
 | SteamOS Vapor desktop theme (Valve) | `packages/shared/steamos-vapor-theme` | GPL-2.0-or-later, GPL-3.0 (per its metadata) |
 | alsa-ucm-conf material | `devices/*` BSPs | BSD-3-Clause |
+| WirePlumber's audio group script, changed | `packages/shared/steamling-bsp-common` | MIT |
 | Packaged emulators, tools, and libraries | `packages/*` | each project's own license |
 
 PKGBUILDs in `packages/` fetch pinned upstream sources; the resulting binary packages and
