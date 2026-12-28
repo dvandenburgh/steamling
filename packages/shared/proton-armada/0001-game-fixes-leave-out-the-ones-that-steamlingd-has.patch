@@ -1,0 +1,285 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] game fixes: leave out the ones that steamlingd has
+
+steamlingd's own (crate/gamefixes.rs) come with every Proton and leave alone
+what the user set. Armada's would put their value over that. The two that stay
+install what a game asks for into its Windows folder.
+
+When a new version of the list makes this patch fail: take what's new into
+steamlingd, and leave it out here.
+---
+--- a/game_fixes.json
++++ b/game_fixes.json
+@@ -2,61 +2,6 @@
+  "fixes": [
+   {
+    "change": {
+-    "skip_launcher": "2k"
+-   },
+-   "id": "2k-launcher",
+-   "title": "Start the game instead of 2K's launcher",
+-   "when": [
+-    {
+-     "game.files": [
+-      "Launcher.Content.dll"
+-     ],
+-     "program.name": [
+-      "launcher.exe"
+-     ]
+-    }
+-   ],
+-   "why": "Under Wine, 2K's launcher never starts the game"
+-  },
+-  {
+-   "change": {
+-    "dll": {
+-     "amd_dcoptsetup.exe": "d"
+-    }
+-   },
+-   "id": "amd-dual-core-optimizer",
+-   "title": "Do not run the AMD Dual-Core Optimizer installer",
+-   "when": [
+-    {
+-     "program.name": [
+-      "iscriptevaluator.exe"
+-     ]
+-    }
+-   ],
+-   "why": "Its installer hangs in msiexec, so Steam's install script never finishes and the game does not start"
+-  },
+-  {
+-   "change": {
+-    "fex": {
+-     "X87ReducedPrecision": "0"
+-    }
+-   },
+-   "id": "batman-arkham-city-x87",
+-   "title": "Use full x87 precision",
+-   "when": [
+-    {
+-     "game.steam_appid": [
+-      "200260"
+-     ],
+-     "program.name": [
+-      "batmanac.exe"
+-     ]
+-    }
+-   ],
+-   "why": "With FEX's reduced x87 precision the game stops at start with an Unreal Engine 3 \"Fatal error!\" dialog"
+-  },
+-  {
+-   "change": {
+     "install": [
+      "gameinput"
+     ]
+@@ -88,210 +33,6 @@
+     }
+    ],
+    "why": "Construct 3 games exported for WebView2 refuse to start without Microsoft's runtime, which Wine does not have"
+-  },
+-  {
+-   "change": {
+-    "env": {
+-     "DOTNET_EnableWriteXorExecute": "0"
+-    }
+-   },
+-   "id": "dotnet-write-xor-execute",
+-   "title": "Turn off .NET's double mapping of code",
+-   "when": [
+-    {
+-     "game.files": [
+-      "coreclr.dll",
+-      "hostfxr.dll"
+-     ]
+-    }
+-   ],
+-   "why": ".NET writes its code through a second mapping, and FEX can then run old code: Slay the Spire 2 spins on a black screen"
+-  },
+-  {
+-   "change": {
+-    "skip_launcher": "eac"
+-   },
+-   "id": "eac-launcher",
+-   "title": "Start the game instead of Easy Anti-Cheat's launcher",
+-   "when": [
+-    {
+-     "program.name": [
+-      "start_protected_game*.exe"
+-     ]
+-    }
+-   ],
+-   "why": "Easy Anti-Cheat has no ARM64 runtime, so its launcher always stops with \"Failed to load the anti-cheat module\""
+-  },
+-  {
+-   "change": {
+-    "env": {
+-     "VKD3D_FEATURE_LEVEL": "12_0"
+-    }
+-   },
+-   "id": "ff-tactics-ivalice-chronicles-feature-level",
+-   "title": "Report D3D12 feature level 12_0",
+-   "when": [
+-    {
+-     "device.gpu": [
+-      "adreno-650",
+-      "adreno-660",
+-      "adreno-730",
+-      "adreno-740"
+-     ],
+-     "game.steam_appid": [
+-      "1004640"
+-     ]
+-    }
+-   ],
+-   "why": "On GPUs without sparse images vkd3d-proton reports 11_1, and the game says the graphics card is not supported"
+-  },
+-  {
+-   "change": {
+-    "env": {
+-     "VKD3D_FEATURE_LEVEL": "12_2"
+-    }
+-   },
+-   "id": "final-fantasy-vii-rebirth-feature-level",
+-   "title": "Report D3D12 feature level 12_2",
+-   "when": [
+-    {
+-     "game.steam_appid": [
+-      "2909400"
+-     ]
+-    }
+-   ],
+-   "why": "The game asks for feature level 12_2, which vkd3d-proton does not report on Adreno, and says DX12 is not supported"
+-  },
+-  {
+-   "change": {
+-    "env": {
+-     "VKD3D_FEATURE_LEVEL": "12_0"
+-    }
+-   },
+-   "id": "hades-2-feature-level",
+-   "title": "Report D3D12 feature level 12_0",
+-   "when": [
+-    {
+-     "device.gpu": [
+-      "adreno-650",
+-      "adreno-660",
+-      "adreno-730",
+-      "adreno-740"
+-     ],
+-     "game.steam_appid": [
+-      "1145350"
+-     ]
+-    }
+-   ],
+-   "why": "On GPUs without sparse images vkd3d-proton reports 11_1, and the game finds no D3D12 adapter; it does not use what 12_0 adds"
+-  },
+-  {
+-   "change": {
+-    "fex": {
+-     "X87ReducedPrecision": "0"
+-    }
+-   },
+-   "id": "playstation-pc-sdk-x87",
+-   "title": "Use full x87 precision for games with Sony's PlayStation PC SDK",
+-   "when": [
+-    {
+-     "game.files": [
+-      "install_pspc_sdk_runtime.bat"
+-     ]
+-    }
+-   ],
+-   "why": "Code in the newer PlayStation PC SDK needs exact x87 results: with FEX's reduced x87 precision Stellar Blade crashes about 30 seconds after start, and FEX reports the same for God of War Ragnarok, Until Dawn and Spider-Man 2"
+-  },
+-  {
+-   "change": {
+-    "env": {
+-     "VKD3D_SHADER_MODEL": "6_0"
+-    }
+-   },
+-   "id": "ratchet-and-clank-rift-apart-shader-model",
+-   "title": "Report shader model 6_0",
+-   "when": [
+-    {
+-     "game.steam_appid": [
+-      "1895880"
+-     ]
+-    }
+-   ],
+-   "why": "With the default shader model (6.6) the GPU faults on unmapped reads in gameplay and the picture shows speckles and stretched fur; with 6_0 it does not"
+-  },
+-  {
+-   "change": {
+-    "dll": {
+-     "tabtip.exe": "d"
+-    }
+-   },
+-   "id": "slay-the-spire-2-tabtip-off",
+-   "title": "Turn off Wine's touch keyboard helper",
+-   "when": [
+-    {
+-     "game.steam_appid": [
+-      "2868840"
+-     ],
+-     "program.name": [
+-      "slaythespire2.exe"
+-     ]
+-    }
+-   ],
+-   "why": "tabtip.exe calls the game's UI Automation provider, and the game crashes answering it"
+-  },
+-  {
+-   "change": {
+-    "args": [
+-     {
+-      "add": [
+-       "--rendering-driver",
+-       "vulkan"
+-      ],
+-      "unless": [
+-       "--rendering-driver",
+-       "--rendering-method",
+-       "--",
+-       "++"
+-      ]
+-     }
+-    ]
+-   },
+-   "id": "slay-the-spire-2-vulkan",
+-   "title": "Use Vulkan",
+-   "when": [
+-    {
+-     "game.steam_appid": [
+-      "2868840"
+-     ],
+-     "program.name": [
+-      "slaythespire2.exe"
+-     ]
+-    }
+-   ],
+-   "why": "Its D3D12 renderer asks for a composition swap chain, which Wine does not have"
+-  },
+-  {
+-   "change": {
+-    "env": {
+-     "VKD3D_FEATURE_LEVEL": "12_0"
+-    }
+-   },
+-   "id": "witcher-3-feature-level",
+-   "title": "Report D3D12 feature level 12_0",
+-   "when": [
+-    {
+-     "device.gpu": [
+-      "adreno-650",
+-      "adreno-660",
+-      "adreno-730",
+-      "adreno-740"
+-     ],
+-     "game.steam_appid": [
+-      "292030"
+-     ]
+-    }
+-   ],
+-   "why": "On GPUs without sparse images vkd3d-proton reports 11_1, and the DirectX 12 version says the GPU does not meet the minimum requirements"
+   }
+  ],
+  "format": 1

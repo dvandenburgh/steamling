@@ -1,0 +1,14 @@
+// The internal name "proton-armada" is what Steam writes into config.vdf; it must never change.
+"compatibilitytools"
+{
+  "compat_tools"
+  {
+    "proton-armada"
+    {
+      "install_path" "."
+      "display_name" "Armada Proton @VER@ (ARM64)"
+      "from_oslist"  "windows"
+      "to_oslist"    "linux"
+    }
+  }
+}

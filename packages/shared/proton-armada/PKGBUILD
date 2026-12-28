@@ -1,0 +1,55 @@
+# proton-armada — Armada's build of Valve's Proton Experimental for ARM64 as a system compat tool,
+# with their fixes to Wine, FEX, DXVK and vkd3d-proton. Packaging rules are proton-cachyos's (see its
+# header). It has an FFmpeg of its own that needs nothing from Steam's container.
+pkgname=proton-armada
+_srctag=11.0-20261203-8
+_major=${_srctag%%.*}
+pkgver=${_srctag//-/.}
+pkgrel=1
+pkgdesc="Armada Proton (official ARM64 build) as a system Steam compatibility tool"
+arch=('aarch64')
+url="https://github.com/armada-os/armada-proton"
+license=('BSD' 'LGPL' 'zlib' 'MIT' 'MPL' 'GPL-2.0-or-later' 'custom')
+# The last three are for its GStreamer plugins.
+depends=('bash' 'python' 'steamling-steam' 'flac' 'libwebp' 'speex')
+options=('!strip' 'emptydirs')
+source=("armada-proton-${_srctag}.tar.gz::${url}/releases/download/v${_srctag}/armada-proton.tar.gz"
+        'compatibilitytool.vdf.in'
+        'toolmanifest.vdf'
+        'steamling-proton'
+        '0001-game-fixes-leave-out-the-ones-that-steamlingd-has.patch')
+sha512sums=('8011d0db1b9211abe6839cd5e222e32910cb30758722a5d8a6205cb82c055ee98e05b845f0b349f4a127e742ce79cc149afd5ef1c864ed9ed85f76c7899d45e9'
+            'SKIP'
+            'SKIP'
+            'SKIP'
+            'SKIP')
+
+prepare() {
+  cd "${srcdir}/armada-proton"
+  local p
+  for p in "${srcdir}"/000[1-9]-*.patch; do
+    patch -p1 < "${p}"
+  done
+}
+
+build() {
+  sed "s|@VER@|${_major}|" compatibilitytool.vdf.in > compatibilitytool.vdf
+}
+
+package() {
+  local tooldir="usr/share/steam/compatibilitytools.d/${pkgname}"
+  mkdir -p "${pkgdir}/${tooldir}"
+  cp -a "${srcdir}/armada-proton/." "${pkgdir}/${tooldir}/"
+
+  install -Dm644 "${srcdir}/compatibilitytool.vdf" "${pkgdir}/${tooldir}/compatibilitytool.vdf"
+  install -Dm644 "${srcdir}/toolmanifest.vdf"      "${pkgdir}/${tooldir}/toolmanifest.vdf"
+  install -Dm755 "${srcdir}/steamling-proton"        "${pkgdir}/${tooldir}/steamling-proton"
+
+  local f
+  for f in LICENSE LICENSE.OFL PATENTS.AV1; do
+    if [ -f "${pkgdir}/${tooldir}/${f}" ]; then
+      install -Dm644 "${pkgdir}/${tooldir}/${f}" "${pkgdir}/usr/share/licenses/${pkgname}/${f}"
+      rm -f "${pkgdir}/${tooldir}/${f}"
+    fi
+  done
+}
