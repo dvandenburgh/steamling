@@ -24,11 +24,37 @@ blank() { printf '\033[?25l\033[2J\033[H' >/dev/tty 2>/dev/null; }
 # parent died (gamescope's reaper, Xwayland), which a walk of our children would miss.
 SCOPE="/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/cgroup.procs"
 
-# run() ticks every second for as long as a session lives. A pipe this shell holds both ends
-# of never reaches EOF, so a timed read on it sleeps without forking /usr/bin/sleep each tick;
-# if it cannot be opened, /dev/null ends every read at once and sleep does the waiting.
+# A pipe this shell holds both ends of never reaches EOF, so a timed read on it sleeps without
+# forking /usr/bin/sleep each time; if it cannot be opened, /dev/null ends every read at once and
+# sleep does the waiting.
 { exec {TICK}<> <(:); } 2>/dev/null || exec {TICK}</dev/null
 tick() { read -r -t "$1" -u "${TICK}" && return; [ $? -gt 128 ] || sleep "$1"; }
+
+# A session is waited out in steamlingd, where the kernel says what happened: nothing wakes up while
+# a game runs, and the next session doesn't wait for a last tick. If that can't be, this shell looks
+# every second instead.
+WAIT=/usr/lib/steamling/steamlingd
+watch() {  # <what to wait for>: 0 it happened, 1 the time is up, 2 look for yourself
+  local rc=2
+  [ -z "${WAIT}" ] || { "${WAIT}" wait "$@"; rc=$?; }
+  [ "${rc}" -gt 1 ] || return "${rc}"
+  WAIT=""
+  return 2
+}
+until_over() {  # <launcher's pid>; or until a switch is asked for
+  watch --any --gone "$1" 0 "${SWITCH}" || tick 1
+}
+over_in_6s() {  # <launcher's pid>
+  local t
+  watch --gone "$1" 6
+  t=$?
+  [ "${t}" = 2 ] || return "${t}"
+  for t in 1 2 3 4 5 6; do
+    kill -0 "$1" 2>/dev/null || return 0
+    tick 1
+  done
+  return 1
+}
 
 # Builtins only, so no helper of ours shows up. (sd-pam) holds the PAM session: killing it
 # would end the logind session.
@@ -48,8 +74,8 @@ sweep() {  # <TERM|KILL>; TERM escalates to KILL after 3s
   echo "steamling-session: ${1} to what the last session left: ${pids[*]}" >&2
   kill -"$1" "${pids[@]}" 2>/dev/null
   [ "$1" = TERM ] || return 0
-  for t in 1 2 3; do
-    tick 1
+  for (( t = 0; t < 30; t++ )); do
+    tick 0.1
     mapfile -t pids < <(leftovers)
     [ "${#pids[@]}" -gt 0 ] || return 0
   done
@@ -60,7 +86,7 @@ sweep() {  # <TERM|KILL>; TERM escalates to KILL after 3s
 # ntsync) holds gamescope's reaper, and so the launcher, open forever (#107). Anything still
 # running 6s after a switch request, or left once the launcher is gone, is killed from here.
 run() {  # <launcher>
-  local child t=0
+  local child
   # The last session's log survives one more as .prev: a desktop that came up black and was
   # restarted out of is otherwise wiped by the game mode session that follows.
   [ -s "${LOG}" ] && mv -f "${LOG}" "${LOG}.prev"
@@ -69,10 +95,8 @@ run() {  # <launcher>
   "$1" >>"${LOG}" 2>&1 {TICK}<&- &
   child=$!
   while kill -0 "${child}" 2>/dev/null; do
-    tick 1
-    [ -e "${SWITCH}" ] || continue
-    t=$(( t + 1 ))
-    [ "${t}" -ge 6 ] && { sweep KILL; break; }
+    if [ ! -e "${SWITCH}" ]; then until_over "${child}"
+    elif ! over_in_6s "${child}"; then sweep KILL; break; fi
   done
   wait "${child}" 2>/dev/null
   sweep TERM

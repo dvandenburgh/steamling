@@ -1,11 +1,12 @@
 pkgname=steamling-session
 pkgver=0.2.2
-pkgrel=2
+pkgrel=3
 pkgdesc="steamling tty1 session service + game/desktop session supervisor"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
-depends=('bash' 'systemd')
+# steamlingd: waiting out a session
+depends=('bash' 'systemd' 'steamlingd>=0.2.0-13')
 # The launchers wait for the boot splash to let go of the screen themselves
 # (steamling-plymouth-handoff --screen); older ones count on it being gone before they start.
 conflicts=('steamling-steam<0.2.2-6' 'steamling-desktop<0.2.2-2')
