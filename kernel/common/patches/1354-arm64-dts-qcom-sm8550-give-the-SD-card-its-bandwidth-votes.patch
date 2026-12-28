@@ -1,0 +1,52 @@
+From: Steamling
+Subject: [PATCH] arm64: dts: qcom: sm8550: give the SD card its bandwidth votes
+
+sdhc_2 lists its interconnect paths, to DDR and from the CPU, but none of
+its operating points has a bandwidth. The OPP core then votes 0 on both,
+at any clock, so the path a card's data takes through the aggregation NoC
+and the system NoC to memory runs as fast as whoever else votes on it
+happens to need. The other Snapdragons that got this right, sc7180, kodiak
+and lemans, have opp-peak-kBps and opp-avg-kBps there.
+
+Add what the downstream driver votes on this SoC (qcom,msm-bus,vectors-KBps
+in Android's devicetree for the Retroid Pocket 6, Nova and the Odin 2). It
+goes by the card's data rate, half the clock for four lines, so SDR104
+gets the step up to 200 MB/s and SDR50 the one up to 50. The votes are
+dropped with the clock when the card is idle.
+---
+ arch/arm64/boot/dts/qcom/sm8550.dtsi | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8550.dtsi b/arch/arm64/boot/dts/qcom/sm8550.dtsi
+--- a/arch/arm64/boot/dts/qcom/sm8550.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8550.dtsi
+@@ -3703,21 +3703,29 @@
+ 				opp-19200000 {
+ 					opp-hz = /bits/ 64 <19200000>;
+ 					required-opps = <&rpmhpd_opp_min_svs>;
++					opp-peak-kBps = <250000 133320>;
++					opp-avg-kBps = <65360 100000>;
+ 				};
+ 
+ 				opp-50000000 {
+ 					opp-hz = /bits/ 64 <50000000>;
+ 					required-opps = <&rpmhpd_opp_low_svs>;
++					opp-peak-kBps = <250000 133320>;
++					opp-avg-kBps = <65360 100000>;
+ 				};
+ 
+ 				opp-100000000 {
+ 					opp-hz = /bits/ 64 <100000000>;
+ 					required-opps = <&rpmhpd_opp_svs>;
++					opp-peak-kBps = <250000 133320>;
++					opp-avg-kBps = <130718 133320>;
+ 				};
+ 
+ 				opp-202000000 {
+ 					opp-hz = /bits/ 64 <202000000>;
+ 					required-opps = <&rpmhpd_opp_svs_l1>;
++					opp-peak-kBps = <800000 300000>;
++					opp-avg-kBps = <261438 300000>;
+ 				};
+ 			};
+ 		};
