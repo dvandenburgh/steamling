@@ -239,8 +239,8 @@ pub fn run() -> Result<()> {
         let saved = fs::read_to_string(MODE_FILE).ok();
         let mode = effective(game.as_deref(), saved.as_deref(), pid_alive);
         let speed = fan.tick(&mode, read(&sensors));
-        if last != Some(speed) {
-            let _ = fs::write(&pwm, format!("{speed}\n"));
+        // Only a speed that went in counts as set, so a write that fails is tried again next tick.
+        if last != Some(speed) && fs::write(&pwm, format!("{speed}\n")).is_ok() {
             last = Some(speed);
         }
         sys::sleep_unless_stopped(TICK);
