@@ -1,0 +1,111 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] arm64: unaligned atomics: report faults as they are
+
+Two things about a fault on memory that a program may not use were wrong in
+its signal:
+
+  - A load was reported as a write. Wine passes that on, and a program that
+    handles its own faults sees a write it never did.
+
+  - The address was that of the aligned word that was looked at, up to 15
+    bytes before the instruction's own, or the last byte of it when the page
+    can be read but not written.
+
+A piece is never on two pages, so the first byte that belongs to the
+instruction is always the right one.
+
+[steamling: ours, on top of 1337]
+---
+--- a/arch/arm64/include/asm/exception.h
++++ b/arch/arm64/include/asm/exception.h
+@@ -82,7 +82,7 @@
+ void bad_el0_sync(struct pt_regs *regs, int reason, unsigned long esr);
+ void do_el0_cp15(unsigned long esr, struct pt_regs *regs);
+ int do_compat_alignment_fixup(unsigned long addr, struct pt_regs *regs);
+-int do_unaligned_atomic_fixup(struct pt_regs *regs, u64 *fault_addr);
++int do_unaligned_atomic_fixup(struct pt_regs *regs, u64 *fault_addr, bool *write);
+ void do_el0_svc(struct pt_regs *regs);
+ void do_el0_svc_compat(struct pt_regs *regs);
+ void do_el0_fpac(struct pt_regs *regs, unsigned long esr);
+--- a/arch/arm64/kernel/unaligned_atomic.c
++++ b/arch/arm64/kernel/unaligned_atomic.c
+@@ -1622,12 +1622,14 @@
+ }
+ 
+ 
+-int do_unaligned_atomic_fixup(struct pt_regs* regs, u64* fault_addr) {
++int do_unaligned_atomic_fixup(struct pt_regs* regs, u64* fault_addr, bool* write) {
+   u32* PC = (u32*)regs->pc;
+   u64* GPRs = (u64*)regs->regs;
+   u32 Instr;
+-  struct fault_info fi;
++  s32 Offset = 0;
++  struct fault_info fi = {0};
+ 
++  *write = true;
+   if (get_user(Instr, (u32 __user*)(PC))) {
+     return -ENOSYS;
+   }
+@@ -1654,6 +1656,7 @@
+       }
+     }
+     fi = HandleAtomicLoad(Instr, GPRs, 0);
++    *write = false;
+   } else if ((Instr & LDAXR_MASK) == STLR_INST ||
+              (backpatch && (Instr & LDSTREGISTER_MASK) == STR_INST)) { // STLR*
+     if (backpatch) {
+@@ -1687,8 +1690,9 @@
+       }
+     }
+     // Extract the 9-bit offset from the instruction
+-    s32 Offset = (s32)(Instr) << 11 >> 23;
++    Offset = (s32)(Instr) << 11 >> 23;
+     fi = HandleAtomicLoad(Instr, GPRs, Offset);
++    *write = false;
+   } else if ((Instr & RCPC2_MASK) == STLUR_INST ||
+              (backpatch && (Instr & LDSTUNSCALED_MASK) == STUR_INST)) { // STLUR*
+     if (backpatch) {
+@@ -1706,7 +1710,7 @@
+       }
+     }
+     // Extract the 9-bit offset from the instruction
+-    s32 Offset = (s32)(Instr) << 11 >> 23;
++    Offset = (s32)(Instr) << 11 >> 23;
+     fi = HandleAtomicStore(Instr, GPRs, Offset);
+   } else if ((Instr & CASPAL_MASK) == CASPAL_INST && ((Instr >> 30) & 1) == 0) { // CASPAL with Size == 0
+     fi = HandleCASPAL(Instr, GPRs);
+@@ -1722,14 +1726,8 @@
+   }
+ 
+   if (fi.error) {
+-    *fault_addr = fi.addr;
+-    if (fi.error == -EFAULT) {
+-      int i;
+-      u8 tmp;
+-      for (i = 0; i < fi.size - 1 && !get_user(tmp, (u8 __user*)(fi.addr + i)); i++) {
+-        (*fault_addr)++;
+-      }
+-    }
++    // It was looked at in aligned pieces, and the first one starts below what the instruction is for.
++    *fault_addr = max(fi.addr, GetReg(GPRs, AddrReg) + Offset);
+     return fi.error;
+   }
+ 
+--- a/arch/arm64/mm/fault.c
++++ b/arch/arm64/mm/fault.c
+@@ -868,11 +868,13 @@
+ 
+ 	if (user_mode(regs) && test_thread_flag(TIF_UNALIGN_ATOMIC_EMULATE)) {
+ 		u64 page_fault_address;
+-		int ret = do_unaligned_atomic_fixup(regs, &page_fault_address);
++		bool write;
++		int ret = do_unaligned_atomic_fixup(regs, &page_fault_address, &write);
+ 		if (!ret)
+ 			return 0;
+ 		else if (ret == -EFAULT)
+-			return do_translation_fault(page_fault_address, ESR_ELx_FSC_FAULT | ESR_ELx_WNR, regs);
++			return do_translation_fault(page_fault_address,
++						    ESR_ELx_FSC_FAULT | (write ? ESR_ELx_WNR : 0), regs);
+ 	}
+ 	do_bad_area(far, esr, regs);
+ 	return 0;
