@@ -7,7 +7,9 @@
 //
 // Only a battery whose driver takes a charge current (constant_charge_current, and its _max to go
 // back to) can have a limit. While one is set, perfd hears of each change of the battery on a
-// charger (61-steamling-power.rules), and the limit file is what tells udev to pass those on.
+// charger (61-steamling-power.rules), and the limit file is what tells udev to pass those on. A
+// battery only rests while a charger is in: a charger too small for a game leaves it draining all
+// the same, and perfd has to hear of that too, or it would drain until it's empty.
 use crate::sys;
 use std::fs;
 use std::io;
@@ -22,14 +24,23 @@ pub const LOWEST: i32 = 50;
 const MARGIN: i32 = 5;
 
 /// Whether the battery should rest: at or past the limit it does, well below it it charges, and in
-/// between it stays as it is.
-pub fn rest(limit: Option<i32>, capacity: i32, resting: bool) -> bool {
+/// between it stays as it is. Without a charger there's nothing to rest from.
+pub fn rest(limit: Option<i32>, plugged: bool, capacity: i32, resting: bool) -> bool {
     match limit {
         None => false,
+        Some(_) if !plugged => false,
         Some(l) if capacity >= l => true,
         Some(l) if capacity <= l - MARGIN => false,
         Some(_) => resting,
     }
+}
+
+/// Whether anything that could charge the battery is connected, however weak.
+fn plugged_in(supplies: &Path) -> bool {
+    sys::list(supplies)
+        .iter()
+        .map(|n| supplies.join(n))
+        .any(|s| sys::read_or(s.join("type"), "Battery") != "Battery" && sys::read_or(s.join("online"), "0") == "1")
 }
 
 /// What Steam asks for, as the limit kept: -1 (or 0, or 100) is none.
@@ -40,6 +51,7 @@ pub fn limit_of(asked: i32) -> Option<i32> {
 pub struct Charge {
     /// The battery's folder in /sys, if its charge current can be set.
     battery: Option<PathBuf>,
+    supplies: PathBuf,
     file: PathBuf,
     limit: Option<i32>,
 }
@@ -57,7 +69,7 @@ impl Charge {
             .filter(|b| b.join("constant_charge_current").exists() && max_of(b).is_some_and(|m| m > 0));
         let limit =
             battery.as_ref().and_then(|_| fs::read_to_string(file).ok()?.trim().parse().ok()).and_then(limit_of);
-        Charge { battery, file: file.to_path_buf(), limit }
+        Charge { battery, supplies: supplies.to_path_buf(), file: file.to_path_buf(), limit }
     }
 
     pub fn available(&self) -> bool {
@@ -96,7 +108,7 @@ impl Charge {
         let current = battery.join("constant_charge_current");
         let resting = sys::read(&current)?.parse::<i64>().map_err(io::Error::other)? == 0;
         let capacity = sys::read(battery.join("capacity"))?.parse::<i32>().map_err(io::Error::other)?;
-        let want = rest(self.limit, capacity, resting);
+        let want = rest(self.limit, plugged_in(&self.supplies), capacity, resting);
         if want && !resting {
             fs::write(&current, "0")?;
         } else if !want && resting && self.limit.is_some() {
@@ -141,13 +153,15 @@ mod tests {
 
     #[test]
     fn it_rests_at_the_limit_and_charges_well_below_it() {
-        assert!(!rest(None, 100, true));
-        assert!(rest(Some(80), 80, false));
-        assert!(rest(Some(80), 95, false));
+        assert!(!rest(None, true, 100, true));
+        assert!(rest(Some(80), true, 80, false));
+        assert!(rest(Some(80), true, 95, false));
         // between the two it stays as it was, either way
-        assert!(rest(Some(80), 77, true));
-        assert!(!rest(Some(80), 77, false));
-        assert!(!rest(Some(80), 75, true));
+        assert!(rest(Some(80), true, 77, true));
+        assert!(!rest(Some(80), true, 77, false));
+        assert!(!rest(Some(80), true, 75, true));
+        // off the charger it's ready for the next one
+        assert!(!rest(Some(80), false, 90, true));
     }
 
     #[test]
@@ -170,6 +184,8 @@ mod tests {
         put("constant_charge_current", "3000000");
         put("constant_charge_current_max", "3000000");
         fs::write(root.join("psy/qcom-battmgr-usb/type"), "USB\n").unwrap();
+        let plug = |on: &str| fs::write(root.join("psy/qcom-battmgr-usb/online"), format!("{on}\n")).unwrap();
+        plug("1");
 
         let mut charge = Charge::at(&root.join("psy"), &file);
         assert!(charge.available() && charge.limit().is_none());
@@ -187,6 +203,14 @@ mod tests {
         put("capacity", "75");
         charge.update().unwrap();
         assert_eq!(current(), "3000000");
+        // unplugged at the limit, it's ready to charge at the next plug
+        put("capacity", "80");
+        charge.update().unwrap();
+        assert_eq!(current(), "0");
+        plug("0");
+        charge.update().unwrap();
+        assert_eq!(current(), "3000000");
+        plug("1");
         // stopping leaves the battery charging, and so does turning the limit off
         put("capacity", "81");
         charge.update().unwrap();

@@ -8,9 +8,13 @@ SUBSYSTEM=="power_supply", ACTION=="change", ATTR{type}!="Battery", \
   RUN+="/usr/bin/busctl --system --timeout=2 call org.steamling.Perf /org/steamling/Perf org.steamling.Perf1 PowerChanged"
 SUBSYSTEM=="power_supply", ACTION=="remove", \
   RUN+="/usr/bin/busctl --system --timeout=2 call org.steamling.Perf /org/steamling/Perf org.steamling.Perf1 PowerChanged"
-# With a battery charge limit set (Steam's own slider, kept by perfd), each change of the battery
-# on a charger goes to perfd too, which stops and starts the charging at the limit. The limit's
-# file is there only while one is set.
+# With a battery charge limit set (Steam's own setting, kept by perfd), each change of the battery on
+# a charger goes to perfd too, which stops and starts the charging at the limit. The limit's file is
+# there only while one is set. A battery kept from charging (its charge current is 0) counts too when
+# it's draining: that's a charger too small for the game, and only perfd lets the battery charge again.
 SUBSYSTEM=="power_supply", ACTION=="change", ATTR{type}=="Battery", ATTR{status}!="Discharging", \
   TEST=="/var/lib/steamling/charge-limit", \
+  RUN+="/usr/bin/busctl --system --timeout=2 call org.steamling.Perf /org/steamling/Perf org.steamling.Perf1 PowerChanged"
+SUBSYSTEM=="power_supply", ACTION=="change", ATTR{type}=="Battery", ATTR{status}=="Discharging", \
+  TEST=="/var/lib/steamling/charge-limit", ATTR{constant_charge_current}=="0", \
   RUN+="/usr/bin/busctl --system --timeout=2 call org.steamling.Perf /org/steamling/Perf org.steamling.Perf1 PowerChanged"
