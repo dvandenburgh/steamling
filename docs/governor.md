@@ -304,6 +304,9 @@ charging and the charger runs the handheld, and once the battery has dropped 5% 
 charges again. Battery status then reads **Not charging**, which is the battery resting, not a
 fault. Turn the limit off and the battery charges to 100% again.
 
+While the handheld sleeps, Steamling may not get to stop the charging, so a battery that goes to
+sleep below the limit can be above it in the morning.
+
 ### Performance overlay
 
 ![The Performance tab: the overlay on its compact bar, then the CPU scheduler on Autopilot and the fan curve on Moderate](images/governor-overlay.jpeg)

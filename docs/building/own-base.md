@@ -94,8 +94,9 @@ Steamling/base`, or `--remote` and `--url`, to `scripts/own-base.fish`.
 | 7 | Builds everything again, from the frozen base |
 
 If a step fails, fix it and run the same command; finished work isn't redone, and an interrupted
-upload carries on. The base is labelled with the date, so on a later day pass the first day's
-label (`--id 20261025`), or it cuts a fresh base.
+upload carries on. The base is labelled with the date. Once a run has frozen its base, a rerun goes
+on with that one, even on a later day. To finish an upload that was cut off on another day, pass
+that day's label (`--id 20261025`), or it cuts a fresh base.
 
 When it's done, commit what it changed. It prints the exact command, which looks like this:
 
@@ -106,6 +107,11 @@ git commit -m "base: our own snapshot"
 
 **Publish soon after.** Handhelds that use the package repo get the new base with their next update,
 but Steamling's own packages built for it only once you publish them (`make publish-changed`).
+
+### What it checks before anything goes up
+
+If one of Steamling's own packages didn't build against the new base, step 5 stops and names it. The
+build itself goes on without it, so look further up in the output for what went wrong.
 
 ### What it checks for handhelds
 
