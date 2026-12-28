@@ -788,6 +788,13 @@ impl Launch {
         (args.len() > proton + 2).then_some(proton + 2)
     }
 
+    /// Whether this is Steam installing what a game needs, before the game itself. That draws nothing, so
+    /// the upscaler has no part in it, and it would count as a start of the game's that came to nothing.
+    fn is_install_step(args: &[OsString]) -> bool {
+        Self::windows_program(args)
+            .is_some_and(|at| name_of(&args[at].to_string_lossy()).eq_ignore_ascii_case("iscriptevaluator.exe"))
+    }
+
     /// What some games need that no Proton does for them.
     fn apply_game_fixes(
         &mut self,
@@ -883,6 +890,7 @@ impl Launch {
                 self.log(&format!("failed to apply FEX config: {e}"));
             }
         }
+        let installing = Self::is_install_step(args);
         type Step<'a> = &'a dyn Fn(&mut Launch) -> Result<(), String>;
         let steps: [Step; 13] = [
             &|l| l.apply_audio_latency(&settings),
@@ -890,7 +898,7 @@ impl Launch {
             &|l| l.apply_low_graphics(&settings, tool),
             &|l| l.apply_proton_extras(&settings),
             &|l| l.apply_game_modes(&settings, game_id),
-            &|l| l.apply_upscaler(&settings, game_id, tool),
+            &|l| if installing { Ok(()) } else { l.apply_upscaler(&settings, game_id, tool) },
             &|l| l.apply_low_graphics_layer(&settings, tool),
             &|l| l.relocate_steam_caches(game_id),
             &|l| l.apply_x86_code_cache(tool),
@@ -1252,6 +1260,20 @@ mod tests {
         assert!(env_of(&run(&arm, ""), "FEX_APP_CONFIG").unwrap().ends_with(".json"));
         let own = t.p("mine.json");
         assert_eq!(env_of(&run(&arm, &format!("FEX_APP_CONFIG={own}")), "FEX_APP_CONFIG"), Some(own));
+    }
+
+    #[test]
+    fn steam_installing_things_is_no_start_of_the_game() {
+        let t = Tmp::new("installstep");
+        let proton = arm_proton(&t);
+        t.write("etc/game-tweaks.json", r#"{"games": {"5": {"enabled": true, "upscaler": "steamling"}}}"#);
+        let run = |program: &str| {
+            let mut l = launch(&t, &[("STEAM_COMPAT_TOOL_PATHS", &proton), ("XDG_CACHE_HOME", &t.p("cache"))]);
+            l.prepare(&mut command(&proton, program, &["evaluatorscript_5.vdf"]));
+            l.logs.unwrap().iter().any(|m| m.starts_with("upscaler:"))
+        };
+        assert!(run("/games/common/Game/game.exe"));
+        assert!(!run("/steam/legacycompat/iscriptevaluator.exe"));
     }
 
     #[test]
