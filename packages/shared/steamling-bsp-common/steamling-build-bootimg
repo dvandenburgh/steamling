@@ -32,11 +32,14 @@ printf '%s  KERNEL\n' "$(md5sum "$tmp/KERNEL" | awk '{print $1}')" > "$tmp/KERNE
 # old one, so the name only ever points at a whole file. The .part names are not .new on purpose:
 # steamling-rollback-repair activates any KERNEL.new it finds, and a half-written one must never
 # look staged. The two renames sit back to back; only a crash between them leaves an old md5.
+# What a rename or rm frees gets written to again by the next copy, so it has to be off the disk
+# first (sync -f, the whole of /flash). Else a power cut leaves the old name pointing at new data.
 put() {  # <src> <dest>
   rm -f "$2.part"
   cp "$1" "$2.part"
   sync "$2.part"
   mv -f "$2.part" "$2"
+  sync -f "$2"
 }
 # /flash isn't a mount everywhere this runs (an image build); there's nothing to remount then.
 mountpoint -q "$FLASH" && try mount -o remount,rw "$FLASH"

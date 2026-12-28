@@ -28,7 +28,13 @@ put() {  # <src> <dest>
   sync "$2.part"
   cmp -s "$1" "$2.part" || { rm -f "$2.part"; die "copy to $2 did not verify; left the old one in place"; }
   mv -f "$2.part" "$2"
+  flush "$2"
 }
+
+# To run after anything is deleted or replaced, before the next copy writes where it was. With the
+# power cut in between, an old folder would point at a kernel's data, and the check of the file
+# system at the next start can go round in circles in that.
+flush() { sync -f "$1"; }
 
 cmd_write() {
   local flash="$1" src="$2" sfx="${3:-}" cmdline release tmp d
@@ -42,15 +48,17 @@ cmd_write() {
 
   # The whole folder at once, so a device model never mixes two kernels' devicetrees.
   tmp="${flash}/dtbs${sfx:-.next}.part"
-  rm -rf "${tmp}"; mkdir -p "${tmp}"
+  rm -rf "${tmp}"; flush "${flash}"; mkdir -p "${tmp}"
   for d in "${src}/boot/dtbs/"*.dtb; do cp "${d}" "${tmp}/"; done
   sync "${tmp}"/*
   if [ -n "${sfx}" ]; then
     rm -rf "${flash}/dtbs${sfx}"; mv "${tmp}" "${flash}/dtbs${sfx}"
   else
     rm -rf "${flash}/dtbs.old"; [ -d "${flash}/dtbs" ] && mv "${flash}/dtbs" "${flash}/dtbs.old"
-    mv "${tmp}" "${flash}/dtbs"; rm -rf "${flash}/dtbs.old"
+    mv "${tmp}" "${flash}/dtbs"; flush "${flash}"
+    rm -rf "${flash}/dtbs.old"
   fi
+  flush "${flash}"
 
   # Written last: until it exists nothing points at the new files.
   printf 'title    Steamling\nversion  %s\nlinux    /%s\noptions  %s\n' \
