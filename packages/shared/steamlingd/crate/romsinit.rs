@@ -17,7 +17,7 @@ use std::process::Command;
 use std::time::Duration;
 
 /// In the order they're set up in, with what --list calls them.
-const LABELS: [(&str, &str); 11] = [
+const LABELS: [(&str, &str); 12] = [
     ("esde", "ES-DE frontend"),
     ("retroarch", "RetroArch"),
     ("armsx2", "ARMSX2 (PS2)"),
@@ -29,6 +29,7 @@ const LABELS: [(&str, &str); 11] = [
     ("azahar", "Azahar (3DS)"),
     ("rpcs3", "RPCS3 (PS3)"),
     ("vita3k", "Vita3K (PS Vita)"),
+    ("xemu", "xemu (Xbox)"),
 ];
 /// Dolphin's files: ours, and how the policy that goes with it is called.
 const DOLPHIN: [(&str, Option<&str>); 5] = [
@@ -280,7 +281,8 @@ impl Init {
             set_line(&t, "video_hdr_max_nits = ", &format!("video_hdr_max_nits = \"{nits}.000000\""))
         })?;
         let (home, roms) = (self.home.display().to_string(), self.roms.display().to_string());
-        copy("armsx2-PCSX2.ini.in", "PCSX2.ini", &filled("__HOME__", home))?;
+        copy("armsx2-PCSX2.ini.in", "PCSX2.ini", &filled("__HOME__", home.clone()))?;
+        copy("xemu.toml.in", "xemu.toml", &filled("__HOME__", home))?;
         // Mailbox vsync (1) is bouncy on 60 Hz panels, so those get FIFO (2).
         let vsync = if self.refresh >= 120 { 1 } else { 2 };
         copy("eden-qt-config.ini.in", "qt-config.ini", &set("use_vsync=", format!("use_vsync={vsync}")))?;
@@ -423,8 +425,27 @@ impl Init {
             "vita3k" => {
                 self.settings("yml", "vita3k-config.yml", self.config("Vita3K/config.yml"), Some("vita3k-config"))
             }
+            "xemu" => {
+                // A blank disk that comes with xemu, once: the games' saves go on it.
+                let disk = self.emulation().join("Saves/xbox/xbox_hdd.qcow2");
+                let blank = self.root.join("opt/steamling/emulators/xemu/xbox_hdd.qcow2");
+                if blank.is_file() && !disk.exists() {
+                    attempt("can't make the Xbox's hard disk", self.copy_disk(&blank, &disk));
+                }
+                let to = self.home.join(".local/share/xemu/xemu/xemu.toml");
+                self.settings("ini", "xemu.toml", to, Some("xemu"));
+            }
             _ => {}
         }
+    }
+
+    /// Whole or not at all, since half a disk would never be replaced.
+    fn copy_disk(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::create_dir_all(to.parent().unwrap_or(&self.home))?;
+        let part = with_end(to, ".part");
+        fs::copy(from, &part)?;
+        fs::File::open(&part)?.sync_all()?;
+        fs::rename(&part, to)
     }
 
     fn seed_retroarch(&self) {
@@ -537,6 +558,7 @@ impl Init {
             "azahar" => &[".config/azahar-emu/qt-config.ini"],
             "rpcs3" => &[".config/rpcs3/input_configs/global/Default.yml"],
             "vita3k" => &[".config/Vita3K/config.yml"],
+            "xemu" => &[".local/share/xemu/xemu/xemu.toml"],
             _ => &[],
         };
         files.iter().for_each(|f| self.reset_file(&self.home.join(f)));
@@ -792,6 +814,27 @@ mod tests {
         init.seed("ppsspp");
         assert_eq!(d.read(file), ours);
         assert_eq!(d.read(&format!("{file}.bak-20260102-030405")), theirs);
+    }
+
+    #[test]
+    fn gives_the_xbox_a_hard_disk_once() {
+        let d = Dir::new("xbox");
+        let init = d.init();
+        init.render_all().unwrap();
+        let (disk, file) = ("home/Emulation/Saves/xbox/xbox_hdd.qcow2", "home/.local/share/xemu/xemu/xemu.toml");
+        d.write("root/opt/steamling/emulators/xemu/xbox_hdd.qcow2", "blank");
+        // as xemu saves it, with the resolution set by hand
+        d.write(file, "[display]\n    [display.quality]\n    surface_scale = 3\n\n[sys]\nmem_limit = '128'\n");
+        init.seed("xemu");
+        assert_eq!(d.read(disk), "blank");
+        let text = d.read(file);
+        assert!(text.contains(&format!("hdd_path = '{}'", d.0.join(disk).display())), "{text}");
+        assert!(text.contains("surface_scale = 3\n") && !text.contains("surface_scale = 2"), "{text}");
+        assert!(text.contains("[display]\nrenderer = 'VULKAN'\n"), "{text}");
+        d.write(disk, "saves");
+        init.reset("xemu");
+        init.seed("xemu");
+        assert_eq!(d.read(disk), "saves");
     }
 
     #[test]

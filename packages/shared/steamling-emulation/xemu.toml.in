@@ -1,0 +1,20 @@
+# xemu seed (-> ~/.local/share/xemu/xemu/xemu.toml). Vulkan and twice the Xbox's resolution, no
+# welcome window or update check (updates come with the system), and the three files it can't start
+# without where the README says they go. A missing one is named on the screen when a game starts.
+# The hard disk holds the games' saves, so it's in Saves. __HOME__ is filled in at login.
+[general]
+show_welcome = false
+
+[general.updates]
+check = false
+
+[display]
+renderer = 'VULKAN'
+
+[display.quality]
+surface_scale = 2
+
+[sys.files]
+bootrom_path = '__HOME__/Emulation/BIOS/mcpx_1.0.bin'
+flashrom_path = '__HOME__/Emulation/BIOS/Complex_4627.bin'
+hdd_path = '__HOME__/Emulation/Saves/xbox/xbox_hdd.qcow2'

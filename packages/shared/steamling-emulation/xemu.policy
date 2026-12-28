@@ -1,0 +1,3 @@
+# read by steamling-seed-merge (verbs documented there)
+# xemu only writes what differs from its own settings, so a line that's gone was set back to those.
+unset *

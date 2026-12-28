@@ -2,7 +2,7 @@
 # Linux AppImage.
 pkgname=xemu-bin
 pkgver=0.8.136
-pkgrel=4.1
+pkgrel=5
 pkgdesc="xemu — original Xbox emulator, official aarch64 AppImage (vendored)"
 arch=('aarch64')
 url="https://xemu.app"
@@ -10,9 +10,13 @@ license=('GPL2')
 depends=('fuse2')
 options=('!strip')
 source=("xemu-${pkgver}.AppImage::https://github.com/xemu-project/xemu/releases/download/v${pkgver}/xemu-${pkgver}-aarch64.AppImage"
-        'steamling-xemu.desktop')
+        'steamling-xemu.desktop'
+        # The Xbox's hard disk, formatted and with nothing of Microsoft's on it. xemu can't start
+        # without one. steamling-roms-init gives each user a copy, as games keep their saves on it.
+        'https://github.com/xemu-project/xemu-hdd-image/releases/download/1.0/xbox_hdd.qcow2.zip')
 sha256sums=('8d2598bab0680ddd36c2d15ecccb70523e29adb852cd75e35bc5943dc0eb4816'
-            'SKIP')
+            'SKIP'
+            'd9f5a4c1224ff24cf9066067bda70cc8b9c874ea22b9c542eb2edbfc4621bb39')
 noextract=("xemu-${pkgver}.AppImage")
 
 # The icon comes from the AppImage's own --appimage-extract (no FUSE needed). Run as is it would
@@ -46,5 +50,6 @@ package() {
   install -Dm755 "${srcdir}/xemu-${pkgver}.AppImage" \
     "${pkgdir}/opt/steamling/emulators/xemu/xemu.AppImage"
   install -Dm644 "${srcdir}/icon.svg" "${pkgdir}/opt/steamling/emulators/xemu/icon.svg"
+  install -Dm644 "${srcdir}/xbox_hdd.qcow2" "${pkgdir}/opt/steamling/emulators/xemu/xbox_hdd.qcow2"
   install -Dm644 "${srcdir}/steamling-xemu.desktop" "${pkgdir}/usr/share/applications/steamling-xemu.desktop"
 }

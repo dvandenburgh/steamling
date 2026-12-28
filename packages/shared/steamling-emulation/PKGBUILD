@@ -31,8 +31,8 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy' 'retroarch-mGBA-mGBA.opt'
         'retroarch-mGBA.policy' 'dolphin-Hotkeys.ini.in' 'ppsspp-controls.ini.in' 'ppsspp-controls.policy'
         'retroarch-BeetleVB.opt' 'retroarch-BeetleVB.policy' 'retroarch-BeetleVB.rmp' 'vita3k-config.yml.in'
-        'vita3k-config.policy')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'vita3k-config.policy' 'xemu.toml.in' 'xemu.policy')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -79,7 +79,8 @@ package() {
     "${pkgdir}/usr/share/steamling-emulation/azahar-qt-config.ini.in"
   local pol
   for pol in cemu-settings armsx2-PCSX2 eden-qt-config retroarch es_settings ryujinx-Config \
-             azahar-qt-config dolphin-GCPadNew ppsspp ppsspp-controls dolphin-GFX vita3k-config; do
+             azahar-qt-config dolphin-GCPadNew ppsspp ppsspp-controls dolphin-GFX vita3k-config \
+             xemu; do
     install -Dm644 "${srcdir}/${pol}.policy" "${pkgdir}/usr/share/steamling-emulation/${pol}.policy"
   done
   install -Dm644 "${srcdir}/cemu-settings.xml.in" \
@@ -100,6 +101,8 @@ package() {
     "${pkgdir}/usr/share/steamling-emulation/rpcs3-Default.yml.in"
   install -Dm644 "${srcdir}/vita3k-config.yml.in" \
     "${pkgdir}/usr/share/steamling-emulation/vita3k-config.yml.in"
+  install -Dm644 "${srcdir}/xemu.toml.in" \
+    "${pkgdir}/usr/share/steamling-emulation/xemu.toml.in"
   install -Dm644 "${srcdir}/retroarch-mGBA-gba.cfg"    "${pkgdir}/usr/share/steamling-emulation/retroarch-config/mGBA/gba.cfg"
   install -Dm644 "${srcdir}/retroarch-mGBA-gba.slangp" "${pkgdir}/usr/share/steamling-emulation/retroarch-config/mGBA/gba.slangp"
   # The consoles that draw in pixels: every pixel comes out the same size, however the picture is
