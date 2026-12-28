@@ -1,0 +1,6 @@
+# Things in this tree that were made from, or for, one version of a base package. When a base has a
+# newer one, make check and make base-check name them, so they get looked at instead of forgotten.
+# Raise the version once that's done. Format: <package> <version it was made for> <path>  # what to do
+
+wireplumber  0.5.21  packages/shared/steamling-bsp-common/steamling-audio-group.lua  # WirePlumber's own audio-group.lua with the channel layout added: take over what its new one changed
+protobuf     37.1    packages/shared/chiaki-ng/PKGBUILD                              # _pyprotobuf has to be at least as new, or chiaki-ng doesn't build

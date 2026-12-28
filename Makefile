@@ -9,7 +9,7 @@ SCRIPTS := scripts
 
 .DEFAULT_GOAL := help
 
-.PHONY: help image rootfs update status watch host-setup sync bootstrap build kernel packages seed pending sd-image snapshot base-diff extend-base stage stage-check publish stage-shared stage-check-shared publish-shared publish-changed publish-sources publish-image install check check-depends mirrors du trim clean distclean
+.PHONY: help image rootfs update status watch host-setup sync bootstrap build kernel packages seed pending sd-image snapshot base-check base-diff extend-base stage stage-check publish stage-shared stage-check-shared publish-shared publish-changed publish-sources publish-image install check check-depends mirrors du trim clean distclean
 
 help: ## Show this help
 	@echo "steamling build targets:"
@@ -60,6 +60,9 @@ sd-image: ## Build a flashable SD boot-test image (needs build + kernel) (root, 
 
 snapshot: ## Freeze the ALARM base a fresh build used -> [steamling-base] on GitHub or R2 + lockfile + pins (user, no sudo)
 	@$(SCRIPTS)/snapshot-base.sh
+
+base-check: ## Can the next base be cut? This tree's needs against today's Arch Linux ARM (own-base.fish runs it first)
+	@python3 $(SCRIPTS)/check-base-deps.py --live
 
 base-diff: ## Vet a snapshot dry run: watchlist moves + open upstream issues, fresh upstream bumps (auto after a dry run)
 	@$(SCRIPTS)/base-diff.sh

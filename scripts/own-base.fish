@@ -117,6 +117,10 @@ grep -q "STEAMLING_BASE_URL:=$url}" $conf; or fail "couldn't point $conf at $url
 if grep -q "STEAMLING_BASE_SNAPSHOT:=$id}" $conf
     step "base $id is already cut (an earlier run got that far); going on to the check"
 else
+    step "checking this tree against today's Arch Linux ARM (make base-check)"
+    make --no-print-directory base-check
+    or fail "a base cut today couldn't build all of Steamling (above); better to know now than hours in. Fix it, or wait for Arch Linux ARM, then run this again"
+
     step "building against live Arch Linux ARM (make image)"
     env $base STEAMLING_BASE_SNAPSHOT=live make image
     or fail "the live build failed; fix it and run this again (it picks up where it stopped)"

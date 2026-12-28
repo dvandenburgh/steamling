@@ -354,6 +354,16 @@ log "building ${BASE_DB} (repo-add over ${#want[@]} packages)"
   && printf '%s\n' *.pkg.tar.* | grep -v '\.sig$' | LC_ALL=C xargs repo-add -q "${BASE_DB}" ) \
   || die "repo-add failed"
 
+# --- can everything in the tree still be built from it? --------------------------
+# The harvest is what this build installed: a package it didn't have to rebuild, or an opt-in one
+# it left out, may need something nothing else brought in.
+log "checking that base ${ID} has what every package in this tree builds with"
+out="$(python3 "$(dirname "$0")/check-base-deps.py" --db "${OUT}/${BASE_DB}")" \
+  || die "base ${ID} is missing something:
+${out}
+Name it in config/packages/base-extras.list, then run the same command again"
+printf '%s\n' "${out}" | sed 's/^/  /'
+
 # --- our packages against the new base ------------------------------------------
 # The base is harvested from what a build installed, so a need one of our packages never
 # declared (plasma-mobile's volume applet, plasma-pa) is simply left out, and every device

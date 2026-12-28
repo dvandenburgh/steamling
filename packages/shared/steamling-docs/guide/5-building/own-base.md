@@ -78,17 +78,19 @@ Or start it from `./build.sh`, whose options then apply to both builds:
 ./build.sh --build-base --ssh
 ```
 
-A plain `./build.sh` never touches the base. Instead of `local.conf`, you can pass `--github
+A plain `./build.sh` never touches the base. To see whether a new base could be cut today without
+starting one, run `make base-check`. Instead of `local.conf`, you can pass `--github
 Steamling/base`, or `--remote` and `--url`, to `scripts/own-base.fish`.
 
 | Step | What the script does |
 |---|---|
 | 1 | Checks the machine has what it needs, including qemu |
 | 2 | Points `config/steamling.conf` at your storage |
-| 3 | Builds everything against live Arch Linux ARM (`make image`) |
-| 4 | Freezes exactly what that build installed, uploads it and pins the config to it (`make snapshot`). On GitHub it uploads as `base-next` and takes over only once every file is up, so nothing ever sees half a base. |
-| 5 | Checks your public address serves the new base |
-| 6 | Builds everything again, from the frozen base |
+| 3 | Compares what Steamling's packages need with what Arch Linux ARM has today. It takes a minute, and finds what would otherwise stop the build hours in. |
+| 4 | Builds everything against live Arch Linux ARM (`make image`) |
+| 5 | Freezes exactly what that build installed, uploads it and pins the config to it (`make snapshot`). On GitHub it uploads as `base-next` and takes over only once every file is up, so nothing ever sees half a base. |
+| 6 | Checks your public address serves the new base |
+| 7 | Builds everything again, from the frozen base |
 
 If a step fails, fix it and run the same command; finished work isn't redone, and an interrupted
 upload carries on. The base is labelled with the date, so on a later day pass the first day's
@@ -107,7 +109,7 @@ but Steamling's own packages built for it only once you publish them (`make publ
 ### What it checks for handhelds
 
 A handheld moves to a new base by updating, not by being flashed again, and that can go wrong in two
-ways that an image never shows. Step 4 checks for both before anything is uploaded:
+ways that an image never shows. Step 5 checks for both before anything is uploaded:
 
 - **A library moved.** When the base brings a new version of, say, Boost, every program that uses it
   has to be built again, and handhelds only fetch a package again when its version number goes up.
