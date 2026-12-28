@@ -1,0 +1,50 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] arm64: unaligned atomics: keep what follows from overtaking
+
+Nothing after an atomic instruction with acquire and release overtakes its
+store. FEX relies on that for x86's LOCK prefix, which is a full barrier. The
+load and store exclusives that stand in for it here are weaker: a load after
+them can be done before the store is visible, which is why the kernel's own
+atomics end in a DMB when they're made of them.
+
+Do the same.
+
+[steamling: ours, on top of 1336]
+---
+--- a/arch/arm64/kernel/unaligned_atomic.c
++++ b/arch/arm64/kernel/unaligned_atomic.c
+@@ -1635,6 +1635,7 @@
+   u32 AddrReg = (Instr >> 5) & 0x1F;
+   u32 DataReg = Instr & 0x1F;
+   bool backpatch = test_thread_flag(TIF_UNALIGN_ATOMIC_BACKPATCH);
++  bool Barrier = false;
+ 
+   if ((Instr & LDAXR_MASK) == LDAR_INST || // LDAR*
+       (Instr & LDAXR_MASK) == LDAPR_INST ||
+@@ -1709,10 +1710,13 @@
+     fi = HandleAtomicStore(Instr, GPRs, Offset);
+   } else if ((Instr & CASPAL_MASK) == CASPAL_INST && ((Instr >> 30) & 1) == 0) { // CASPAL with Size == 0
+     fi = HandleCASPAL(Instr, GPRs);
++    Barrier = true;
+   } else if ((Instr & CASAL_MASK) == CASAL_INST) { // CASAL
+     fi = HandleCASAL(GPRs, Instr);
++    Barrier = true;
+   } else if ((Instr & ATOMIC_MEM_MASK) == ATOMIC_MEM_INST) { // Atomic memory op
+     fi = HandleAtomicMemOp(Instr, GPRs);
++    Barrier = true;
+   } else {
+     fi.error = -ENOSYS;
+   }
+@@ -1729,6 +1733,12 @@
+     return fi.error;
+   }
+ 
++  // These instructions keep everything after them from overtaking their store, as LOCK does on x86.
++  // The pairs of loads and stores that stand in for them don't.
++  if (Barrier) {
++    smp_mb();
++  }
++
+   arm64_skip_faulting_instruction(regs, 4);
+   return 0;
+ }
