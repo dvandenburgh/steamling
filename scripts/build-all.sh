@@ -249,8 +249,10 @@ estimate_packages() {
     || changed="$(git -c safe.directory='*' -C "${STEAMLING_ROOT}" status --porcelain -- packages devices 2>/dev/null || true)"
   while IFS='|' read -r _ d p v a; do
     # Seed only replaces what is published at this exact version: never the kernel, a dir with
-    # uncommitted changes, or a fork's own release (pkgrel N.M on top of upstream's N).
+    # uncommitted changes, a fork's own release (pkgrel N.M on top of upstream's N), or anything
+    # compiled when building on live Arch Linux ARM.
     if [ "${seed_ahead}" = 1 ] && [ "${p}" != "${KERNEL_PKG}" ] && [[ "${v##*-}" != *.* ]] \
+       && { [ "${a}" = any ] || [ -n "${STEAMLING_BASE_SNAPSHOT}" ]; } \
        && ! grep -qF " ${d#"${STEAMLING_ROOT}"/}/" <<< "${changed}"; then continue; fi
     n="$(pkg_name "${d}")"   # the history keys on it (the kernel recipe's dir is not its name)
     if [ "${a}" = any ] && [ "${kind[${n}]:-}" != native ]; then kind[${n}]=any; else kind[${n}]=native; fi

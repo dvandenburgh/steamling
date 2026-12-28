@@ -3,6 +3,8 @@
 # package that is exactly the version this checkout builds, so `make build` compiles only what
 # differs. The image build installs solely from build/localrepo, so without this an x86 host
 # under qemu compiles every package (mesa, gamescope, FEX, the emulators) before the first image.
+# Compiled packages only count when they were built on the base this checkout builds on: linked
+# against another one, they may want libraries this one has moved past.
 # Root, like the other build steps.
 
 source "$(dirname "$0")/lib.sh"
@@ -24,6 +26,16 @@ declare -A pub=()
 while read -r name file; do [ -n "${name}" ] && pub["${LOCALREPO_DIR}|${name}"]="${SOC}/${file}"; done <<< "${soc_list}"
 while read -r name file; do [ -n "${name}" ] && pub["${LOCALREPO_SHARED_DIR}|${name}"]="shared/${file}"; done <<< "${shared_list}"
 
+# The repo carries the lock of the base its packages were built on. An extended base (.1, .2) only
+# has more packages in it, so it counts as the same one.
+want_base="${STEAMLING_BASE_SNAPSHOT:-live}"
+repo_base="$(sed -n 's/^steamling-base-lock steamling-base-lock-\(.*\)-[^-]*-any\.pkg\.tar\..*/\1/p' <<< "${shared_list}")"
+same_base=1
+if [ -n "${soc_list}${shared_list}" ] && [ "${repo_base%%.*}" != "${want_base%%.*}" ]; then
+  same_base=0
+  log "the published packages were built on base ${repo_base:-(unknown)} and this build uses ${want_base}, so only the ones with nothing compiled in them are downloaded"
+fi
+
 # An interrupted download must not be left where a package would be looked for.
 part=""
 trap '[ -z "${part}" ] || rm -f "${part}"' EXIT
@@ -36,7 +48,8 @@ while IFS='|' read -r repo d p v a; do
   # A local copy at this version counts only while build-packages.sh would skip it. A pull
   # rewrites files (and their mtimes) without a pkgrel bump, so an older copy would be compiled
   # again although the published one is this version.
-  if f="$(artifact_file "${repo}" "${p}-${v}-${a}")" && artifact_current "${f}" "${d}" "${p}"; then
+  if f="$(artifact_file "${repo}" "${p}-${v}-${a}")" && artifact_current "${f}" "${d}" "${p}" \
+     && artifact_on_base "${repo}" "${f}"; then
     have=$((have + 1)); continue
   fi
   src="${pub["${repo}|${p}"]:-}"
@@ -46,6 +59,7 @@ while IFS='|' read -r repo d p v a; do
     "${p}-${v}-${a}.pkg.tar."*|"$(base_file_name "${p}-${v}-${a}").pkg.tar."*) ;;
     *) differ=$((differ + 1)); continue ;;
   esac
+  if [ "${a}" != any ] && [ "${same_base}" = 0 ]; then differ=$((differ + 1)); continue; fi
   dest="${p}-${v}-${a}.pkg.tar.${src##*.pkg.tar.}"
   # A fresh download is newer than every file in the package dir, so build-packages.sh would
   # skip uncommitted edits there. Run as root on the user's checkout, hence safe.directory.
@@ -63,8 +77,9 @@ while IFS='|' read -r repo d p v a; do
   # leaves the repo db on whichever repo-add saw last.
   rm -f "${repo}/${p}"-[0-9]*.pkg.tar.* "${repo}/${p}"-*:*.pkg.tar.*
   mv "${part}" "${repo}/${dest}"; part=""
+  stamp_built_base "${repo}" "${want_base}" "${dest}"
   got=$((got + 1))
 done < <(local_artifacts)
 
-ok "${got} downloaded, ${have} already in build/localrepo, ${differ} to compile (not published at this checkout's version)"
+ok "${got} downloaded, ${have} already in build/localrepo, ${differ} to compile (not published at this checkout's version or for its base)"
 log "'make pending' lists what 'make build' will compile"
