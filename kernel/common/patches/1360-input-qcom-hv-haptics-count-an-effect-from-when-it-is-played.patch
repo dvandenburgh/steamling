@@ -1,0 +1,105 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] input: qcom-hv-haptics: count an effect from when it's played
+
+An effect for the gamepad's rumble is uploaded once, and may then be played
+as often as the program likes. The driver starts the clock for how long it
+lasts on the upload, though, and unloads the effect when it's stopped. So:
+
+- one that's played a while after its upload is cut short,
+- one that's played after its time was up has no clock running at all, and
+  goes on until something stops it,
+- one that was stopped and is played again doesn't play.
+
+Programs that upload again before every play, as most do, never notice.
+
+Keep the last effect uploaded, start the clock again when it's played, and
+load it again if it's gone. An effect with samples of its own is left as it
+was, since those belong to the caller.
+---
+diff --git a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-haptics.c
+--- a/drivers/input/misc/qcom-hv-haptics.c
++++ b/drivers/input/misc/qcom-hv-haptics.c
+@@ -630,6 +630,7 @@
+ 	u32				global_playback_seq;
+ 	int				global_effect_id;
+ 	int				global_playback_val;
++	struct ff_effect		global_effect;	/* the last one uploaded */
+ 
+ 	volatile bool			chip_effect_loaded;
+ 	volatile bool			chip_is_playing;
+@@ -2695,6 +2696,9 @@
+ 		struct ff_effect *effect, struct ff_effect *old);
+ static int haptics_erase(struct input_dev *dev, int effect_id);
+ 
++/* For an effect with no length, which should go on until it's stopped */
++#define ENDLESS_EFFECT_MS	30000
++
+ static int haptics_upload_ff_periodic_sine(struct input_dev *dev,
+ 		struct ff_effect *effect, struct ff_effect *old)
+ {
+@@ -2708,7 +2712,7 @@
+ 	if (effect->replay.length != 0)
+ 		new_effect.replay.length = effect->replay.length;
+ 	else
+-		new_effect.replay.length = 30000; //30 s (it should be infinite)
++		new_effect.replay.length = ENDLESS_EFFECT_MS;
+ 
+ 	new_effect.u.constant.level = clamp(effect->u.periodic.magnitude, 0, 0x7FFF); //Maximum is 0x7FFF
+ 
+@@ -6299,6 +6303,34 @@
+ };
+ module_platform_driver(haptics_driver);
+ 
++/*
++ * How long an effect lasts counts from when it's played. The upload already
++ * started the clock, so one played later would be cut short, and one played
++ * again, or after its time was up, would never stop. Stopping an effect also
++ * unloads it, though whoever uploaded it may play it as often as they like.
++ */
++static int haptics_global_start(struct haptics_chip *chip, int effect_id, int val)
++{
++	struct ff_effect *effect = &chip->global_effect;
++	int rc;
++
++	if (effect->type && !chip->chip_is_playing) {
++		if (!effect->u.periodic.magnitude)
++			return 0;
++
++		if (cancel_delayed_work_sync(&chip->stop_work)) {
++			schedule_delayed_work(&chip->stop_work,
++				msecs_to_jiffies(effect->replay.length ?: ENDLESS_EFFECT_MS));
++		} else {
++			rc = haptics_upload_effect(chip->input_dev, effect, NULL);
++			if (rc < 0)
++				return rc;
++		}
++	}
++
++	return haptics_playback(chip->input_dev, effect_id, val);
++}
++
+ static void haptics_global_playback_work(struct work_struct *work)
+ {
+ 	struct haptics_chip *chip = container_of(work, struct haptics_chip,
+@@ -6323,7 +6355,7 @@
+ 
+ 		mutex_lock(&chip->global_ff_lock);
+ 		if (val)
+-			ret = haptics_playback(chip->input_dev, effect_id, val);
++			ret = haptics_global_start(chip, effect_id, val);
+ 		else
+ 			ret = haptics_erase(chip->input_dev, effect_id);
+ 		mutex_unlock(&chip->global_ff_lock);
+@@ -6348,6 +6380,12 @@
+ 
+ 	mutex_lock(&chip->global_ff_lock);
+ 	ret = haptics_upload_effect(chip->input_dev, effect, NULL);
++	/* a custom effect's samples are the caller's, and gone after this */
++	if (!ret && effect->type == FF_PERIODIC &&
++	    effect->u.periodic.waveform == FF_SINE)
++		chip->global_effect = *effect;
++	else
++		chip->global_effect.type = 0;
+ 	mutex_unlock(&chip->global_ff_lock);
+ 
+ 	return ret;
