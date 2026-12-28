@@ -13,6 +13,8 @@
 //   steamlingd game-cores      the cores games run on, for steamling-steam-env
 //   steamlingd emulators       each emulator and where it is
 //   steamlingd upscaler-look   which upscalers a game has, when its launch had no time to find out
+// one for scripts to sleep in:
+//   steamlingd wait            until a file is there or a process has ended
 // and, under the names of the scripts they replaced (symlinks to this binary):
 //   steamling-gamepad-target   which virtual pad InputPlumber publishes
 //   steamling-lavd-mode        the CPU scheduler's mode, saved and switched to at once
@@ -68,12 +70,13 @@ mod steamsplash;
 mod steamsync;
 mod sys;
 mod volumed;
+mod wait;
 mod xml;
 mod xwin;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | game-cores | emulators | gamepad-target <kind>|--apply|--dock";
+const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | game-cores | emulators | wait | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
 const APPLETS: [(&str, &str); 13] = [
@@ -133,6 +136,7 @@ fn main() -> ExitCode {
         ["roms-sync", rest @ ..] => return ExitCode::from(romsync::run(rest) as u8),
         ["upscaler-look", rest @ ..] => return ExitCode::from(gamelaunch::look(rest) as u8),
         ["emulators"] => return ExitCode::from(emulaunch::list() as u8),
+        ["wait", rest @ ..] => return ExitCode::from(wait::run(rest) as u8),
         ["gamepad-calibration", rest @ ..] => return ExitCode::from(padcal::run(rest) as u8),
         ["panel-calibration", rest @ ..] => return ExitCode::from(panelcal::run(rest) as u8),
         ["rt-ladder"] => rt::run(),

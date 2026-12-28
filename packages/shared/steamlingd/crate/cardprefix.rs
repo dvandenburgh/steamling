@@ -17,6 +17,7 @@
 // Saves are what's at stake, so: nothing is removed that wasn't copied and checked first, a file is
 // always replaced whole, and where both sides changed the newer wins and the other goes to
 // <store>/conflicts.
+use crate::wait::Process;
 use crate::{romsync, sys};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
@@ -364,16 +365,8 @@ fn games() -> Vec<(i32, String)> {
 
 /// Sleeps until a process that isn't ours has ended.
 fn wait_for(pid: i32) {
-    // SAFETY: pidfd_open takes a pid and flags; poll gets one pollfd; the fd is closed once.
-    unsafe {
-        let fd = libc::syscall(libc::SYS_pidfd_open, pid, 0) as libc::c_int;
-        if fd >= 0 {
-            let mut p = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
-            while p.revents == 0 && !sys::stopping() {
-                libc::poll(&mut p, 1, 60_000);
-            }
-            libc::close(fd);
-        }
+    if let Ok(Some(process)) = Process::open(pid) {
+        while !process.ends_within(Duration::from_secs(60)) && !sys::stopping() {}
     }
 }
 
