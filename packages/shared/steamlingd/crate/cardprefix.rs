@@ -34,6 +34,11 @@ const CONF: &str = "/etc/steamling/card.conf";
 /// What the card's own folder is called next to the one Steam uses (sdcard-mount.sh has it too).
 const RAW: &str = "compatdata.card";
 const RESERVE: u64 = 5 << 30;
+/// What was the same on both sides last time, a file per prefix.
+const KNOWN: &str = "on-card";
+/// Its name before. What's in there says the card has saves it never got: RAW showed the handheld's own
+/// folder then, so they were compared with themselves.
+const KNOWN_WRONG: &str = "known";
 /// A file on its way, moved into place once it's whole.
 const COPYING: &str = ".steamling-copy";
 
@@ -432,7 +437,7 @@ impl Card {
     // ---- what was the same on both sides last time
 
     fn known_file(&self, id: &str) -> PathBuf {
-        self.store.join("known").join(id)
+        self.store.join(KNOWN).join(id)
     }
 
     /// Nothing for a folder that isn't the one that was written down: the game was removed and
@@ -476,7 +481,7 @@ impl Card {
                 }
             }
         }
-        let (file, tmp) = (self.known_file(id), self.store.join("known").join(format!(".{id}")));
+        let (file, tmp) = (self.known_file(id), self.store.join(KNOWN).join(format!(".{id}")));
         fs::write(&tmp, text)?;
         fs::rename(tmp, file)
     }
@@ -582,10 +587,11 @@ impl Card {
 
     /// Before Steam sees the card.
     fn prepare(&self) -> Done<()> {
-        for d in ["prefixes", "moving", "known"] {
+        for d in ["prefixes", "moving", KNOWN] {
             let d = self.store.join(d);
             fs::create_dir_all(&d).at(&d)?;
         }
+        let _ = fs::remove_dir_all(self.store.join(KNOWN_WRONG));
         let path = self.store.join("card");
         fs::write(&path, self.raw.as_os_str().as_bytes()).at(&path)?;
         let there = Card::ids(&self.raw);
@@ -737,6 +743,16 @@ fn is_on(conf: &str) -> bool {
         .is_none_or(|v| v.trim_matches('"') != "card")
 }
 
+impl Card {
+    /// Whether this store is the one that's on the card now, with the card's own folder next to it. Two
+    /// cards with the same name are mounted in the same place, and the saves of one aren't the other's.
+    fn is_in(&self) -> bool {
+        let folder = |p: &Path| fs::metadata(p).ok().map(|m| (m.dev(), m.ino()));
+        let ours = folder(&self.store.join("prefixes"));
+        ours.is_some() && folder(&self.raw.with_file_name("compatdata")) == ours && folder(&self.raw) != ours
+    }
+}
+
 /// The cards that are in, by what `prepare` wrote down.
 fn cards(stores: &Path) -> Vec<Card> {
     let stores = sys::list(stores).into_iter().map(|n| stores.join(n));
@@ -744,7 +760,8 @@ fn cards(stores: &Path) -> Vec<Card> {
     let mounts = romsync::mounted();
     let open = |store: PathBuf| {
         let raw = PathBuf::from(OsString::from_vec(fs::read(store.join("card")).ok()?));
-        mounts.contains(&raw).then_some(Card { raw, store, reserve: RESERVE })
+        let card = Card { raw, store, reserve: RESERVE };
+        (mounts.contains(&card.raw) && card.is_in()).then_some(card)
     };
     stores.filter_map(open).collect()
 }
@@ -903,6 +920,39 @@ mod tests {
         assert_eq!(t.card.save("7").unwrap(), 1);
         assert_eq!(t.there("7", SAVE), "-");
         assert!(t.aside().is_empty());
+    }
+
+    #[test]
+    fn two_cards_with_one_name() {
+        let t = Test::new("names");
+        let apps = t.dir.join("SDCARD/steamapps");
+        let card = |store: &str| Card { raw: apps.join(RAW), store: t.dir.join(store), reserve: 0 };
+        let (old, new) = (card("old"), card("new"));
+        for d in [old.store.join("prefixes"), new.store.join("prefixes"), apps.join(RAW)] {
+            fs::create_dir_all(d).unwrap();
+        }
+        assert!(!old.is_in() && !new.is_in());
+        // a link stands in for the mount
+        symlink(new.store.join("prefixes"), apps.join("compatdata")).unwrap();
+        assert!(!old.is_in() && new.is_in());
+        // and here the card's own folder is out of reach behind the handheld's
+        fs::remove_dir(apps.join(RAW)).unwrap();
+        symlink(new.store.join("prefixes"), apps.join(RAW)).unwrap();
+        assert!(!new.is_in());
+    }
+
+    #[test]
+    fn saves_that_were_only_said_to_be_on_the_card_get_there() {
+        let t = Test::new("said");
+        t.card.prepare().unwrap();
+        t.write(&t.card.here("7"), SAVE, "one", 10);
+        // what an earlier version left: the handheld's files, noted as the card's
+        t.card.remember("7", &saves(&t.card.here("7")).unwrap()).unwrap();
+        fs::rename(t.card.store.join(KNOWN), t.card.store.join(KNOWN_WRONG)).unwrap();
+        t.card.prepare().unwrap();
+        assert!(!t.card.store.join(KNOWN_WRONG).exists());
+        t.card.settle(true, &|| None);
+        assert_eq!(t.there("7", SAVE), "one");
     }
 
     #[test]
