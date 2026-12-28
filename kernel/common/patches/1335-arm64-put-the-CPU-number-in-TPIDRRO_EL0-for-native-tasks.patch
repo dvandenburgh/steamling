@@ -10,47 +10,83 @@ do that, so FEX tells Windows games that the CPU has neither instruction, and
 a game that uses one anyway crashes. FEX asks for the register with a
 prctl of its own, PR_GET_TPIDRRO_CPU, and uses it when that returns 1.
 
+A task that asks gets the number from then on, and so do the threads and
+children it starts, up to their next exec. For any other the register stays
+zero.
+
+The numbers count the CPUs the task may run on when it asks. A game that is
+kept to CPUs 3 to 7 is told by Wine that there are five, 0 to 4, and Wine
+has the same order for them. With the kernel's own numbers such a game could
+be on CPU 7 of 5, and reach past the end of what it keeps for each CPU. The
+prctl leaves them in a byte for each CPU, so it says no on a machine with more
+than eight.
+
 Set it on the way out to user space rather than when a task is switched in.
 The vectors that clear the branch history, which this chip's big cores need,
 borrow the register on every entry and leave it at zero. On the way out the
-number is also always that of the CPU the task is on. It costs a load and a
-register write.
+number is also always that of the CPU the task is on. It costs two loads, a
+shift and a register write.
 
 A compat task keeps its TLS pointer there, as before.
 
 Checked in QEMU with those vectors (Cortex-A710), with KPTI forced on and
-with neither: twelve threads moving between four CPUs never read a wrong
-number, after system calls, page faults, signals and exec, and a 32-bit
-program keeps its TLS pointer.
+with neither: twelve threads moving between four CPUs, or between the two or
+three they were allowed on, never read a wrong number, after system calls,
+page faults, signals and changes of affinity. It's zero in a task that didn't
+ask and after exec.
 
 [steamling: ours. Upstream has other plans for the register, so FEX carries a
 kernel patch for the same prctl.]
 ---
 --- a/arch/arm64/include/asm/processor.h
 +++ b/arch/arm64/include/asm/processor.h
-@@ -446,5 +446,8 @@ int set_tsc_mode(unsigned int val);
+@@ -202,6 +202,7 @@
+ 	u64			gcs_base;
+ 	u64			gcs_size;
+ #endif
++	u64			cpu_numbers;	/* TPIDRRO_EL0, a byte per CPU */
+ };
+ 
+ static inline unsigned int thread_get_vl(struct thread_struct *thread,
+@@ -446,5 +447,9 @@
  int set_unalign_atomic_ctl(unsigned int val);
  #define ARM64_SET_UNALIGN_ATOMIC_CTL(val)	set_unalign_atomic_ctl((val))
  
-+/* A native task finds the number of its CPU in TPIDRRO_EL0 (kernel_exit). */
-+#define GET_TPIDRRO_CPU()	(is_compat_task() ? 0 : 1)
++/* PR_GET_TPIDRRO_CPU prctl */
++int get_tpidrro_cpu(void);
++#define GET_TPIDRRO_CPU()	get_tpidrro_cpu()
 +
  #endif /* __ASSEMBLER__ */
  #endif /* __ASM_PROCESSOR_H */
+--- a/arch/arm64/kernel/asm-offsets.c
++++ b/arch/arm64/kernel/asm-offsets.c
+@@ -44,6 +44,7 @@
+   BLANK();
+   DEFINE(THREAD_CPU_CONTEXT,	offsetof(struct task_struct, thread.cpu_context));
+   DEFINE(THREAD_SCTLR_USER,	offsetof(struct task_struct, thread.sctlr_user));
++  DEFINE(THREAD_CPU_NUMBERS,	offsetof(struct task_struct, thread.cpu_numbers));
+ #ifdef CONFIG_ARM64_PTR_AUTH
+   DEFINE(THREAD_KEYS_USER,	offsetof(struct task_struct, thread.keys_user));
+ #endif
 --- a/arch/arm64/kernel/entry.S
 +++ b/arch/arm64/kernel/entry.S
-@@ -376,6 +376,16 @@ alternative_else_nop_endif
+@@ -376,6 +376,21 @@
  	.if	\el == 0
  	ldr	x23, [sp, #S_SP]		// load return stack pointer
  	msr	sp_el0, x23
 +
 +	/*
-+	 * A native task reads which CPU it runs on here. The spectre-BHB and
-+	 * KPTI vectors borrow the register on every entry, so it's set again on
-+	 * every exit, which covers a task that was moved as well.
++	 * A task that asked for it reads here which CPU it's on. The
++	 * spectre-BHB and KPTI vectors borrow the register on every entry, so
++	 * it's set again on every exit, which covers a task that was moved as
++	 * well. For any other native task it's zero.
 +	 */
 +	tbnz	w22, #4, 4f			// compat: its TLS pointer
-+	ldr	w23, [tsk, #TSK_TI_CPU]
++	ldr	w24, [tsk, #TSK_TI_CPU]
++	ldr	x23, [tsk, #THREAD_CPU_NUMBERS]
++	lsl	w24, w24, #3
++	lsr	x23, x23, x24
++	and	x23, x23, #0xff
 +	msr	tpidrro_el0, x23
 +4:
  	tst	x22, #PSR_MODE32_BIT		// native task?
@@ -58,25 +94,51 @@ kernel patch for the same prctl.]
  
 --- a/arch/arm64/kernel/process.c
 +++ b/arch/arm64/kernel/process.c
-@@ -265,8 +265,10 @@ static void tls_thread_flush(void)
+@@ -265,8 +265,11 @@
  		 * with a stale shadow state during context switch.
  		 */
  		barrier();
 -		write_sysreg(0, tpidrro_el0);
  	}
 +
-+	/* A native task had its CPU number in here, which isn't for a compat one. */
++	/* A native task may have had the number of its CPU in here. */
++	current->thread.cpu_numbers = 0;
 +	write_sysreg(0, tpidrro_el0);
  }
  
  static void flush_tagged_addr_state(void)
+@@ -1032,3 +1035,24 @@
+ 	update_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS, val & PR_ARM64_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS);
+ 	return 0;
+ }
++
++/*
++ * Has TPIDRRO_EL0 say which CPU this task, and any thread it starts from now
++ * on, runs on. The CPUs it's allowed on count from 0: that's how many a program
++ * thinks there are, and Wine numbers them for a game in the same way.
++ */
++int get_tpidrro_cpu(void)
++{
++	u64 numbers = 0, number = 0;
++	unsigned int cpu;
++
++	/* a byte for each */
++	if (is_compat_task() || nr_cpu_ids > sizeof(numbers))
++		return 0;
++
++	for_each_cpu(cpu, current->cpus_ptr)
++		numbers |= number++ << (cpu * 8);
++
++	current->thread.cpu_numbers = numbers;
++	return 1;
++}
 --- a/include/uapi/linux/prctl.h
 +++ b/include/uapi/linux/prctl.h
-@@ -426,4 +426,7 @@ struct prctl_mm_map {
+@@ -426,4 +426,7 @@
  # define PR_ARM64_UNALIGN_ATOMIC_BACKPATCH	(1UL << 1)
  # define PR_ARM64_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS	(1UL << 2)
  
-+/* 1 if TPIDRRO_EL0 holds the number of the CPU, as it does on Windows */
++/* Has TPIDRRO_EL0 hold the number of the CPU, as it does on Windows, and says 1 */
 +#define PR_GET_TPIDRRO_CPU	0x7F1DBB0
 +
  #endif /* _LINUX_PRCTL_H */
@@ -92,7 +154,7 @@ kernel patch for the same prctl.]
  /*
   * this is where the system-wide overflow UID and GID are defined, for
   * architectures that now have 32-bit UID/GID but didn't in the past
-@@ -2930,6 +2933,11 @@ SYSCALL_DEFINE5(prctl, int, option, unsi
+@@ -2930,6 +2933,11 @@
  	case PR_ARM64_SET_UNALIGN_ATOMIC:
  		error = ARM64_SET_UNALIGN_ATOMIC_CTL(arg2);
  		break;
