@@ -10,6 +10,8 @@ never pad_*
 never GameList/*
 never RecentLaunchFiles
 never RecentNFCFiles
+# DirectSound, which only Windows has: no Wii U game had sound. 3 is Cubeb, the one for Linux.
+was Audio/api 0
 # Held with Select: R2 is fast forward, and L2 swaps the TV's screen for the GamePad's. The second
 # number is the pad's button, and -1 is none, which is how it was before.
 was Hotkeys/modifiers 0 -1
