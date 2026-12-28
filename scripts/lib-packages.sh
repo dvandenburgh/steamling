@@ -21,6 +21,11 @@ archive_sources() {  # $1 = package dir
   )
 }
 
+# Shared packages the per-SoC trees may hold a copy of too: steamling-base adds [steamling-shared]
+# to a device that doesn't have it yet, which can only get it (and what it depends on) from
+# [steamling].
+BRIDGE_PKGS=(steamling-base steamling-base-lock)
+
 # Files outside a package's dir that it is also built from (build_one stages what they render
 # into ./staged), so editing one rebuilds it like an edit to its own dir. steamling.conf holds the
 # SD labels; kernel.conf the kernel package's version and release.

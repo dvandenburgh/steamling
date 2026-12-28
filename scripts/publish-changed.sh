@@ -71,6 +71,21 @@ changed_in() {
   done | sort -u
 }
 
+# The shared packages the per-SoC tree holds a copy of ($1 = its live packages) that this build has
+# newer. pacman takes a package from the first repo that has it, and that is this tree: a copy left
+# behind here hides the shared one from every handheld, so a new base's lock would never arrive.
+changed_bridges() {
+  local live name repo p v a
+  for name in "${BRIDGE_PKGS[@]}"; do
+    live="$(awk -v n="${name}" '$1 == n { print $2 }' <<< "$1")"
+    [ -n "${live}" ] || continue
+    while IFS='|' read -r repo _ p v a; do
+      [ "${p}" = "${name}" ] && artifact_file "${repo}" "${p}-${v}-${a}" >/dev/null || continue
+      [ "$(vercmp "${v}" "${live}")" -le 0 ] || printf '%s\n' "${name}"
+    done < <(local_artifacts)
+  done
+}
+
 # Stage and publish one tree. $1 = soc or shared. Returns 1 when staging (the checks) failed, with
 # nothing uploaded; a failed upload stops the script.
 publish_tree() {
@@ -91,6 +106,7 @@ publish_tree() {
     *) die "couldn't read the live [${repo}] database for ${seg} (see above); nothing was published. Check the connection and run 'make publish-changed' again" ;;
   esac
   mapfile -t names < <(changed_in "${dir}" "${lines}")
+  if [ "$1" = soc ]; then mapfile -t -O "${#names[@]}" names < <(changed_bridges "${lines}"); fi
   if [ "${#names[@]}" -eq 0 ]; then
     ok "[${repo}] ${seg}: nothing newer than the repo"
     return 0

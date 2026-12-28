@@ -29,9 +29,8 @@ else
 fi
 read -ra DROPS <<< "${STEAMLING_STAGE_DROP:-}"
 [ "$#" -gt 0 ] || [ "${#DROPS[@]}" -gt 0 ] || die "no packages named — usage: make stage PKG=\"<artifact-name> ...\" [DROP=\"<name> ...\"]"
-# The stanza bridge: steamling-base retrofits [steamling-shared] onto stale devices, which can only
-# reach it (and its hard dep) from [steamling], so these two stay in every per-SoC tree.
-BRIDGE=" steamling-base steamling-base-lock "
+# The stanza bridge (lib-packages.sh): these stay in every per-SoC tree that has them.
+BRIDGE=" ${BRIDGE_PKGS[*]} "
 for d in "${DROPS[@]-}"; do
   case "${BRIDGE}" in *" ${d} "*) die "${d}: never DROP a stanza-bridge package from [steamling]" ;; esac
   for name in "$@"; do [ "${d}" = "${name}" ] && die "${d}: named in both PKG and DROP"; done

@@ -190,4 +190,4 @@ if [ "${#added[@]}" -gt 0 ]; then
 fi
 ok "base ${ID}: +$* published to ${WHERE} (additive; ${tree_id} was not rotated)"
 ok "pinned: config/steamling.conf + lockfile; ${EXTRAS_LIST#"${STEAMLING_ROOT}/"} lists the extras (group/comment them, then commit)"
-log "next: sudo make packages PKG=steamling-base-lock, then stage + publish it to shared AND every SoC (it is dual-published)"
+log "next: sudo make packages PKG=steamling-base-lock, then make publish-changed"
