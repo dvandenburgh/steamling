@@ -17,9 +17,9 @@
 # fex-rootfs is rebuilt too: fex-rootfs pins this pkgver-pkgrel in _nsver, and make check
 # fails until the two match.
 pkgname=neuralscale
-pkgver=20261227
-pkgrel=2
-_commit=5743dc1bbc3348118537dc44153698604010da0a
+pkgver=20261228
+pkgrel=1
+_commit=93d933503b1f83ae5d3e551a0529c2fcaad3645d
 _rustver=1.99.0
 pkgdesc="Upscaling for Proton games with DLSS, FSR or XeSS: FSR 4 Lite, FSR 3, SGSR 2 and the Steamling Upscaler"
 arch=('aarch64')
