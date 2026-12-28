@@ -851,6 +851,10 @@ impl Launch {
         let mut cfg = profile["config"].as_object().cloned().unwrap_or_default();
         cfg.retain(|k, v| theirs["Config"].get(k) != Some(v));
         if !arm {
+            // Valve's FEX reads Steam's values by itself.
+            if is_default && tool.is_some() {
+                cfg.extend(self.steam_fex_values());
+            }
             // The system's FEX and Valve's each have files of their own, and both read this. Valve's
             // knows nothing of split locks.
             cfg.insert("StrictInProcessSplitLocks".into(), "1".into());
@@ -2271,6 +2275,11 @@ mod tests {
         assert_eq!(run("compatible", None, &[]), "0 0 1");
         // one in the game's launch options stays
         assert_eq!(run("compatible", None, &[("FEX_MULTIBLOCK", "1")]), "0 1 1");
+        // what Steam has for the game counts with a Proton, if nothing was picked in Governor
+        let steam = [("STEAM_FEX_MULTIBLOCK", "0")];
+        assert_eq!(run("default", Some(&tool), &steam), "- 0 1");
+        assert_eq!(run("default", None, &steam), "- - 1");
+        assert_eq!(run("compatible", Some(&tool), &[("STEAM_FEX_MULTIBLOCK", "1")]), "0 0 1");
     }
 
     // ------------------------------------------------------------------ Steam's caches
