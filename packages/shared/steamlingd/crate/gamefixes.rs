@@ -117,9 +117,9 @@ fn below(folder: &Path, path: &str) -> Option<PathBuf> {
 /// be told.
 type Started = Result<(PathBuf, Vec<OsString>), &'static str>;
 
-/// Easy Anti-Cheat's launcher. EAC has nothing for ARM, so under an ARM Proton its launcher always
-/// stops with "Failed to load the anti-cheat module". Started without it, a game that allows that
-/// plays offline.
+/// Easy Anti-Cheat's launcher. Under an ARM Proton it stops with "Failed to load the anti-cheat
+/// module". It doesn't get to decide whether a game starts, whatever the Proton: without it, a game
+/// that allows that plays offline.
 fn easy_anti_cheat(launcher: &Path, args: &[OsString]) -> Started {
     const OPTION: &str = "-anticheat_settings=";
     let folder = launcher.parent().ok_or("it has no folder")?;
@@ -204,19 +204,11 @@ fn wide_strings(data: &[u8]) -> impl Iterator<Item = String> + '_ {
     })
 }
 
-/// Whether Steam has an Easy Anti-Cheat for ARM by now. `runtime` is the folder it comes in.
-fn anti_cheat_for_arm(runtime: &Path) -> bool {
-    [runtime.to_path_buf(), runtime.join("v2")]
-        .iter()
-        .flat_map(list)
-        .any(|n| n.contains("arm64") || n.contains("aarch64"))
-}
-
-/// For a launcher that can't start its game here: what to start instead. `arm`: Proton is an ARM one.
-pub fn past_launcher(program: &Path, args: &[OsString], arm: bool, eac: &Path) -> Option<Started> {
+/// For a launcher that would keep its game from starting: what to start instead.
+pub fn past_launcher(program: &Path, args: &[OsString]) -> Option<Started> {
     let name = program.file_name()?.to_string_lossy().to_lowercase();
     if name.starts_with("start_protected_game") && name.ends_with(".exe") {
-        return (arm && !anti_cheat_for_arm(eac)).then(|| easy_anti_cheat(program, args));
+        return Some(easy_anti_cheat(program, args));
     }
     let two_ks = name == "launcher.exe" && entry(program.parent()?, "Launcher.Content.dll").is_some();
     two_ks.then(|| two_k(program, args))
@@ -271,29 +263,24 @@ mod tests {
     fn past_easy_anti_cheats_launcher() {
         let t = Tmp::new("eac");
         let launcher = t.write("Game/start_protected_game.exe", "MZ");
-        let nowhere = Path::new("");
-        let past = |arm, eac: &Path, args: &[&str]| {
+        let past = |args: &[&str]| {
             let args: Vec<OsString> = args.iter().map(OsString::from).collect();
-            past_launcher(&launcher, &args, arm, eac)
+            past_launcher(&launcher, &args)
         };
-        assert!(past(true, nowhere, &[]).unwrap().is_err());
+        assert!(past(&[]).unwrap().is_err());
         // Armored Core VI has a comma like that
         let settings = "\u{feff}{\r\n\t\"title\": \"a, }\",\r\n\t\"executable\" : \"Bin\\\\game.exe\",\r\n}\r\n";
         t.write("Game/EasyAntiCheat/Settings.json", settings);
-        assert_eq!(past(true, nowhere, &[]), Some(Err("the game its settings name isn't there")));
+        assert_eq!(past(&[]), Some(Err("the game its settings name isn't there")));
         let game = t.write("Game/bin/Game.exe", "MZ");
-        assert_eq!(past(true, nowhere, &["-a"]), Some(Ok((game.clone(), vec!["-a".into()]))));
-        // an x86 Proton can have it, and so could an ARM one some day
-        assert_eq!(past(false, nowhere, &[]), None);
-        t.write("eac/v2/lib-arm64/easyanticheat_arm64.so", "");
-        assert_eq!(past(true, &t.0.join("eac"), &[]), None);
+        assert_eq!(past(&["-a"]), Some(Ok((game.clone(), vec!["-a".into()]))));
         // other settings than the usual ones
         t.write("Game/EasyAntiCheat/other.json", r#"{"executable": "../out.exe"}"#);
         t.write("out.exe", "MZ");
-        assert!(past(true, nowhere, &["-anticheat_settings=other.json"]).unwrap().is_err());
+        assert!(past(&["-anticheat_settings=other.json"]).unwrap().is_err());
         t.write("Game/EasyAntiCheat/other.json", r#"{"executable": "./Bin/Game.exe"}"#);
-        assert_eq!(past(true, nowhere, &["-AntiCheat_Settings=other.json", "-b"]), Some(Ok((game, vec!["-b".into()]))));
-        assert_eq!(past_launcher(&t.0.join("Game/bin/Game.exe"), &[], true, nowhere), None);
+        assert_eq!(past(&["-AntiCheat_Settings=other.json", "-b"]), Some(Ok((game, vec!["-b".into()]))));
+        assert_eq!(past_launcher(&t.0.join("Game/bin/Game.exe"), &[]), None);
     }
 
     #[test]
@@ -302,7 +289,7 @@ mod tests {
         let wide = |s: &str| s.bytes().flat_map(|b| [b, 0]).collect::<Vec<u8>>();
         let text = [&b"MZ\x01"[..], &wide("Launcher.exe"), &[1, 2, 3], &wide("BORDERLANDS2.exe"), &[0, 0]].concat();
         let launcher = t.write("Binaries/Win32/Launcher.exe", text);
-        let past = || past_launcher(&launcher, &["-nolauncher".into()], true, Path::new(""));
+        let past = || past_launcher(&launcher, &["-nolauncher".into()]);
         assert_eq!(past(), None);
         t.write("Binaries/Win32/launcher.content.dll", "");
         assert!(past().unwrap().is_err());

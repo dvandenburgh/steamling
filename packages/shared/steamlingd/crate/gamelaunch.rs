@@ -1241,10 +1241,9 @@ impl Launch {
             self.env.setdefault("PROTON_GAME_FIXES", "0")?; // Armada Proton has a few of its own
         }
         let Some(at) = Self::windows_program(args).filter(|_| tool.is_some() && !off) else { return Ok(()) };
-        let eac = self.env.get_or("PROTON_EAC_RUNTIME");
-        match gamefixes::past_launcher(Path::new(&args[at]), &args[at + 1..], is_arm(tool), Path::new(&eac)) {
+        match gamefixes::past_launcher(Path::new(&args[at]), &args[at + 1..]) {
             Some(Ok((game, rest))) => {
-                self.log(&format!("starting {} without its launcher, which doesn't work here", game.display()));
+                self.log(&format!("starting {} without its launcher", game.display()));
                 args.truncate(at);
                 args.push(game.into());
                 args.extend(rest);
