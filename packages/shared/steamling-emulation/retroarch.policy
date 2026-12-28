@@ -8,6 +8,8 @@ was libretro_info_path "~/.config/retroarch/cores"
 was libretro_info_path ":/info"
 # RetroArch's own, with no core shader to load.
 was video_shader_enable "false"
+# RetroArch's own, a twelfth of a second.
+was input_hotkey_block_delay "5"
 # RetroArch's own: Close Content leaves its empty menu open.
 was quit_on_close_content "0"
 # RetroArch's own autosave interval: saves only on exit.
