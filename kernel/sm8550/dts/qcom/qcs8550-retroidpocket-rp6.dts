@@ -144,6 +144,14 @@
 	axis-range = <1024>;
 };
 
+/*
+ * USB 2 signal strength as Android has it for the RP6 and the Nova. The shared file's is the
+ * Odin 2's, which is a good deal stronger than these boards were tuned for.
+ */
+&pm8550b_eusb2_repeater {
+	qcom,tune-usb2-amplitude = /bits/ 8 <0x7>;
+};
+
 &pm8550b_hv_haptics {
 	/*
 	 * The RP6 has an LRA (~170 Hz), not an ERM. Driving it as an ERM feeds it
