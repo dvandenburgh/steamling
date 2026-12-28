@@ -4,3 +4,5 @@ was ControlMapping/L 1-45,10-194
 was ControlMapping/R 1-51,10-195
 was ControlMapping/Pause 1-111,10-109,10-104,10-4034
 was ControlMapping/Fast-forward 1-61
+# It leaves out a button with nothing on it, so one that's gone was cleared.
+unset ControlMapping/*

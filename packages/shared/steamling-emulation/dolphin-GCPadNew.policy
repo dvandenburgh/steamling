@@ -9,3 +9,5 @@ was GCPad1/Buttons/X EAST
 was GCPad1/Buttons/X NORTH
 was GCPad1/Buttons/Y NORTH
 was GCPad1/Buttons/Y WEST
+# Dolphin leaves out a button with nothing on it, so one that's gone was cleared.
+unset *

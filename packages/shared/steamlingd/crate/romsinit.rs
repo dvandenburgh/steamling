@@ -36,8 +36,8 @@ const DOLPHIN: [(&str, Option<&str>); 5] = [
     ("Dolphin.ini", None),
     ("GFX.ini", Some("dolphin-GFX")),
     ("GCPadNew.ini", Some("dolphin-GCPadNew")),
-    ("WiimoteNew.ini", None),
-    ("Hotkeys.ini", None),
+    ("WiimoteNew.ini", Some("dolphin-buttons")),
+    ("Hotkeys.ini", Some("dolphin-buttons")),
 ];
 /// Far longer than any part takes.
 const PART_LIMIT: Duration = Duration::from_secs(60);

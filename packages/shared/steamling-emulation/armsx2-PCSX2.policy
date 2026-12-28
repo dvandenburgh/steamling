@@ -9,6 +9,9 @@ was Hotkeys/OpenPauseMenu Keyboard/Escape
 was Hotkeys/SaveStateToSlot Keyboard/F1
 was Hotkeys/LoadStateFromSlot Keyboard/F3
 was Hotkeys/HoldTurbo Keyboard/Period
+# A button with nothing on it isn't in the file, so one that's gone was cleared.
+unset Hotkeys/*
+unset Pad*/*
 never UI/DisplayWindowGeometry
 never GameListTableView/HeaderState
 never MemoryCards/*
