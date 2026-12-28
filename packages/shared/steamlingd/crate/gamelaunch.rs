@@ -35,7 +35,6 @@ const STEAM_CACHE_DIR: &str = "steamling-steam-cache";
 // Where an earlier build kept only FEX's cache; moved into the folder above on the game's next run.
 const OLD_FEX_CACHE_DIR: &str = "steamling-fex-cache";
 const STEAM_CACHE_KEEP_DAYS: f64 = 60.0;
-const PIN_ENV_SNIPPET: &str = ". /usr/lib/steamling/steamling-steam-env; env";
 // NeuralScale (the neuralscale package): per-game "upscaler" backend for the Vulkan layer. The
 // ids are the layer's own backend names; the "_npu" one needs a QNN runtime the user supplies.
 // Governor's upscaler.py reads NS_BACKENDS, NS_AUTO_BACKENDS and NS_FROM_LAUNCH_OPTIONS from
@@ -133,6 +132,8 @@ pub struct Sys {
     /// Where microSD cards are mounted.
     cards: String,
     systemctl: String,
+    /// What sets PIN_KEYS for everything Steam starts.
+    steam_env: String,
 }
 
 impl Sys {
@@ -155,6 +156,7 @@ impl Sys {
             model: "/proc/device-tree/model".into(),
             cards: "/run/media/".into(),
             systemctl: "/usr/bin/systemctl".into(),
+            steam_env: "/usr/lib/steamling/steamling-steam-env".into(),
         }
     }
 }
@@ -718,21 +720,28 @@ impl Launch {
         values
     }
 
+    fn proton_script(tool: &str) -> Option<String> {
+        fs::read(py::pjoin(tool, "proton")).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+    }
+
+    /// What one of the tables in Proton's script has for a game.
+    fn proton_table(tool: Option<&str>, table: &str, steam_game_id: Option<&str>) -> Option<Lit> {
+        let id = steam_game_id.filter(|s| !s.is_empty())?;
+        let text = Self::proton_script(tool?)?;
+        // Nearly every game has no entry, and the tables' keys are quoted ids, so the script is
+        // only parsed when the game's id appears in it at all.
+        if !text.contains(&format!("\"{id}\"")) && !text.contains(&format!("'{id}'")) {
+            return None;
+        }
+        pylit::assigned(&text, table)?.ok()?.get(id).cloned()
+    }
+
     fn proton_fex_overrides(tool: Option<&str>, steam_game_id: Option<&str>) -> Map<String, Value> {
         // Proton's own per-game FEX fixes (fex_application_profiles in its proton script, e.g.
         // exact x87 for The Witcher 3's setup), which went with Proton's config. Read from the
         // Proton that runs the game, so they follow its updates; only a plain dict literal is taken.
         let mut out = Map::new();
-        let (Some(tool), Some(sid)) = (tool, steam_game_id.filter(|s| !s.is_empty())) else { return out };
-        let Ok(bytes) = fs::read(py::pjoin(tool, "proton")) else { return out };
-        let text = String::from_utf8_lossy(&bytes);
-        // Nearly every game has no entry, and the table's keys are quoted ids, so the script is
-        // only parsed when the game's id appears in it at all.
-        if !text.contains(&format!("\"{sid}\"")) && !text.contains(&format!("'{sid}'")) {
-            return out;
-        }
-        let Some(Ok(table)) = pylit::assigned(&text, "fex_application_profiles") else { return out };
-        if let Some(Lit::Dict(entry)) = table.get(sid) {
+        if let Some(Lit::Dict(entry)) = Self::proton_table(tool, "fex_application_profiles", steam_game_id) {
             for (k, v) in entry {
                 if let Lit::Dict(inner) = v {
                     let values: Map<String, Value> =
@@ -1061,7 +1070,9 @@ impl Launch {
 
     fn pin_defaults(&self) -> Result<Map<String, Value>, String> {
         let env = [(OsString::from("PATH"), OsString::from("/usr/bin:/bin"))];
-        let Ok(out) = run_capture(&["/bin/sh", "-c", PIN_ENV_SNIPPET], &env, Duration::from_secs(5)) else {
+        let Ok(out) =
+            run_capture(&["/bin/sh", "-c", ". \"$0\"; env", &self.sys.steam_env], &env, Duration::from_secs(5))
+        else {
             return Ok(Map::new());
         };
         let mut found = Map::new();
@@ -1100,6 +1111,33 @@ impl Launch {
             }
         }
         Ok(())
+    }
+
+    /// Which cores Wine tells a game about. Proton goes by PROTON_CPU_TOPOLOGY before anything else,
+    /// and that's always set, to the cores a game is pinned to. So what comes after it in Proton is
+    /// done here: a WINE_CPU_TOPOLOGY of the user's own, and the list of old games that don't start,
+    /// or crash, with more than so many cores. Those get the fastest ones, which come last.
+    fn apply_cpu_topology(&mut self, tool: Option<&str>) -> Result<(), String> {
+        let (wine, proton) = (self.env.get("WINE_CPU_TOPOLOGY"), self.env.get_or("PROTON_CPU_TOPOLOGY"));
+        let game = self.env.get("SteamGameId");
+        let limit = Self::proton_table(tool, "default_cpu_limit", game.as_deref())
+            .and_then(|n| n.str().parse::<usize>().ok())
+            .filter(|n| *n > 0);
+        let own = wine.filter(|w| *w != proton);
+        if tool.is_none() || (own.is_none() && limit.is_none()) {
+            return Ok(());
+        }
+        if self.pin_defaults()?.get("PROTON_CPU_TOPOLOGY").and_then(Value::as_str) != Some(&proton) {
+            return Ok(()); // the user's own
+        }
+        let cores: Vec<&str> = proton.split_once(':').map_or(Vec::new(), |(_, c)| c.split(',').collect());
+        let topology = match (own, limit) {
+            (Some(own), _) => own,
+            (None, Some(n)) if n < cores.len() => format!("{n}:{}", cores[cores.len() - n..].join(",")),
+            _ => return Ok(()),
+        };
+        self.env.set("WINE_CPU_TOPOLOGY", &topology)?;
+        self.env.set("PROTON_CPU_TOPOLOGY", &topology)
     }
 
     fn graphics_level(&self, settings: &Map<String, Value>) -> Option<Level> {
@@ -1607,8 +1645,7 @@ impl Launch {
 
     /// Whether Wine gets to hear of a folder of ours. Older Protons put their own in its place.
     fn proton_takes_our_dlls(tool: Option<&str>) -> bool {
-        tool.and_then(|t| fs::read_to_string(py::pjoin(t, "proton")).ok())
-            .is_some_and(|script| script.contains("os.environ[\"WINEDLLPATH\"]"))
+        tool.and_then(Self::proton_script).is_some_and(|script| script.contains("os.environ[\"WINEDLLPATH\"]"))
     }
 
     /// Has Wine give the game our DLLs in place of its own FSR and XeSS libraries, whose files stay
@@ -1975,7 +2012,9 @@ impl Launch {
             }
         };
         // First, so that everything after it leaves alone what the user set for the game by hand.
-        for done in [self.apply_env_vars(&settings), self.apply_installer(args, game_id, tool)] {
+        for done in
+            [self.apply_env_vars(&settings), self.apply_cpu_topology(tool), self.apply_installer(args, game_id, tool)]
+        {
             if let Err(e) = done {
                 self.log(&format!("tweak skipped: {e}"));
             }
@@ -2172,6 +2211,7 @@ mod tests {
             model: t.p("model"),
             cards: t.p("cards/"),
             systemctl: t.p("systemctl"),
+            steam_env: t.p("steam-env"),
         }
     }
 
@@ -3109,6 +3149,42 @@ mod tests {
             (Some("60"), Some("1"))
         );
         assert!(!Launch::merged_settings(&tweaks, Some("6")).unwrap().contains_key("envVars"));
+    }
+
+    #[test]
+    fn the_cores_wine_tells_a_game_about() {
+        const OURS: &str = "5:3,4,5,6,7";
+        let t = Tmp::new("cores");
+        t.write("steam-env", &format!("export WINE_CPU_TOPOLOGY={OURS} PROTON_CPU_TOPOLOGY={OURS}\n"));
+        let tool = arm_proton(&t);
+        let table = "default_cpu_limit = {\n    \"19900\"     :  \"16\",  # Far Cry 2\n    \"2229830\"   :  \"1\",   \
+                     # Command & Conquer\n    \"11440\"     :  \"4\",   # DiRT\n    \"1038250\"   :  \"P\",\n}\n";
+        t.write("Proton 11.0 (ARM64)/proton", table);
+        let run = |tool: Option<&str>, game: &str, wine: &str, proton: &str, vars: &str| {
+            let env = [("SteamGameId", game), ("WINE_CPU_TOPOLOGY", wine), ("PROTON_CPU_TOPOLOGY", proton)];
+            let mut l = launch(&t, &env);
+            l.apply_env_vars(&settings(json!({"envVars": vars}))).unwrap();
+            l.apply_cpu_topology(tool).unwrap();
+            env_of(&l, "PROTON_CPU_TOPOLOGY").unwrap()
+        };
+        let tool = Some(tool.as_str());
+        assert_eq!(run(tool, "5", OURS, OURS, ""), OURS);
+        // Proton's own list, as far as it's below what the game gets anyway
+        assert_eq!(run(tool, "11440", OURS, OURS, ""), "4:4,5,6,7");
+        assert_eq!(run(tool, "2229830", OURS, OURS, ""), "1:7");
+        assert_eq!(run(tool, "19900", OURS, OURS, ""), OURS);
+        assert_eq!(run(tool, "1038250", OURS, OURS, ""), OURS);
+        // what the user says goes, under either name and from either place
+        assert_eq!(run(tool, "11440", "2:6,7", OURS, ""), "2:6,7");
+        assert_eq!(run(tool, "11440", OURS, "3:5,6,7", ""), "3:5,6,7");
+        assert_eq!(run(tool, "5", OURS, OURS, "WINE_CPU_TOPOLOGY=1:7"), "1:7");
+        assert_eq!(run(tool, "11440", OURS, OURS, "PROTON_CPU_TOPOLOGY=8:0,1,2,3,4,5,6,7"), "8:0,1,2,3,4,5,6,7");
+        // not a Proton
+        assert_eq!(run(None, "11440", "2:6,7", OURS, ""), OURS);
+        // a board that doesn't say which cores are big leaves it all to Proton
+        let mut l = launch(&t, &[("SteamGameId", "11440")]);
+        l.apply_cpu_topology(tool).unwrap();
+        assert!(env_of(&l, "PROTON_CPU_TOPOLOGY").is_none() && env_of(&l, "WINE_CPU_TOPOLOGY").is_none());
     }
 
     #[test]
