@@ -34,10 +34,10 @@ impl Launch {
         // loads it: after one run on Proton CachyOS, a 32-bit DOSBox game crashed on every launch
         // on Proton 11 loading CachyOS's wpcap.dll. Links under drive_c/windows into another Wine
         // tree are pointed at the running Proton's own library of that name, and go if it has none,
-        // unless its template has the same path and relinks it. From armada. Such links only appear
-        // when the prefix last ran on another Proton, so the walk (thousands of entries: ~15 ms on
-        // internal storage, but seconds on a slow SD card holding the prefix, before its metadata is
-        // cached) only runs when the Proton changed since the last walk.
+        // unless its template has the same path and relinks it. Such links only appear when the
+        // prefix last ran on another Proton, so the walk (thousands of entries: ~15 ms on internal
+        // storage, but seconds on a slow SD card holding the prefix, before its metadata is cached)
+        // only runs when the Proton changed since the last walk.
         let compat = self.env.get_or("STEAM_COMPAT_DATA_PATH");
         let compat = py::strip(&compat).to_string();
         let Some(tool) = tool.filter(|_| compat.starts_with('/')) else { return Ok(()) };

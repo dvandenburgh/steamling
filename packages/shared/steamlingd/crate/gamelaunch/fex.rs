@@ -188,7 +188,7 @@ impl Launch {
         let mut head = Vec::new();
         let Some(Ok(file)) = exe.map(|e| fs::File::open(&*e)) else { return Ok(()) };
         file.take(4 << 20).read_to_end(&mut head).map_err(|e| e.to_string())?;
-        // The first is in anything since 5.1.5, and older ones have their mark at the start.
+        // Newer installers carry the first anywhere in them; older ones have their mark at the start.
         if head.windows(6).any(|w| w == b"rDlPtS") || head.get(0x30..0x34) == Some(b"Inno") {
             self.env.setdefault("FEX_X87REDUCEDPRECISION", "0")?;
         }

@@ -1,4 +1,4 @@
-// Python's own behaviour, for the tools ported from Python scripts: json.dumps, str(), str.strip,
+// Python's own behaviour, for the tools that were Python scripts once: json.dumps, str(), str.strip,
 // shlex.split, os.path, pathlib and shutil, so the files, paths and environment they write stay
 // byte for byte what the scripts wrote.
 use crate::pyre::is_space;

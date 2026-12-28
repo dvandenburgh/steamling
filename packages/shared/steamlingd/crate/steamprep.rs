@@ -25,8 +25,8 @@ use std::time::SystemTime;
 /// as steamdeck_ ones. -clientbeta runs the matching one for this session and leaves package/beta
 /// alone. Steam's updater reads the installed version from the manifest named after package/beta, so
 /// once the linux_arm64 client is the newest install, its manifest is copied to that name; without it
-/// Steam reinstalls the client on every start. From armada. The -clientbeta half can go once the
-/// steamdeck_ channels get current clients again.
+/// Steam reinstalls the client on every start. The -clientbeta half can go once the steamdeck_
+/// channels get current clients again.
 fn channel(steam: &Path) -> io::Result<&'static str> {
     let package = steam.join("package");
     let file = |channel: &str, end: &str| package.join(format!("steam_client_{channel}_linuxarm64.{end}"));
