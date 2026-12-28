@@ -69,8 +69,14 @@ impl Hardware {
         let (mut gpu, mut gpu_freqs) = (None, Vec::new());
         if let Some(name) = sys::list(DEVFREQ).into_iter().find(|n| n.ends_with(".gpu")) {
             if let Ok(text) = read(format!("{DEVFREQ}/{name}/available_frequencies")) {
-                if let Ok(mut f) =
-                    text.split_whitespace().map(str::parse::<i64>).collect::<std::result::Result<Vec<_>, _>>()
+                // Only a GPU with clocks to choose from, as for the CPU policies above: the code below
+                // takes its lowest and highest without asking whether there are any.
+                if let Some(mut f) = text
+                    .split_whitespace()
+                    .map(str::parse::<i64>)
+                    .collect::<std::result::Result<Vec<_>, _>>()
+                    .ok()
+                    .filter(|f| !f.is_empty())
                 {
                     f.sort();
                     gpu_freqs = f;
