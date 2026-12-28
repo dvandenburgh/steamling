@@ -1,0 +1,143 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] input: rsinput: put things back when probing fails
+
+- A pin whose controller isn't there yet makes the driver wait for it,
+  instead of going on for good without the pin that powers the gamepad. Any
+  other error is still only warned about.
+- When probing fails later, close the port and switch the supply off again.
+- A report needs 14 bytes for the buttons, the triggers and both sticks. One
+  with 6 to 13 passed for whole, and the rest came from whatever followed it
+  in the buffer.
+- Rumble that's on when rumble_enable is switched off can still be stopped.
+---
+diff --git a/drivers/input/joystick/rsinput.c b/drivers/input/joystick/rsinput.c
+--- a/drivers/input/joystick/rsinput.c
++++ b/drivers/input/joystick/rsinput.c
+@@ -387,7 +387,8 @@
+ }
+ 
+ static void handle_cmd_status(struct rsinput_driver *drv, const uint8_t *data, size_t payload_length) {
+-    if (payload_length >= 6) {
++    /* the buttons, two triggers and two sticks, two bytes each */
++    if (payload_length >= 14) {
+     static unsigned long prev_states;
+     unsigned long keys = data[FRAME_POS_DATA_1] | (data[FRAME_POS_DATA_2] << 8);
+     unsigned long current_states = keys, changes;
+@@ -462,7 +463,7 @@
+     prev_states = keys;
+ 
+     } else {
+-        dev_warn(&drv->serdev->dev, "Invalid CMD_STATUS response length\n");
++        dev_warn_ratelimited(&drv->serdev->dev, "Invalid CMD_STATUS response length\n");
+     }
+ }
+ 
+@@ -586,7 +587,8 @@
+ 	return qcom_spmi_haptics_global_upload(effect);
+ }
+ static int rsinput_rumble_play(struct input_dev *dev, int effect_id, int val) {
+-	if (!rumble_enable)
++	/* one that was on when rumble was switched off still has to stop */
++	if (!rumble_enable && val)
+ 		return 0;
+ 
+ 	return qcom_spmi_haptics_global_playback(effect_id, val);
+@@ -686,26 +688,37 @@
+         devm_gpiod_get_optional(&serdev->dev, "boot", GPIOD_OUT_HIGH);
+     if (IS_ERR(drv->boot_gpio)) {
+         error = PTR_ERR(drv->boot_gpio);
++        if (error == -EPROBE_DEFER)
++            goto err_vdd;
+         dev_warn(&serdev->dev, "Unable to get boot gpio: %d\n", error);
++        drv->boot_gpio = NULL;
+     }
+ 
+     drv->enable_gpio =
+         devm_gpiod_get_optional(&serdev->dev, "enable", GPIOD_OUT_HIGH);
+     if (IS_ERR(drv->enable_gpio)) {
+         error = PTR_ERR(drv->enable_gpio);
++        if (error == -EPROBE_DEFER)
++            goto err_vdd;
+         dev_warn(&serdev->dev, "Unable to get enable gpio: %d\n", error);
++        drv->enable_gpio = NULL;
+     }
+ 
+     drv->reset_gpio =
+         devm_gpiod_get_optional(&serdev->dev, "reset", GPIOD_OUT_HIGH);
+     if (IS_ERR(drv->reset_gpio)) {
+         error = PTR_ERR(drv->reset_gpio);
++        if (error == -EPROBE_DEFER)
++            goto err_vdd;
+         dev_warn(&serdev->dev, "Unable to get reset gpio: %d\n", error);
++        drv->reset_gpio = NULL;
+     }
+ 
+     error = serdev_device_open(serdev);
+-    if (error)
+-        return dev_err_probe(&serdev->dev, error, "Unable to open UART device\n");
++    if (error) {
++        dev_err_probe(&serdev->dev, error, "Unable to open UART device\n");
++        goto err_vdd;
++    }
+ 
+     drv->serdev = serdev;
+     drv->sequence_number = 0;
+@@ -713,14 +726,18 @@
+     serdev_device_set_drvdata(serdev, drv);
+ 
+     error = serdev_device_set_baudrate(serdev, 115200);
+-    if (error < 0)
+-        return dev_err_probe(&serdev->dev, error, "Failed to set up host baud rate\n");
++    if (error < 0) {
++        dev_err_probe(&serdev->dev, error, "Failed to set up host baud rate\n");
++        goto err_close;
++    }
+ 
+     serdev_device_set_flow_control(serdev, false);
+ 
+     drv->input = devm_input_allocate_device(&serdev->dev);
+-    if (!drv->input)
+-        return -ENOMEM;
++    if (!drv->input) {
++        error = -ENOMEM;
++        goto err_close;
++    }
+ 
+     drv->input->phys = "rsinput-gamepad/input0";
+ 
+@@ -769,7 +786,7 @@
+     error = input_ff_create(drv->input, 1);
+     if (error) {
+         pr_err("Unable to create force feedback dev!\n");
+-        return error;
++        goto err_close;
+     }
+ 
+     drv->input->ff->upload = rsinput_rumble_upload;
+@@ -777,17 +794,21 @@
+ 
+     error = input_register_device(drv->input);
+     if (error)
+-        return error;
++        goto err_close;
+ 
+     serdev_device_set_client_ops(serdev, &rsinput_rx_ops);
+ 
+     error = rsinput_init_commands(drv);
+-    if (error < 0) {
+-        serdev_device_close(serdev);
+-        return error;
+-    }
++    if (error < 0)
++        goto err_close;
+ 
+     return 0;
++
++err_close:
++    serdev_device_close(serdev);
++err_vdd:
++    regulator_disable(drv->vdd);
++    return error;
+ }
+ 
+ static void rsinput_remove(struct serdev_device *serdev) {
