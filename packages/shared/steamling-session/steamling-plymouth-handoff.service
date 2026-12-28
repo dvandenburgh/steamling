@@ -1,0 +1,8 @@
+# Started by steamling-session.service as it starts, so the boot splash comes to rest while the
+# login session opens.
+[Unit]
+Description=steamling: hand the screen from the boot splash to the session
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/steamling/steamling-plymouth-handoff

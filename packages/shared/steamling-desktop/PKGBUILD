@@ -2,14 +2,14 @@
 # provider. Build with ./nodeps: the flavour dep would drag a whole DE into the chroot.
 pkgname=steamling-desktop
 pkgver=0.2.2
-pkgrel=1
+pkgrel=2
 pkgdesc="steamling desktop session launcher, Flathub seeding, flatpak fixes and Waydroid helpers"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 # steamling-desktop-full: the same pre-meta catch-up cycle as steamling-steam -> steamling-steam-full.
-# >= -2: steamos-session-select moved there from -26, so the file never goes missing mid-upgrade.
-depends=('bash' 'steamling-base' 'steamling-session>=0.1.0-2' 'steamling-desktop-flavour'
+# steamling-session: the launcher asks its steamling-plymouth-handoff whether the screen is free.
+depends=('bash' 'steamling-base' 'steamling-session>=0.2.2-2' 'steamling-desktop-flavour'
          'steamling-bsp-common>=0.1.0-22'  # owns the SDL d-pad fix the launcher used to export
          'steamling-desktop-full'
          'steamos-vapor-theme')          # SteamOS's Return to Gaming Mode icon

@@ -1,24 +1,28 @@
 pkgname=steamling-session
 pkgver=0.2.2
-pkgrel=1
+pkgrel=2
 pkgdesc="steamling tty1 session service + game/desktop session supervisor"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
 depends=('bash' 'systemd')
-# steamos-session-select lived in steamling-desktop up to -26; a lone install against that collides.
-conflicts=('steamling-desktop<0.1.0-27')
+# The launchers wait for the boot splash to let go of the screen themselves
+# (steamling-plymouth-handoff --screen); older ones count on it being gone before they start.
+conflicts=('steamling-steam<0.2.2-6' 'steamling-desktop<0.2.2-2')
 backup=('etc/pam.d/steamling-session')
 install='steamling-session.install'
 source=('steamling-session' 'steamling-session.service' 'steamling-session.pam' 'steamling-plymouth-handoff'
+        'steamling-plymouth-handoff.service'
         'steamos-session-select' '50-steamling-deck.rules')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-session" "${pkgdir}/usr/lib/steamling/steamling-session"
   install -Dm755 "${srcdir}/steamling-plymouth-handoff" "${pkgdir}/usr/lib/steamling/steamling-plymouth-handoff"
   install -Dm644 "${srcdir}/steamling-session.service" \
     "${pkgdir}/usr/lib/systemd/system/steamling-session.service"
+  install -Dm644 "${srcdir}/steamling-plymouth-handoff.service" \
+    "${pkgdir}/usr/lib/systemd/system/steamling-plymouth-handoff.service"
   install -Dm644 "${srcdir}/steamling-session.pam" "${pkgdir}/etc/pam.d/steamling-session"
   install -Dm755 "${srcdir}/steamos-session-select" "${pkgdir}/usr/bin/steamos-session-select"
   # What the Deck UI does as deck (power, Wi-Fi, timezone, units, storage) without a password prompt.

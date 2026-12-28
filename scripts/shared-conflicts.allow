@@ -5,7 +5,8 @@
 steamling-desktop-kde :: conflicts=steamling-desktop<0.1.0-27 :: files that steamling-desktop shipped before the split
 steamling-desktop-kde :: conflicts=steamling-desktop-plasma<0.1.0-1.1 :: /etc/xdg/kwinrc, which steamling-desktop-plasma shipped before it moved here
 steamling-desktop-plasma-mobile :: conflicts=steamling-desktop<0.1.0-27 :: files that steamling-desktop shipped before the split
-steamling-session :: conflicts=steamling-desktop<0.1.0-27 :: steamos-session-select lived in steamling-desktop before the split
+steamling-session :: conflicts=steamling-steam<0.2.2-6 :: its launcher counts on the boot splash being gone before it starts
+steamling-session :: conflicts=steamling-desktop<0.2.2-2 :: so does this one's
 steamling-base-lock :: replaces=mbedtls :: the base renamed mbedtls to mbedtls3 with no conflicts=, so the old copy must go
 steamling-base-lock :: conflicts=mbedtls :: pairs the replaces= so the swap survives file collisions
 steamling-base-lock :: replaces=gst-plugins-base<1.28.8 :: base 20261023 drops it, and its exact gstreamer pins would block every locked -Syu; versioned so rolling devices keep ALARM's

@@ -2,7 +2,7 @@
 # gamescope launcher, and the ARM-Proton compat-tool plumbing.
 pkgname=steamling-steam
 pkgver=0.2.2
-pkgrel=5
+pkgrel=6
 pkgdesc="Native ARM64 Steam Big Picture (gamescope) for the RP6 — installer + launcher"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -12,12 +12,12 @@ license=('GPL-2.0-or-later')
 # deps the ARM client needs and nothing on a from-scratch ALARM base pulls in.
 # steamlingd: what runs before Steam starts, game mode's splash, its power button helper, and
 # steamling-game-launch.
-# ffmpeg: Steam's start-up movie, and with xorg-xprop and steamlingd's x-window-size (which loads
-# libX11, a dependency of libxrandr) the shell splash steamling-steam falls back to.
+# ffmpeg, xorg-xprop and steamlingd's x-window-size (which loads libX11, a dependency of libxrandr):
+# the shell splash steamling-steam falls back to.
 # Depends on steamling-steam-full (a cycle pacman accepts): devices fielded before the metas
 # have this package but not the meta, and -Syu only installs a new name something requires.
 # Build with ./nodeps so makepkg -s does not drag the layer into the chroot.
-depends=('steamling-base' 'steamling-steam-full' 'steamling-bsp-common>=0.1.0-24'
+depends=('steamling-base' 'steamling-steam-full' 'steamling-bsp-common>=0.1.0-24' 'steamling-session>=0.2.2-2'
          'gamescope' 'wget' 'unzip' 'curl' 'tar' 'gtk2' 'gdk-pixbuf2' 'openal' 'libcups' 'lsof'
          'noto-fonts' 'noto-fonts-cjk' 'noto-fonts-emoji' 'networkmanager' 'mangohud'
          'steamling-steamos-shim' 'xorg-server-xvfb' 'ffmpeg' 'xorg-xprop' 'libxrandr' 'neuralscale'

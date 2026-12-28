@@ -2,7 +2,7 @@
 Description=steamling session on tty1
 # Not getty: its Type=idle wait costs 5s of black every boot.
 After=systemd-user-sessions.service plymouth-start.service
-# Plymouth is handed off by ExecStartPre/Post (see steamling-plymouth-handoff), never quit early.
+# Plymouth is handed off by steamling-plymouth-handoff.service, never quit early.
 Conflicts=plymouth-quit.service
 After=plymouth-quit.service
 Wants=systemd-logind.service dbus.socket
@@ -27,9 +27,8 @@ UtmpIdentifier=tty1
 UtmpMode=user
 # A non-graphical type can demote the class to user-light: no user manager, so no PipeWire.
 Environment=XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user
-ExecStartPre=+-/usr/bin/plymouth deactivate
+ExecStartPre=+-/usr/bin/systemctl --no-block start steamling-plymouth-handoff.service
 ExecStart=/usr/lib/steamling/steamling-session
-ExecStartPost=+-/usr/lib/steamling/steamling-plymouth-handoff
 Restart=on-failure
 # 3 = the supervisor stopped on purpose: no restart, OnFailure puts a login prompt on tty1.
 RestartPreventExitStatus=3

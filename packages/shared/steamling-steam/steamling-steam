@@ -251,7 +251,10 @@ GS_ENV+=(STEAMLING_SPLASH_TRY="${SPLASH_TRY}")
 # The pad has to be the Steam-native one before Steam starts (above).
 [ -z "${PAD_TARGET}" ] || wait "${PAD_TARGET}" || true
 mark "controller ready"
-# gamescope paints black until a client presents; the splash covers that, then execs Steam.
+# So does the screen: the boot splash plays on until here.
+/usr/lib/steamling/steamling-plymouth-handoff --screen || true
+# gamescope shows nothing until a client does, so the boot splash's last picture stays up until
+# steamling-steam-splash carries on with it.
 mark "starting gamescope"
 # gamepadui sizes its UI from the output's physical mm; the ~96 DPI default reads as a desktop
 # monitor and renders the UI tiny. -noshaders keeps fossilize from stealing CPU during play.
