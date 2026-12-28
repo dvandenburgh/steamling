@@ -1238,6 +1238,17 @@ impl Launch {
     ) -> Result<(), String> {
         let off = self.env.get("STEAMLING_GAME_FIXES").is_some_and(|v| matches!(py::strip(&v), "0" | "off"));
         let Some(at) = Self::windows_program(args).filter(|_| tool.is_some() && !off) else { return Ok(()) };
+        let eac = self.env.get_or("PROTON_EAC_RUNTIME");
+        match gamefixes::past_launcher(Path::new(&args[at]), &args[at + 1..], is_arm(tool), Path::new(&eac)) {
+            Some(Ok((game, rest))) => {
+                self.log(&format!("starting {} without its launcher, which doesn't work here", game.display()));
+                args.truncate(at);
+                args.push(game.into());
+                args.extend(rest);
+            }
+            Some(Err(why)) => self.log(&format!("the game's launcher doesn't work here, but {why}")),
+            None => {}
+        }
         let program = name_of(&args[at].to_string_lossy()).to_lowercase();
         let install = self.env.get_or("STEAM_COMPAT_INSTALL_PATH");
         let fixes = gamefixes::of(game_id.unwrap_or(""), &program, Path::new(&install));
@@ -3292,6 +3303,13 @@ mod tests {
         assert_eq!(env_of(&l, "WINEDLLOVERRIDES").as_deref(), Some("dxgi=n;tabtip.exe=d"));
         let (_, added) = run("2868840", "/g/SlayTheSpire2.exe", &["--rendering-driver", "d3d12"], &[]);
         assert!(added.is_empty());
+        // a launcher that gives way to its game
+        let launcher = t.write("er/start_protected_game.exe", "MZ");
+        let game = t.write("er/eldenring.exe", "MZ");
+        t.write("er/EasyAntiCheat/settings.json", r#"{"executable": "eldenring.exe"}"#);
+        let mut args = command(&tool, &launcher, &["-a"]);
+        launch(&t, &[]).apply_game_fixes(&mut args, Some("1245620"), Some(&tool)).unwrap();
+        assert_eq!(args, command(&tool, &game, &["-a"]));
         // a Linux game
         let mut l = launch(&t, &[]);
         l.apply_game_fixes(&mut vec!["AppId=5".into(), "/g/game".into()], Some("292030"), None).unwrap();

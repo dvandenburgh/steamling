@@ -2,7 +2,11 @@
 // them. Armada worked out most of these on the same Adreno 740, for its own Proton (armada-proton's
 // game fixes); here they come with every Proton. The user's own settings win over them, and the
 // launch option STEAMLING_GAME_FIXES=0 turns them off.
-use std::path::Path;
+use crate::sys::list;
+use std::ffi::OsString;
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Steam's id, a variable and its value.
@@ -44,7 +48,7 @@ fn has_file(folder: &Path, name: &str, depth: usize, until: Instant) -> bool {
             if Instant::now() > until {
                 return false;
             }
-            for entry in std::fs::read_dir(&at).into_iter().flatten().flatten() {
+            for entry in fs::read_dir(&at).into_iter().flatten().flatten() {
                 if entry.file_name().eq_ignore_ascii_case(name) {
                     return true;
                 }
@@ -87,11 +91,140 @@ pub fn of(game: &str, program: &str, install: &Path) -> Fixes {
     fixes
 }
 
+/// `name` in a folder the way Windows would find it, whatever its case.
+fn entry(folder: &Path, name: &str) -> Option<PathBuf> {
+    let exact = folder.join(name);
+    if exact.exists() {
+        return Some(exact);
+    }
+    list(folder).into_iter().find(|n| n.eq_ignore_ascii_case(name)).map(|n| folder.join(n))
+}
+
+/// A Windows path below a folder. None if it's not there, or leads out of the folder.
+fn below(folder: &Path, path: &str) -> Option<PathBuf> {
+    let path = path.trim().replace('\\', "/");
+    if path.starts_with('/') || path.contains(':') {
+        return None;
+    }
+    let mut at = folder.to_path_buf();
+    for name in path.split('/').filter(|n| !matches!(*n, "" | ".")) {
+        at = if name == ".." { return None } else { entry(&at, name)? };
+    }
+    at.is_file().then_some(at)
+}
+
+/// What a launcher that doesn't work here would start, and with what. An error says why it can't
+/// be told.
+type Started = Result<(PathBuf, Vec<OsString>), &'static str>;
+
+/// Easy Anti-Cheat's launcher. EAC has nothing for ARM, so under an ARM Proton its launcher always
+/// stops with "Failed to load the anti-cheat module". Started without it, a game that allows that
+/// plays offline.
+fn easy_anti_cheat(launcher: &Path, args: &[OsString]) -> Started {
+    const OPTION: &str = "-anticheat_settings=";
+    let folder = launcher.parent().ok_or("it has no folder")?;
+    let settings = entry(folder, "EasyAntiCheat").ok_or("there's no EasyAntiCheat folder next to it")?;
+    let mut name = "settings.json".to_string();
+    let mut rest = Vec::new();
+    for arg in args {
+        let text = arg.to_string_lossy();
+        // the launcher's own option, which the game wouldn't know
+        match text.get(..OPTION.len()).filter(|t| t.eq_ignore_ascii_case(OPTION)) {
+            Some(_) => name = text[OPTION.len()..].into(),
+            None => rest.push(arg.clone()),
+        }
+    }
+    let file = below(&settings, &name).ok_or("its settings aren't there")?;
+    let text = fs::read_to_string(file).map_err(|_| "its settings can't be read")?;
+    let program = executable(&text).ok_or("its settings don't name the game")?;
+    let program = below(folder, &program).ok_or("the game its settings name isn't there")?;
+    if program == launcher {
+        return Err("its settings name the launcher itself");
+    }
+    Ok((program, rest))
+}
+
+/// "executable" in Easy Anti-Cheat's settings: JSON, but some have a comma after the last entry.
+fn executable(text: &str) -> Option<String> {
+    let mut strict = String::new();
+    let (mut quoted, mut escaped) = (false, false);
+    for c in text.trim_start_matches('\u{feff}').chars() {
+        if !quoted && matches!(c, '}' | ']') {
+            let kept = strict.trim_end().len();
+            if strict[..kept].ends_with(',') {
+                strict.truncate(kept - 1);
+            }
+        }
+        if c == '"' && !escaped {
+            quoted = !quoted;
+        }
+        escaped = quoted && c == '\\' && !escaped;
+        strict.push(c);
+    }
+    let settings: serde_json::Value = serde_json::from_str(&strict).ok()?;
+    settings.get("executable")?.as_str().filter(|e| !e.trim().is_empty()).map(String::from)
+}
+
+/// 2K's launcher never gets to the game in Wine. The game is the one program in its folder that it
+/// has the name of.
+fn two_k(launcher: &Path, args: &[OsString]) -> Started {
+    let folder = launcher.parent().ok_or("it has no folder")?;
+    let mut data = Vec::new();
+    fs::File::open(launcher).and_then(|f| f.take(4 << 20).read_to_end(&mut data)).map_err(|_| "it can't be read")?;
+    let own = launcher.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+    let mut found: Vec<PathBuf> = wide_strings(&data)
+        .filter(|n| n.to_lowercase().ends_with(".exe") && !n.contains(['/', '\\']) && n.to_lowercase() != own)
+        .filter_map(|n| below(folder, &n))
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    match found.len() {
+        0 => Err("it names no program in its folder"),
+        1 => Ok((found.remove(0), args.to_vec())),
+        _ => Err("it names more than one program in its folder"),
+    }
+}
+
+/// Text in a Windows program: Latin letters, two bytes each.
+fn wide_strings(data: &[u8]) -> impl Iterator<Item = String> + '_ {
+    let letter = |i: usize| matches!(data.get(i..i + 2), Some([b' '..=b'~', 0]));
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        while at < data.len() {
+            let from = at;
+            while letter(at) {
+                at += 2;
+            }
+            if at > from {
+                return Some(data[from..at].iter().step_by(2).map(|&b| char::from(b)).collect());
+            }
+            at += 1;
+        }
+        None
+    })
+}
+
+/// Whether Steam has an Easy Anti-Cheat for ARM by now. `runtime` is the folder it comes in.
+fn anti_cheat_for_arm(runtime: &Path) -> bool {
+    [runtime.to_path_buf(), runtime.join("v2")]
+        .iter()
+        .flat_map(list)
+        .any(|n| n.contains("arm64") || n.contains("aarch64"))
+}
+
+/// For a launcher that can't start its game here: what to start instead. `arm`: Proton is an ARM one.
+pub fn past_launcher(program: &Path, args: &[OsString], arm: bool, eac: &Path) -> Option<Started> {
+    let name = program.file_name()?.to_string_lossy().to_lowercase();
+    if name.starts_with("start_protected_game") && name.ends_with(".exe") {
+        return (arm && !anti_cheat_for_arm(eac)).then(|| easy_anti_cheat(program, args));
+    }
+    let two_ks = name == "launcher.exe" && entry(program.parent()?, "Launcher.Content.dll").is_some();
+    two_ks.then(|| two_k(program, args))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
-    use std::path::PathBuf;
 
     struct Tmp(PathBuf);
 
@@ -132,6 +265,49 @@ mod tests {
         // Steam's installers get none of it but their own
         let setup = of("292030", "iscriptevaluator.exe", nowhere);
         assert_eq!(setup, Fixes { dlls: vec![("amd_dcoptsetup.exe", "d")], ..Default::default() });
+    }
+
+    #[test]
+    fn past_easy_anti_cheats_launcher() {
+        let t = Tmp::new("eac");
+        let launcher = t.write("Game/start_protected_game.exe", "MZ");
+        let nowhere = Path::new("");
+        let past = |arm, eac: &Path, args: &[&str]| {
+            let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+            past_launcher(&launcher, &args, arm, eac)
+        };
+        assert!(past(true, nowhere, &[]).unwrap().is_err());
+        // Armored Core VI has a comma like that
+        let settings = "\u{feff}{\r\n\t\"title\": \"a, }\",\r\n\t\"executable\" : \"Bin\\\\game.exe\",\r\n}\r\n";
+        t.write("Game/EasyAntiCheat/Settings.json", settings);
+        assert_eq!(past(true, nowhere, &[]), Some(Err("the game its settings name isn't there")));
+        let game = t.write("Game/bin/Game.exe", "MZ");
+        assert_eq!(past(true, nowhere, &["-a"]), Some(Ok((game.clone(), vec!["-a".into()]))));
+        // an x86 Proton can have it, and so could an ARM one some day
+        assert_eq!(past(false, nowhere, &[]), None);
+        t.write("eac/v2/lib-arm64/easyanticheat_arm64.so", "");
+        assert_eq!(past(true, &t.0.join("eac"), &[]), None);
+        // other settings than the usual ones
+        t.write("Game/EasyAntiCheat/other.json", r#"{"executable": "../out.exe"}"#);
+        t.write("out.exe", "MZ");
+        assert!(past(true, nowhere, &["-anticheat_settings=other.json"]).unwrap().is_err());
+        t.write("Game/EasyAntiCheat/other.json", r#"{"executable": "./Bin/Game.exe"}"#);
+        assert_eq!(past(true, nowhere, &["-AntiCheat_Settings=other.json", "-b"]), Some(Ok((game, vec!["-b".into()]))));
+        assert_eq!(past_launcher(&t.0.join("Game/bin/Game.exe"), &[], true, nowhere), None);
+    }
+
+    #[test]
+    fn past_2ks_launcher() {
+        let t = Tmp::new("2k");
+        let wide = |s: &str| s.bytes().flat_map(|b| [b, 0]).collect::<Vec<u8>>();
+        let text = [&b"MZ\x01"[..], &wide("Launcher.exe"), &[1, 2, 3], &wide("BORDERLANDS2.exe"), &[0, 0]].concat();
+        let launcher = t.write("Binaries/Win32/Launcher.exe", text);
+        let past = || past_launcher(&launcher, &["-nolauncher".into()], true, Path::new(""));
+        assert_eq!(past(), None);
+        t.write("Binaries/Win32/launcher.content.dll", "");
+        assert!(past().unwrap().is_err());
+        let game = t.write("Binaries/Win32/Borderlands2.exe", "MZ");
+        assert_eq!(past(), Some(Ok((game, vec!["-nolauncher".into()]))));
     }
 
     #[test]
