@@ -472,12 +472,23 @@ impl Init {
         // RetroArch rewrites a core's whole .opt the first time the core runs. Copied whole, a core
         // that was played once would count as changed and never be updated, so these merge key by key,
         // which also replaces the .steamlingnew that such a copy left.
-        for name in sys::list(self.work.join("new")) {
-            let Some(core) = name.strip_suffix(".opt") else { continue };
-            let to = config.join("config").join(core).join(&name);
+        for (core, name, to) in self.core_options() {
             let _ = fs::remove_file(with_end(&to, ".steamlingnew"));
             self.settings("racfg", &name, to, Some(&format!("retroarch-{core}")));
         }
+    }
+
+    /// RetroArch's core options we ship: the core, the file's name and where RetroArch has it.
+    fn core_options(&self) -> Vec<(String, String, PathBuf)> {
+        let config = self.config("retroarch/config");
+        let names = sys::list(self.work.join("new")).into_iter();
+        names
+            .filter_map(|n| Some((n.strip_suffix(".opt")?.to_string(), n)))
+            .map(|(core, name)| {
+                let to = config.join(&core).join(&name);
+                (core, name, to)
+            })
+            .collect()
     }
 
     fn seed_dolphin(&self) {
@@ -570,6 +581,7 @@ impl Init {
             let config = self.config("retroarch");
             self.reset_folder(&self.root.join("usr/share/libretro/autoconfig/udev"), &config.join("autoconfig/udev"));
             self.reset_folder(&self.share.join("retroarch-config"), &config.join("config"));
+            self.core_options().iter().for_each(|(_, _, file)| self.reset_file(file));
         }
     }
 
@@ -818,6 +830,23 @@ mod tests {
         init.seed("ppsspp");
         assert_eq!(d.read(file), ours);
         assert_eq!(d.read(&format!("{file}.bak-20260102-030405")), theirs);
+    }
+
+    #[test]
+    fn a_reset_of_retroarch_takes_the_core_options_along() {
+        let d = Dir::new("cores");
+        d.write("share/retroarch-opt/mGBA.opt", "mgba_gb_colors = \"Grayscale\"\n");
+        let mut init = d.init();
+        init.share = d.0.join("share");
+        init.render_all().unwrap();
+        init.seed("retroarch");
+        let opt = "home/.config/retroarch/config/mGBA/mGBA.opt";
+        d.write(opt, "mgba_gb_colors = \"DMG Green\"\n");
+        init.seed("retroarch");
+        assert!(d.read(opt).contains("DMG Green"));
+        init.reset("retroarch");
+        init.seed("retroarch");
+        assert!(d.read(opt).contains("Grayscale"), "{}", d.read(opt));
     }
 
     #[test]
