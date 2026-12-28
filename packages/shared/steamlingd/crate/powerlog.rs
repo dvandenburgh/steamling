@@ -106,7 +106,9 @@ pub fn run() -> Result<()> {
     sys::catch_stop();
     fs::create_dir_all(LOG_DIR)?;
     prune();
-    let bat = sys::battery(Path::new("/sys/class/power_supply"));
+    // its driver can come up after this does
+    let find_battery = || sys::battery(Path::new("/sys/class/power_supply"));
+    let mut bat = find_battery();
     let (cpu_zones, gpu_zones) = zones();
     let pols = policies();
     let gpu = sys::list_paths("/sys/class/devfreq", |n| n.contains("gpu")).into_iter().next();
@@ -154,6 +156,7 @@ pub fn run() -> Result<()> {
         let (top_comm, top_pct) = top(&prev, &cur, me, hz, (cur_t - prev_t).as_secs_f64());
         prev = cur;
         prev_t = cur_t;
+        bat = bat.or_else(find_battery);
         // div_euclid floors as Python's // did: the current is negative while discharging.
         let (status, ma, mv) = match &bat {
             Some(b) => (
