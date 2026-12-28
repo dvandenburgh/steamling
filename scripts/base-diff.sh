@@ -7,7 +7,8 @@
 #   2. upstream bumps built within STEAMLING_FRESH_DAYS (default 3) of the snapshot:
 #      regressions surface within days of a release, so fresh = hold back or wait
 # Never fails the run; the call is yours. Knobs: BASE_DIFF_OLD/BASE_DIFF_NEW
-# (lockfile paths), GITHUB_TOKEN (lifts the 10/min unauthenticated search limit).
+# (lockfile paths), GITHUB_TOKEN (lifts the 10/min unauthenticated search limit; gh's own is used
+# when it's logged in).
 
 source "$(dirname "$0")/lib.sh"
 for t in curl python3 git; do need_tool "$t"; done
@@ -27,7 +28,7 @@ while read -r n v; do ov["$n"]="$v"; done < <(grep -v '^#' "${old}")
 while read -r n v; do nv["$n"]="$v"; done < <(grep -v '^#' "${new}")
 changed=()
 for n in "${!nv[@]}"; do [ "${ov[$n]:-}" = "${nv[$n]}" ] || changed+=("$n"); done
-mapfile -t changed < <(printf '%s\n' "${changed[@]}" | LC_ALL=C sort)
+mapfile -t changed < <(printf '%s\n' "${changed[@]}" | LC_ALL=C sort | sed '/^$/d')
 removed=()
 for n in "${!ov[@]}"; do [ -n "${nv[$n]:-}" ] || removed+=("$n"); done
 mapfile -t removed < <(printf '%s\n' "${removed[@]}" | LC_ALL=C sort | sed '/^$/d')
@@ -48,6 +49,8 @@ fi
 # 1:X-1 -> X: issue titles quote the upstream version, never epoch or pkgrel.
 upver() { local v="${1#*:}"; printf '%s' "${v%-*}"; }
 
+[ -n "${GITHUB_TOKEN:-}" ] || GITHUB_TOKEN="$(gh auth token 2>/dev/null)" || GITHUB_TOKEN=""
+
 # Prints "<count>" then up to 5 "title <url>" lines; "?" on a failed or rate-limited call.
 gh_search() {
   local auth=()
@@ -57,7 +60,7 @@ gh_search() {
     https://api.github.com/search/issues 2>/dev/null \
   | python3 -c 'import json,sys
 d=json.load(sys.stdin); print(d["total_count"])
-for i in d["items"]: print("      - %s <%s>" % (i["title"][:90], i["html_url"]))' \
+for i in d["items"]: print("      - %s <%s>" % (i["title"][:90], i["html_url"]))' 2>/dev/null \
   || echo "?"
 }
 
