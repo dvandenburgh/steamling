@@ -1,0 +1,83 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] arm64: dts: qcom: sm8550: add the cache sizes
+
+An Arm kernel doesn't ask the cores how big their caches are, because the
+registers for that needn't say. It takes the device tree's word for it, and
+ours has none, so /sys/devices/system/cpu/cpu*/cache has no size in it.
+
+Programs then make one up. Wine makes it 64 KB for each cache, the 8 MB one
+that all cores share included. .NET goes by the biggest when it decides how
+much a program may allocate before it cleans up: 160 KB at the least with that,
+4 MB with the real one. So a Windows game on .NET 5 or newer can stop for it 25
+times as often as it should.
+
+Add the shared cache and those of the five big cores. The published sizes for
+the three small ones don't agree, so theirs stay out. The sets are there
+because without them the kernel says a cache has 0 ways.
+
+sm8250 and sm8650 have sizes upstream.
+
+[steamling: ours, to send upstream]
+---
+--- a/arch/arm64/boot/dts/qcom/sm8550.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8550.dtsi
+@@ -94,6 +94,9 @@
+ 				l3_0: l3-cache {
+ 					compatible = "cache";
+ 					cache-level = <3>;
++					cache-size = <0x800000>;
++					cache-line-size = <64>;
++					cache-sets = <8192>;
+ 					cache-unified;
+ 				};
+ 			};
+@@ -178,6 +181,9 @@
+ 			l2_300: l2-cache {
+ 				compatible = "cache";
+ 				cache-level = <2>;
++				cache-size = <0x80000>;
++				cache-line-size = <64>;
++				cache-sets = <1024>;
+ 				cache-unified;
+ 				next-level-cache = <&l3_0>;
+ 			};
+@@ -206,6 +212,9 @@
+ 			l2_400: l2-cache {
+ 				compatible = "cache";
+ 				cache-level = <2>;
++				cache-size = <0x80000>;
++				cache-line-size = <64>;
++				cache-sets = <1024>;
+ 				cache-unified;
+ 				next-level-cache = <&l3_0>;
+ 			};
+@@ -234,6 +243,9 @@
+ 			l2_500: l2-cache {
+ 				compatible = "cache";
+ 				cache-level = <2>;
++				cache-size = <0x80000>;
++				cache-line-size = <64>;
++				cache-sets = <1024>;
+ 				cache-unified;
+ 				next-level-cache = <&l3_0>;
+ 			};
+@@ -262,6 +274,9 @@
+ 			l2_600: l2-cache {
+ 				compatible = "cache";
+ 				cache-level = <2>;
++				cache-size = <0x80000>;
++				cache-line-size = <64>;
++				cache-sets = <1024>;
+ 				cache-unified;
+ 				next-level-cache = <&l3_0>;
+ 			};
+@@ -290,6 +305,9 @@
+ 			l2_700: l2-cache {
+ 				compatible = "cache";
+ 				cache-level = <2>;
++				cache-size = <0x100000>;
++				cache-line-size = <64>;
++				cache-sets = <2048>;
+ 				cache-unified;
+ 				next-level-cache = <&l3_0>;
+ 			};
