@@ -1,0 +1,739 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] arm64: unaligned atomics: get what crosses 16 bytes right
+
+An atomic instruction whose memory crosses 16 bytes is emulated with two
+compare-and-swaps, one for each half. All four copies of that code go wrong
+when something else is written close by:
+
+  - The swaps compare whole words, with bytes in them that belong to
+    another variable. When those change after the upper half was stored, the
+    lower swap fails, and everything starts over: an addition is then added
+    to the upper half twice. The split lock doesn't help, since it isn't
+    taken for a plain store to the other variable.
+
+  - A 16-bit compare-and-swap that loses the race for its upper byte returns
+    the value it expected, which tells the caller that it worked.
+
+  - A store that finds the memory changed in between is dropped, as if it
+    were a compare-and-swap. An unlock can get lost that way.
+
+  - If only the lower half is on a page that can't be written, the upper one
+    was written by the time that turns out. The instruction runs again once
+    the page can be written, on a value that is half new.
+
+Have one function for all of them. It only minds its own bits, takes the
+upper half back when it can't store the lower one, and makes sure that the
+lower page can be written first.
+
+In QEMU, three threads that each add 1 to one counter 12000 times, while two
+others write the bytes on either side of it, with the split lock on (36000 is
+right):
+
+                          before     after
+  32 bits, offset 15     4269216     36000
+  32 bits, offset 63     1175968     36000
+  64 bits, offset 31     2190496     36000
+
+With the lower page read-only, 36 of 40 instructions that crossed into the
+next page had changed that one by the time of the fault. Now none does.
+57728 random operations of every kind, at every offset, still give what the
+instruction gives.
+
+[steamling: ours, on top of 1062, 1067 and 1329. FEX's own handler for
+kernels without this has the same code.]
+---
+--- a/arch/arm64/kernel/unaligned_atomic.c
++++ b/arch/arm64/kernel/unaligned_atomic.c
+@@ -620,10 +620,101 @@
+   }
+ }
+ 
++static bool CrossesSplit(u64 Addr, u32 Size) {
++  return (Addr & 0b1111) + Size > 16;
++}
++
++typedef u64 (*SplitFn)(u64 Old, u64 Operand);
++
++/* Puts Val in the bits of Mask at Addr, if they are Expected. The rest of the word is somebody else's
++ * and may change at any time, which is no reason to fail. -EAGAIN if it was ours that did. */
++static struct fault_info SplitStore(u64 Addr, u64 Mask, u64 Expected, u64 Val) {
++  u64 Now;
++  struct fault_info fi = LoadAcquire64(Addr, &Now);
++
++  while (!fi.error) {
++    if ((Now & Mask) != Expected) {
++      fi.error = -EAGAIN;
++      break;
++    }
++    fi = StoreCAS64(&Now, (Now & ~Mask) | Val, Addr);
++    if (fi.error != -EAGAIN) {
++      break;
++    }
++    fi.error = 0;
++  }
++  return fi;
++}
++
++/* An operation on memory that crosses 16 bytes. No instruction does that in one go, so it's one
++ * store for each half, the upper one first. Stores what Fn makes of the old value and Operand, and
++ * with Expected only if that's what was there. Result is the old value. */
++static struct fault_info DoSplit(u64 Addr, u32 Size, SplitFn Fn, u64 Operand, const u64* Expected, u64* Result) {
++  const u32 Shift = (Addr & 7) * 8;
++  const u64 AddrLower = Addr & ~7ULL;
++  const u64 AddrUpper = AddrLower + 8;
++  const u64 ValMask = ~0ULL >> (64 - Size * 8);
++  const u64 MaskLower = ValMask << Shift;
++  const u64 MaskUpper = ValMask >> (64 - Shift);
++  const bool Lock = test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS);
++  struct fault_info fi;
++
++  if (Lock) {
++    mutex_lock(&buslock);
++  }
++
++  do {
++    u64 Lower, Upper, New;
++
++    fi = LoadAcquire64(AddrUpper, &Upper);
++    if (fi.error) {
++      break;
++    }
++    fi = LoadAcquire64(AddrLower, &Lower);
++    if (fi.error) {
++      break;
++    }
++    Upper &= MaskUpper;
++    Lower &= MaskLower;
++    *Result = Lower >> Shift | Upper << (64 - Shift);
++    if (Expected && *Result != *Expected) {
++      break;
++    }
++    New = Fn(*Result, Operand) & ValMask;
++
++    // On another page the lower half may turn out to be read-only. Better before the upper one is written.
++    if (!offset_in_page(AddrUpper)) {
++      fi = SplitStore(AddrLower, MaskLower, Lower, Lower);
++      if (fi.error) {
++        continue;
++      }
++    }
++
++    fi = SplitStore(AddrUpper, MaskUpper, Upper, New >> (64 - Shift));
++    if (fi.error) {
++      continue;
++    }
++    fi = SplitStore(AddrLower, MaskLower, Lower, New << Shift);
++    if (fi.error) {
++      // Somebody changed the lower half in between. Take the upper one back, and start over with what
++      // is there now. That fails if it was changed as well, and then it can't be helped.
++      SplitStore(AddrUpper, MaskUpper, New >> (64 - Shift), Upper);
++    }
++  } while (fi.error == -EAGAIN);
++
++  if (Lock) {
++    mutex_unlock(&buslock);
++  }
++  return fi;
++}
++
++static u64 SplitNew(u64 /*Old*/, u64 Operand) {
++  return Operand;
++}
++
+ static struct fault_info RunCASPAL(u64* GPRs, u32 Size, u32 DesiredReg1, u32 DesiredReg2, u32 ExpectedReg1, u32 ExpectedReg2,
+                                    u32 AddressReg) {
+ 
+-  bool SplitLockMutexLocked = false;
+   struct fault_info fi = {0};
+   if (Size == 0) {
+     // 32bit
+@@ -642,123 +733,15 @@
+     // Both cross-cacheline and cross 16byte both need dual CAS loops that can tear
+     // ARMv8.4 LSE2 solves all atomic issues except cross-cacheline
+ 
+-    // Check for Split lock across a cacheline
+-    if ((Addr & 63) > 56) {
+-      if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS)) {
+-        mutex_lock(&buslock);
+-        SplitLockMutexLocked = true;
+-      }
+-    }
+-
+-    u64 AlignmentMask = 0b1111;
+-    if ((Addr & AlignmentMask) > 8) {
+-      if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS) && !SplitLockMutexLocked) {
+-        mutex_lock(&buslock);
+-        SplitLockMutexLocked = true;
+-      }
+-
+-      u64 Alignment = Addr & 0b111;
+-      Addr &= ~0b111ULL;
+-      u64 AddrUpper = Addr + 8;
+-
+-      // Crosses a 16byte boundary
+-      // Need to do 256bit atomic, but since that doesnt exist we need to do a dual CAS loop
+-      u128 Mask = ~0ULL;
+-      Mask <<= Alignment * 8;
+-      u128 NegMask = ~Mask;
+-      u128 TmpExpected = 0;
+-      u128 TmpDesired = 0;
+-
+-      u128 Desired = DesiredUpper;
+-      Desired <<= 32;
+-      Desired |= DesiredLower;
+-      Desired <<= Alignment * 8;
+-
+-      u128 Expected = ExpectedUpper;
+-      Expected <<= 32;
+-      Expected |= ExpectedLower;
+-      Expected <<= Alignment * 8;
+-
+-      while (1) {
+-        u64 LoadOrderUpperVal, LoadOrderLowerVal;
+-        fi = LoadAcquire64(AddrUpper, &LoadOrderUpperVal);
+-        if (fi.error) {
+-          goto unlock_fault;
+-        }
+-        fi = LoadAcquire64(Addr, &LoadOrderLowerVal);
+-        if (fi.error) {
+-          goto unlock_fault;
+-        }
+-        u128 LoadOrderUpper = (u128)LoadOrderUpperVal << 64;
+-        u128 TmpActual = LoadOrderUpper | LoadOrderLowerVal;
+-
+-        // Set up expected
+-        TmpExpected = TmpActual;
+-        TmpExpected &= NegMask;
+-        TmpExpected |= Expected;
+-
+-        // Set up desired
+-        TmpDesired = TmpExpected;
+-        TmpDesired &= NegMask;
+-        TmpDesired |= Desired;
+-
+-        u64 TmpExpectedLower = TmpExpected;
+-        u64 TmpExpectedUpper = TmpExpected >> 64;
+-
+-        u64 TmpDesiredLower = TmpDesired;
+-        u64 TmpDesiredUpper = TmpDesired >> 64;
+-
+-        if (TmpExpected == TmpActual) {
+-          fi = StoreCAS64(&TmpExpectedUpper, TmpDesiredUpper, AddrUpper);
+-          if (fi.error && fi.error != -EAGAIN) {
+-            goto unlock_fault;
+-          }
+-          if (fi.error == 0) { // CAS succeeded
+-            fi = StoreCAS64(&TmpExpectedLower, TmpDesiredLower, Addr);
+-            if (fi.error && fi.error != -EAGAIN) {
+-              goto unlock_fault;
+-            }
+-            if (fi.error == 0) { // CAS succeeded
+-              // Stored successfully
+-              goto unlock_success;
+-            }
+-          }
+-
+-          TmpExpected = TmpExpectedUpper;
+-          TmpExpected <<= 64;
+-          TmpExpected |= TmpExpectedLower;
+-        } else {
+-          // Mismatch up front
+-          TmpExpected = TmpActual;
+-        }
+-
+-        // Not successful
+-        // Now we need to check the results to see if we need to try again
+-        u128 FailedResultOurBits = TmpExpected & Mask;
+-        u128 FailedResultNotOurBits = TmpExpected & NegMask;
+-
+-        u128 FailedDesiredOurBits = TmpDesired & Mask;
+-        u128 FailedDesiredNotOurBits = TmpDesired & NegMask;
+-        if ((FailedResultNotOurBits ^ FailedDesiredNotOurBits) != 0) {
+-          // If the bits changed that werent part of our regular CAS then we need to try again
+-          continue;
+-        }
+-        if ((FailedResultOurBits ^ FailedDesiredOurBits) != 0) {
+-          // If the bits changed that we were wanting to change then we have failed and can return
+-          // We need to extract the bits and return them in EXPECTED
+-          u64 FailedResult = FailedResultOurBits >> (Alignment * 8);
+-          SetReg(GPRs, ExpectedReg1, FailedResult & ~0U);
+-          SetReg(GPRs, ExpectedReg2, FailedResult >> 32);
+-          goto unlock_success;
+-        }
+-
+-        // This happens in the case that between Load and CAS that something has store our desired in to the memory location
+-        // This means our CAS fails because what we wanted to store was already stored
+-        u64 FailedResult = FailedResultOurBits >> (Alignment * 8);
+-        SetReg(GPRs, ExpectedReg1, FailedResult & ~0U);
+-        SetReg(GPRs, ExpectedReg2, FailedResult >> 32);
+-        goto unlock_success;
++    if (CrossesSplit(Addr, 8)) {
++      const u64 Expected = (u64)ExpectedUpper << 32 | ExpectedLower;
++      u64 Result;
++      fi = DoSplit(Addr, 8, SplitNew, (u64)DesiredUpper << 32 | DesiredLower, &Expected, &Result);
++      if (!fi.error) {
++        SetReg(GPRs, ExpectedReg1, Result & ~0U);
++        SetReg(GPRs, ExpectedReg2, Result >> 32);
+       }
++      return fi;
+     } else {
+       // Fits within a 16byte region
+       u64 Alignment = Addr & 0b1111;
+@@ -827,9 +810,6 @@
+ unlock_success:
+   fi = (struct fault_info) {0};
+ unlock_fault:
+-  if (SplitLockMutexLocked) {
+-    mutex_unlock(&buslock);
+-  }
+   return fi;
+ }
+ 
+@@ -850,98 +830,11 @@
+ 
+ static struct fault_info DoCAS16(bool Retry, u16 DesiredSrc, u16 ExpectedSrc, u64 Addr, CASExpectedFn16 ExpectedFunction,
+                                  CASDesiredFn16 DesiredFunction, u16* Result) {
+-  bool SplitLockMutexLocked = false;
+   struct fault_info fi;
+ 
+-  if ((Addr & 63) == 63) {
+-    if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS)) {
+-      mutex_lock(&buslock);
+-      SplitLockMutexLocked = true;
+-    }
+-  }
+-
+-  // 16 bit
+   u64 AlignmentMask = 0b1111;
+-  if ((Addr & AlignmentMask) == 15) {
+-    if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS) && !SplitLockMutexLocked) {
+-      mutex_lock(&buslock);
+-      SplitLockMutexLocked = true;
+-    }
+-
+-    // Address crosses over 16byte or 64byte threshold
+-    // Need a dual 8bit CAS loop
+-    u64 AddrUpper = Addr + 1;
+-
+-    while (1) {
+-      u8 ActualUpper = 0;
+-      u8 ActualLower = 0;
+-      // Careful ordering here
+-      fi = LoadAcquire8(AddrUpper, &ActualUpper);
+-      if (fi.error) {
+-        goto unlock_fault;
+-      }
+-      fi = LoadAcquire8(Addr, &ActualLower);
+-      if (fi.error) {
+-        goto unlock_fault;
+-      }
+-
+-      u16 Actual = ((u16)ActualUpper << 8) | ActualLower;
+-
+-      u16 Desired = DesiredFunction(Actual, DesiredSrc);
+-      u8 DesiredLower = Desired;
+-      u8 DesiredUpper = Desired >> 8;
+-
+-      u16 Expected = ExpectedFunction(Actual, ExpectedSrc);
+-      u8 ExpectedLower = Expected;
+-      u8 ExpectedUpper = Expected >> 8;
+-
+-      bool Tear = false;
+-      if (ActualUpper == ExpectedUpper && ActualLower == ExpectedLower) {
+-        fi = StoreCAS8(&ExpectedUpper, DesiredUpper, AddrUpper);
+-        if (fi.error && fi.error != -EAGAIN) {
+-          goto unlock_fault;
+-        }
+-        if (fi.error == 0) { // CAS succeeded
+-          fi = StoreCAS8(&ExpectedLower, DesiredLower, Addr);
+-          if (fi.error && fi.error != -EAGAIN) {
+-            goto unlock_fault;
+-          }
+-          if (fi.error == 0) { // CAS succeeded
+-            // Stored successfully
+-            *Result = Expected;
+-            goto unlock;
+-          } else {
+-            // CAS managed to tear, we cant really solve this
+-            // Continue down the path to let the guest know values werent expected
+-            Tear = true;
+-          }
+-        }
+-
+-        ActualLower = ExpectedLower;
+-      }
+-
+-      // If the bits changed that we were wanting to change then we have failed and can return
+-      // We need to extract the bits and return them in EXPECTED
+-      u16 FailedResult = ActualUpper;
+-      FailedResult <<= 8;
+-      FailedResult |= ActualLower;
+-
+-      if (Retry) {
+-        if (Tear) {
+-          // If we are retrying and tearing then we cant do anything here
+-          // XXX: Resolve with TME
+-          *Result = FailedResult;
+-          goto unlock;
+-        } else {
+-          // We can retry safely
+-        }
+-      } else {
+-        // Without Retry (CAS) then we have failed regardless of tear
+-        // CAS failed but handled successfully
+-        *Result = FailedResult;
+-        goto unlock;
+-      }
+-    }
++  if (CrossesSplit(Addr, sizeof(*Result))) {
++    return (struct fault_info) {.error = -ENOSYS}; // DoSplit does those
+   } else {
+     AlignmentMask = 0b111;
+     if ((Addr & AlignmentMask) == 7) {
+@@ -1159,9 +1052,6 @@
+ unlock:
+   fi = (struct fault_info) {0};
+ unlock_fault:
+-  if (SplitLockMutexLocked) {
+-    mutex_unlock(&buslock);
+-  }
+   return fi;
+ }
+ 
+@@ -1171,128 +1061,11 @@
+ 
+ static struct fault_info DoCAS32(bool Retry, u32 DesiredSrc, u32 ExpectedSrc, u64 Addr, CASExpectedFn32 ExpectedFunction,
+                                  CASDesiredFn32 DesiredFunction, u32* Result) {
+-  bool SplitLockMutexLocked = false;
+   struct fault_info fi;
+ 
+-  if ((Addr & 63) > 60) {
+-    if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS)) {
+-      mutex_lock(&buslock);
+-      SplitLockMutexLocked = true;
+-    }
+-  }
+-
+-  // 32 bit
+   u64 AlignmentMask = 0b1111;
+-  if ((Addr & AlignmentMask) > 12) {
+-    if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS) && !SplitLockMutexLocked) {
+-      mutex_lock(&buslock);
+-      SplitLockMutexLocked = true;
+-    }
+-
+-    // Address crosses over 16byte threshold
+-    // Needs dual 4 byte CAS loop
+-    u64 Alignment = Addr & 0b11;
+-    Addr &= ~0b11;
+-
+-    u64 AddrUpper = Addr + 4;
+-
+-    u64 Mask = ~0U;
+-    Mask <<= Alignment * 8;
+-    u64 NegMask = ~Mask;
+-
+-    // Careful ordering here
+-    while (1) {
+-      u32 LoadOrderUpper = 0;
+-      u32 LoadOrderLower = 0;
+-
+-      fi = LoadAcquire32(AddrUpper, &LoadOrderUpper);
+-      if (fi.error) {
+-        goto unlock_fault;
+-      }
+-      fi = LoadAcquire32(Addr, &LoadOrderLower);
+-      if (fi.error) {
+-        goto unlock_fault;
+-      }
+-      u64 TmpActual = ((u64)LoadOrderUpper << 32) | LoadOrderLower;
+-
+-      u64 Desired = DesiredFunction(TmpActual >> (Alignment * 8), DesiredSrc);
+-      u64 Expected = ExpectedFunction(TmpActual >> (Alignment * 8), ExpectedSrc);
+-
+-      u64 TmpExpected = TmpActual;
+-      TmpExpected &= NegMask;
+-      TmpExpected |= Expected << (Alignment * 8);
+-
+-      u64 TmpDesired = TmpExpected;
+-      TmpDesired &= NegMask;
+-      TmpDesired |= Desired << (Alignment * 8);
+-
+-      bool Tear = false;
+-      if (TmpExpected == TmpActual) {
+-        u32 TmpExpectedLower = TmpExpected;
+-        u32 TmpExpectedUpper = TmpExpected >> 32;
+-
+-        u32 TmpDesiredLower = TmpDesired;
+-        u32 TmpDesiredUpper = TmpDesired >> 32;
+-
+-        fi = StoreCAS32(&TmpExpectedUpper, TmpDesiredUpper, AddrUpper);
+-        if (fi.error && fi.error != -EAGAIN) {
+-          goto unlock_fault;
+-        }
+-        if (fi.error == 0) { // CAS succeeded
+-          fi = StoreCAS32(&TmpExpectedLower, TmpDesiredLower, Addr);
+-          if (fi.error && fi.error != -EAGAIN) {
+-            goto unlock_fault;
+-          }
+-          if (fi.error == 0) { // CAS succeeded
+-            // Stored successfully
+-            *Result = Expected;
+-            goto unlock;
+-          } else {
+-            // CAS managed to tear, we cant really solve this
+-            // Continue down the path to let the guest know values werent expected
+-            Tear = true;
+-          }
+-        }
+-
+-        TmpExpected = TmpExpectedUpper;
+-        TmpExpected <<= 32;
+-        TmpExpected |= TmpExpectedLower;
+-      } else {
+-        // Mismatch up front
+-        TmpExpected = TmpActual;
+-      }
+-
+-      // Not successful
+-      // Now we need to check the results to see if we need to try again
+-      u64 FailedResultOurBits = TmpExpected & Mask;
+-      u64 FailedResultNotOurBits = TmpExpected & NegMask;
+-
+-      u64 FailedDesiredNotOurBits = TmpDesired & NegMask;
+-      if ((FailedResultNotOurBits ^ FailedDesiredNotOurBits) != 0) {
+-        // If the bits changed that werent part of our regular CAS then we need to try again
+-        continue;
+-      }
+-
+-      // This happens in the case that between Load and CAS that something has store our desired in to the memory location
+-      // This means our CAS fails because what we wanted to store was already stored
+-      u32 FailedResult = FailedResultOurBits >> (Alignment * 8);
+-
+-      if (Retry) {
+-        if (Tear) {
+-          // If we are retrying and tearing then we cant do anything here
+-          // XXX: Resolve with TME
+-          *Result = FailedResult;
+-          goto unlock;
+-        } else {
+-          // We can retry safely
+-        }
+-      } else {
+-        // Without Retry (CAS) then we have failed regardless of tear
+-        // CAS failed but handled successfully
+-        *Result = FailedResult;
+-        goto unlock;
+-      }
+-    }
++  if (CrossesSplit(Addr, sizeof(*Result))) {
++    return (struct fault_info) {.error = -ENOSYS}; // DoSplit does those
+   } else {
+     AlignmentMask = 0b111;
+     if ((Addr & AlignmentMask) >= 5) {
+@@ -1439,9 +1212,6 @@
+ unlock:
+   fi = (struct fault_info) {0};
+ unlock_fault:
+-  if (SplitLockMutexLocked) {
+-    mutex_unlock(&buslock);
+-  }
+   return fi;
+ }
+ 
+@@ -1451,129 +1221,11 @@
+ 
+ static struct fault_info DoCAS64(bool Retry, u64 DesiredSrc, u64 ExpectedSrc, u64 Addr, CASExpectedFn64 ExpectedFunction,
+                                  CASDesiredFn64 DesiredFunction, u64* Result) {
+-  bool SplitLockMutexLocked = false;
+   struct fault_info fi;
+ 
+-  if ((Addr & 63) > 56) {
+-    if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS)) {
+-      mutex_lock(&buslock);
+-      SplitLockMutexLocked = true;
+-    }
+-  }
+-
+-  // 64bit
+   u64 AlignmentMask = 0b1111;
+-  if ((Addr & AlignmentMask) > 8) {
+-    if (test_thread_flag(TIF_UNALIGN_ATOMIC_STRICT_SPLIT_LOCKS) && !SplitLockMutexLocked) {
+-      mutex_lock(&buslock);
+-      SplitLockMutexLocked = true;
+-    }
+-
+-    u64 Alignment = Addr & 0b111;
+-    Addr &= ~0b111ULL;
+-    u64 AddrUpper = Addr + 8;
+-
+-    // Crosses a 16byte boundary
+-    // Need to do 256bit atomic, but since that doesnt exist we need to do a dual CAS loop
+-    u128 Mask = ~0ULL;
+-    Mask <<= Alignment * 8;
+-    u128 NegMask = ~Mask;
+-    u128 TmpExpected = 0;
+-    u128 TmpDesired = 0;
+-
+-    while (1) {
+-      u64 LoadOrderUpper = 0;
+-      u64 LoadOrderLower = 0;
+-      fi = LoadAcquire64(AddrUpper, &LoadOrderUpper);
+-      if (fi.error) {
+-        goto unlock_fault;
+-      }
+-      fi = LoadAcquire64(Addr, &LoadOrderLower);
+-      if (fi.error) {
+-        goto unlock_fault;
+-      }
+-      u128 TmpActual = (u128)LoadOrderUpper << 64 | LoadOrderLower;
+-
+-      u128 Desired = DesiredFunction(TmpActual >> (Alignment * 8), DesiredSrc);
+-      u128 Expected = ExpectedFunction(TmpActual >> (Alignment * 8), ExpectedSrc);
+-
+-      // Set up expected
+-      TmpExpected = TmpActual;
+-      TmpExpected &= NegMask;
+-      TmpExpected |= Expected << (Alignment * 8);
+-
+-      // Set up desired
+-      TmpDesired = TmpExpected;
+-      TmpDesired &= NegMask;
+-      TmpDesired |= Desired << (Alignment * 8);
+-
+-      u64 TmpExpectedLower = TmpExpected;
+-      u64 TmpExpectedUpper = TmpExpected >> 64;
+-
+-      u64 TmpDesiredLower = TmpDesired;
+-      u64 TmpDesiredUpper = TmpDesired >> 64;
+-
+-      bool Tear = false;
+-      if (TmpExpected == TmpActual) {
+-        fi = StoreCAS64(&TmpExpectedUpper, TmpDesiredUpper, AddrUpper);
+-        if (fi.error && fi.error != -EAGAIN) {
+-          goto unlock_fault;
+-        }
+-        if (fi.error == 0) { // CAS succeeded
+-          fi = StoreCAS64(&TmpExpectedLower, TmpDesiredLower, Addr);
+-          if (fi.error && fi.error != -EAGAIN) {
+-            goto unlock_fault;
+-          }
+-          if (fi.error == 0) { // CAS succeeded
+-            // Stored successfully
+-            *Result = Expected;
+-            goto unlock;
+-          } else {
+-            // CAS managed to tear, we cant really solve this
+-            // Continue down the path to let the guest know values werent expected
+-            Tear = true;
+-          }
+-        }
+-
+-        TmpExpected = TmpExpectedUpper;
+-        TmpExpected <<= 64;
+-        TmpExpected |= TmpExpectedLower;
+-      } else {
+-        // Mismatch up front
+-        TmpExpected = TmpActual;
+-      }
+-
+-      // Not successful
+-      // Now we need to check the results to see if we need to try again
+-      u128 FailedResultOurBits = TmpExpected & Mask;
+-      u128 FailedResultNotOurBits = TmpExpected & NegMask;
+-
+-      u128 FailedDesiredNotOurBits = TmpDesired & NegMask;
+-      if ((FailedResultNotOurBits ^ FailedDesiredNotOurBits) != 0) {
+-        // If the bits changed that werent part of our regular CAS then we need to try again
+-        continue;
+-      }
+-
+-      // This happens in the case that between Load and CAS that something has store our desired in to the memory location
+-      // This means our CAS fails because what we wanted to store was already stored
+-      u64 FailedResult = FailedResultOurBits >> (Alignment * 8);
+-
+-      if (Retry) {
+-        if (Tear) {
+-          // If we are retrying and tearing then we cant do anything here
+-          // XXX: Resolve with TME
+-          *Result = FailedResult;
+-          goto unlock;
+-        } else {
+-          // We can retry safely
+-        }
+-      } else {
+-        // Without Retry (CAS) then we have failed regardless of tear
+-        // CAS failed but handled successfully
+-        *Result = FailedResult;
+-        goto unlock;
+-      }
+-    }
++  if (CrossesSplit(Addr, sizeof(*Result))) {
++    return (struct fault_info) {.error = -ENOSYS}; // DoSplit does those
+   } else {
+     // Fits within a 16byte region
+     u64 Alignment = Addr & AlignmentMask;
+@@ -1644,9 +1296,6 @@
+ unlock:
+   fi = (struct fault_info) {0};
+ unlock_fault:
+-  if (SplitLockMutexLocked) {
+-    mutex_unlock(&buslock);
+-  }
+   return fi;
+ }
+ 
+@@ -1676,7 +1325,14 @@
+ 
+   // 8bit cant be unaligned
+   // Only need to handle 16, 32, 64
+-  if (Size == 2) {
++  if (CrossesSplit(Addr, Size)) {
++    const u64 Expected = GetReg(GPRs, ExpectedReg) & (~0ULL >> (64 - Size * 8));
++    u64 Res = 0;
++    fi = DoSplit(Addr, Size, SplitNew, GetReg(GPRs, DesiredReg), &Expected, &Res);
++    if (!fi.error) {
++      SetReg(GPRs, ExpectedReg, Res);
++    }
++  } else if (Size == 2) {
+     u16 Res = 0;
+     fi = DoCAS16(false, GetReg(GPRs, DesiredReg), GetReg(GPRs, ExpectedReg), Addr, CASSwap16, CASSwap16, &Res);
+ 
+@@ -1805,7 +1461,24 @@
+   u8 Op = (Instr >> 12) & 0xF;
+   struct fault_info fi = {0};
+ 
+-  if (Size == 2) {
++  if (CrossesSplit(Addr, Size)) {
++    SplitFn Fn;
++
++    switch (Op) {
++    case ATOMIC_ADD_OP: Fn = CASADDDesired64; break;
++    case ATOMIC_CLR_OP: Fn = CASBICDesired64; break;
++    case ATOMIC_EOR_OP: Fn = CASEORDesired64; break;
++    case ATOMIC_SET_OP: Fn = CASORDesired64; break;
++    case ATOMIC_SWAP_OP: Fn = SplitNew; break;
++    default: pr_warn("Unhandled JIT SIGBUS Atomic mem op 0x%02x\n", Op); return (struct fault_info) {.error = -ENOSYS};
++    }
++
++    u64 Res = 0;
++    fi = DoSplit(Addr, Size, Fn, GetReg(GPRs, SourceReg), NULL, &Res);
++    if (!fi.error) {
++      SetReg(GPRs, ResultReg, Res);
++    }
++  } else if (Size == 2) {
+     CASDesiredFn16 DesiredFunction = NULL;
+ 
+     switch (Op) {
+@@ -1923,7 +1596,10 @@
+   u64 Addr = GetReg(GPRs, AddressReg) + Offset;
+   struct fault_info fi = {0};
+ 
+-  if (Size == 2) {
++  if (CrossesSplit(Addr, Size)) {
++    u64 Res;
++    fi = DoSplit(Addr, Size, SplitNew, GetReg(GPRs, DataReg), NULL, &Res);
++  } else if (Size == 2) {
+     u16 Res;
+     fi = DoCAS16(false, GetReg(GPRs, DataReg),
+                  0, // Unused
