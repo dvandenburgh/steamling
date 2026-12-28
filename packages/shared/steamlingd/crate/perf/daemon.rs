@@ -5,6 +5,8 @@
 // The D-Bus API is the Python daemon's, name for name: org.steamling.Perf at /org/steamling/Perf,
 // org.steamling.Perf1 (JSON-returning methods for Governor and steamling-perf, Profile
 // properties) and steamos-manager's PerformanceProfile1, GpuPerformanceLevel1 and CpuScaling1.
+// It also keeps Steam's battery charge limit (BatteryChargeLimit1, charge.rs).
+use super::charge::{self, Charge};
 use super::profiles::{self as pp, Eff, Factory};
 use crate::sys::{self, read, Result};
 use serde_json::{json, Value};
@@ -29,6 +31,7 @@ const NATIVE: &str = "org.steamling.Perf1";
 const IFACE_PROFILE: &str = "com.steampowered.SteamOSManager1.PerformanceProfile1";
 const IFACE_GPU: &str = "com.steampowered.SteamOSManager1.GpuPerformanceLevel1";
 const IFACE_CPU: &str = "com.steampowered.SteamOSManager1.CpuScaling1";
+const IFACE_CHARGE: &str = "com.steampowered.SteamOSManager1.BatteryChargeLimit1";
 const GOVERNOR: &str = "schedutil";
 
 fn log(msg: &str) {
@@ -185,6 +188,7 @@ pub struct Perf {
     gpu_level: String,
     manual_mhz: u32,
     external_power: bool,
+    charge: Charge,
 }
 
 type Io<T> = std::result::Result<T, String>;
@@ -200,13 +204,22 @@ impl Perf {
             gpu_level: "auto".into(),
             manual_mhz: 0,
             external_power: false,
+            charge: Charge::probe(),
         };
         p.load_config();
         p.profile = p.eff.as_ref().map(|e| e.default.clone()).unwrap_or_default();
         p.manual_mhz = p.gpu_top_mhz();
         p.external_power = p.hw.external_power();
         p.restore_state();
+        p.update_charge();
         p
+    }
+
+    /// The charge limit's part of a change of power, which no other part waits for.
+    fn update_charge(&mut self) {
+        if let Err(e) = self.charge.update() {
+            log(&format!("charge limit: {e}"));
+        }
     }
 
     fn load_config(&mut self) {
@@ -376,6 +389,9 @@ impl Perf {
                 m.insert("AvailableCpuScalingGovernors".into(), v(ZValue::from(vec![GOVERNOR.to_string()])));
                 m.insert("CpuScalingGovernor".into(), v(ZValue::from(self.hw.governor())));
             }
+            IFACE_CHARGE => {
+                m.insert("MaxChargeLevel".into(), v(ZValue::from(self.charge.limit().unwrap_or(-1))));
+            }
             _ => {}
         }
         m
@@ -456,12 +472,13 @@ impl Perf {
             levels.extend(t.keys().cloned()); // a BTreeMap: sorted, as sorted() gave
         }
         json!({"soc": self.hw.soc, "underclock_levels": levels, "cpu_policies": self.hw.policies,
-               "governors": [GOVERNOR], "gpu_freqs": self.hw.gpu_freqs})
+               "governors": [GOVERNOR], "gpu_freqs": self.hw.gpu_freqs, "charge_limit": self.charge.available()})
     }
 
     /// Called by the power_supply udev rule. Clocks only move when the answer changes, and only
     /// once Steam has picked a profile (state file), as at boot.
     fn power_changed(&mut self) -> Io<Value> {
+        self.update_charge();
         let now = self.hw.external_power();
         if now == self.external_power {
             return Ok(json!({"external_power": now, "changed": false}));
@@ -486,7 +503,8 @@ impl Perf {
     fn status(&self) -> Value {
         let mut st = json!({"profile": self.profile, "running_profile": self.running_profile(),
                             "external_power": self.external_power, "gpu_level": self.gpu_level,
-                            "manual_mhz": self.manual_mhz, "soc": self.hw.soc, "warnings": self.warnings});
+                            "manual_mhz": self.manual_mhz, "soc": self.hw.soc, "warnings": self.warnings,
+                            "charge": self.charge.status()});
         let cpu: Option<BTreeMap<String, i64>> = self
             .hw
             .policies
@@ -712,6 +730,33 @@ impl GpuIface {
     }
 }
 
+struct ChargeIface(Shared);
+
+#[interface(name = "com.steampowered.SteamOSManager1.BatteryChargeLimit1")]
+impl ChargeIface {
+    /// -1 for none, as steamos-manager has it.
+    #[zbus(property(emits_changed_signal = "false"))]
+    async fn max_charge_level(&self) -> i32 {
+        self.0.lock().unwrap().charge.limit().unwrap_or(-1)
+    }
+
+    #[zbus(property)]
+    async fn set_max_charge_level(&mut self, v: i32) -> fdo::Result<()> {
+        let r = self.0.lock().unwrap().charge.set_limit(charge::limit_of(v));
+        if let Err(e) = r {
+            log(&format!("set MaxChargeLevel failed: {e}"));
+            return Err(fdo::Error::Failed(e.to_string()));
+        }
+        emit(&self.0, &[IFACE_CHARGE]).await;
+        Ok(())
+    }
+
+    #[zbus(property(emits_changed_signal = "const"))]
+    async fn suggested_minimum_limit(&self) -> i32 {
+        charge::LOWEST
+    }
+}
+
 struct CpuIface(Shared);
 
 #[interface(name = "com.steampowered.SteamOSManager1.CpuScaling1")]
@@ -739,8 +784,10 @@ impl CpuIface {
 }
 
 pub fn reset_stock() -> Result<()> {
+    // the battery first: a clock that can't be put back is no reason to leave it resting
+    let charged = Charge::probe().release();
     Hardware::probe().reset_stock()?;
-    Ok(())
+    Ok(charged?)
 }
 
 pub fn run() -> Result<()> {
@@ -751,6 +798,7 @@ pub fn run() -> Result<()> {
             .serve_at(OBJ, ProfileIface(perf.clone()))?
             .serve_at(OBJ, GpuIface(perf.clone()))?
             .serve_at(OBJ, CpuIface(perf.clone()))?
+            .serve_at(OBJ, ChargeIface(perf.clone()))?
             .name(BUS)?
             .build()
             .await?;

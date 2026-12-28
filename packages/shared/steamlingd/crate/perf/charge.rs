@@ -1,0 +1,211 @@
+// The battery's charge limit, which Steam sets with its own Battery Charge Limit slider (served to
+// steamos-manager over remotes.d, like the power profiles). The RP6's battery firmware never takes
+// an end threshold: the request times out. So the limit is kept the way LineageOS keeps it on these
+// handhelds: once the battery is up to it, its charge current goes to 0, which leaves the charger
+// running the handheld while the battery rests, and once the charge has fallen a little below it,
+// the current goes back up.
+//
+// Only a battery whose driver takes a charge current (constant_charge_current, and its _max to go
+// back to) can have a limit. While one is set, perfd hears of each change of the battery on a
+// charger (61-steamling-power.rules), and the limit file is what tells udev to pass those on.
+use crate::sys;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+pub const LIMIT_FILE: &str = "/var/lib/steamling/charge-limit";
+const POWER_SUPPLY: &str = "/sys/class/power_supply";
+/// The lowest limit Steam's slider offers.
+pub const LOWEST: i32 = 50;
+/// How far the charge falls below the limit before the battery charges again, so that a game on a
+/// charger too small for it doesn't stop and start the charging at every percent.
+const MARGIN: i32 = 5;
+
+/// Whether the battery should rest: at or past the limit it does, well below it it charges, and in
+/// between it stays as it is.
+pub fn rest(limit: Option<i32>, capacity: i32, resting: bool) -> bool {
+    match limit {
+        None => false,
+        Some(l) if capacity >= l => true,
+        Some(l) if capacity <= l - MARGIN => false,
+        Some(_) => resting,
+    }
+}
+
+/// What Steam asks for, as the limit kept: -1 (or 0, or 100) is none.
+pub fn limit_of(asked: i32) -> Option<i32> {
+    (1..100).contains(&asked).then(|| asked.max(LOWEST))
+}
+
+pub struct Charge {
+    /// The battery's folder in /sys, if its charge current can be set.
+    battery: Option<PathBuf>,
+    file: PathBuf,
+    limit: Option<i32>,
+}
+
+impl Charge {
+    pub fn probe() -> Self {
+        Self::at(Path::new(POWER_SUPPLY), Path::new(LIMIT_FILE))
+    }
+
+    fn at(supplies: &Path, file: &Path) -> Self {
+        let battery = sys::list(supplies)
+            .into_iter()
+            .map(|n| supplies.join(n))
+            .find(|b| sys::read_or(b.join("type"), "") == "Battery")
+            .filter(|b| b.join("constant_charge_current").exists() && max_of(b).is_some_and(|m| m > 0));
+        let limit =
+            battery.as_ref().and_then(|_| fs::read_to_string(file).ok()?.trim().parse().ok()).and_then(limit_of);
+        Charge { battery, file: file.to_path_buf(), limit }
+    }
+
+    pub fn available(&self) -> bool {
+        self.battery.is_some()
+    }
+
+    pub fn limit(&self) -> Option<i32> {
+        self.limit
+    }
+
+    /// Keeps a new limit, or none, and acts on it at once.
+    pub fn set_limit(&mut self, limit: Option<i32>) -> io::Result<()> {
+        if self.battery.is_none() {
+            return Err(io::Error::new(io::ErrorKind::Unsupported, "this battery's charge current can't be set"));
+        }
+        match limit {
+            Some(l) => sys::atomic_write(&self.file, &format!("{l}\n"))?,
+            None => {
+                // the battery charges again before the limit is forgotten
+                self.release()?;
+                match fs::remove_file(&self.file) {
+                    Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                    _ => {}
+                }
+            }
+        }
+        self.limit = limit;
+        self.update()
+    }
+
+    /// Stops or starts the charging as the battery's charge now calls for. Nothing is written when
+    /// nothing changes, and without a limit only a rest this left behind is undone, never one of
+    /// somebody else's.
+    pub fn update(&mut self) -> io::Result<()> {
+        let Some(battery) = &self.battery else { return Ok(()) };
+        let current = battery.join("constant_charge_current");
+        let resting = sys::read(&current)?.parse::<i64>().map_err(io::Error::other)? == 0;
+        let capacity = sys::read(battery.join("capacity"))?.parse::<i32>().map_err(io::Error::other)?;
+        let want = rest(self.limit, capacity, resting);
+        if want && !resting {
+            fs::write(&current, "0")?;
+        } else if !want && resting && self.limit.is_some() {
+            fs::write(
+                &current,
+                max_of(battery).ok_or_else(|| io::Error::other("no charge current to go back to"))?.to_string(),
+            )?;
+        }
+        Ok(())
+    }
+
+    /// When perfd stops, whatever the reason: the battery charges again, so a limit never outlives
+    /// the daemon that keeps it. Only a rest of the limit's is undone.
+    pub fn release(&self) -> io::Result<()> {
+        let Some(battery) = &self.battery else { return Ok(()) };
+        if self.limit.is_none() || sys::read(battery.join("constant_charge_current"))? != "0" {
+            return Ok(());
+        }
+        let max = max_of(battery).ok_or_else(|| io::Error::other("no charge current to go back to"))?;
+        fs::write(battery.join("constant_charge_current"), max.to_string())
+    }
+
+    pub fn status(&self) -> serde_json::Value {
+        let Some(battery) = &self.battery else { return serde_json::Value::Null };
+        let read = |a: &str| sys::read(battery.join(a)).ok();
+        serde_json::json!({
+            "limit": self.limit,
+            "capacity": read("capacity").and_then(|c| c.parse::<i32>().ok()),
+            "charge_current_ua": read("constant_charge_current").and_then(|c| c.parse::<i64>().ok()),
+            "status": read("status"),
+        })
+    }
+}
+
+fn max_of(battery: &Path) -> Option<i64> {
+    sys::read(battery.join("constant_charge_current_max")).ok()?.parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_rests_at_the_limit_and_charges_well_below_it() {
+        assert!(!rest(None, 100, true));
+        assert!(rest(Some(80), 80, false));
+        assert!(rest(Some(80), 95, false));
+        // between the two it stays as it was, either way
+        assert!(rest(Some(80), 77, true));
+        assert!(!rest(Some(80), 77, false));
+        assert!(!rest(Some(80), 75, true));
+    }
+
+    #[test]
+    fn what_steam_asks_for() {
+        assert_eq!([-1, 0, 100, 120].map(limit_of), [None; 4]);
+        assert_eq!([80, 99, 20].map(limit_of), [Some(80), Some(99), Some(LOWEST)]);
+    }
+
+    #[test]
+    fn a_battery_with_a_limit() {
+        let root = std::env::temp_dir().join(format!("steamlingd-charge-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (bat, file) = (root.join("psy/qcom-battmgr-bat"), root.join("state/charge-limit"));
+        fs::create_dir_all(&bat).unwrap();
+        fs::create_dir_all(root.join("psy/qcom-battmgr-usb")).unwrap();
+        let put = |a: &str, v: &str| fs::write(bat.join(a), format!("{v}\n")).unwrap();
+        let current = || fs::read_to_string(bat.join("constant_charge_current")).unwrap().trim().to_string();
+        put("type", "Battery");
+        put("capacity", "79");
+        put("constant_charge_current", "3000000");
+        put("constant_charge_current_max", "3000000");
+        fs::write(root.join("psy/qcom-battmgr-usb/type"), "USB\n").unwrap();
+
+        let mut charge = Charge::at(&root.join("psy"), &file);
+        assert!(charge.available() && charge.limit().is_none());
+        charge.set_limit(Some(80)).unwrap();
+        assert_eq!((current(), fs::read_to_string(&file).unwrap()), ("3000000".into(), "80\n".into()));
+        put("capacity", "80");
+        charge.update().unwrap();
+        assert_eq!(current(), "0");
+        // a new perfd finds the limit, and the rest, where they were
+        let mut charge = Charge::at(&root.join("psy"), &file);
+        assert_eq!(charge.limit(), Some(80));
+        put("capacity", "76");
+        charge.update().unwrap();
+        assert_eq!(current(), "0");
+        put("capacity", "75");
+        charge.update().unwrap();
+        assert_eq!(current(), "3000000");
+        // stopping leaves the battery charging, and so does turning the limit off
+        put("capacity", "81");
+        charge.update().unwrap();
+        charge.release().unwrap();
+        assert_eq!(current(), "3000000");
+        charge.update().unwrap();
+        assert_eq!(current(), "0");
+        charge.set_limit(None).unwrap();
+        assert_eq!(current(), "3000000");
+        assert!(!file.exists());
+        // without a limit, a rest that somebody else asked for stays
+        put("constant_charge_current", "0");
+        charge.update().unwrap();
+        charge.release().unwrap();
+        assert_eq!(current(), "0");
+        // a battery that can't be held to a limit isn't offered one
+        fs::remove_file(bat.join("constant_charge_current_max")).unwrap();
+        let mut charge = Charge::at(&root.join("psy"), &file);
+        assert!(!charge.available() && charge.set_limit(Some(80)).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+}
