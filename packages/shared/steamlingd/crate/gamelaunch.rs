@@ -114,6 +114,7 @@ const NS_DLSS_QUICK: Duration = Duration::from_millis(100);
 pub struct Sys {
     tweaks: String,
     fex_profiles: String,
+    fex_config: String,
     turnip_arm: String,
     turnip_x86: String,
     // The x86 drivers live only in the FEX rootfs image, which pressure-vessel and FEX alike
@@ -139,6 +140,7 @@ impl Sys {
         Sys {
             tweaks: "/etc/steamling/game-tweaks.json".into(),
             fex_profiles: "/usr/share/steamling/fex-profiles.json".into(),
+            fex_config: "/usr/share/fex-emu/Config.json".into(),
             turnip_arm: "/usr/share/steamling/vk-arm".into(),
             turnip_x86: "/usr/share/steamling/vk-x86".into(),
             container_vk_list: "/usr/share/fex-emu/vk-x86-container.list".into(),
@@ -832,14 +834,29 @@ impl Launch {
             Some(Value::String(id)) if profiles.contains_key(id) => (&profiles[id], id == "default"),
             _ => (&profiles["default"], true),
         };
-        // Valve's FEX compat tool (x86 tools, native x86 games) only reads this string; Steam
-        // exports it empty, so empty counts as unset. "default" equals Valve's own defaults:
-        // nothing to say.
+        // Valve's FEX compat tool (x86 tools, native x86 games) reads this string; Steam exports it
+        // empty, so empty counts as unset. "default" equals Valve's own defaults: nothing to say.
         let steam = py::setting(profile.get("steam"));
         if !steam.is_empty() && !is_default && self.env.get_or("STEAM_COMPAT_FEX_CONFIG").is_empty() {
             self.env.set("STEAM_COMPAT_FEX_CONFIG", &steam)?;
         }
-        if !is_arm(tool) {
+        // What goes to FEX from here outranks its own files for single games (exact x87 for Assassin's
+        // Creed, say), so a value that the FEX it goes to has anyway stays out.
+        let arm = is_arm(tool);
+        let theirs = match tool {
+            Some(t) if arm => py::pjoin(t, "files/share/fex-emu/Config.json"),
+            _ => self.sys.fex_config.clone(),
+        };
+        let theirs = read_json(&theirs).unwrap_or_default();
+        let mut cfg = profile["config"].as_object().cloned().unwrap_or_default();
+        cfg.retain(|k, v| theirs["Config"].get(k) != Some(v));
+        if !arm {
+            // The system's FEX and Valve's each have files of their own, and both read this. Valve's
+            // knows nothing of split locks.
+            cfg.insert("StrictInProcessSplitLocks".into(), "1".into());
+            for (key, value) in &cfg {
+                self.env.setdefault(&format!("FEX_{}", key.to_uppercase()), py::setting(Some(value)))?;
+            }
             return Ok(());
         }
         // Proton points its FEX at its own share/fex-emu (FEX_APP_CONFIG_LOCATION), whose
@@ -848,7 +865,6 @@ impl Launch {
         // profile, Steam's per-game values and Proton's per-game overrides. Copying the system
         // FEX config in as well, as this used to, overrode that tuning with FEX's generic
         // defaults in every game.
-        let mut cfg = profile["config"].as_object().cloned().unwrap_or_default();
         if is_default {
             cfg.extend(self.steam_fex_values());
         }
@@ -2110,6 +2126,7 @@ mod tests {
         Sys {
             tweaks: t.p("etc/game-tweaks.json"),
             fex_profiles: t.p("share/fex-profiles.json"),
+            fex_config: t.p("fex-emu/Config.json"),
             turnip_arm: t.p("share/vk-arm"),
             turnip_x86: t.p("share/vk-x86"),
             container_vk_list: t.p("share/vk-x86-container.list"),
@@ -2212,6 +2229,42 @@ mod tests {
         // FEX logs into a Proton log
         assert_eq!(written_config(&t, "default", &[("PROTON_LOG", "1")])["Config"]["SilentLog"], "0");
         assert!(written_config(&t, "default", &[("PROTON_LOG", "0")])["Config"].get("SilentLog").is_none());
+        // what Proton's own file says already stays out, so that FEX's files for single games count
+        t.write(
+            "Proton 11.0 (ARM64)/files/share/fex-emu/Config.json",
+            r#"{"Config": {"TSOEnabled": "1", "Multiblock": "0"}}"#,
+        );
+        assert_eq!(written_config(&t, "default", &[])["Config"], json!({"Multiblock": "1"}));
+        assert_eq!(written_config(&t, "fast", &[])["Config"], json!({"TSOEnabled": "0", "Multiblock": "1"}));
+        let steam = written_config(&t, "default", &[("STEAM_FEX_TSOENABLED", "1")]);
+        assert_eq!(steam["Config"]["TSOEnabled"], "1");
+    }
+
+    #[test]
+    fn x86_protons_and_games_get_the_preset_too() {
+        let t = Tmp::new("fexx86");
+        t.write(
+            "fex-emu/Config.json",
+            r#"{"Config": {"RootFS": "/r", "X87ReducedPrecision": "1", "StrictInProcessSplitLocks": "1"}}"#,
+        );
+        let tool = t.mkdir("Proton 11.0");
+        let profiles = settings(json!({
+            "default": {"config": {"X87ReducedPrecision": "1", "StrictInProcessSplitLocks": "1"}},
+            "compatible": {"config": {"X87ReducedPrecision": "0", "Multiblock": "0"}, "steam": "TSOEnabled:1,Multiblock:0"},
+        }));
+        let run = |profile: &str, tool: Option<&str>, env: &[(&str, &str)]| {
+            let mut l = launch(&t, env);
+            l.apply_fex(&settings(json!({"fexProfile": profile})), Some("1"), &profiles, tool).unwrap();
+            assert_eq!(env_of(&l, "FEX_APP_CONFIG"), None);
+            ["X87REDUCEDPRECISION", "MULTIBLOCK", "STRICTINPROCESSSPLITLOCKS"]
+                .map(|k| env_of(&l, &format!("FEX_{k}")).unwrap_or("-".into()))
+                .join(" ")
+        };
+        assert_eq!(run("default", Some(&tool), &[]), "- - 1");
+        assert_eq!(run("compatible", Some(&tool), &[]), "0 0 1");
+        assert_eq!(run("compatible", None, &[]), "0 0 1");
+        // one in the game's launch options stays
+        assert_eq!(run("compatible", None, &[("FEX_MULTIBLOCK", "1")]), "0 1 1");
     }
 
     // ------------------------------------------------------------------ Steam's caches
