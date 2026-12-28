@@ -390,12 +390,14 @@ impl Init {
             "retroarch" => self.seed_retroarch(),
             "armsx2" => {
                 // The old folder has to move first, or an upgraded handheld gets fresh settings, the
-                // setup wizard and no memory cards.
+                // setup wizard and no memory cards. Only where there's no new one: its memory cards are
+                // the ones that are played on, and a reset takes nothing but its settings file away.
                 let (old, new) = (self.config("PCSX2"), self.config("ARMSX2"));
-                if old.join("inis/PCSX2.ini").is_file() && !new.join("inis/PCSX2.ini").is_file() {
-                    let copied = fs::create_dir_all(&new)
-                        .and_then(|()| Command::new("cp").arg("-a").arg(old.join(".")).arg(&new).status());
-                    attempt("can't copy PCSX2's folder for ARMSX2", copied);
+                if old.join("inis/PCSX2.ini").is_file()
+                    && !new.exists()
+                    && attempt("can't copy PCSX2's folder for ARMSX2", self.copy_folder(&old, &new)).is_none()
+                {
+                    return; // for the next login to try again
                 }
                 self.settings("ini", "PCSX2.ini", new.join("inis/PCSX2.ini"), Some("armsx2-PCSX2"));
             }
@@ -439,6 +441,19 @@ impl Init {
             }
             _ => {}
         }
+    }
+
+    /// Whole or not at all.
+    fn copy_folder(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let part = with_end(to, ".part");
+        let _ = fs::remove_dir_all(&part);
+        fs::create_dir_all(&part)?;
+        let done = Command::new("cp").arg("-a").arg(from.join(".")).arg(&part).status()?;
+        if !done.success() {
+            let _ = fs::remove_dir_all(&part);
+            return Err(io::Error::other(format!("cp: {done}")));
+        }
+        fs::rename(&part, to)
     }
 
     /// Whole or not at all, since half a disk would never be replaced.
@@ -811,6 +826,26 @@ mod tests {
         d.write(file, &ini("XInput2/0/Virtual core pointer"));
         init.seed("dolphin");
         assert!(!d.read(file).contains("X = 1") && d.read(&format!("{file}{kept}")).contains("X = 1"));
+    }
+
+    #[test]
+    fn ps2_memory_cards_move_once_and_outlast_a_reset() {
+        let d = Dir::new("armsx2");
+        let init = d.init();
+        init.render_all().unwrap();
+        let (old, new) = ("home/.config/PCSX2", "home/.config/ARMSX2");
+        d.write(&format!("{old}/inis/PCSX2.ini"), "[UI]\nTheme = theirs\n");
+        d.write(&format!("{old}/memcards/Mcd001.ps2"), "old saves");
+        init.seed("armsx2");
+        assert!(d.read(&format!("{new}/inis/PCSX2.ini")).contains("Theme = theirs"));
+        assert_eq!(d.read(&format!("{new}/memcards/Mcd001.ps2")), "old saves");
+        assert!(!d.0.join(format!("{new}.part")).exists());
+        // played on since
+        d.write(&format!("{new}/memcards/Mcd001.ps2"), "new saves");
+        init.reset("armsx2");
+        init.seed("armsx2");
+        assert_eq!(d.read(&format!("{new}/memcards/Mcd001.ps2")), "new saves");
+        assert_eq!(d.read(&format!("{new}/inis/PCSX2.ini")), d.read("work/new/PCSX2.ini"));
     }
 
     #[test]
