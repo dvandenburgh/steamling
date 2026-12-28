@@ -42,3 +42,9 @@ and `0009-` there), rebased from 0.83.0. Numbers are never reused.
   handheld is on; it now waits for a key to send. The controller target keeps its 250 reports a
   second, which Steam expects of a Steam Deck. The idea is RetroForge's (their 0005, which does the
   same for targets not used here). Goes upstream with 0009.
+- `0012-feat-source-follow-a-gamepad-whose-ranges-change.patch` (ours): the ranges of the axes were read
+  once, when the pad was opened, and a calibration or a new stick response in Governor changes them.
+  Until the next restart every value was then scaled by the old range: with Full Tilt at 80%, a full
+  push came out as 80%. The gamepad driver now sends SYN_CONFIG with a new range (kernel patch 1356)
+  and the source reads the ranges again. Tests cover the scaling and the signal. Goes upstream with
+  0009.

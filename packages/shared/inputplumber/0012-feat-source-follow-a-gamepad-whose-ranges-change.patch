@@ -1,0 +1,178 @@
+From: Steamling
+Subject: [PATCH] feat(source): follow a gamepad whose ranges change while it's open
+
+The evdev gamepad source reads the ranges of the axes once, when it opens the device, and scales
+every value by them. A driver can change them later: Steamling's gamepad driver does when the
+sticks are calibrated or their response is set. Until InputPlumber was started again, the pad was
+still scaled by the old range, so with the edge moved in to 80% a full push came out as 80%.
+
+SYN_CONFIG is evdev's event for a device that changed. Read the ranges again when it comes, for
+the source device and for its event translator.
+
+Tests check that values go by the new range, and that no other event is taken for the signal.
+---
+diff --git a/src/input/event/evdev/translator.rs b/src/input/event/evdev/translator.rs
+index 96ece11..42cf3a8 100644
+--- a/src/input/event/evdev/translator.rs
++++ b/src/input/event/evdev/translator.rs
+@@ -53,6 +53,11 @@ pub struct EventTranslator {
+ }
+ 
+ impl EventTranslator {
++    /// Use the given ranges to normalize events from now on.
++    pub fn set_abs_info(&mut self, abs_info: HashMap<evdev::AbsoluteAxisCode, AbsInfo>) {
++        self.abs_info = abs_info;
++    }
++
+     /// Creates a new translator for the given capability map.
+     pub fn new(
+         capability_map: &CapabilityMapConfigV2,
+diff --git a/src/input/source/evdev/gamepad.rs b/src/input/source/evdev/gamepad.rs
+index 32dad4d..fd78e13 100644
+--- a/src/input/source/evdev/gamepad.rs
++++ b/src/input/source/evdev/gamepad.rs
+@@ -4,7 +4,7 @@ use std::{collections::HashMap, error::Error};
+ 
+ use evdev::{
+     AbsInfo, AbsoluteAxisCode, Device, EventType, FFEffect, FFEffectData, FFEffectKind, FFReplay,
+-    FFTrigger, InputEvent,
++    FFTrigger, InputEvent, SynchronizationCode,
+ };
+ use nix::fcntl::{FcntlArg, OFlag};
+ use packed_struct::types::SizedInteger;
+@@ -61,12 +61,7 @@ impl GamepadEventDevice {
+         nix::fcntl::fcntl(fd, FcntlArg::F_SETFL(OFlag::O_NONBLOCK))?;
+ 
+         // Query information about the device to get the absolute ranges
+-        let mut axes_info = HashMap::new();
+-        for (axis, info) in device.get_absinfo()? {
+-            log::trace!("Found axis: {:?}", axis);
+-            log::trace!("Found info: {:?}", info);
+-            axes_info.insert(axis, info);
+-        }
++        let axes_info = read_axes_info(&device)?;
+ 
+         // Create an event translator if a capability map was given
+         let translator = capability_map.map(|map| EventTranslator::new(&map, axes_info.clone()));
+@@ -83,6 +78,21 @@ impl GamepadEventDevice {
+         })
+     }
+ 
++    /// Read the ranges of the axes again. A driver can change them while the device is open, for
++    /// example when it is calibrated, and every value is scaled by them.
++    fn refresh_axes_info(&mut self) {
++        match read_axes_info(&self.device) {
++            Ok(axes_info) => {
++                log::debug!("The ranges of the axes changed: {axes_info:?}");
++                if let Some(translator) = self.translator.as_mut() {
++                    translator.set_abs_info(axes_info.clone());
++                }
++                self.axes_info = axes_info;
++            }
++            Err(e) => log::warn!("Failed to read the new ranges of the axes: {e}"),
++        }
++    }
++
+     /// Translate the given evdev event into a native event
+     fn translate(&mut self, event: InputEvent) -> Option<NativeEvent> {
+         log::trace!("Received event: {:?}", event);
+@@ -529,6 +539,10 @@ impl SourceInputDevice for GamepadEventDevice {
+             events
+         };
+ 
++        if events.iter().any(is_config_change) {
++            self.refresh_axes_info();
++        }
++
+         // Convert the events into native events if no translator exists
+         if self.translator.is_none() {
+             let translated_events: Vec<NativeEvent> = events
+@@ -823,8 +837,88 @@ impl Debug for GamepadEventDevice {
+     }
+ }
+ 
++/// Query the device for the ranges of its axes.
++fn read_axes_info(device: &Device) -> std::io::Result<HashMap<AbsoluteAxisCode, AbsInfo>> {
++    let axes_info: HashMap<_, _> = device.get_absinfo()?.collect();
++    log::trace!("Found axes: {axes_info:?}");
++    Ok(axes_info)
++}
++
++/// Whether this is the driver saying that something about the device itself changed.
++fn is_config_change(event: &InputEvent) -> bool {
++    event.event_type() == EventType::SYNCHRONIZATION
++        && event.code() == SynchronizationCode::SYN_CONFIG.0
++}
++
+ // Returns a value between 0.0 and 1.0 based on the given value with its
+ // maximum.
+ fn normalize_unsigned_value(raw_value: f64, max: f64) -> f64 {
+     raw_value / max
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::input::event::value::InputValue;
++
++    fn stick_map() -> CapabilityMapConfigV2 {
++        serde_yaml::from_str(
++            r#"
++version: 2
++kind: CapabilityMap
++name: test
++id: test
++mapping:
++  - name: Left Stick X
++    source_events:
++      - evdev:
++          event_type: ABS
++          event_code: ABS_X
++          value_type: joystick_x
++    target_event:
++      gamepad:
++        axis:
++          name: LeftStick
++"#,
++        )
++        .unwrap()
++    }
++
++    fn range(max: i32) -> HashMap<AbsoluteAxisCode, AbsInfo> {
++        HashMap::from([(AbsoluteAxisCode::ABS_X, AbsInfo::new(0, -max, max, 0, 0, 0))])
++    }
++
++    #[test]
++    fn a_new_range_is_the_one_values_are_scaled_by() {
++        let push = InputEvent::new(EventType::ABSOLUTE.0, AbsoluteAxisCode::ABS_X.0, 760);
++        let mut translator = EventTranslator::new(&stick_map(), range(950));
++        let x = |translator: &mut EventTranslator| {
++            let events = translator.translate(&push);
++            assert_eq!(
++                events[0].as_capability(),
++                Capability::Gamepad(Gamepad::Axis(GamepadAxis::LeftStick))
++            );
++            match events[0].get_value() {
++                InputValue::Vector2 { x: Some(x), .. } => x,
++                value => panic!("not a stick: {value:?}"),
++            }
++        };
++        assert!((x(&mut translator) - 0.8).abs() < 1e-9);
++        translator.set_abs_info(range(760));
++        assert_eq!(x(&mut translator), 1.0);
++    }
++
++    #[test]
++    fn only_a_config_event_is_a_config_change() {
++        let sync =
++            |code: SynchronizationCode| InputEvent::new(EventType::SYNCHRONIZATION.0, code.0, 0);
++        assert!(is_config_change(&sync(SynchronizationCode::SYN_CONFIG)));
++        assert!(!is_config_change(&sync(SynchronizationCode::SYN_REPORT)));
++        // KEY_ESC has the same code
++        assert!(!is_config_change(&InputEvent::new(
++            EventType::KEY.0,
++            SynchronizationCode::SYN_CONFIG.0,
++            1
++        )));
++    }
++}

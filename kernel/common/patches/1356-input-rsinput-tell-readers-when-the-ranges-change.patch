@@ -1,0 +1,28 @@
+From: Steamling
+Subject: [PATCH] input: rsinput: tell readers when the ranges change
+
+A new calibration or stick response changes the range every axis
+advertises, while the pad is in use. A reader that scales by the range has
+read it once, on opening the pad, and has no way to notice: it goes on
+scaling by the old one. With the edge moved in to 80%, readings are now
+kept inside the new range and a full push reaches such a reader as 80% of
+the old one, until it opens the pad again.
+
+SYN_CONFIG is the event for this, and evdev passes it on. Send it after the
+ranges are set, ahead of the first reading that goes by them.
+---
+ drivers/input/joystick/rsinput.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/input/joystick/rsinput.c b/drivers/input/joystick/rsinput.c
+--- a/drivers/input/joystick/rsinput.c
++++ b/drivers/input/joystick/rsinput.c
+@@ -412,6 +412,8 @@
+              0, 0);
+         input_set_abs_params(drv->input, ABS_Z, 0, trigger_left_max - trigger_left_antideadzone, 0, 30);
+         input_set_abs_params(drv->input, ABS_RZ, 0, trigger_right_max - trigger_right_antideadzone, 0, 30);
++        /* Whoever scales by the ranges read them when it opened the pad. */
++        input_event(drv->input, EV_SYN, SYN_CONFIG, 0);
+         update_params = 0;
+     }
+ 
