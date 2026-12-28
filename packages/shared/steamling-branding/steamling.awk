@@ -1,23 +1,28 @@
 # steamling.awk - the boot splash frames, drawn from the steamling (steamling-figure.svg): the
-# still pose (logo.svg, which the watermark shows) and the throbber frames particles-NNNN.svg.
+# still pose (logo.svg, which the watermark shows), the throbber frames particles-NNNN.svg and the
+# end animation settle-NNNN.svg.
 # He sits absorbed in his handheld while puffs of steam rise and fade off the clouds either side
 # of his face and the one at the tip of his tail, the screen's glow pulses, and halfway round he
-# blinks. The overlay fades to nothing on the last frame, so the loop closes on the still pose and
-# the watermark underneath never shows a jump.
-#   awk -v frames=N -v out=DIR -f steamling.awk
+# blinks. The loop has no beginning or end: everything in it is as far along on the frame after the
+# last as on the first. The end animation goes on from the last frame and lets the steam fade out,
+# down to the still pose.
+#   awk -v frames=N -v settle=M -v out=DIR -f steamling.awk
 # Every frame is the whole picture on black, in the same box and mapping as the watermark's logo.
 # The figure itself is pulled in by reference, so it can only ever match the logo; librsvg renders
 # all of it at build time and the boot only shows PNGs.
 BEGIN {
     pi = atan2(0, -1)
     for (f = 0; f < frames; f++) {
-        t = (f + 1) / frames; t -= int(t)   # 0 on the last frame: the still pose
-        scene(sprintf("%s/particles-%04d.svg", out, f + 1), t, 1)
+        t = (f + 1) / frames; t -= int(t)
+        scene(sprintf("%s/particles-%04d.svg", out, f + 1), t, 1, 1)
     }
-    scene(out "/logo.svg", 0, 0)
+    for (f = 1; f <= settle; f++)
+        scene(sprintf("%s/settle-%04d.svg", out, f), f / frames, 1, 1 - f / settle)
+    scene(out "/logo.svg", 0, 0, 0)
 }
 
-function scene(file, t, opaque,    env, k, ph, side, x, y, r, o, c) {
+# The picture at t (0 to 1 round the loop), with env (0 to 1) of the steam and the glow.
+function scene(file, t, opaque, env,    k, ph, side, x, y, r, o, c) {
     # 776x725 is the watermark box's aspect (watermark.svg, throbber.svg).
     print "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"776\" height=\"725\" viewBox=\"67.6 48 376.8 352\">" > file
     print "  <defs>" > file
@@ -57,8 +62,7 @@ function scene(file, t, opaque,    env, k, ph, side, x, y, r, o, c) {
     if (opaque)
         print "  <rect x=\"67.6\" y=\"48\" width=\"376.8\" height=\"352\" fill=\"#000\"/>" > file
     print "  <image x=\"68\" y=\"48\" width=\"376\" height=\"352\" xlink:href=\"steamling-figure.svg\"/>" > file
-    env = sin(pi * t)
-    if (env > 0.001) {
+    if (env > 0) {
         # the figure is drawn at 92% about (240,224): the overlay uses the same mapping
         print "  <g transform=\"translate(240,224) scale(0.92) translate(-240,-224)\">" > file
         # the screen's light breathing on his face, twice a loop

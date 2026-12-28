@@ -6,7 +6,7 @@
 # #202126 desktop field. Everything is drawn from SVG at build time: no rendered PNG is committed.
 pkgname=steamling-branding
 pkgver=0.2.2
-pkgrel=1
+pkgrel=2
 pkgdesc="Steamling branding: plymouth boot theme, Plasma splash, wallpaper"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -33,14 +33,18 @@ build() {
   rm -rf "${w}"
   install -d "${w}"
   cp -L "${srcdir}"/{watermark.svg,throbber.svg,steamling-figure.svg,steamling-wordmark.svg,steamling-logo.svg,wallpaper.svg} "${w}/"
-  # two-step redraws its throbber at 30 fps over a fixed 2 s loop: 60 frames, one per redraw.
+  # two-step redraws its throbber at 30 fps over a fixed 2 s loop: 60 frames, one per redraw. The
+  # end animation, at 30 fps too, takes half a second to come to rest.
   # The same script writes logo.svg, the still pose the watermark shows.
-  awk -v frames=60 -v out="${w}" -f "${srcdir}/steamling.awk"
+  awk -v frames=60 -v settle=15 -v out="${w}" -f "${srcdir}/steamling.awk"
   rsvg-convert "${w}/watermark.svg" -o "${w}/watermark.png"
-  for f in "${w}"/particles-*.svg; do
-    n="${f##*/particles-}"
+  for f in "${w}"/particles-*.svg "${w}"/settle-*.svg; do
+    n="${f##*/}"; n="${n%.svg}"
     cp "${f}" "${w}/particles.svg"
-    rsvg-convert "${w}/throbber.svg" -o "${w}/throbber-${n%.svg}.png"
+    case "${n}" in
+      particles-*) rsvg-convert "${w}/throbber.svg" -o "${w}/throbber-${n#*-}.png" ;;
+      settle-*)    rsvg-convert "${w}/throbber.svg" -o "${w}/animation-${n#*-}.png" ;;
+    esac
   done
   # the splash logo at twice its 380x420 size, for 2x panels
   rsvg-convert -w 760 "${w}/steamling-logo.svg" -o "${w}/logo.png"
@@ -55,10 +59,11 @@ package() {
   cp -a "${_spinner}/." "${theme}/"
   mv "${theme}/spinner.plymouth" "${theme}/steamling.plymouth"
   # the still pose replaces the Arch watermark (sized in logical px, see watermark.svg), and the
-  # boot frames (the steam rising, the screen glowing) replace the spinner's throbber frames
+  # boot frames (the steam rising, the screen glowing) replace the spinner's throbber frames and
+  # its end animation
   install -Dm644 "${srcdir}/render/watermark.png" "${theme}/watermark.png"
-  rm -f "${theme}"/throbber-*.png
-  install -m644 "${srcdir}"/render/throbber-*.png "${theme}/"
+  rm -f "${theme}"/throbber-*.png "${theme}"/animation-*.png
+  install -m644 "${srcdir}"/render/throbber-*.png "${srcdir}"/render/animation-*.png "${theme}/"
 
   # Name/Description/ImageDir point at OUR dir; the black field follows the SteamOS boot
   # screen. two-step tops the watermark at a(H-h) but centres the throbber on aH, so the still
@@ -67,6 +72,10 @@ package() {
   # just above the screen's, with the wordmark under the logo. Both are exact in binary, so
   # the two truncate to the same pixel. Messages move to the corner, clear of the logo;
   # steamling-steam-splash reads the field and alignment back.
+  # When booting ends, two-step plays its loop to the end and then the end animation, so the splash
+  # lets go of the screen on the still pose, which steamling-steam-splash starts from. Without
+  # UseEndAnimation the steam would vanish from one frame to the next. ShowAnimationPercent above 1
+  # keeps two-step from doing that by itself, when it thinks the boot is nearly over.
   sed -i -e '/^Name\[[^]]*\]=/d' \
          -e 's|^Name=.*|Name=Steamling|' \
          -e 's|^Description=.*|Description=Steamling boot splash: the steamling plays his handheld, puffing steam.|' \
@@ -75,8 +84,12 @@ package() {
          -e 's|^BackgroundEndColor=.*|BackgroundEndColor=0x000000|' \
          -e 's|^WatermarkVerticalAlignment=.*|WatermarkVerticalAlignment=.4375|' \
          -e 's|^VerticalAlignment=.*|VerticalAlignment=.4375|' \
-         -e 's|^MessageBelowAnimation=.*|MessageBelowAnimation=false|' \
+         -e 's|^MessageBelowAnimation=.*|MessageBelowAnimation=false\nShowAnimationPercent=2|' \
+         -e '/^\[boot-up\]/,/^$/s|^UseEndAnimation=.*|UseEndAnimation=true|' \
          "${theme}/steamling.plymouth"
+  grep -q '^UseEndAnimation=true' "${theme}/steamling.plymouth" \
+    && grep -q '^ShowAnimationPercent=2' "${theme}/steamling.plymouth" \
+    || echo "steamling-branding: the stock spinner theme changed: the boot splash won't end on the still pose" >&2
 
   # --- Plasma splash (KSplash look-and-feel) -------------------------------------------
   local splash="${pkgdir}/usr/share/plasma/look-and-feel/com.steamling.splash"
