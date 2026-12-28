@@ -1,0 +1,75 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] arm64: unaligned atomics: flush patched user code as user code
+
+With PR_ARM64_UNALIGN_ATOMIC_BACKPATCH, a load or store that crosses 16
+bytes is changed to a plain one with a barrier next to it, so that it traps
+only once. The caches were then made to agree with flush_icache_range(),
+which is for the kernel's own code:
+
+- it interrupts every CPU and waits for them all. A game under FEX has
+  thousands of such places, most of them reached while it loads, and each
+  woke the idle CPUs and held up the busy ones.
+- its cache maintenance has no fixup. If another thread unmaps the code
+  between the store and the flush, that is an oops in the kernel.
+
+Neither is needed. The program that writes such code changes it from user
+space in the same way, with nothing but cache maintenance by address: a CPU
+that still has the old pair in its pipeline runs the old instruction, which
+does the right thing by trapping again. Use what's made for user addresses.
+
+On a virtual machine with four busy CPUs, 8192 places took 6 ms each before
+and 0.06 ms now, with the same results.
+---
+diff --git a/arch/arm64/kernel/unaligned_atomic.c b/arch/arm64/kernel/unaligned_atomic.c
+--- a/arch/arm64/kernel/unaligned_atomic.c
++++ b/arch/arm64/kernel/unaligned_atomic.c
+@@ -442,6 +442,13 @@
+   return (struct fault_info) {0}; // CAS succeeded
+ }
+ 
++// Two instructions of a program's own were changed. What's for the kernel's code would crash if another
++// thread unmapped them just now, and it interrupts every CPU. This is what a program does itself: a CPU
++// that still has the old ones comes back here.
++static void FlushUserCode(u64 Addr) {
++  caches_clean_inval_user_pou(untagged_addr(Addr), untagged_addr(Addr) + 8);
++}
++
+ static struct fault_info DoLoad16(u64 Addr, u16* Result) {
+   struct fault_info fi = {0};
+   u64 AlignmentMask = 0b1111;
+@@ -1652,7 +1659,7 @@
+         LDR |= AddrReg << 5;
+         LDR |= DataReg;
+         StoreRelease32(LDR, PatchAddr);
+-        flush_icache_range(PatchAddr, PatchAddr + 8);
++        FlushUserCode(PatchAddr);
+       }
+     }
+     fi = HandleAtomicLoad(Instr, GPRs, 0);
+@@ -1669,7 +1676,7 @@
+         STR |= AddrReg << 5;
+         STR |= DataReg;
+         StoreRelease32(STR, PatchAddr + 4);
+-        flush_icache_range(PatchAddr, PatchAddr + 8);
++        FlushUserCode(PatchAddr);
+       }
+     }
+     fi = HandleAtomicStore(Instr, GPRs, 0);
+@@ -1686,7 +1693,7 @@
+         LDUR |= DataReg;
+         LDUR |= Instr & (0b111111111 << 12);
+         StoreRelease32(LDUR, PatchAddr);
+-        flush_icache_range(PatchAddr, PatchAddr + 8);
++        FlushUserCode(PatchAddr);
+       }
+     }
+     // Extract the 9-bit offset from the instruction
+@@ -1706,7 +1713,7 @@
+         STUR |= DataReg;
+         STUR |= Instr & (0b111111111 << 12);
+         StoreRelease32(STUR, PatchAddr + 4);
+-        flush_icache_range(PatchAddr, PatchAddr + 8);
++        FlushUserCode(PatchAddr);
+       }
+     }
+     // Extract the 9-bit offset from the instruction
