@@ -5,7 +5,7 @@
 //
 //   --class a SRC DST    a whole file (or a folder of them): seeded, updated while untouched,
 //                        or offered as DST.steamlingnew once the user changed it
-//   --class b --format ini|racfg|esxml|xml|json [--mode add-only|merge] [--policy P] SRC DST
+//   --class b --format ini|racfg|esxml|yml|xml|json [--mode add-only|merge] [--policy P] SRC DST
 //                        key by key: missing keys added; in merge mode, keys still at the
 //                        baseline's value updated; the user's own values kept
 //   --baseline B         the rendered previous seed, used only when no per-user baseline exists
@@ -303,10 +303,30 @@ fn es_re(line: &str) -> Option<Groups> {
     Some([(0, name0), (name0, name1), (name1, val0), (val0, val1), (val1, line.len())])
 }
 
-/// INI, retroarch.cfg and ES-DE's rootless es_settings.xml: one key per line, so edits keep the
-/// user's comments, order and unknown lines byte for byte.
+/// The same groups of a `key: value` line at the top level of a YAML file. What's nested under a key,
+/// lists included, is indented or starts with a dash, and stays as it is.
+fn yaml_re(line: &str) -> Option<Groups> {
+    let first = line.chars().next()?;
+    if is_space(first) || "-#%.[{".contains(first) {
+        return None;
+    }
+    let colon = line.find(": ").or_else(|| line.trim_end_matches(is_space).strip_suffix(':').map(str::len))?;
+    let v0 = ws_end(line, colon + 1);
+    let v1 = ws_start(line, line.len()).max(v0);
+    Some([(0, 0), (0, colon), (colon, v0), (v0, v1), (v1, line.len())])
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Syntax {
+    Ini,
+    EsXml,
+    Yaml,
+}
+
+/// INI, TOML, retroarch.cfg, flat YAML and ES-DE's rootless es_settings.xml: one key per line, so
+/// edits keep the user's comments, order and unknown lines byte for byte.
 struct LineDoc {
-    esxml: bool,
+    syntax: Syntax,
     lines: Vec<String>,
     keys: Vec<(String, Vec<usize>)>,
     section_of: Vec<(String, Option<String>)>,
@@ -314,18 +334,18 @@ struct LineDoc {
 }
 
 impl LineDoc {
-    fn new(data: &[u8], esxml: bool) -> LineDoc {
+    fn new(data: &[u8], syntax: Syntax) -> LineDoc {
         let lines = decode(data).split('\n').map(str::to_string).collect();
-        let mut d = LineDoc { esxml, lines, keys: Vec::new(), section_of: Vec::new(), section_end: Vec::new() };
+        let mut d = LineDoc { syntax, lines, keys: Vec::new(), section_of: Vec::new(), section_end: Vec::new() };
         d.index();
         d
     }
 
     fn matched(&self, line: &str) -> Option<Groups> {
-        if self.esxml {
-            es_re(line)
-        } else {
-            key_re(line)
+        match self.syntax {
+            Syntax::Ini => key_re(line),
+            Syntax::EsXml => es_re(line),
+            Syntax::Yaml => yaml_re(line),
         }
     }
 
@@ -346,7 +366,11 @@ impl LineDoc {
             if s.is_empty() || s.starts_with('#') || s.starts_with(';') {
                 continue;
             }
-            if !self.esxml && s.starts_with('[') && s.ends_with(']') {
+            // the ends of a YAML document, which nothing goes after
+            if self.syntax == Syntax::Yaml && (s == "---" || s == "...") {
+                continue;
+            }
+            if self.syntax == Syntax::Ini && s.starts_with('[') && s.ends_with(']') {
                 section = Some(s[1..s.len() - 1].to_string());
                 set_end(&mut section_end, &section, i);
                 continue;
@@ -722,7 +746,9 @@ impl Doc {
         Ok(match fmt {
             "xml" => Doc::Xml(XmlDoc::new(data)?),
             "json" => Doc::Json(JsonDoc::new(data)?),
-            _ => Doc::Line(LineDoc::new(data, fmt == "esxml")),
+            "esxml" => Doc::Line(LineDoc::new(data, Syntax::EsXml)),
+            "yml" => Doc::Line(LineDoc::new(data, Syntax::Yaml)),
+            _ => Doc::Line(LineDoc::new(data, Syntax::Ini)),
         })
     }
 
@@ -770,12 +796,14 @@ impl Doc {
 
 /// never = keys we add if absent but never modify; was = the value(s) a key held before we
 /// seeded it (the app's own default), so a device that still has it counts as untouched even
-/// though no baseline recorded it.
+/// though no baseline recorded it. unset = keys the app leaves out of its file at its own default, so
+/// one that's gone again after we put it there was set back to that.
 #[derive(Default)]
 struct Policy {
     never_glob: Vec<String>,
     never_re: Vec<Regex>,
     was: Vec<(String, Vec<String>)>,
+    unset: Vec<String>,
 }
 
 impl Policy {
@@ -795,6 +823,7 @@ impl Policy {
                     Some(re) => p.never_re.push(Regex::new(re)?),
                     None => p.never_glob.push(arg.to_string()),
                 },
+                "unset" => p.unset.push(arg.to_string()),
                 "was" => {
                     let (key, val) = arg.split_once(' ').unwrap_or((arg, ""));
                     let val = trim(val).to_string();
@@ -851,6 +880,11 @@ fn class_b(
     for key in seed.order() {
         let sv = seed.get(&key).unwrap();
         let Some(tv) = target.get(&key) else {
+            let ours = || base.as_ref().is_some_and(|b| b.get(&key).is_some_and(|b| same(&b, &sv)));
+            if policy.unset.iter().any(|g| fnmatch(&key, g)) && ours() {
+                kept += 1;
+                continue;
+            }
             target.add(&key, &seed);
             added += 1;
             c.log(dst, &format!("add {key}"));
@@ -896,7 +930,7 @@ fn class_b(
 }
 
 const USAGE: &str =
-    "usage: steamling-seed-merge [-h] --class {a,b} [--format {ini,racfg,esxml,xml,json}] [--policy POLICY] \
+    "usage: steamling-seed-merge [-h] --class {a,b} [--format {ini,racfg,esxml,yml,xml,json}] [--policy POLICY] \
 [--mode {add-only,merge}] [--dry-run] [--baseline BASELINE] src dst";
 
 fn usage_error(msg: &str) -> i32 {
@@ -929,7 +963,9 @@ pub fn run(args: &[&str]) -> i32 {
                 };
                 match name {
                     "--class" if ["a", "b"].contains(&v.as_str()) => cls = Some(v),
-                    "--format" if ["ini", "racfg", "esxml", "xml", "json"].contains(&v.as_str()) => format = Some(v),
+                    "--format" if ["ini", "racfg", "esxml", "yml", "xml", "json"].contains(&v.as_str()) => {
+                        format = Some(v)
+                    }
                     "--mode" if ["add-only", "merge"].contains(&v.as_str()) => mode = v,
                     "--policy" => policy = Some(v),
                     "--baseline" => baseline = Some(v),
@@ -964,7 +1000,7 @@ pub fn run(args: &[&str]) -> i32 {
         .ok()
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| crate::py::join(&home, ".local/state"));
-    let escapes = matches!(format.as_deref(), Some("ini" | "racfg" | "esxml")) && cls == "b";
+    let escapes = matches!(format.as_deref(), Some("ini" | "racfg" | "esxml" | "yml")) && cls == "b";
     let c = Ctx { base_dir: crate::py::join(&state, "steamling/seed-baseline"), home, dry, escapes };
     let fb = baseline.filter(|b| Path::new(b).exists());
     let (src, dst) = (&positional[0], &positional[1]);
@@ -1016,7 +1052,7 @@ mod tests {
     fn undecodable_bytes_survive() {
         let data = b"a=\xff\xfe b\nc=caf\xc3\xa9\n";
         assert_eq!(encode(&decode(data)), data);
-        let d = LineDoc::new(data, false);
+        let d = LineDoc::new(data, Syntax::Ini);
         assert_eq!(d.get("c"), Some(Val::One("café".into())));
         // a real character from the escape range comes back as itself, not as one byte
         let data = "k=\u{10FFA0}\n".as_bytes();
@@ -1111,6 +1147,39 @@ mod tests {
         class_b(&c, "racfg", &seed, &dst, Some(&pol), "merge", None).unwrap();
         // b had no baseline but still held the app's own default; the pad binding is never touched
         assert_eq!(h.get("app.cfg").unwrap(), "a = new\nb = new\nc = mine\ninput_player1_btn_a = 1\n");
+    }
+
+    #[test]
+    fn merges_flat_yaml() {
+        let h = Home::new("yaml");
+        let c = h.ctx(false, true);
+        let seed = h.put("seed.yml", "# ours\nscale: 2\nfull: true\nupdates: 0\n");
+        let theirs = "---\nfull: false\nscale: 1\npath: \"/a: b\"\nbinds:\n  - 0\n  - 1\nlist:\n  []\n...\n";
+        let dst = h.put("config.yml", theirs);
+        let pol = h.put("pol", "was full false\n");
+        class_b(&c, "yml", &seed, &dst, Some(&pol), "merge", None).unwrap();
+        // the scale may be the user's own; the new one goes above the end of the document
+        let merged = theirs.replace("full: false", "full: true").replace("  []\n", "  []\nupdates: 0\n");
+        assert_eq!(h.get("config.yml").unwrap(), merged);
+    }
+
+    #[test]
+    fn a_key_set_back_to_the_apps_own_isnt_put_back() {
+        let h = Home::new("unset");
+        let c = h.ctx(false, true);
+        let seed = h.put("seed.toml", "[display.quality]\nsurface_scale = 2\n");
+        let dst = h.put("xemu.toml", "[general]\nx = 1\n");
+        let pol = h.put("pol", "unset *\n");
+        let run = || class_b(&c, "ini", &seed, &dst, Some(&pol), "merge", None).unwrap();
+        run();
+        assert_eq!(h.get("xemu.toml").unwrap(), "[general]\nx = 1\n\n[display.quality]\nsurface_scale = 2\n");
+        h.put("xemu.toml", "[general]\nx = 1\n");
+        run();
+        assert_eq!(h.get("xemu.toml").unwrap(), "[general]\nx = 1\n");
+        // a new value of ours is another matter
+        h.put("seed.toml", "[display.quality]\nsurface_scale = 3\n");
+        run();
+        assert!(h.get("xemu.toml").unwrap().ends_with("\nsurface_scale = 3\n"));
     }
 
     #[test]
