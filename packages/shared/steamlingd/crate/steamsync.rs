@@ -32,6 +32,8 @@ const END: u8 = 0x08;
 pub enum Vdf {
     Map(Vec<(String, Vdf)>),
     Str(String),
+    /// Text that isn't UTF-8, in a shortcut of the user's own: it goes back as it was.
+    Bytes(Vec<u8>),
     Int(i32),
 }
 
@@ -70,7 +72,8 @@ pub fn parse_map(data: &[u8], mut pos: usize) -> Result<(Vec<(String, Vdf)>, usi
             }
             TYPE_STR => {
                 let end = pos + data[pos..].iter().position(|&b| b == 0).ok_or("subsection not found")?;
-                insert(&mut out, key, Vdf::Str(String::from_utf8_lossy(&data[pos..end]).into_owned()));
+                let text = String::from_utf8(data[pos..end].to_vec());
+                insert(&mut out, key, text.map_or_else(|e| Vdf::Bytes(e.into_bytes()), Vdf::Str));
                 pos = end + 1;
             }
             TYPE_INT => {
@@ -102,6 +105,11 @@ pub fn dump_map(map: &[(String, Vdf)], out: &mut Vec<u8>) {
             Vdf::Str(s) => {
                 key(out, TYPE_STR);
                 out.extend_from_slice(s.as_bytes());
+                out.push(0);
+            }
+            Vdf::Bytes(b) => {
+                key(out, TYPE_STR);
+                out.extend_from_slice(b);
                 out.push(0);
             }
         }
@@ -486,5 +494,14 @@ mod tests {
         again.push(END);
         assert_eq!(again, blob);
         assert!(parse_map(&[0x05, b'k', 0], 0).is_err());
+    }
+
+    #[test]
+    fn a_name_that_is_not_utf8_comes_back_as_it_was() {
+        let raw = b"\x01exe\0\"/games/\x83Q\x81[\x83\x80.exe\"\0\x08";
+        let (map, _) = parse_map(raw, 0).unwrap();
+        let mut out = Vec::new();
+        dump_map(&map, &mut out);
+        assert_eq!(out, raw);
     }
 }
