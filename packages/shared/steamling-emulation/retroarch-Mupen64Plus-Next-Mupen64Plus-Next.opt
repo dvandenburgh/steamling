@@ -4,3 +4,6 @@ mupen64plus-rsp-plugin = "parallel"
 # within the Adreno 740's frame time; 4x and up cost enough to risk slowdowns in heavy games. Its
 # framebuffer supersampling stays off, as the core warns it can bring artifacts.
 mupen64plus-parallel-rdp-upscaling = "2x"
+# The same buttons as Nintendo's own N64 games on the Switch: A and B by their letters, C-Down on X
+# and C-Left on Y, and all four C buttons on the right stick, or on A, B, X and Y with R2 held.
+mupen64plus-alt-map = "Switch"

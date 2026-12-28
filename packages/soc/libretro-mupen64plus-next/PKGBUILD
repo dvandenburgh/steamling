@@ -5,7 +5,7 @@
 # es-retroarch gives them a Vulkan context. Bump = move _commit, pkgver <commit date>.<short sha>.
 pkgname=libretro-mupen64plus-next
 pkgver=20261001.12edd2c
-pkgrel=2
+pkgrel=3
 _commit=12edd2c74a517ff86dfa8cfc71ad75e4c10486d5
 pkgdesc="Mupen64Plus-Next libretro core — N64, with ParaLLEl-RDP/RSP (Vulkan) and GLideN64 (SoC-tuned)"
 arch=('aarch64')
@@ -15,8 +15,15 @@ depends=('glibc' 'gcc-libs' 'libglvnd')
 makedepends=('git' 'mesa')
 # libretro-cores-steamling used to ship this core: the conflict upgrades both in one transaction.
 conflicts=('libretro-cores-steamling<0.1.0-3.1')
-source=("mupen64plus-libretro-nx::git+https://github.com/libretro/mupen64plus-libretro-nx.git#commit=${_commit}")
-sha256sums=('SKIP')
+source=("mupen64plus-libretro-nx::git+https://github.com/libretro/mupen64plus-libretro-nx.git#commit=${_commit}"
+        "0001-switch-n64-button-layout.patch")
+sha256sums=('SKIP'
+            '1fa0eeaa46f1b911142fdd8b86596f4b9321dd8ab96b4668e172f4b11beeeb41')
+
+prepare() {
+  cd mupen64plus-libretro-nx
+  patch -Np1 -i "${srcdir}/0001-switch-n64-button-layout.patch"
+}
 
 build() {
   # Tuned to the SoC like packages/soc/mesa (sm8550 fallback for a standalone makepkg).

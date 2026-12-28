@@ -1,0 +1,111 @@
+Add a button layout that matches the Switch's own N64 games
+
+The default layout puts the N64's A and B on the pad's B and Y, by position. Nintendo's N64 games on
+the Switch go by the letters instead: A is A, B is B, C-Down is X and C-Left is Y, with all four C
+buttons on the right stick or on the face buttons while R2 is held. The C-button option gets that
+layout as a third choice.
+
+diff --git a/custom/mupen64plus-core/plugin/emulate_game_controller_via_libretro.c b/custom/mupen64plus-core/plugin/emulate_game_controller_via_libretro.c
+index 8a132d4..ec6b1a5 100644
+--- a/custom/mupen64plus-core/plugin/emulate_game_controller_via_libretro.c
++++ b/custom/mupen64plus-core/plugin/emulate_game_controller_via_libretro.c
+@@ -47,6 +47,7 @@ extern int l_cbutton;
+ extern int d_cbutton;
+ extern int u_cbutton;
+ extern bool alternate_mapping;
++extern bool switch_mapping;
+ static bool libretro_supports_bitmasks = false;
+ 
+ extern m64p_rom_header ROM_HEADER;
+@@ -75,7 +76,37 @@ static get_keys_t getKeys = inputGetKeys_default;
+ 
+ void inputGetKeys_default_descriptor(void)
+ {
+-   if (alternate_mapping)
++   if (switch_mapping)
++   {
++      #define switch_map(PAD) \
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A,      "A Button (C1)" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B,      "B Button (C3)" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X,      "C-Down (C4)" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y,      "C-Left (C2)" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2,     "C Buttons Mode" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L2,     "Z Trigger" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R,      "R Shoulder" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L,      "L Shoulder" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START,  "Start" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT,  "D-Pad Right" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT,   "D-Pad Left" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN,   "D-Pad Down" },\
++      { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP,     "D-Pad Up" },\
++      { PAD, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,  RETRO_DEVICE_ID_ANALOG_X, "Control Stick X" },\
++      { PAD, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,  RETRO_DEVICE_ID_ANALOG_Y, "Control Stick Y" },\
++      { PAD, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X, "C Buttons X" },\
++      { PAD, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_Y, "C Buttons Y" },
++
++      static struct retro_input_descriptor desc[] = {
++         switch_map(0)
++         switch_map(1)
++         switch_map(2)
++         switch_map(3)
++         { 0 },
++      };
++      environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, desc);
++   }
++   else if (alternate_mapping)
+    {
+       #define independent_cbuttons_map(PAD) \
+       { PAD, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B,      "A Button" },\
+@@ -361,6 +392,14 @@ void inputGetKeys_default( int Control, BUTTONS *Keys )
+          Keys->D_CBUTTON = !!((ret & (1 << d_cbutton)));
+          Keys->U_CBUTTON = !!((ret & (1 << u_cbutton)));
+       }
++      else if (switch_mapping)
++      {
++         /* A and B by their letters, and the two C buttons that games use most on what's left. */
++         Keys->A_BUTTON  = !!((ret & (1 << RETRO_DEVICE_ID_JOYPAD_A)));
++         Keys->B_BUTTON  = !!((ret & (1 << RETRO_DEVICE_ID_JOYPAD_B)));
++         Keys->D_CBUTTON = !!((ret & (1 << RETRO_DEVICE_ID_JOYPAD_X)));
++         Keys->L_CBUTTON = !!((ret & (1 << RETRO_DEVICE_ID_JOYPAD_Y)));
++      }
+       else
+       {
+          Keys->A_BUTTON  = !!((ret & (1 << RETRO_DEVICE_ID_JOYPAD_B)));
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index 4a9f129..1bef7da 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -124,6 +124,7 @@ int l_cbutton;
+ int d_cbutton;
+ int u_cbutton;
+ bool alternate_mapping;
++bool switch_mapping;
+ 
+ static uint8_t* game_data = NULL;
+ static uint32_t game_size = 0;
+@@ -906,9 +907,11 @@ void update_controllers()
+     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+     {
+         bool alternate_mapping_prev = alternate_mapping;
+-        alternate_mapping = !strcmp(var.value, "False") ? 0 : 1;
++        bool switch_mapping_prev    = switch_mapping;
++        switch_mapping    = !strcmp(var.value, "Switch");
++        alternate_mapping = !strcmp(var.value, "True");
+ 
+-        if (alternate_mapping != alternate_mapping_prev)
++        if (alternate_mapping != alternate_mapping_prev || switch_mapping != switch_mapping_prev)
+             inputGetKeys_default_descriptor();
+     }
+ }
+diff --git a/libretro/libretro_core_options.h b/libretro/libretro_core_options.h
+index fb39aa9..1069089 100644
+--- a/libretro/libretro_core_options.h
++++ b/libretro/libretro_core_options.h
+@@ -1656,6 +1656,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+         {
+             {"False", NULL},
+             {"True", NULL},
++            {"Switch", "Nintendo Switch"},
+             { NULL, NULL },
+         },
+         "False"
