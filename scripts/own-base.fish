@@ -54,8 +54,19 @@ string match -q '*REPLACE-ME*' -- $url
 and fail "config/local.conf still has the example address: put your bucket's public URL in STEAMLING_BASE_URL"
 set url (string trim --right --chars / -- $url)
 set -l id (date -u +%Y%m%d)
-set -q _flag_id; and set id $_flag_id
 set -l conf config/steamling.conf
+# A run that got as far as cutting its base left the config on it, uncommitted, with the tarball of
+# the same date (make extend-base leaves the tarball alone). A rerun goes on with that base: by now
+# it may be past midnight, and today's date would cut another one.
+set -l pin 's/^: "${STEAMLING_BASE_SNAPSHOT:=\(.*\)}"$/\1/p'
+set -l pinned (sed -n $pin $conf)
+set -l earlier
+if test -n "$pinned"; and test "$pinned" != "$(git show HEAD:$conf 2>/dev/null | sed -n $pin)"
+    and grep -q "ALARM_TARBALL:=ArchLinuxARM-aarch64-$pinned\.tar" $conf
+    set earlier $pinned
+end
+set -q earlier[1]; and set id $earlier
+set -q _flag_id; and set id $_flag_id
 
 step "checking the host"
 set -l uploader rclone
@@ -93,6 +104,8 @@ end
 
 echo
 echo "  base label:   $id"
+test "$id" = "$earlier"
+and echo "                an earlier run cut it: this checks it. To cut a new one, commit that one first"
 if test -n "$github"
     echo "  uploads to:   releases of github.com/$github"
 else
