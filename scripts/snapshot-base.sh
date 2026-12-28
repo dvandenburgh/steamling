@@ -75,6 +75,19 @@ for db in "${BUILD_DIR}"/localrepo/*/steamling.db.tar.gz \
 done
 [ "${#ours[@]}" -gt 0 ] || die "no [steamling] db under ${BUILD_DIR}/localrepo — run 'sudo make packages' first"
 
+# The build goes on when one of our packages fails to compile, with the copy from before or with
+# none, and says so in the middle of its output. A base that a package can't be built on is no use
+# to the handhelds that have it, so it's caught here, before anything goes up. A package with
+# nothing compiled in it (arch=any) is the same on any base, and the kernel links to nothing.
+unbuilt=""
+while IFS='|' read -r _ d p _ a; do
+  [ "${a}" != any ] && [ "${p}" != "${KERNEL_PKG}" ] || continue
+  [[ " ${STEAMLING_KEEP_PKGS:-} " != *" $(pkg_name "${d}") "* ]] || continue
+  unbuilt+="  ${p}"$'\n'
+done < <(STEAMLING_FORCE_REBUILD=0 pending_artifacts)
+[ -z "${unbuilt}" ] || die "these packages of ours haven't been built against the base this would freeze:
+${unbuilt}Build them (sudo STEAMLING_BASE_SNAPSHOT=live make packages) and see what stops them, then run the same command again"
+
 # --- union manifest: name -> version ----------------------------------------
 # pacman's local db is just dirs named <name>-<ver>-<rel>; pkgver/pkgrel cannot
 # contain hyphens, so stripping the last two dash segments yields the name.
