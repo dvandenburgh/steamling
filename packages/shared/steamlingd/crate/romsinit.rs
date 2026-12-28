@@ -299,6 +299,7 @@ impl Init {
         let ppsspp = format!("InternalResolution = {}", ((self.lines + 8) / 272).max(1));
         copy("ppsspp.ini.in", "ppsspp.ini", &set("InternalResolution = ", ppsspp))?;
         copy("ppsspp-controls.ini.in", "controls.ini", &same)?;
+        copy("rpcs3-gui.ini.in", "rpcs3-gui.ini", &same)?;
         // The most times the Vita's 544 lines fit the panel, give or take the 8 that 2x is over on 1080.
         let vita = format!("resolution-multiplier: {}", ((self.lines + 8) / 544).max(1));
         copy("vita3k-config.yml.in", "vita3k-config.yml", &set("resolution-multiplier: ", vita))?;
@@ -420,7 +421,8 @@ impl Init {
             // mode has no controls. This is the profile RPCS3 itself saved on an RP6: SDL, the built-in
             // pad as "pad 1", PlayStation buttons by position (Cross is the bottom one whatever it says).
             "rpcs3" => {
-                self.whole(Path::new("rpcs3-Default.yml.in"), self.config("rpcs3/input_configs/global/Default.yml"))
+                self.whole(Path::new("rpcs3-Default.yml.in"), self.config("rpcs3/input_configs/global/Default.yml"));
+                self.settings("ini", "rpcs3-gui.ini", self.config("rpcs3/GuiConfigs/CurrentSettings.ini"), None)
             }
             "vita3k" => {
                 self.settings("yml", "vita3k-config.yml", self.config("Vita3K/config.yml"), Some("vita3k-config"))
@@ -556,7 +558,9 @@ impl Init {
             "cemu" => &[".config/Cemu/settings.xml"],
             "ppsspp" => &[".config/ppsspp/PSP/SYSTEM/ppsspp.ini", ".config/ppsspp/PSP/SYSTEM/controls.ini"],
             "azahar" => &[".config/azahar-emu/qt-config.ini"],
-            "rpcs3" => &[".config/rpcs3/input_configs/global/Default.yml"],
+            "rpcs3" => {
+                &[".config/rpcs3/input_configs/global/Default.yml", ".config/rpcs3/GuiConfigs/CurrentSettings.ini"]
+            }
             "vita3k" => &[".config/Vita3K/config.yml"],
             "xemu" => &[".local/share/xemu/xemu/xemu.toml"],
             _ => &[],

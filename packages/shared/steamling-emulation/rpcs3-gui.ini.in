@@ -1,0 +1,4 @@
+; RPCS3 window seed (-> ~/.config/rpcs3/GuiConfigs/CurrentSettings.ini). It asks before it closes a
+; game, in a window that a pad can't answer.
+[main_window]
+confirmationBoxExitGame=false
