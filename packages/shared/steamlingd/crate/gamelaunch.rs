@@ -1893,16 +1893,16 @@ impl Launch {
         Ok(())
     }
 
-    fn drop_foreign_builtin_links(&mut self, tool: Option<&str>) -> Result<(), String> {
+    fn mend_foreign_builtin_links(&mut self, tool: Option<&str>) -> Result<(), String> {
         // Proton relinks only the builtins its prefix template has, so a DLL that only the Proton
         // a game ran on before shipped stays linked into that Proton's Wine, and the current Wine
         // loads it: after one run on Proton CachyOS, a 32-bit DOSBox game crashed on every launch
         // on Proton 11 loading CachyOS's wpcap.dll. Links under drive_c/windows into another Wine
-        // tree go, unless the running Proton's template has the same path and relinks it. From
-        // armada. Such links only appear when the prefix last ran on another Proton, so the walk
-        // (thousands of entries: ~15 ms on internal storage, but seconds on a slow SD card holding
-        // the prefix, before its metadata is cached) only runs when the Proton changed since the
-        // last walk.
+        // tree are pointed at the running Proton's own library of that name, and go if it has none,
+        // unless its template has the same path and relinks it. From armada. Such links only appear
+        // when the prefix last ran on another Proton, so the walk (thousands of entries: ~15 ms on
+        // internal storage, but seconds on a slow SD card holding the prefix, before its metadata is
+        // cached) only runs when the Proton changed since the last walk.
         let compat = self.env.get_or("STEAM_COMPAT_DATA_PATH");
         let compat = py::strip(&compat).to_string();
         let Some(tool) = tool.filter(|_| compat.starts_with('/')) else { return Ok(()) };
@@ -1918,9 +1918,11 @@ impl Launch {
             return Ok(()); // Proton builds its template on first run; until then its builtins are unknown
         }
         if is_dir(&py::pjoin(&prefix, "drive_c/windows")) {
-            let dropped = Self::drop_links_into(&prefix, tool, &templates).map_err(|e| e.to_string())?;
-            if dropped > 0 {
-                self.log(&format!("removed {dropped} prefix links into another Proton's Wine"));
+            let (moved, dropped) = Self::mend_links_into(&prefix, tool, &templates).map_err(|e| e.to_string())?;
+            if moved + dropped > 0 {
+                self.log(&format!(
+                    "prefix links into another Proton's Wine: {moved} moved to this one, {dropped} removed"
+                ));
             }
         }
         // else no prefix yet: this Proton builds it from its own template, with nothing foreign in it.
@@ -1928,9 +1930,14 @@ impl Launch {
         Ok(())
     }
 
-    fn drop_links_into(prefix: &str, tool: &str, templates: &[String]) -> io::Result<usize> {
+    /// How many links now lead to the running Proton's library, and how many went.
+    fn mend_links_into(prefix: &str, tool: &str, templates: &[String]) -> io::Result<(usize, usize)> {
         let own = (format!("{}/", py::normpath(tool)), format!("{}/", py::realpath(tool)));
-        let mut dropped = 0;
+        // Proton-GE puts a copy in the place of such a link, which .NET's installers can write to and a
+        // link they can't. It's left to do that where it finds the library.
+        let makes_copies = Self::proton_script(tool).is_some_and(|s| s.contains("def replace_foreign_builtin_links("));
+        let host = if is_arm(Some(tool)) { "aarch64-windows" } else { "x86_64-windows" };
+        let (mut moved, mut dropped) = (0, 0);
         let mut stack = vec![py::pjoin(prefix, "drive_c/windows")];
         while let Some(top) = stack.pop() {
             let Ok(entries) = fs::read_dir(&top) else { continue };
@@ -1950,11 +1957,27 @@ impl Launch {
                 if templates.iter().any(|t| lexists(&py::pjoin(t, &rel))) {
                     continue;
                 }
+                let folder = parent(&target);
+                let was = name_of(&folder);
+                // the 64-bit ones are the host's: ARM's in an ARM Proton and x86's in the others
+                let arch = if was == "i386-windows" { was } else { host };
+                let ours = ["lib", "lib64"]
+                    .iter()
+                    .map(|lib| py::pjoin(tool, &format!("files/{lib}/wine/{arch}/{}", name_of(&target))))
+                    .find(|f| was.ends_with("-windows") && is_file(f));
+                if ours.is_some() && makes_copies && arch == was {
+                    continue;
+                }
                 fs::remove_file(&path).at(&path)?;
-                dropped += 1;
+                if let Some(ours) = ours {
+                    std::os::unix::fs::symlink(ours, &path).at(&path)?;
+                    moved += 1;
+                } else {
+                    dropped += 1;
+                }
             }
         }
-        Ok(dropped)
+        Ok((moved, dropped))
     }
 
     fn heal_arm_prefix(&mut self, tool: Option<&str>) -> Result<(), String> {
@@ -2036,7 +2059,7 @@ impl Launch {
             &|l| l.apply_low_graphics_layer(&settings, tool),
             &|l| l.relocate_steam_caches(game_id),
             &|l| l.apply_x86_code_cache(tool),
-            &|l| l.drop_foreign_builtin_links(tool),
+            &|l| l.mend_foreign_builtin_links(tool),
             &|l| l.heal_arm_prefix(tool),
             &|l| l.copy_saves_after(game_id),
         ];
@@ -2546,7 +2569,7 @@ mod tests {
 
     impl Links {
         fn run(&self, tool: Option<&str>) {
-            launch(&self.t, &[("STEAM_COMPAT_DATA_PATH", &self.compat)]).drop_foreign_builtin_links(tool).unwrap();
+            launch(&self.t, &[("STEAM_COMPAT_DATA_PATH", &self.compat)]).mend_foreign_builtin_links(tool).unwrap();
         }
         fn present(&self, rel: &str) -> bool {
             lexists(&format!("{}/{rel}", self.sys32))
@@ -2559,6 +2582,44 @@ mod tests {
         x.run(Some(&x.current));
         assert!(!x.foreign.iter().any(|r| x.present(r)));
         assert!(x.kept.iter().chain(&["native.dll"]).all(|r| x.present(r)));
+    }
+
+    #[test]
+    fn links_to_a_library_this_wine_has_too_lead_to_it() {
+        let x = links();
+        let wine = |tool: &str, rel: &str| format!("{tool}/files/lib/wine/{rel}");
+        for rel in ["aarch64-windows/mscorlib.dll", "aarch64-windows/ported.dll", "i386-windows/mscorlib.dll"] {
+            fs::create_dir_all(parent(&wine(&x.current, rel))).unwrap();
+            fs::write(wine(&x.current, rel), "").unwrap();
+        }
+        let net = format!("{}/pfx/drive_c/windows/Microsoft.NET", x.compat);
+        let put = || {
+            for (rel, target) in [
+                ("Framework/mscorlib.dll", wine(&x.other, "i386-windows/mscorlib.dll")),
+                ("Framework64/mscorlib.dll", wine(&x.other, "aarch64-windows/mscorlib.dll")),
+                // an x86 Proton's 64-bit library is ARM's here
+                ("Framework64/ported.dll", wine(&x.other, "x86_64-windows/ported.dll")),
+            ] {
+                let link = format!("{net}/{rel}");
+                fs::create_dir_all(parent(&link)).unwrap();
+                let _ = fs::remove_file(&link);
+                std::os::unix::fs::symlink(target, link).unwrap();
+            }
+            let _ = fs::remove_file(format!("{}/.steamling-last-proton", x.compat));
+        };
+        let leads = |rel: &str| fs::read_link(format!("{net}/{rel}")).unwrap().to_string_lossy().into_owned();
+        put();
+        x.run(Some(&x.current));
+        assert_eq!(leads("Framework/mscorlib.dll"), wine(&x.current, "i386-windows/mscorlib.dll"));
+        assert_eq!(leads("Framework64/mscorlib.dll"), wine(&x.current, "aarch64-windows/mscorlib.dll"));
+        assert_eq!(leads("Framework64/ported.dll"), wine(&x.current, "aarch64-windows/ported.dll"));
+        // Proton-GE makes copies, but only from a folder of the same name
+        fs::write(format!("{}/proton", x.current), "    def replace_foreign_builtin_links(self):\n").unwrap();
+        put();
+        x.run(Some(&x.current));
+        assert_eq!(leads("Framework/mscorlib.dll"), wine(&x.other, "i386-windows/mscorlib.dll"));
+        assert_eq!(leads("Framework64/ported.dll"), wine(&x.current, "aarch64-windows/ported.dll"));
+        assert!(!x.foreign.iter().any(|r| x.present(r)));
     }
 
     #[test]
