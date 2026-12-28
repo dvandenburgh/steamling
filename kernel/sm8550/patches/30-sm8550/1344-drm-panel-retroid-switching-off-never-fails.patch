@@ -1,0 +1,37 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] drm/panel: vtdr6130 (RP6), il97680a (Nova): switching off
+ never fails
+
+When the panel doesn't answer the two commands that switch it off, disable
+returned the error. The DRM core then keeps the panel marked as enabled,
+though its power is cut right after, and skips it the next time it should
+come on: the backlight stays off, and so does the screen, until a restart.
+There is nothing to retry on a panel that loses its power anyway.
+
+[steamling: armada-os/armada 9997d9d does this for the vtdr6130; the Nova's
+panel driver has the same lines]
+---
+--- a/drivers/gpu/drm/panel/panel-ilitek-il97680a.c
++++ b/drivers/gpu/drm/panel/panel-ilitek-il97680a.c
+@@ -241,7 +241,8 @@
+ 	mipi_dsi_dcs_enter_sleep_mode_multi(&dsi_ctx);
+ 	mipi_dsi_msleep(&dsi_ctx, 120);
+ 
+-	return dsi_ctx.accum_err;
++	/* after an error drm_panel_enable() would skip the panel from then on */
++	return 0;
+ }
+ 
+ static int il97680a_unprepare(struct drm_panel *panel)
+--- a/drivers/gpu/drm/panel/panel-visionox-vtdr6130-cog.c
++++ b/drivers/gpu/drm/panel/panel-visionox-vtdr6130-cog.c
+@@ -363,7 +363,8 @@
+ 	mipi_dsi_dcs_enter_sleep_mode_multi(&dsi_ctx);
+ 	mipi_dsi_msleep(&dsi_ctx, 120);
+ 
+-	return dsi_ctx.accum_err;
++	/* after an error drm_panel_enable() would skip the panel from then on */
++	return 0;
+ }
+ 
+ static int vtdr6130_unprepare(struct drm_panel *panel)

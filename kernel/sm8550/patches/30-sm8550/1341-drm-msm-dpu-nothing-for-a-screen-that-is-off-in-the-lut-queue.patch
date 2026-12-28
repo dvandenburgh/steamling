@@ -1,0 +1,46 @@
+From: virtudude <virtudude@protonmail.com>
+Subject: [PATCH] drm/msm/dpu: queue no colors for a screen that is off
+
+The color tables (1090) go to the hardware through the LUT DMA, and a flush
+of the screen starts the transfer. A CRTC that is switched off is never
+flushed, so what is queued for it stays there, and the next update finds the
+one before still pending. Queue nothing for it: the modeset that switches it
+on again sends all of the tables.
+
+The encoder's cleanup then flushed what the last frame had left pending. With
+the DSPP's sideband bit in it, that waits for a LUT DMA command that isn't
+queued again and never comes. Drop the pending flush first.
+
+Both matter more since a CRTC has its DSPPs all the time (1340).
+
+[steamling: the two changes that armada-os/armada d797af8 made to its version
+of 1090, on ours. Its third one, keeping the DSPPs, is our 1340.]
+---
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+@@ -889,6 +889,10 @@
+ 	int i, ret;
+ 
+ 
++	/* nothing flushes a CRTC that is off, so its transfers would never finish */
++	if (!state->active)
++		return;
++
+ 	fresh = state->color_mgmt_changed || drm_atomic_crtc_needs_modeset(state);
+ 	if (!fresh && !dpu_crtc->cp_blocks_retries)
+ 		return;
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+@@ -2318,6 +2318,12 @@
+ 
+ 	ctl->ops.reset(ctl);
+ 
++	/*
++	 * Drop what the last frame left to flush: the DSPP sideband bit waits
++	 * for a LUT DMA command that is not queued again.
++	 */
++	ctl->ops.clear_pending_flush(ctl);
++
+ 	dpu_encoder_helper_reset_mixers(phys_enc);
+ 
+ 	/*
