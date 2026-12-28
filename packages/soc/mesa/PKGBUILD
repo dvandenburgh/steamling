@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.3
 _srcver=${pkgver}
-pkgrel=4
+pkgrel=5
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -109,6 +109,8 @@ options=(!lto)
 # games in the series do (0095): it binds a 450 MB buffer where the A7xx takes 128 (main).
 # 0100: freedreno GL keeps the scissor through a blit that goes the generic way, as 16-bit float
 # ones do in 26.3. It lost a pixel off its right and bottom edges each time (main).
+# 0101: freedreno GL gets 0002's fix too. Without it, what a shader is handed can be garbage: GTK
+# apps drew buttons with wrong blocks and cut pieces out of text (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -161,7 +163,8 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0097-tu-Size-hull-shader-inputs-by-the-larger-patch.patch'
         '0098-freedreno-Size-hull-shader-inputs-by-the-larger-patch.patch'
         '0099-tu-Enable-SSBO-emulation-for-Assassins-Creed-Syndicate.patch'
-        '0100-freedreno-fix-blitter-saving-of-scissor-state.patch')
+        '0100-freedreno-fix-blitter-saving-of-scissor-state.patch'
+        '0101-freedreno-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch')
 sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -214,7 +217,8 @@ sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             '2ac7b6f61639b298ebb27bfb47dedeacb68923901fb0f31df2ff5606971f4dd9'
             '15f985bec2e62c44ad4ca90caf96b8ab6ac163e883df29719d53e5ff6cc525b0'
             'ada90bdfe27ffe4766f62f16523e6bc9ddde74002237cf5eafc08a62d88e8c20'
-            '7aaad639a15b7186a2eb55ff1084c5108d83c18a791a1625546778c9e46c0b4b')
+            '7aaad639a15b7186a2eb55ff1084c5108d83c18a791a1625546778c9e46c0b4b'
+            '76f28989495ad1b91a70e27a13a20ccea40fe50172f0076dd312ec06b68eab04')
 
 prepare() {
   cd "mesa-${_srcver}"
