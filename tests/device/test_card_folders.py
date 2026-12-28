@@ -16,8 +16,8 @@ class CardFolders(unittest.TestCase):
         sb.path("home/.local", folder=True)
         self.store = sb.dir / f"home/.local/share/steamling/cards/{UUID}"
         sb.stub("lsblk", f'case "$*" in *json*) echo \'{{"blockdevices":[{{"path":"x","label":"CARD","fstype":"ext4"}}]}}\' ;; *) echo {UUID} ;; esac')
-        # the card is a folder here, and the handheld has one user
-        sb.stub("mount", f'case "$*" in *X-mount.idmap*) exec /usr/bin/mount --bind {sb.at("card")} "${{@: -1}}" ;; esac; exec /usr/bin/mount "$@"')
+        # the card is a folder here, and the handheld has one user; its mounts are shared, as systemd's are
+        sb.stub("mount", f'case "$*" in *X-mount.idmap*) /usr/bin/mount --bind {sb.at("card")} "${{@: -1}}" && exec /usr/bin/mount --make-shared "${{@: -1}}" ;; esac; exec /usr/bin/mount "$@"')
         sb.stub("setpriv", 'while [ "$1" != env ]; do shift; done; exec "$@"')
         sb.stub("findmnt", f'[ ! -e {sb.at("in")} ] || echo {sb.at("media/CARD")}')
         sb.stub("systemctl")

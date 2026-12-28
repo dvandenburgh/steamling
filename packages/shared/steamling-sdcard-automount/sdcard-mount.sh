@@ -100,7 +100,10 @@ bind_folders()
     fi
     as_deck mkdir -p -- "${apps}/compatdata" "${apps}/compatdata.card" "${store}/prefixes" || return 0
     /bin/mount --bind -- "${apps}/compatdata" "${apps}/compatdata.card" || return 0
-    if as_deck "${CARD_PREFIXES}" prepare "${apps}/compatdata.card" "${store}" \
+    # On its own, or the kernel repeats the next mount here: both are the same folder of the card, and
+    # systemd has every mount shared. The card's folder would be out of reach behind the handheld's.
+    if /bin/mount --make-private -- "${apps}/compatdata.card" \
+        && as_deck "${CARD_PREFIXES}" prepare "${apps}/compatdata.card" "${store}" \
         && /bin/mount --bind -- "${store}/prefixes" "${apps}/compatdata"; then
         systemctl start --no-block "steamling-card-prefixes@${uuid}.service"
     else
