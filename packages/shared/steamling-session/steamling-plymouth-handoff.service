@@ -6,3 +6,6 @@ Description=steamling: hand the screen from the boot splash to the session
 [Service]
 Type=exec
 ExecStart=/usr/lib/steamling/steamling-plymouth-handoff
+# A boot splash that keeps the screen is a handheld that never gets past it. If the program above
+# couldn't do its work, the splash goes the plain way, and the session's next try has the screen.
+ExecStopPost=-/bin/sh -c 'test "$$SERVICE_RESULT" = success || exec plymouth quit --retain-splash'

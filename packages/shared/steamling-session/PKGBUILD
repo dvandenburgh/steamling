@@ -5,21 +5,22 @@ pkgdesc="steamling tty1 session service + game/desktop session supervisor"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later')
-# steamlingd: waiting out a session
+# steamlingd: waiting out a session, and handing it the screen
 depends=('bash' 'systemd' 'steamlingd>=0.2.0-13')
 # The launchers wait for the boot splash to let go of the screen themselves
 # (steamling-plymouth-handoff --screen); older ones count on it being gone before they start.
 conflicts=('steamling-steam<0.2.2-6' 'steamling-desktop<0.2.2-2')
 backup=('etc/pam.d/steamling-session')
 install='steamling-session.install'
-source=('steamling-session' 'steamling-session.service' 'steamling-session.pam' 'steamling-plymouth-handoff'
+source=('steamling-session' 'steamling-session.service' 'steamling-session.pam'
         'steamling-plymouth-handoff.service'
         'steamos-session-select' '50-steamling-deck.rules')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-session" "${pkgdir}/usr/lib/steamling/steamling-session"
-  install -Dm755 "${srcdir}/steamling-plymouth-handoff" "${pkgdir}/usr/lib/steamling/steamling-plymouth-handoff"
+  # steamlingd answers to this name.
+  ln -s steamlingd "${pkgdir}/usr/lib/steamling/steamling-plymouth-handoff"
   install -Dm644 "${srcdir}/steamling-session.service" \
     "${pkgdir}/usr/lib/systemd/system/steamling-session.service"
   install -Dm644 "${srcdir}/steamling-plymouth-handoff.service" \

@@ -32,6 +32,13 @@ impl Process {
         }
     }
 
+    /// The first one that runs under this name, as pgrep -x finds it.
+    pub fn named(name: &str) -> Option<Process> {
+        let pids = sys::list("/proc").into_iter().filter_map(|n| n.parse().ok());
+        let mut found = pids.filter(|pid: &libc::pid_t| sys::read_or(format!("/proc/{pid}/comm"), "") == name);
+        found.find_map(|pid| Process::open(pid).ok()?)
+    }
+
     /// Whether it ends within `limit`. A stop signal cuts this short.
     pub fn ends_within(&self, limit: Duration) -> bool {
         until(&[], false, Some(self), Some(limit)).unwrap_or(false)

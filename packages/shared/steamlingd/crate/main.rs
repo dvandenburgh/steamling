@@ -31,6 +31,7 @@
 //   steamling-sleep            what happens around the handheld's sleep
 //   steamling-gamepad-calibration-restore   the saved stick calibration and response, at boot
 //   steamling-panel-calibration             the panel's refresh rate, trimmed to its nominal one
+//   steamling-plymouth-handoff the screen, from the boot splash to the session
 //   steamling-card-prefixes    a microSD card's Windows folders, kept on the handheld
 //   steamling-core-split-generator          background services kept off the cores games run on
 //   steamling-steam-splash     game mode's splash, and Steam's parent under gamescope
@@ -47,6 +48,7 @@ mod evdev;
 mod fan;
 mod gamefixes;
 mod gamelaunch;
+mod handoff;
 mod lavd;
 mod lowgraphics;
 mod padcal;
@@ -79,7 +81,7 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | game-cores | emulators | wait | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
-const APPLETS: [(&str, &str); 13] = [
+const APPLETS: [(&str, &str); 14] = [
     ("steamling-gamepad-target", "gamepad-target"),
     ("steamling-lavd-mode", "lavd-mode"),
     ("steamling-fan-mode", "fan-mode"),
@@ -93,6 +95,7 @@ const APPLETS: [(&str, &str); 13] = [
     ("steamling-roms-sync", "roms-sync"),
     ("steamling-gamepad-calibration-restore", "gamepad-calibration"),
     ("steamling-panel-calibration", "panel-calibration"),
+    ("steamling-plymouth-handoff", "plymouth-handoff"),
 ];
 
 fn main() -> ExitCode {
@@ -139,6 +142,7 @@ fn main() -> ExitCode {
         ["wait", rest @ ..] => return ExitCode::from(wait::run(rest) as u8),
         ["gamepad-calibration", rest @ ..] => return ExitCode::from(padcal::run(rest) as u8),
         ["panel-calibration", rest @ ..] => return ExitCode::from(panelcal::run(rest) as u8),
+        ["plymouth-handoff", rest @ ..] => return ExitCode::from(handoff::run(rest) as u8),
         ["rt-ladder"] => rt::run(),
         ["power-log"] => powerlog::run(),
         ["dsu"] => dsu::run(),
