@@ -102,9 +102,7 @@ impl Curve {
                 (speed, th) = (last, last_th);
             }
         }
-        if self.last.map(|(s, _)| s) != Some(speed) {
-            self.last = Some((speed, th));
-        }
+        self.last = Some((speed, th));
         self.last_mode = mode.to_string();
         speed
     }
@@ -385,5 +383,15 @@ mod tests {
             assert_eq!(effective(Some(line), Some("moderate"), alive), "moderate", "{line}");
         }
         assert_eq!(effective(None, None, alive), "");
+    }
+
+    #[test]
+    fn a_new_mode_brings_its_own_thresholds() {
+        let mut curve = Curve::default();
+        // 102 in both, from 60 °C in the first and from 70 °C in the second
+        assert_eq!(curve.pick("performance", 62000), 102);
+        assert_eq!(curve.pick("quiet", 71000), 102);
+        assert_eq!(curve.pick("quiet", 66000), 102);
+        assert_eq!(curve.pick("quiet", 64000), 51);
     }
 }
