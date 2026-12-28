@@ -29,8 +29,9 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'retroarch-mGBA-gba.cfg' 'retroarch-mGBA-gba.slangp' 'retroarch-pixels.slangp'
         'retroarch-smooth.cfg' 'retroarch-melonDS-melonDS.opt' 'retroarch-melonDS.policy'
         'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy' 'retroarch-mGBA-mGBA.opt'
-        'retroarch-mGBA.policy' 'dolphin-Hotkeys.ini.in' 'ppsspp-controls.ini.in' 'ppsspp-controls.policy')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'retroarch-mGBA.policy' 'dolphin-Hotkeys.ini.in' 'ppsspp-controls.ini.in' 'ppsspp-controls.policy'
+        'retroarch-BeetleVB.opt' 'retroarch-BeetleVB.policy' 'retroarch-BeetleVB.rmp')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -123,4 +124,13 @@ package() {
     install -Dm644 "${srcdir}/retroarch-${core}.policy" \
       "${pkgdir}/usr/share/steamling-emulation/retroarch-${core}.policy"
   done
+  # The Virtual Boy as on the Switch: its left control pad on the left stick too (which RetroArch
+  # stops doing once a core asks for a stick, so it's forced here), L and R on the triggers too. The
+  # core has the right pad's directions on those and on the sticks' clicks, and a low battery on X.
+  install -Dm644 "${srcdir}/retroarch-BeetleVB.opt" \
+    "${pkgdir}/usr/share/steamling-emulation/retroarch-opt/Beetle VB.opt"
+  install -Dm644 "${srcdir}/retroarch-BeetleVB.policy" \
+    "${pkgdir}/usr/share/steamling-emulation/retroarch-Beetle VB.policy"
+  install -Dm644 "${srcdir}/retroarch-BeetleVB.rmp" \
+    "${pkgdir}/usr/share/steamling-emulation/retroarch-config/remaps/Beetle VB/Beetle VB.rmp"
 }

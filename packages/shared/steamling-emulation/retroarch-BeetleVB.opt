@@ -1,0 +1,2 @@
+# The right control pad on the right stick, as in Nintendo's Virtual Boy games on the Switch.
+vb_right_analog_to_digital = "enabled"
