@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# base-diff.sh: vet a base snapshot before it goes live (make base-diff).
+# base-diff.sh: what a new base moves, to read before it goes live (make snapshot runs it, and
+# make base-diff runs it again on the last dry run).
 #
-# Diffs the committed lockfile (HEAD) against the working-tree one a snapshot dry
-# run just wrote, then prints two advisory lists:
+# Diffs the committed lockfile (HEAD) against the working-tree one, then prints two advisory lists:
 #   1. watchlist moves (config/packages/base-watch.list) + open upstream issues
 #   2. upstream bumps built within STEAMLING_FRESH_DAYS (default 3) of the snapshot:
 #      regressions surface within days of a release, so fresh = hold back or wait
@@ -52,7 +52,7 @@ upver() { local v="${1#*:}"; printf '%s' "${v%-*}"; }
 gh_search() {
   local auth=()
   [ -z "${GITHUB_TOKEN:-}" ] || auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-  curl -fsSG "${auth[@]}" -H 'Accept: application/vnd.github+json' \
+  curl -fsSG --max-time 20 "${auth[@]}" -H 'Accept: application/vnd.github+json' \
     --data-urlencode "q=$1" --data-urlencode per_page=5 \
     https://api.github.com/search/issues 2>/dev/null \
   | python3 -c 'import json,sys

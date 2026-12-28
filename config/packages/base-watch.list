@@ -1,5 +1,5 @@
 # ALARM base packages a regression would hit directly, because we lean on them in
-# non-default ways. base-diff.sh (make base-diff, auto after a snapshot dry run) flags
+# non-default ways. base-diff.sh (make snapshot runs it, make base-diff again) flags
 # any of these the new lockfile moves. Tracker: owner/repo = GitHub, searched for open
 # issues; a URL = printed for a by-hand look. Name may be a glob. Keep it short.
 

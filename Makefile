@@ -64,7 +64,7 @@ snapshot: ## Freeze the ALARM base a fresh build used -> [steamling-base] on Git
 base-check: ## Can the next base be cut? This tree's needs against today's Arch Linux ARM (own-base.fish runs it first)
 	@python3 $(SCRIPTS)/check-base-deps.py --live
 
-base-diff: ## Vet a snapshot dry run: watchlist moves + open upstream issues, fresh upstream bumps (auto after a dry run)
+base-diff: ## What a snapshot dry run moves: watchlist + open upstream issues, fresh upstream bumps (make snapshot runs it too)
 	@$(SCRIPTS)/base-diff.sh
 
 extend-base: ## Host extra ALARM packages in the LIVE base without a re-cut (PKG="samba ..."; deps must already be in it; user, no sudo)

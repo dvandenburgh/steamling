@@ -459,6 +459,10 @@ if [ -f "${LOCKFILE}" ] \
   STEAMLING_SNAPSHOT_ID=${ID}.1 make snapshot"
 fi
 
+# What moved, what upstream has open about it and what is only days old, for whoever reads along:
+# advice, so nothing it says or fails at stops the cut.
+BASE_DIFF_NEW="${OUT}/steamling-base.lock" "$(dirname "$0")/base-diff.sh" || warn "base-diff failed; run 'make base-diff' by hand"
+
 # Asked for GitHub, so check gh can publish before hours of work go into a dry run's worth of files.
 if [ -n "${STEAMLING_BASE_GITHUB}" ] && [ -z "${STEAMLING_SNAPSHOT_NO_UPLOAD:-}" ]; then
   source "$(dirname "$0")/base-github.sh"
@@ -468,8 +472,6 @@ fi
 if [ -n "${STEAMLING_SNAPSHOT_NO_UPLOAD:-}" ]; then
   cp -f "${OUT}/steamling-base.lock" "${LOCKFILE}"
   ok "dry run: snapshot dir ready at ${OUT} ($(du -sh "${OUT}" | cut -f1)); lockfile written, nothing uploaded, conf NOT pinned"
-  # The dry run is the last vet point before the base goes live; advisory, never blocks.
-  "$(dirname "$0")/base-diff.sh" || warn "base-diff failed; run 'make base-diff' by hand"
   exit 0
 fi
 
