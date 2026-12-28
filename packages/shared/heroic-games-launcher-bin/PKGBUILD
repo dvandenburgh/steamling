@@ -4,7 +4,7 @@
 # Bump = pkgver and the new sha256.
 pkgname=heroic-games-launcher-bin
 pkgver=2.22.4
-pkgrel=1
+pkgrel=2
 pkgdesc="Heroic Games Launcher — Epic, GOG and Amazon games (upstream arm64 build)"
 arch=('aarch64')
 url="https://heroicgameslauncher.com"
@@ -15,8 +15,10 @@ provides=('heroic-games-launcher')
 conflicts=('heroic-games-launcher')
 options=('!strip' '!debug')
 source=("Heroic-${pkgver}-linux-arm64.tar.xz::https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/releases/download/v${pkgver}/Heroic-${pkgver}-linux-arm64.tar.xz"
-        'heroic.desktop')
+        'heroic.desktop'
+        'heroic.sh')
 sha256sums=('f1129cb27f21337a2fc8dd24a0e849b133e5f6e2766aedcd9180f56a8675179c'
+            'SKIP'
             'SKIP')
 
 package() {
@@ -26,8 +28,7 @@ package() {
   chmod 4755 "${pkgdir}/opt/heroic/chrome-sandbox"
   # Its own updater would overwrite a pacman-owned tree; updates come with the package.
   rm -f "${pkgdir}/opt/heroic/resources/app-update.yml"
-  install -d "${pkgdir}/usr/bin"
-  ln -s /opt/heroic/heroic "${pkgdir}/usr/bin/heroic"
+  install -Dm755 "${srcdir}/heroic.sh" "${pkgdir}/usr/bin/heroic"
   install -Dm644 "${srcdir}/heroic.desktop" "${pkgdir}/usr/share/applications/heroic.desktop"
   # 1024 px, a size hicolor has no directory for, so it goes where Icon= falls back to.
   install -Dm644 "${pkgdir}/opt/heroic/resources/app.asar.unpacked/build/icon.png" \
