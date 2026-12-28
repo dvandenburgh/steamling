@@ -342,7 +342,7 @@ bootstrap_steam_seed() {
     chroot "${root}" rm -rf "${home}"; chroot "${root}" mkdir -p "${home}"
     if ! chroot "${root}" env HOME="${home}" /usr/bin/steamling-steam-install; then
       umount "${root}/dev/shm" 2>/dev/null || true
-      die "steam bake failed (steamling-steam-install in chroot). Check network + retry (the bake is cached, so a retry resumes)."
+      die "steam bake failed (steamling-steam-install in chroot). Check network + retry (it downloads Steam again)."
     fi
     if ! chroot "${root}" test -f "${steam}/steamrtarm64/steamui.so" \
        || ! chroot "${root}" test -f "${steam}/package/steam_client_${channel}_linuxarm64.installed"; then

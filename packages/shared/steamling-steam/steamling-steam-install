@@ -46,32 +46,35 @@ wait_for_network() {
 mkdir -p "${STEAM}"
 wait_for_network
 
+# Each archive goes only once everything from it is in place. One that's still here means the last run
+# was cut short, and what it left behind can't be told from a finished install.
+tar_path="${STEAM}/steam-runtime-steamrt-arm64.tar.xz"
+zip_path="${STEAM}/linuxarm64.zip"
+
 # 1. native ARM64 Steam runtime (steamrt3c)
-if [ ! -d "${RUNTIME_DIR}" ]; then
+if [ ! -d "${RUNTIME_DIR}" ] || [ -e "${tar_path}" ]; then
   log "Downloading Steam ARM64 runtime..."
-  tar_path="${STEAM}/steam-runtime-steamrt-arm64.tar.xz"
   wget "${WGET_RETRY[@]}" -O "${tar_path}" "${RUNTIME_TAR_URL}" || die "runtime download failed"
-  tar xf "${tar_path}" -C "${STEAM}" || die "runtime extract failed"
-  rm -f "${tar_path}"
+  # An archive that won't unpack goes too, so that the next run downloads it anew.
+  tar xf "${tar_path}" -C "${STEAM}" || { rm -rf "${tar_path}" "${RUNTIME_DIR}"; die "runtime extract failed"; }
   target=$(echo "${STEAM}"/steam-runtime-steamrt-arm64/steamrt3c_platform_*/files/lib/aarch64-linux-gnu/libibus-1.0.so.5.* | head -n1)
   [ -f "${target}" ] || die "libibus not found in runtime"
   mkdir -p "${STEAM}/lib/aarch64-linux-gnu"
   # Must stay RELATIVE: an absolute target points at the bake's staging HOME and dangles once the
   # tree is extracted into ~deck, leaving steamwebhelper unable to load libibus and crash-looping.
   ln -sfn "../../${target#"${STEAM}/"}" "${STEAM}/lib/aarch64-linux-gnu/libibus-1.0.so.5"
+  rm -f "${tar_path}"
 fi
 
 # 2. native ARM64 Steam client. The manifest is binary VDF, so tr splits it into printable runs
 #    (strings-equivalent, without a binutils dep) before the zip name can be matched.
-if [ ! -d "${CLIENT_DIR}" ]; then
+if [ ! -x "${CLIENT_DIR}/steam" ] || [ -e "${zip_path}" ]; then
   log "Resolving + downloading Steam ARM64 client (${STEAM_ARM_CHANNEL})..."
   target_file=$(curl -fsSL "${STEAM_MANIFEST_URL}" | tr -c '[:print:]' '\n' \
     | grep -oP 'bins_linuxarm64_linuxarm64\.zip\.(?!vz\.)[^"]+' | head -n1)
   [ -n "${target_file}" ] || die "could not parse client zip from manifest"
-  zip_path="${STEAM}/linuxarm64.zip"
   wget "${WGET_RETRY[@]}" -O "${zip_path}" "${STEAM_CDN}/${target_file}" || die "client download failed"
-  unzip -o "${zip_path}" -d "${STEAM}" || die "client extract failed"
-  rm -f "${zip_path}"
+  unzip -o "${zip_path}" -d "${STEAM}" || { rm -f "${zip_path}" "${CLIENT_DIR}/steam"; die "client extract failed"; }
   chmod +x "${CLIENT_DIR}/steam"
   mkdir -p "${STEAM}/package"; echo "${STEAM_ARM_BETA}" > "${STEAM}/package/beta"
   # 'root' is load-bearing: Steam execs $HOME/.steam/root/steam_msg.sh on errors. Targets stay
@@ -84,6 +87,7 @@ if [ ! -d "${CLIENT_DIR}" ]; then
   ln -sfn "../.local/share/Steam/linuxarm64"  "${STEAM_DOT}/sdkarm64"
   ln -sfn "../.local/share/Steam/ubuntu12_32" "${STEAM_DOT}/bin32"
   ln -sfn "../.local/share/Steam/ubuntu12_64" "${STEAM_DOT}/bin64"
+  rm -f "${zip_path}"
 fi
 
 # 3. Let the arm64 updater self-update under Xvfb so it lays out the full install and writes the
