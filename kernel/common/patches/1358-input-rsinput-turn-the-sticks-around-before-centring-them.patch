@@ -1,0 +1,60 @@
+From: David J. Vandenburgh <david@vandenburgh.co>
+Subject: [PATCH] input: rsinput: turn the sticks around before centring them
+
+On the Retroid Pocket Nova, and on the Pocket 6 with the D-pad on top, the
+left stick sits the other way around, and the driver turns its readings
+around just before it reports them, after it has added the centre from the
+calibration.
+
+But a calibration measures the centre from what is reported. So a stick that
+rested 20 to the right got a centre of -20, which moved it to 40 once it was
+turned around: calibrating doubled the drift instead of taking it out. The
+same goes for a range that isn't the same on both sides.
+
+Turn it around first. Nothing changes for a stick that sits the usual way,
+or for one that wasn't calibrated.
+---
+diff --git a/drivers/input/joystick/rsinput.c b/drivers/input/joystick/rsinput.c
+--- a/drivers/input/joystick/rsinput.c
++++ b/drivers/input/joystick/rsinput.c
+@@ -431,28 +431,32 @@
+     int16_t rz = RSINPUT_TRIGGER_RELEASE - raw_trig_r;
+     rz = ( rz < trigger_right_deadzone ) ? 0 : rz - trigger_right_antideadzone;
+ 
++    /*
++     * Turned around first, on the boards whose sticks sit the other way: the
++     * centre and the ranges were measured from what is reported.
++     */
+     int16_t raw_x = -(int16_t)(data[FRAME_POS_DATA_7] | (data[FRAME_POS_DATA_8] << 8));
+-    int16_t x = raw_x + axis_leftx_center;
++    int16_t x = (drv->invert_x ? -raw_x : raw_x) + axis_leftx_center;
+     x = ( abs(x) < axis_leftx_deadzone ) ? 0 : INT_SIGN(x) * ( abs(x) - axis_leftx_antideadzone );
+ 
+     int16_t raw_y = -(int16_t)(data[FRAME_POS_DATA_9] | (data[FRAME_POS_DATA_10] << 8));
+-    int16_t y = raw_y + axis_lefty_center;
++    int16_t y = (drv->invert_y ? -raw_y : raw_y) + axis_lefty_center;
+     y = ( abs(y) < axis_lefty_deadzone ) ? 0 : INT_SIGN(y) * ( abs(y) - axis_lefty_antideadzone );
+ 
+     int16_t raw_rx = -(int16_t)(data[FRAME_POS_DATA_11] | (data[FRAME_POS_DATA_12] << 8));
+-    int16_t rx = raw_rx + axis_rightx_center;
++    int16_t rx = (drv->invert_rx ? -raw_rx : raw_rx) + axis_rightx_center;
+     rx = ( abs(rx) < axis_rightx_deadzone ) ? 0 : INT_SIGN(rx) * ( abs(rx) - axis_rightx_antideadzone );
+ 
+     int16_t raw_ry = -(int16_t)(data[FRAME_POS_DATA_13] | (data[FRAME_POS_DATA_14] << 8));
+-    int16_t ry = raw_ry + axis_righty_center;
++    int16_t ry = (drv->invert_ry ? -raw_ry : raw_ry) + axis_righty_center;
+     ry = ( abs(ry) < axis_righty_deadzone ) ? 0 : INT_SIGN(ry) * ( abs(ry) - axis_righty_antideadzone );
+ 
+     rsinput_report_abs(drv->input, ABS_Z, z);
+     rsinput_report_abs(drv->input, ABS_RZ, rz);
+-    rsinput_report_abs(drv->input, ABS_X, drv->invert_x ? x * (-1) : x);
+-    rsinput_report_abs(drv->input, ABS_Y, drv->invert_y ? y * (-1) : y);
+-    rsinput_report_abs(drv->input, ABS_RX, drv->invert_rx ? rx * (-1) : rx);
+-    rsinput_report_abs(drv->input, ABS_RY, drv->invert_ry ? ry * (-1) : ry);
++    rsinput_report_abs(drv->input, ABS_X, x);
++    rsinput_report_abs(drv->input, ABS_Y, y);
++    rsinput_report_abs(drv->input, ABS_RX, rx);
++    rsinput_report_abs(drv->input, ABS_RY, ry);
+ 
+     input_sync(drv->input);
+     prev_states = keys;
