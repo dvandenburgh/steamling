@@ -9,6 +9,9 @@ import re
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True
+from alpm import meets  # noqa: E402
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 # Sources a PKGBUILD in a throwaway bash and prints its package metadata, one "KEY value" line
@@ -38,48 +41,11 @@ for x in "${makedepends[@]}" "${checkdepends[@]}"; do printf 'D %s\n' "$x"; done
 
 CONSTRAINT = re.compile(r"^([A-Za-z0-9@._+-]+?)(>=|<=|=|<|>)(\S+)$")
 
-
-def segcmp(a, b):
-    # alpm's rpmvercmp: alternating runs of digits and letters, separators ignored.
-    if a == b:
-        return 0
-    ra = re.findall(r"\d+|[A-Za-z]+", a)
-    rb = re.findall(r"\d+|[A-Za-z]+", b)
-    for x, y in zip(ra, rb):
-        if x.isdigit() and y.isdigit():
-            x, y = int(x), int(y)
-            if x != y:
-                return 1 if x > y else -1
-        elif x.isdigit() != y.isdigit():
-            return 1 if x.isdigit() else -1
-        elif x != y:
-            return 1 if x > y else -1
-    return (len(ra) > len(rb)) - (len(ra) < len(rb))
-
-
-def split(v):
-    epoch, _, rest = v.rpartition(":")
-    ver, _, rel = rest.partition("-")
-    return epoch or "0", ver, rel or None
-
-
-def vercmp(a, b):
-    ea, va, ra = split(a)
-    eb, vb, rb = split(b)
-    c = segcmp(ea, eb) or segcmp(va, vb)
-    if c or ra is None or rb is None:
-        return c
-    return segcmp(ra, rb)
-
-
-def holds(have, op, want):
-    c = vercmp(have, want)
-    return {">=": c >= 0, "<=": c <= 0, "=": c == 0, "<": c < 0, ">": c > 0}[op]
-
-
 pkgs = []  # (pkgbuild, names, version, deps, conflicts)
 offers = {}  # name -> [(version, pkgbuild)]; pkgname and versioned provides= only, as pacman
 errors = []
+
+
 def kernel_envs():
     # packages/soc/linux-steamling is one recipe for every SoC: build-packages.sh names and versions
     # it from kernel/<soc>/kernel.conf, so it is read once per SoC with that SoC's values.
@@ -135,7 +101,7 @@ for rel, names, deps, conflicts in pkgs:
         if not m or m.group(1) not in offers:
             continue
         name, op, want = m.groups()
-        if not any(holds(v, op, want) for v, _ in offers[name]):
+        if not any(meets(v, op, want) for v, _ in offers[name]):
             have = ", ".join(sorted({v.removeprefix("0:") for v, _ in offers[name]}))
             errors.append(f"{rel}: depends on {d}, the tree builds {name} {have}")
     for c in sorted(set(conflicts)):
@@ -144,7 +110,7 @@ for rel, names, deps, conflicts in pkgs:
             continue
         name, op, want = m.groups()
         for v, src in offers.get(name, []):
-            if holds(v, op, want):
+            if meets(v, op, want):
                 errors.append(f"{rel}: conflicts with {c}, the tree builds {name} {v.removeprefix('0:')} ({src})")
 
 for e in errors:
