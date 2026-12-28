@@ -37,7 +37,7 @@ apply at once.
 
 | Tweak | Choices | What it does |
 |---|---|---|
-| **Proton Version** *(per game)* | Installed Proton versions | The compatibility tool the game runs with. Same as **Properties → Compatibility**. |
+| **Proton Version** *(per game)* | Installed Proton versions | The compatibility tool the game runs with. Same as **Properties → Compatibility**. Steamling comes with Proton-CachyOS, Proton-GE and Armada Proton, and Steam can download Valve's own. If a game won't start with one, try another. |
 | **Lower Graphics** *(per game)* | **Off** (default), **Low**, **Lowest** | For games too heavy for the handheld, much like a console port turns things down. See [below](#lower-graphics). |
 | **Game Resolution** *(per game)* | **Default**, **1280x720**, **960x540** | The size the game draws at; the screen is [filled either way](#games-smaller-than-the-screen). Same as **Properties → Game Resolution**. **Lower Graphics** moves it to 720p and back for you. Leave it on **Default** with NeuralScale. |
 | **FEX Preset** | **Default**, **Fast**, **Compatible** | How FEX translates PC code. **Fast** trades accuracy for frame rate. **Compatible** is more careful: try it when a game crashes, won't start, or has odd physics or sound. **Default** follows Proton, including Valve's per-game FEX settings. |

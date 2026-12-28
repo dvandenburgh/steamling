@@ -84,8 +84,8 @@ Reopen the Quick Access Menu and go to Governor's **NeuralScale** tab. The **FSR
 at the bottom says **Ready**. Pick a game, turn on **Use Per-Game Settings**, choose **FSR 4 Lite
 (NPU)** as its **Upscaler** and start the game.
 
-- **It needs an ARM Proton:** Proton-GE, Proton-CachyOS or Valve's Proton ARM64, not Proton
-  Experimental. With another Proton, FSR 4 Lite runs on the GPU.
+- **It needs an ARM Proton:** Proton-CachyOS, Proton-GE, Armada Proton or Valve's Proton ARM64, not
+  Proton Experimental. With another Proton, FSR 4 Lite runs on the GPU.
 - **The first start takes a few seconds longer** to get the NPU ready. The GPU does all of the work
   until then, and **Right Now** on that tab says so.
 - **If the NPU can't run,** FSR 4 Lite goes on on the GPU and the game keeps going. Governor shows

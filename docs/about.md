@@ -25,7 +25,7 @@ love too.
 | **[Pocknix](https://github.com/shuuri-labs/pocknix-os)** by shuuri-labs | Steamling began as its fork: the build system, packaging, session setup and much careful device work. Steamling built from Pocknix's frozen Arch Linux ARM base until it had its own. |
 | **[ROCKNIX](https://github.com/ROCKNIX/distribution)** | The kernel, Snapdragon device support and panel refresh calibration. The ROCKNIX ABL first let these handhelds boot Linux at all. |
 | **[OpenABL](https://github.com/OpenHandheldCollective/OpenABL)** by the Open Handheld Collective | The bootloader Steamling installs today, carrying the ROCKNIX ABL on |
-| **[armada](https://github.com/armada-os/armada)** | HDR and color work, suspend fixes, gamescope and MangoHud patches, RP6 firmware, many kernel fixes, and the Retroid Pocket Nova port (kernel, device tree, controls and audio) |
+| **[armada](https://github.com/armada-os/armada)** | HDR and color work, suspend fixes, gamescope and MangoHud patches, RP6 firmware, many kernel fixes, the Retroid Pocket Nova port (kernel, device tree, controls and audio), and [Armada Proton](https://github.com/armada-os/armada-proton) |
 | **[PortareOS](https://github.com/portare-ch/portareos)** | SM8550 kernel fixes from its Nova work, with the measurements behind them |
 | **[RetroForge](https://github.com/retroforge-linux/os-build)** | Kernel fixes for the GPU driver, video decoding, storage and audio, some of them carried on from Kettle Linux |
 | **[thorch](https://github.com/thorch-os/thorch)** | Power and suspend work shared with armada |
