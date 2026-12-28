@@ -1266,13 +1266,16 @@ impl Launch {
         Ok(())
     }
 
-    fn apply_xalia(&mut self, settings: &Map<String, Value>) -> Result<(), String> {
+    /// What Proton does for every game without being asked, and nobody needs here.
+    fn apply_proton_extras(&mut self, settings: &Map<String, Value>) -> Result<(), String> {
         // Proton starts xalia (gamepad UI helper) for every game, costing CPU inside the pinned
         // tree. Runs after apply_env_vars so launch options and envVars win.
         if !self.env.has("PROTON_USE_XALIA") && settings.get("disableXalia") != Some(&Value::Bool(false)) {
             self.env.set("PROTON_USE_XALIA", "0")?;
         }
-        Ok(())
+        // Proton-CachyOS downloads AMD's FSR 4 driver library into the prefix of every game, and
+        // reads all of it at every start. It's of no use without a Radeon.
+        self.env.setdefault("PROTON_FSR4_UPGRADE", "0")
     }
 
     fn ns_cache_dir(&self) -> String {
@@ -2140,7 +2143,7 @@ impl Launch {
             &|l| l.apply_audio_latency(&settings),
             &|l| l.apply_mesa_version(&settings, tool),
             &|l| l.apply_low_graphics(&settings, tool),
-            &|l| l.apply_xalia(&settings),
+            &|l| l.apply_proton_extras(&settings),
             &|l| l.apply_game_modes(&settings, game_id),
             &|l| l.apply_upscaler(&settings, game_id, tool),
             &|l| l.apply_low_graphics_layer(&settings, tool),
@@ -3309,7 +3312,7 @@ mod tests {
         assert_eq!(s["fanMode"], "quiet");
         l.apply_audio_latency(&s).unwrap();
         l.apply_env_vars(&s).unwrap();
-        l.apply_xalia(&s).unwrap();
+        l.apply_proton_extras(&s).unwrap();
         assert_eq!(
             (env_of(&l, "A"), env_of(&l, "B"), env_of(&l, "1X")),
             (Some("launch-option".into()), Some("two words".into()), None)
@@ -3318,6 +3321,7 @@ mod tests {
             (env_of(&l, "PULSE_LATENCY_MSEC").as_deref(), env_of(&l, "PROTON_USE_XALIA").as_deref()),
             (Some("60"), Some("1"))
         );
+        assert_eq!(env_of(&l, "PROTON_FSR4_UPGRADE").as_deref(), Some("0"));
         assert!(!Launch::merged_settings(&tweaks, Some("6")).unwrap().contains_key("envVars"));
     }
 
