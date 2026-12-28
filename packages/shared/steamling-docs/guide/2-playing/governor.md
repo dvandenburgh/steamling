@@ -46,7 +46,7 @@ apply at once.
 | **Controller Type** *(per game)* | **Steam Deck** (default), **Xbox 360**, **Xbox Series**, **DualSense** | The controller the game sees. Only matters with Steam Input off for the game. Pick DualSense for native PlayStation support, or an Xbox pad for a game that can't find the controller. |
 | **Touchscreen** | On (default), off | Off turns touch off everywhere while the game runs, so a resting thumb can't tap. Works for every game, emulators included. |
 | **Xalia** | Off (default), on | Xalia is Proton's controller-navigation helper. It costs CPU in every game, so turn it on only for a game that needs it. |
-| **Environment Variables** | Text | Extra settings passed to the game at launch, like a Steam launch option. For advanced users. |
+| **Environment Variables** | Text | Extra settings passed to the game at launch, like a Steam launch option. They win over the other settings here. For advanced users. |
 
 #### Lower Graphics
 
