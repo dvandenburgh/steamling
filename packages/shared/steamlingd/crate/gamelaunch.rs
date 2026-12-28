@@ -2064,6 +2064,36 @@ impl Launch {
         Ok(())
     }
 
+    /// Proton copies some of Wine's libraries into the prefix, and an update leaves a file alone that
+    /// isn't Wine's: it's one the user put there. So is an empty one to it, which is what's left of a
+    /// copy when the handheld goes off before it's on the drive. Then Wine never starts again in that
+    /// prefix. Without the empty ones, and the note that says it's done, Proton copies them anew.
+    fn drop_empty_libraries(&mut self, tool: Option<&str>) -> Result<(), String> {
+        let compat = self.env.get_or("STEAM_COMPAT_DATA_PATH");
+        let compat = py::strip(&compat);
+        if tool.is_none() || compat.is_empty() {
+            return Ok(());
+        }
+        let mut dropped = 0;
+        for folder in ["system32", "syswow64"] {
+            let folder = py::pjoin(compat, &format!("pfx/drive_c/windows/{folder}"));
+            for e in fs::read_dir(&folder).into_iter().flatten().flatten() {
+                let name = e.file_name().to_string_lossy().to_lowercase();
+                let library = [".dll", ".exe", ".drv", ".sys", ".ocx", ".cpl"].iter().any(|end| name.ends_with(end));
+                // most are links, and the folder says so without a look at each
+                if library && e.file_type().is_ok_and(|t| t.is_file()) && e.metadata().is_ok_and(|m| m.len() == 0) {
+                    fs::remove_file(e.path()).map_err(|e| e.to_string())?;
+                    dropped += 1;
+                }
+            }
+        }
+        if dropped > 0 {
+            py::unlink_missing_ok(&py::pjoin(compat, "config_info")).map_err(|e| e.to_string())?;
+            self.log(&format!("{dropped} empty libraries in the prefix: Proton copies them again"));
+        }
+        Ok(())
+    }
+
     /// Everything before the exec; no step may stop the game.
     fn prepare(&mut self, args: &mut Vec<OsString>) {
         let game_id = appid(args, &self.env);
@@ -2106,7 +2136,7 @@ impl Launch {
             }
         }
         type Step<'a> = &'a dyn Fn(&mut Launch) -> Result<(), String>;
-        let steps: [Step; 12] = [
+        let steps: [Step; 13] = [
             &|l| l.apply_audio_latency(&settings),
             &|l| l.apply_mesa_version(&settings, tool),
             &|l| l.apply_low_graphics(&settings, tool),
@@ -2118,6 +2148,7 @@ impl Launch {
             &|l| l.apply_x86_code_cache(tool),
             &|l| l.mend_foreign_builtin_links(tool),
             &|l| l.heal_arm_prefix(tool),
+            &|l| l.drop_empty_libraries(tool),
             &|l| l.copy_saves_after(game_id),
         ];
         for step in steps {
@@ -2711,6 +2742,26 @@ mod tests {
             py::strip(&fs::read_to_string(format!("{}/.steamling-last-proton", x.compat)).unwrap()),
             py::realpath(&x.current)
         );
+    }
+
+    #[test]
+    fn empty_libraries_are_copied_again() {
+        let t = Tmp::new("empty");
+        let compat = t.mkdir("compat");
+        t.write("compat/config_info", "11.0-100");
+        let empty = t.write("compat/pfx/drive_c/windows/system32/ucrtbase.dll", "");
+        let data = t.write("compat/pfx/drive_c/windows/system32/.keep", "");
+        let whole = t.write("compat/pfx/drive_c/windows/syswow64/ucrtbase.dll", "MZ");
+        let link = t.p("compat/pfx/drive_c/windows/syswow64/d3d9.dll");
+        std::os::unix::fs::symlink(&empty, &link).unwrap();
+        let run = || launch(&t, &[("STEAM_COMPAT_DATA_PATH", &compat)]).drop_empty_libraries(Some("/proton")).unwrap();
+        run();
+        assert!(!lexists(&empty) && lexists(&data) && lexists(&whole) && lexists(&link));
+        assert!(!lexists(&t.p("compat/config_info")));
+        // nothing to do: Proton isn't made to go through it all again
+        t.write("compat/config_info", "11.0-100");
+        run();
+        assert!(lexists(&t.p("compat/config_info")));
     }
 
     // ------------------------------------------------------------------ NeuralScale
