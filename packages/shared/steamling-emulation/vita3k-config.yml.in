@@ -1,0 +1,7 @@
+# Vita3K seed (-> ~/.config/Vita3K/config.yml). Games fill the screen and draw at twice the Vita's
+# 960x544, which is just over the panel's 1080 lines. The updater is off because updates come with
+# the system. Vita3K fills in every other setting itself.
+boot-apps-full-screen: true
+resolution-multiplier: 2
+check-for-updates-mode: 0
+discord-rich-presence: false

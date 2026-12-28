@@ -1,0 +1,7 @@
+# read by steamling-seed-merge (verbs documented there)
+# Vita3K writes every setting the first time it runs. These are its own values, so a device that
+# never changed them takes the seed's once.
+was boot-apps-full-screen false
+was resolution-multiplier 1
+was check-for-updates-mode 1
+was discord-rich-presence true

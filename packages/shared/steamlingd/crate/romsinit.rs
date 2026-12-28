@@ -17,7 +17,7 @@ use std::process::Command;
 use std::time::Duration;
 
 /// In the order they're set up in, with what --list calls them.
-const LABELS: [(&str, &str); 10] = [
+const LABELS: [(&str, &str); 11] = [
     ("esde", "ES-DE frontend"),
     ("retroarch", "RetroArch"),
     ("armsx2", "ARMSX2 (PS2)"),
@@ -28,6 +28,7 @@ const LABELS: [(&str, &str); 10] = [
     ("ppsspp", "PPSSPP (PSP)"),
     ("azahar", "Azahar (3DS)"),
     ("rpcs3", "RPCS3 (PS3)"),
+    ("vita3k", "Vita3K (PS Vita)"),
 ];
 /// Dolphin's files: ours, and how the policy that goes with it is called.
 const DOLPHIN: [(&str, Option<&str>); 5] = [
@@ -296,6 +297,9 @@ impl Init {
         let ppsspp = format!("InternalResolution = {}", ((self.lines + 8) / 272).max(1));
         copy("ppsspp.ini.in", "ppsspp.ini", &set("InternalResolution = ", ppsspp))?;
         copy("ppsspp-controls.ini.in", "controls.ini", &same)?;
+        // The most times the Vita's 544 lines fit the panel, give or take the 8 that 2x is over on 1080.
+        let vita = format!("resolution-multiplier: {}", ((self.lines + 8) / 544).max(1));
+        copy("vita3k-config.yml.in", "vita3k-config.yml", &set("resolution-multiplier: ", vita))?;
         // RetroArch's core options are merged key by key. Earlier packages kept them under
         // retroarch-config/<Core>/, so the previous package's copy is looked for there too.
         let config = from.join("retroarch-config");
@@ -416,6 +420,9 @@ impl Init {
             "rpcs3" => {
                 self.whole(Path::new("rpcs3-Default.yml.in"), self.config("rpcs3/input_configs/global/Default.yml"))
             }
+            "vita3k" => {
+                self.settings("yml", "vita3k-config.yml", self.config("Vita3K/config.yml"), Some("vita3k-config"))
+            }
             _ => {}
         }
     }
@@ -529,6 +536,7 @@ impl Init {
             "ppsspp" => &[".config/ppsspp/PSP/SYSTEM/ppsspp.ini", ".config/ppsspp/PSP/SYSTEM/controls.ini"],
             "azahar" => &[".config/azahar-emu/qt-config.ini"],
             "rpcs3" => &[".config/rpcs3/input_configs/global/Default.yml"],
+            "vita3k" => &[".config/Vita3K/config.yml"],
             _ => &[],
         };
         files.iter().for_each(|f| self.reset_file(&self.home.join(f)));
@@ -730,6 +738,7 @@ mod tests {
         assert!(d.read("work/new/qt-config.ini").contains("\nuse_vsync=1\n"));
         assert!(d.read("work/new/azahar-qt-config.ini").contains("\nresolution_factor=4\n"));
         assert!(d.read("work/new/ppsspp.ini").contains("\nInternalResolution = 4\n"));
+        assert!(d.read("work/new/vita3k-config.yml").contains("\nresolution-multiplier: 2\n"));
         for name in fs::read_dir(d.0.join("work/new")).unwrap().flatten() {
             let text = fs::read_to_string(name.path()).unwrap();
             assert!(!text.contains("__"), "{:?} has a gap that wasn't filled in", name.file_name());
@@ -742,6 +751,7 @@ mod tests {
         assert!(retroarch.contains("video_hdr_max_nits = \"650.000000\""));
         assert!(d.read("work/new/qt-config.ini").contains("\nuse_vsync=2\n"));
         assert!(d.read("work/new/ppsspp.ini").contains("\nInternalResolution = 3\n"));
+        assert!(d.read("work/new/vita3k-config.yml").contains("\nresolution-multiplier: 1\n"));
         assert!(init.es_settings(16000).contains("switchpro") && init.es_settings(16000).contains("\"1024\""));
         assert!(!init.es_settings(8000).contains("MaxVRAM"));
     }
