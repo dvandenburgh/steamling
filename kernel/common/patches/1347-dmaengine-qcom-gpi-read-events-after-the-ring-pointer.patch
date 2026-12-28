@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: virtudude <virtudude@protonmail.com>
+Date: Sun, 27 Dec 2026 13:00:00 -0500
+Subject: [PATCH] dmaengine: qcom: gpi: read events after the ring pointer
+
+gpi_process_events() reads the event ring's pointer with readl_relaxed()
+and then the events up to it. Nothing orders the two, so arm64 can read
+an event first and get what the slot held one lap earlier. The new event
+is then lost and the transfer times out, or a read completes before its
+data has arrived.
+
+Order the reads with dma_rmb().
+
+Fixes: 5d0c3533a19f ("dmaengine: qcom: Add GPI dma driver")
+Signed-off-by: virtudude <virtudude@protonmail.com>
+---
+ drivers/dma/qcom/gpi.c |    3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/dma/qcom/gpi.c b/drivers/dma/qcom/gpi.c
+--- a/drivers/dma/qcom/gpi.c
++++ b/drivers/dma/qcom/gpi.c
+@@ -1092,6 +1092,9 @@
+ 	rp = to_virtual(ev_ring, cntxt_rp);
+ 
+ 	do {
++		/* read the events only after the pointer that covers them */
++		dma_rmb();
++
+ 		while (rp != ev_ring->rp) {
+ 			gpi_event = ev_ring->rp;
+ 			chid = gpi_event->xfer_compl_event.chid;
