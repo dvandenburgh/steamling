@@ -122,6 +122,8 @@ so copy them from your own console into `~/Emulation/BIOS/`, with **exactly** th
 | TurboGrafx-CD | `syscard3.pce` | CD games only. |
 | Neo Geo | `neogeo.zip` | In `BIOS/`, or in `ROMs/neogeo/` with the games. |
 | Atari Lynx | `lynxboot.img` | |
+| Sega Saturn | `saturn_bios.bin` | Needed for every game. `sega_101.bin` (JP) and `mpr-17933.bin` (US and EU) work too. |
+| Xbox | `mcpx_1.0.bin`, `Complex_4627.bin` | The console's boot ROM, and a BIOS dump. The hard disk image comes with Steamling. |
 
 These go elsewhere:
 
@@ -182,18 +184,51 @@ The defaults are tuned on the Retroid Pocket 6.
 
 | System | Set up |
 |---|---|
-| **All RetroArch systems** | Controls; smooth motion on 120 Hz screens; per-system tuning (integer scaling and an LCD shader on GBA); in-game saves written every ten seconds |
-| **Nintendo 64** | ParaLLEl-RDP (Vulkan) at twice the console's resolution |
+| **All RetroArch systems** | Controls; smooth motion on 120 Hz screens; every pixel the same size, however far the picture is scaled; in-game saves written every ten seconds |
+| **Game Boy Advance** | Integer scaling, an LCD shader, and blending for the see-through sprites some games flicker on purpose |
+| **Nintendo DS** | A large top screen with the bottom one beside it ([buttons](#nintendo-ds-and-3ds-buttons)) |
+| **Nintendo 64** | ParaLLEl-RDP (Vulkan) at twice the console's resolution; the buttons Nintendo's own N64 games have on the Switch ([buttons](#nintendo-64-and-virtual-boy-buttons)) |
 | **PlayStation** | 5x resolution; PGXP, so polygons don't wobble; 24-bit color, so gradients don't band |
 | **Dreamcast** | 1920x1440, three times native |
-| **PlayStation Portable** | Resolution matched to the screen; 30 fps games paced evenly |
+| **Sega Saturn** | Twice the console's resolution |
+| **PlayStation Portable** | Resolution matched to the screen; 30 fps games paced evenly; L and R on the bumpers and the triggers |
+| **PlayStation Vita** | Full screen at twice the console's resolution |
+| **Xbox** | Vulkan at twice the console's resolution; you only add the two BIOS files and games. Saves are on the hard disk image in `Saves/xbox/`. |
 | **GameCube and Wii** | Vulkan, fullscreen, textures decoded on the GPU, both controllers bound ([buttons](#gamecube-and-wii-buttons)) |
-| **Nintendo 3DS** | Rendered at the screen's resolution (4x on the RP6); shaders built in the background; controls bound ([buttons](#nintendo-3ds-buttons)); tilt the handheld for motion controls |
-| **Wii U** | The handheld's motion sensor acts as the GamePad's |
-| **PlayStation 2** | Setup wizard skipped, Vulkan, upscaling, controller bound. You only add `ps2-bios.bin` and games. |
+| **Nintendo 3DS** | Rendered at the screen's resolution (4x on the RP6), with a large top screen and the bottom one beside it; shaders built in the background; controls bound ([buttons](#nintendo-ds-and-3ds-buttons)); tilt the handheld for motion controls |
+| **Wii U** | The handheld's motion sensor acts as the GamePad's; **Select + L2** shows the GamePad's screen instead of the TV's, and again to go back |
+| **PlayStation 2** | Setup wizard skipped, Vulkan, 2.5 times the console's resolution, controller bound. You only add `ps2-bios.bin` and games. |
 | **PlayStation 3** | Controller bound, by position: Cross bottom, Circle right, Square left, Triangle top |
 | **Nintendo Switch** (your Eden or Ryujinx) | Controller, fullscreen, vsync and resolution set for the screen. Eden builds shaders in the background and presents frames from its own thread. |
 | **ES-DE** | Reads `~/Emulation/Library` and knows where every emulator is ([details](#es-de)) |
+
+### Buttons that work in every emulator
+
+Hold **Select** and press the other one. Most games see the Select press too.
+
+| Buttons | What they do |
+|---|---|
+| **Select + Start**, held for a second | Close the game and go back to ES-DE or Steam |
+| **Select + X** | Open the emulator's menu. GameCube and Wii have none, so it pauses. |
+| **Select + R1** | Save state |
+| **Select + L1** | Load state |
+| **Select + R2** | Fast forward |
+
+A few emulators can't do all of it:
+
+| System | What's different |
+|---|---|
+| Nintendo 3DS | No menu |
+| Wii U | No menu or save states; fast forward stays on until you press it again |
+| PlayStation 3 | Save states are in the menu; no fast forward |
+| Xbox | The menu is on **Select + Start**, tapped; save states are in there; no fast forward |
+| PlayStation Vita, Nintendo Switch | Only **Select + Start** |
+
+**L3 + R3** opens the menu in RetroArch and PPSSPP as well.
+
+PlayStation and Sega buttons are where they were on the original pad: Cross is the bottom one, and
+the Genesis's A, B and C are Y, B and A. Nintendo systems go by the letters, as they do on the
+Switch.
 
 ### GameCube and Wii buttons
 
@@ -204,10 +239,21 @@ The face buttons follow the letters printed on them.
 | GameCube | Z on R1; L and R on L2 and R2 |
 | Wii (Wii Remote + Nunchuk) | B on B or R2; 1 and 2 on Y and X; pointer on the right stick; shake on R1; Nunchuk on the left stick, C on L1, Z on L2 |
 
-### Nintendo 3DS buttons
+### Nintendo 64 and Virtual Boy buttons
 
-Each face button by its letter, ZL and ZR on L2 and R2, Home on R3, the circle pad and C-stick on
-the two sticks.
+| Console | Mapping |
+|---|---|
+| Nintendo 64 | A and B by letter; Z on L2; L and R on L1 and R1; the C buttons on the right stick, with C-Down on X and C-Left on Y too. Hold R2 and all four are on the face buttons: up X, down B, left Y, right A. |
+| Virtual Boy | A and B by letter; the left control pad on the d-pad or left stick, the right one on the right stick; L and R on the bumpers or the triggers |
+
+### Nintendo DS and 3DS buttons
+
+Each face button by its letter.
+
+| Console | Mapping |
+|---|---|
+| Nintendo DS | The right stick moves the stylus and clicking it in taps; R2 swaps the screens. |
+| Nintendo 3DS | ZL and ZR on L2 and R2, Home on R3, the circle pad and C-stick on the two sticks; clicking the left stick swaps the screens; **Select + L2** goes through the screen layouts |
 
 ### ES-DE
 
@@ -223,7 +269,7 @@ the two sticks.
 
 | Emulator | Where |
 |---|---|
-| **RetroArch** | In a game, press **L3 + R3** (or F1 on a keyboard) for the Quick Menu: core options, video and shaders, controls, and overrides for one game or a whole system. |
+| **RetroArch** | In a game, press **Select + X** (or F1 on a keyboard) for the Quick Menu: core options, video and shaders, controls, and overrides for one game or a whole system. |
 | **Standalone emulators** | Open the emulator in desktop mode for its full settings menu. |
 
 Your changes are yours. When an update ships a better default, only settings you never changed

@@ -27,6 +27,8 @@ matching subfolder and they are picked up automatically the next time ES-DE star
      PS1:       scph5501.bin (and friends) as dumped
      Dreamcast: dc/dc_boot.bin + dc/dc_flash.bin (note the dc subfolder)
      GBA:       gba_bios.bin (optional - improves accuracy)
+     Saturn:    saturn_bios.bin
+     Xbox:      mcpx_1.0.bin + Complex_4627.bin (the hard disk image is already there)
    If a game won't boot, it's usually a missing or misnamed BIOS - the emulator's
    error message names the exact file it wants.
 
@@ -50,6 +52,14 @@ matching subfolder and they are picked up automatically the next time ES-DE star
    added to your Steam library automatically (in a "Steamling" collection) - no manual
    setup. Un-star to remove it again. New/removed favorites appear next time you
    enter Game Mode.
+
+6. BUTTONS THAT WORK IN EVERY EMULATOR
+   Hold Select and press the other one:
+     Select + Start (hold for a second)   close the game, back to ES-DE or Steam
+     Select + X                           the emulator's menu
+     Select + R1 / L1                     save state / load state
+     Select + R2                          fast forward
+   Not every emulator has all of them.
 
 Saves and save-states live in ~/Emulation/Saves and ~/Emulation/States, so a single
 copy of this ~/Emulation folder is fully self-contained and portable.
