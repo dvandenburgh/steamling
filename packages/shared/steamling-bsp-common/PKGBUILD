@@ -3,7 +3,7 @@
 # live in devices/<name>/packages/steamling-bsp-<name>, which depends on this package.
 pkgname=steamling-bsp-common
 pkgver=0.2.2
-pkgrel=10
+pkgrel=11
 pkgdesc="steamling shared board support: what happens around sleep, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -19,7 +19,7 @@ optdepends=('inputplumber: stopped around sleep while its USB/IP deck pad is att
             'hexagonrpc: the gyro on boards whose firmware package ships sensor core data'
             'fastrpc: the compute DSP (NPU), whose runtime the family firmware package ships')
 install=steamling-bsp-common.install
-backup=('etc/security/limits.d/60-steamling-deck.conf')
+backup=('etc/security/limits.d/60-steamling-deck.conf' 'etc/tunables.conf.d/50-steamling-malloc.conf')
 source=('20-steamling-powerkey.conf'
         '90-steamling-backlight.rules' '60-steamling-controllers.rules' '61-steamling-dock-pads.rules'
         '10-steamling-wheel'
@@ -34,6 +34,7 @@ source=('20-steamling-powerkey.conf'
         'steamling-rt-ladder.service' 'rtkit-limits.conf'
         '70-steamling-cache.conf' '10-steamling-stop-timeout.conf' '20-steamling-mount-ratelimit.conf' 'steamling-coredump.conf'
         '60-steamling-gaming.conf' 'zram-generator.conf' 'steamling-mglru.conf' 'steamling-thp.conf'
+        '50-steamling-malloc.conf'
         'steamling-cpuidle.conf'
         'steamling-zram-recompress' 'steamling-zram-recompress.service' 'steamling-zram-recompress.timer'
         '60-steamling-deck.conf'
@@ -53,7 +54,7 @@ source=('20-steamling-powerkey.conf'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service'
         'steamling-audio-group.lua' '60-steamling-audio-group.conf')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -173,6 +174,8 @@ package() {
   install -Dm644 "${srcdir}/zram-generator.conf" "${pkgdir}/usr/lib/systemd/zram-generator.conf"
   install -Dm644 "${srcdir}/steamling-mglru.conf" "${pkgdir}/usr/lib/tmpfiles.d/steamling-mglru.conf"
   install -Dm644 "${srcdir}/steamling-thp.conf" "${pkgdir}/usr/lib/tmpfiles.d/steamling-thp.conf"
+  # A drop-in: /etc/tunables.conf itself is glibc's, and a second owner would stop its upgrade.
+  install -Dm644 "${srcdir}/50-steamling-malloc.conf" "${pkgdir}/etc/tunables.conf.d/50-steamling-malloc.conf"
   install -Dm644 "${srcdir}/steamling-cpuidle.conf" "${pkgdir}/usr/lib/tmpfiles.d/steamling-cpuidle.conf"
   install -Dm755 "${srcdir}/steamling-zram-recompress" "${pkgdir}/usr/lib/steamling/steamling-zram-recompress"
   install -Dm644 "${srcdir}/steamling-zram-recompress.service" \
