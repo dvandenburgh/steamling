@@ -872,6 +872,9 @@ impl Launch {
         if !matches!(self.env.get_or("PROTON_LOG").as_str(), "" | "0") {
             cfg.insert("SilentLog".into(), "0".into());
         }
+        if self.env.has("FEX_APP_CONFIG") {
+            return Ok(()); // the user has a file of their own
+        }
         let sid = self.env.get("SteamGameId").filter(|s| !s.is_empty()).or(game_id.map(String::from));
         let overrides = Self::proton_fex_overrides(tool, sid.as_deref());
         let mut config = Map::new();
@@ -1050,7 +1053,7 @@ impl Launch {
     fn apply_env_vars(&mut self, settings: &Map<String, Value>) -> Result<(), String> {
         // Free-form per-game env ("Environment Variables" tweak). shlex so quoted values with
         // spaces survive. Launch options win; we only fill in unset, except over our own pin
-        // defaults.
+        // defaults. The other tweaks come after it and give way to it in turn.
         let Some(Value::String(raw)) = settings.get("envVars") else { return Ok(()) };
         if py::strip(raw).is_empty() {
             return Ok(());
@@ -1947,6 +1950,10 @@ impl Launch {
                 Map::new()
             }
         };
+        // First, so that everything after it leaves alone what the user set for the game by hand.
+        if let Err(e) = self.apply_env_vars(&settings) {
+            self.log(&format!("tweak skipped: {e}"));
+        }
         if let Some(c) = &contract {
             let profiles = c["profiles"].as_object().unwrap();
             if let Err(e) = self.apply_fex(&settings, game_id, profiles, tool) {
@@ -1954,10 +1961,9 @@ impl Launch {
             }
         }
         type Step<'a> = &'a dyn Fn(&mut Launch) -> Result<(), String>;
-        let steps: [Step; 13] = [
+        let steps: [Step; 12] = [
             &|l| l.apply_audio_latency(&settings),
             &|l| l.apply_mesa_version(&settings, tool),
-            &|l| l.apply_env_vars(&settings),
             &|l| l.apply_low_graphics(&settings, tool),
             &|l| l.apply_xalia(&settings),
             &|l| l.apply_game_modes(&settings, game_id),
@@ -3051,6 +3057,37 @@ mod tests {
             (Some("60"), Some("1"))
         );
         assert!(!Launch::merged_settings(&tweaks, Some("6")).unwrap().contains_key("envVars"));
+    }
+
+    #[test]
+    fn env_vars_win_over_the_other_tweaks() {
+        let t = Tmp::new("envfirst");
+        let profiles = json!({
+            "defaults": {"global": {}, "games": {}},
+            "profiles": {"default": {"config": {}}, "fast": {"config": {"TSOEnabled": "0"}, "steam": "TSOEnabled:0"}},
+        });
+        t.write("share/fex-profiles.json", &profiles.to_string());
+        let run = |tool: &str, vars: &str| {
+            let game = json!({"enabled": true, "fexProfile": "fast", "audioLatency": "60", "envVars": vars});
+            t.write("etc/game-tweaks.json", &json!({"games": {"5": game}}).to_string());
+            let cache = t.p("cache");
+            let mut l = launch(&t, &[("STEAM_COMPAT_TOOL_PATHS", tool), ("XDG_CACHE_HOME", &cache)]);
+            l.prepare(&["AppId=5".into()]);
+            l
+        };
+        // an x86 Proton
+        let (x86, arm) = (t.mkdir("Proton 11.0"), arm_proton(&t));
+        t.write("Proton 11.0/proton", "");
+        t.mkdir("Proton 11.0/files");
+        let l = run(&x86, "");
+        assert_eq!(env_of(&l, "FEX_TSOENABLED").as_deref(), Some("0"));
+        let l = run(&x86, "FEX_TSOENABLED=1 PULSE_LATENCY_MSEC=20");
+        assert_eq!(env_of(&l, "FEX_TSOENABLED").as_deref(), Some("1"));
+        assert_eq!(env_of(&l, "PULSE_LATENCY_MSEC").as_deref(), Some("20"));
+        // an ARM one, whose FEX gets a file
+        assert!(env_of(&run(&arm, ""), "FEX_APP_CONFIG").unwrap().ends_with(".json"));
+        let own = t.p("mine.json");
+        assert_eq!(env_of(&run(&arm, &format!("FEX_APP_CONFIG={own}")), "FEX_APP_CONFIG"), Some(own));
     }
 
     #[test]
