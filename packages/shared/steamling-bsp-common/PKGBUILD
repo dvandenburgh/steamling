@@ -50,11 +50,11 @@ source=('20-steamling-powerkey.conf'
         'inputplumber-suspend.conf'
         '61-steamling-power.rules' '61-steamling-usb-writeback.rules'
         '61-steamling-sd-writeback.rules'
-        'steamling-storage' 'steamling-storage.conf' '60-steamling-storage.rules'
+        'steamling-storage.conf' '60-steamling-storage.rules'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service'
         'steamling-audio-group.lua' '60-steamling-audio-group.conf')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -81,7 +81,6 @@ package() {
     "${pkgdir}/usr/lib/udev/rules.d/61-steamling-usb-writeback.rules"
   install -Dm644 "${srcdir}/61-steamling-sd-writeback.rules" \
     "${pkgdir}/usr/lib/udev/rules.d/61-steamling-sd-writeback.rules"
-  install -Dm755 "${srcdir}/steamling-storage" "${pkgdir}/usr/bin/steamling-storage"
   install -Dm644 "${srcdir}/steamling-storage.conf" "${pkgdir}/usr/share/steamling/storage.conf"
   install -Dm644 "${srcdir}/60-steamling-storage.rules" \
     "${pkgdir}/usr/lib/udev/rules.d/60-steamling-storage.rules"
@@ -96,6 +95,7 @@ package() {
   install -d "${pkgdir}/usr/bin"
   ln -sf ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-fan-mode"
   ln -sf ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-lavd-mode"
+  ln -sf ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-storage"
   install -Dm644 "${srcdir}/steamling-fancontrol.service" \
     "${pkgdir}/usr/lib/systemd/system/steamling-fancontrol.service"
   install -Dm644 "${srcdir}/steamling-lavd.service" \

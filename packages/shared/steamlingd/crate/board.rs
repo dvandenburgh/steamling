@@ -22,7 +22,7 @@ pub struct Board {
 
 /// A plain assignment's value: bare, or in quotes with nothing in it for the shell to work out,
 /// and at most a comment after it. None for anything else.
-fn plain_value(text: &str) -> Option<String> {
+pub fn plain_value(text: &str) -> Option<String> {
     let (value, rest) = match text.chars().next() {
         Some(q @ ('"' | '\'')) => {
             let (value, rest) = text[1..].split_once(q)?;
