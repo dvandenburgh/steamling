@@ -85,6 +85,15 @@ struct Bus {
     conn: Connection,
 }
 
+/// The virtual devices of a composite.
+struct Published {
+    pad: bool,
+    /// one of them doesn't say yet what it is
+    unknown: bool,
+    /// the kinds of all but the pad
+    others: Vec<String>,
+}
+
 impl Bus {
     async fn proxy(&self, path: &str, iface: &str) -> Option<Proxy<'static>> {
         Proxy::new(&self.conn, SERVICE, path.to_string(), iface.to_string()).await.ok()
@@ -129,16 +138,37 @@ impl Bus {
         self.property(path, IFACE, "TargetDevices").await
     }
 
-    /// The kinds of a composite's targets other than its pad, always with the keyboard.
-    async fn non_pad_targets(&self, path: &str) -> Vec<String> {
-        let mut keep = vec!["keyboard".to_string()];
+    /// What a composite publishes now.
+    async fn published(&self, path: &str) -> Published {
+        // Always with the keyboard, which every Steamling controller config has: a call that lands
+        // before it's there would drop it, and the volume rocker with it.
+        let mut now = Published { pad: false, unknown: false, others: vec!["keyboard".to_string()] };
         for t in self.targets_of(path).await {
             let k = self.kind_of(&t).await;
-            if !k.is_empty() && !is_pad_kind(&k) && !keep.contains(&k) {
-                keep.push(k);
+            if k.is_empty() {
+                now.unknown = true;
+            } else if is_pad_kind(&k) {
+                now.pad = true;
+            } else if !now.others.contains(&k) {
+                now.others.push(k);
             }
         }
-        keep
+        now
+    }
+
+    /// The same, once its pad is there. InputPlumber makes a composite's devices side by side, after
+    /// the composite itself, and lists each a moment before it can say what it is. So right after a
+    /// start or a switch the pad can be missing while the keyboard is there already.
+    async fn published_with_pad(&self, path: &str) -> Published {
+        let mut now = self.published(path).await;
+        for _ in 0..30 {
+            if now.pad && !now.unknown {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+            now = self.published(path).await;
+        }
+        now
     }
 
     async fn set_targets(&self, path: &str, kinds: &[String]) -> bool {
@@ -231,7 +261,9 @@ fn remembered() -> String {
 
 async fn dock(bus: &Bus) -> i32 {
     let want = !exists(KEEP_BUILTIN) && external_display() && bus.external_pad().await;
-    if want && !exists(DOCKED) {
+    // An empty list: the last try found no pad to take away.
+    let taken = fs::read_to_string(DOCKED).unwrap_or_default();
+    if want && taken.trim().is_empty() {
         let _ = fs::create_dir_all("/run/steamling");
         let _ = fs::write(DOCKED, "");
         say("docked with a controller, handing player 1 to it");
@@ -241,9 +273,9 @@ async fn dock(bus: &Bus) -> i32 {
         say("built-in pad back");
         let kind = remembered();
         let kind = if kind.is_empty() { "deck-uhid".to_string() } else { kind };
-        for path in fs::read_to_string(DOCKED).unwrap_or_default().split_whitespace() {
+        for path in taken.split_whitespace() {
             let mut kinds = vec![kind.clone()];
-            kinds.extend(bus.non_pad_targets(path).await);
+            kinds.extend(bus.published(path).await.others);
             if !bus.set_targets(path, &kinds).await {
                 say(&format!("failed to give {path} its pad back"));
             }
@@ -278,47 +310,25 @@ async fn apply(bus: &Bus, replay: bool, kind: String) -> i32 {
         return 0;
     }
     for path in bus.composites().await {
-        // InputPlumber creates a composite's targets one by one after the composite itself, so
-        // right after a start the list can be empty or missing the keyboard. Wait for the first
-        // one, and always keep the keyboard (every Steamling controller config has one), or a
-        // replay that lands mid-creation drops it and the volume rocker goes dead.
-        let mut targets = bus.targets_of(&path).await;
-        for _ in 0..30 {
-            if !targets.is_empty() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-            targets = bus.targets_of(&path).await;
-        }
-        let mut have_pad = false;
-        let mut keep = vec!["keyboard".to_string()];
-        for t in &targets {
-            let k = bus.kind_of(t).await;
-            if k.is_empty() {
-                continue;
-            }
-            if is_pad_kind(&k) {
-                have_pad = true;
-            } else if !keep.contains(&k) {
-                keep.push(k);
-            }
-        }
-        if !have_pad {
+        // Its pad is away for a controller on the dock, unless InputPlumber has started anew.
+        let listed = fs::read_to_string(DOCKED).unwrap_or_default();
+        let away = !replay && listed.lines().any(|l| l == path);
+        let now = if away { bus.published(&path).await } else { bus.published_with_pad(&path).await };
+        if !now.pad {
             continue;
         }
         // Docked with a controller: leave the pad out, and remember where it came from.
         if exists(DOCKED) {
-            let listed = fs::read_to_string(DOCKED).unwrap_or_default();
             if !listed.lines().any(|l| l == path) {
                 let _ = fs::write(DOCKED, format!("{listed}{path}\n"));
             }
-            if !bus.set_targets(&path, &keep).await {
+            if !bus.set_targets(&path, &now.others).await {
                 say(&format!("failed to take the pad off {path}"));
             }
             continue;
         }
         let mut kinds = vec![kind.clone()];
-        kinds.extend(keep);
+        kinds.extend(now.others);
         if !bus.set_targets(&path, &kinds).await {
             say(&format!("failed to set {kind} on {path}"));
         }
@@ -378,5 +388,67 @@ mod tests {
         let p = Value::from(zbus::zvariant::ObjectPath::try_from("/org/c").unwrap());
         assert_eq!(strings(&p), vec!["/org/c"]);
         assert!(strings(&Value::from(3u32)).is_empty());
+    }
+
+    const COMPOSITE: &str = "/org/shadowblip/InputPlumber/CompositeDevice0";
+    const KEYBOARD: &str = "/org/shadowblip/InputPlumber/devices/target/keyboard0";
+    const PAD: &str = "/org/shadowblip/InputPlumber/devices/target/gamepad0";
+
+    /// An InputPlumber that lists the keyboard at once, the pad a while later, and has the pad say
+    /// what it is a while after that.
+    struct Composite(std::time::Instant);
+
+    #[zbus::interface(name = "org.shadowblip.Input.CompositeDevice")]
+    impl Composite {
+        #[zbus(property)]
+        fn target_devices(&self) -> Vec<String> {
+            let pad = self.0.elapsed() > Duration::from_millis(150);
+            [KEYBOARD, PAD].into_iter().take(1 + usize::from(pad)).map(String::from).collect()
+        }
+    }
+
+    struct Target(&'static str);
+
+    #[zbus::interface(name = "org.shadowblip.Input.Target")]
+    impl Target {
+        #[zbus(property)]
+        fn device_type(&self) -> String {
+            self.0.into()
+        }
+    }
+
+    #[test]
+    fn a_pad_that_comes_after_the_keyboard_is_waited_for() {
+        use zbus::connection::Builder;
+        let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+        let start = std::time::Instant::now();
+        let plumber = std::thread::spawn(move || {
+            zbus::block_on(async {
+                let conn = Builder::async_io_unix_stream(theirs)
+                    .server(zbus::Guid::generate())
+                    .unwrap()
+                    .p2p()
+                    .serve_at(COMPOSITE, Composite(start))
+                    .unwrap()
+                    .serve_at(KEYBOARD, Target("keyboard"))
+                    .unwrap()
+                    .build()
+                    .await
+                    .unwrap();
+                std::thread::sleep(Duration::from_millis(400));
+                conn.object_server().at(PAD, Target("deck-uhid")).await.unwrap();
+                conn
+            })
+        });
+        zbus::block_on(async {
+            let bus = Bus { conn: Builder::async_io_unix_stream(ours).p2p().build().await.unwrap() };
+            let early = bus.published(COMPOSITE).await;
+            assert!(!early.pad);
+            let now = bus.published_with_pad(COMPOSITE).await;
+            assert!(now.pad && !now.unknown);
+            assert_eq!(now.others, ["keyboard"]);
+            assert!(start.elapsed() < Duration::from_secs(2));
+        });
+        drop(plumber.join());
     }
 }

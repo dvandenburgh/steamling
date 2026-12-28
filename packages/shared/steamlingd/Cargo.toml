@@ -19,6 +19,10 @@ zbus = { version = "5.18", default-features = false, features = ["async-io"] }
 x11rb = { version = "0.13", default-features = false }
 png = "0.18"
 
+[dev-dependencies]
+# A test talks to a stand-in InputPlumber without a bus in between.
+zbus = { version = "5.18", default-features = false, features = ["async-io", "p2p"] }
+
 [profile.release]
 opt-level = "s"
 # As one piece: a fifth smaller than in parts, with a third less memory for each service, for half
