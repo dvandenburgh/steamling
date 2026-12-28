@@ -931,6 +931,26 @@ impl Launch {
         self.env.setdefault("FEX_DISKCACHEPATH", format!("{shaders}/fex-x86/"))
     }
 
+    fn apply_installer(&mut self, args: &[OsString], game_id: Option<&str>, tool: Option<&str>) -> Result<(), String> {
+        // Installers made with Inno Setup, as all of GOG's are, copy memory through the x87
+        // registers. With reduced precision the copies lose bits, and the installer stops at a path
+        // it can't find. GE-Proton looks for them too, but only when it's an ARM one, and Valve's
+        // Proton doesn't. Only a game that was added to Steam by hand can be one, and Steam gives
+        // those the upper half of its ids. The installer hands the setting on to its second half.
+        if tool.is_none() || !game_id.and_then(small_int).is_some_and(|id| id > i32::MAX as u64) {
+            return Ok(());
+        }
+        let exe = args.iter().map(|a| a.to_string_lossy()).find(|a| a.to_lowercase().ends_with(".exe"));
+        let mut head = Vec::new();
+        let Some(Ok(file)) = exe.map(|e| fs::File::open(&*e)) else { return Ok(()) };
+        file.take(4 << 20).read_to_end(&mut head).map_err(|e| e.to_string())?;
+        // The first is in anything since 5.1.5, and older ones have their mark at the start.
+        if head.windows(6).any(|w| w == b"rDlPtS") || head.get(0x30..0x34) == Some(b"Inno") {
+            self.env.setdefault("FEX_X87REDUCEDPRECISION", "0")?;
+        }
+        Ok(())
+    }
+
     fn apply_audio_latency(&mut self, settings: &Map<String, Value>) -> Result<(), String> {
         // winepulse honors PULSE_LATENCY_MSEC: a bigger buffer absorbs FEX-translated mixer
         // overruns at the cost of latency, hence per-game rather than global.
@@ -1955,8 +1975,10 @@ impl Launch {
             }
         };
         // First, so that everything after it leaves alone what the user set for the game by hand.
-        if let Err(e) = self.apply_env_vars(&settings) {
-            self.log(&format!("tweak skipped: {e}"));
+        for done in [self.apply_env_vars(&settings), self.apply_installer(args, game_id, tool)] {
+            if let Err(e) = done {
+                self.log(&format!("tweak skipped: {e}"));
+            }
         }
         if let Some(c) = &contract {
             let profiles = c["profiles"].as_object().unwrap();
@@ -2280,6 +2302,27 @@ mod tests {
         assert_eq!(run("default", Some(&tool), &steam), "- 0 1");
         assert_eq!(run("default", None, &steam), "- - 1");
         assert_eq!(run("compatible", Some(&tool), &[("STEAM_FEX_MULTIBLOCK", "1")]), "0 0 1");
+    }
+
+    #[test]
+    fn installers_get_exact_x87() {
+        let t = Tmp::new("inno");
+        let tool = arm_proton(&t);
+        let run = |name: &str, content: &[u8], id: &str| {
+            let exe = t.p(name);
+            fs::write(&exe, content).unwrap();
+            let args = ["AppId=1", "/x/proton", "waitforexitandrun", &exe].map(OsString::from);
+            let mut l = launch(&t, &[]);
+            l.apply_installer(&args, Some(id), Some(&tool)).unwrap();
+            env_of(&l, "FEX_X87REDUCEDPRECISION")
+        };
+        let now = [&[0u8; 5000][..], b"rDlPtS\xcd\xe6\xd7\x7b\x0b\x2a"].concat();
+        let old = [&[0u8; 0x30][..], b"Inno"].concat();
+        assert_eq!(run("setup_a_game.exe", &now, "3000000000").as_deref(), Some("0"));
+        assert_eq!(run("SETUP.EXE", &old, "3000000000").as_deref(), Some("0"));
+        assert_eq!(run("game.exe", b"MZ", "3000000000"), None);
+        // a game from Steam isn't looked at
+        assert_eq!(run("setup_a_game.exe", &now, "613830"), None);
     }
 
     // ------------------------------------------------------------------ Steam's caches
