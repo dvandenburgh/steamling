@@ -296,6 +296,14 @@ charger_profile =
 Leave the value empty to turn it off, or write `Balanced`. Then run
 `sudo systemctl restart steamling-perfd`.
 
+### Battery charge limit
+
+Steam's own **Battery Charge Limit** (**Settings > Power**) works here. The battery firmware can't
+stop at a level by itself, so Steamling does it: once the battery reaches the limit, it stops
+charging and the charger runs the handheld, and once the battery has dropped 5% below the limit, it
+charges again. Battery status then reads **Not charging**, which is the battery resting, not a
+fault. Turn the limit off and the battery charges to 100% again.
+
 ### Performance overlay
 
 ![The Performance tab: the overlay on its compact bar, then the CPU scheduler on Autopilot and the fan curve on Moderate](images/governor-overlay.jpeg)

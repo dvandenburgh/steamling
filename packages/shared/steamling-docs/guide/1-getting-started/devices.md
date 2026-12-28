@@ -29,7 +29,7 @@ Downloads are in the [README](https://github.com/Steamling/steamling/blob/main/R
 | Video decoding in hardware | Works | Untested |
 | Video encoding in hardware | Not yet; recording uses the CPU | Not yet |
 | NPU | Works, with [Qualcomm's runtime](../2-playing/npu.md) | Untested |
-| Battery charge limit | Not supported by the battery firmware | Untested |
+| Battery charge limit | Works; new (Steam's own setting) | Untested |
 | USB file transfer | USB 2 speed | Untested |
 
 ## Docking

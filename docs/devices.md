@@ -31,7 +31,7 @@ Downloads are in the [README](../README.md#download). See also [Known issues](kn
 | Video decoding in hardware | Works | Untested |
 | Video encoding in hardware | Not yet; recording uses the CPU | Not yet |
 | NPU | Works, with [Qualcomm's runtime](npu.md) | Untested |
-| Battery charge limit | Not supported by the battery firmware | Untested |
+| Battery charge limit | Works; new (Steam's own setting) | Untested |
 | USB file transfer | USB 2 speed | Untested |
 
 ## Docking

@@ -25,4 +25,5 @@ friendly_name = "Snapdragon 8 Gen 2 handheld"
 driver = "none"
 
 # No [battery_charge_limit]: the RP6's battery firmware times out on a charge_control_end_threshold
-# write (measured), so Steam would offer a limit that never applies.
+# write (measured). steamling-perfd keeps Steam's limit instead, through the battery's charge
+# current, and serves it as BatteryChargeLimit1 (remotes.d).

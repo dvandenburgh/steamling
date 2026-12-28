@@ -17,7 +17,6 @@ What doesn't work, or doesn't work well, yet. Found something that isn't listed?
 
 | Issue | Details and workaround |
 |---|---|
-| **No battery charge limit on the RP6** | Its battery firmware refuses one (the request times out), so Steam doesn't offer the setting and it always charges to 100%. |
 | **USB file transfer runs at USB 2 speed on the RP6** | The port connects at USB 2 speed even with USB 3 cables and ports. Copying [over the network](../2-playing/emulation-setup.md#copying-files-over-the-network), or with the card in a reader, can be quicker. |
 | **Docking is new** | TV out and sound over a USB-C dock are built for the RP6 but tried on few docks and TVs. No picture, or sound stays on the handheld? Please report which dock or adapter. |
 | **Gyro in emulators is new** | Cemu and Azahar are set up for motion controls, and any emulator using the cemuhook/DSU protocol can read `127.0.0.1`, port `26760`. Tried in few games: if tilting goes the wrong way, please report it. Turn it off with the **Gyro** switch in [Governor's Controller tab](../2-playing/governor.md#controller). Axes wrong on your unit? See [Supported devices](../1-getting-started/devices.md#gyro). |
