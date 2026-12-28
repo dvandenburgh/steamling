@@ -29,9 +29,13 @@ AXIS_MAX_PERCENT = 95
 AXIS_DEADZONE_PERCENT = 150
 AXIS_DEADZONE_PERCENT_MINI = 5
 AXIS_ANTIDEADZONE_PERCENT = 80
-TRIGGER_MAX_PERCENT = 100
+TRIGGER_MAX_PERCENT = 95
 TRIGGER_DEADZONE_PERCENT = 105
 TRIGGER_ANTIDEADZONE_PERCENT = 80
+
+# The driver keeps readings inside the range it advertises, so measure with room past the default:
+# a stick or trigger that goes further than most would otherwise look as if it stopped there.
+MEASURE_ROOM = 2
 
 HOLD_S = 0.5
 HOLD_TOLERANCE = 0.03
@@ -227,6 +231,7 @@ class _Session:
         self.error = ""
         self.result = {}
         self.backup = {}
+        self.scale = {}  # what counts as full while capturing, per control
         self.composite = None
         self.thread = None
         self.stop = threading.Event()
@@ -246,15 +251,15 @@ def _open_pad():
     return name, info, params, os.open(node, os.O_RDONLY | os.O_NONBLOCK)
 
 
-def _live(fd, info):
+def _live(fd, info, scale):
     out = {}
-    for label, code in (("lx", 0), ("ly", 1), ("rx", 3), ("ry", 4)):
-        value, minimum, maximum = _absinfo(fd, code)
-        span = max(maximum, -minimum, 1)
+    for label, control in (("lx", "axis_leftx"), ("ly", "axis_lefty"), ("rx", "axis_rightx"), ("ry", "axis_righty")):
+        value, minimum, maximum = _absinfo(fd, STICK_CODES[control])
+        span = scale.get(control) or max(maximum, -minimum, 1)
         out[label] = round(max(-1.0, min(1.0, value / span)), 3)
-    for label, code in zip(("lt", "rt"), info["triggers"]):
+    for label, control, code in zip(("lt", "rt"), ("trigger_left", "trigger_right"), info["triggers"]):
         value, _minimum, maximum = _absinfo(fd, code)
-        out[label] = round(max(0.0, min(1.0, value / max(maximum, 1))), 3)
+        out[label] = round(max(0.0, min(1.0, value / (scale.get(control) or max(maximum, 1)))), 3)
     return out
 
 
@@ -354,6 +359,7 @@ def status():
     name, info, params = _driver()
     with _session.lock:
         _session.last_poll = time.monotonic()
+        scale = dict(_session.scale) if _session.phase == "capture" else {}
         out = {
             "available": bool(name),
             "backend": name or "",
@@ -376,7 +382,7 @@ def status():
         if node:
             fd = os.open(node, os.O_RDONLY | os.O_NONBLOCK)
             try:
-                out["live"] = _live(fd, info)
+                out["live"] = _live(fd, info, scale)
             finally:
                 os.close(fd)
     return out
@@ -399,12 +405,13 @@ def start():
         neutral_scale = {}
         for control in STICK_CODES:
             rng = abs(defaults.get(f"{control}_max", backup.get(f"{control}_max", 0x580)))
-            neutral.update({f"{control}_max": rng, f"{control}_min": -rng, f"{control}_center": 0,
-                            f"{control}_deadzone": 0, f"{control}_antideadzone": 0})
+            neutral.update({f"{control}_max": rng * MEASURE_ROOM, f"{control}_min": -rng * MEASURE_ROOM,
+                            f"{control}_center": 0, f"{control}_deadzone": 0, f"{control}_antideadzone": 0})
             neutral_scale[control] = rng
         for control in ("trigger_left", "trigger_right"):
             ref = defaults.get(f"{control}_max", backup.get(f"{control}_max", 0x610))
-            neutral.update({f"{control}_max": ref, f"{control}_deadzone": 0, f"{control}_antideadzone": 0})
+            neutral.update({f"{control}_max": ref * MEASURE_ROOM, f"{control}_deadzone": 0,
+                            f"{control}_antideadzone": 0})
             neutral_scale[control] = ref
         node = _event_node(info["phys"])
         composite = _composite_for(node)
@@ -422,6 +429,7 @@ def start():
         raise
     with _session.lock:
         _session.backup = backup
+        _session.scale = neutral_scale
         _session.composite = composite
         _session.phase = "capture"
         _session.step = 0

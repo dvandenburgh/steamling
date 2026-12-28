@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from tests.helpers import TempDirCase  # noqa: F401  (puts py_modules on the path)
 from steamling_control import calibration
@@ -27,8 +28,29 @@ class StickParamsTest(unittest.TestCase):
 class TriggerParamsTest(unittest.TestCase):
     def test_fixed_reference_trigger_covers_its_rest_reading(self):
         p = calibration.trigger_params("trigger_right", 1500, 100)
-        self.assertEqual(p["trigger_right_max"], 1500)
+        # full pull comes a little before the end, so a trigger that stops short still gets there
+        self.assertEqual(p["trigger_right_max"], 1425)
         self.assertEqual(p["trigger_right_deadzone"], 105)
+
+
+class LiveTest(unittest.TestCase):
+    INFO = {"triggers": (2, 5)}
+
+    def live(self, axes, scale):
+        with mock.patch.object(calibration, "_absinfo", lambda _fd, code: axes[code]):
+            return calibration._live(None, self.INFO, scale)
+
+    def test_full_is_what_the_driver_says(self):
+        axes = {0: (950, -950, 950), 1: (-475, -950, 950), 3: (0, -950, 950), 4: (0, -950, 950),
+                2: (1475, 0, 1475), 5: (0, 0, 1475)}
+        self.assertEqual(self.live(axes, {}), {"lx": 1.0, "ly": -0.5, "rx": 0.0, "ry": 0.0, "lt": 1.0, "rt": 0.0})
+
+    def test_the_room_for_measuring_does_not_shrink_the_picture(self):
+        axes = {0: (950, -1900, 1900), 1: (-1100, -1900, 1900), 3: (0, -1900, 1900), 4: (0, -1900, 1900),
+                2: (1552, 0, 2950), 5: (0, 0, 2950)}
+        scale = {"axis_leftx": 950, "axis_lefty": 950, "axis_rightx": 950, "axis_righty": 950,
+                 "trigger_left": 1475, "trigger_right": 1475}
+        self.assertEqual(self.live(axes, scale), {"lx": 1.0, "ly": -1.0, "rx": 0.0, "ry": 0.0, "lt": 1.0, "rt": 0.0})
 
 
 class ParseTest(unittest.TestCase):
