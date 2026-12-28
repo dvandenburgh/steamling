@@ -27,7 +27,6 @@ proton-cachyos        libjpeg.so.62             # one GStreamer plugin (JPEG); G
 proton-cachyos        libnettle.so.8            # the GStreamer HLS and adaptive streaming plugins, as above
 proton-cachyos        libtheoradec.so.1         # the GStreamer Theora plugin, as above
 proton-cachyos        libtheoraenc.so.1         # the GStreamer Theora plugin, as above
-proton-cachyos        libvpx.so.9               # the GStreamer VPx plugin, and its bundled libavcodec: check game video under it
 proton-ge             libblas.so.3              # as proton-cachyos
 proton-ge             liblapack.so.3            # as proton-cachyos
 

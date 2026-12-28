@@ -19,20 +19,27 @@ arch=('aarch64')
 url="https://github.com/CachyOS/proton-cachyos"
 license=('BSD' 'LGPL' 'zlib' 'MIT' 'MPL' 'custom')
 depends=('bash' 'python' 'steamling-steam')
-options=('!strip' 'emptydirs')
+makedepends=('perl')  # libvpx's configure
+options=('!strip' '!lto' 'emptydirs')
+# It's built for Steam's container, which has this version of libvpx, and runs outside of it. Arch's
+# is newer and doesn't fit. Its FFmpeg wants the library for VP8 and VP9, and without it doesn't load at
+# all: no game could play an H.264, WMV or AAC file.
+_vpx=1.15.0
 _dist="proton-cachyos-${_srctag}-${_build}-arm64"
 source=("https://github.com/CachyOS/proton-cachyos/releases/download/cachyos-${_srctag}-${_build}/${_dist}.tar.xz"
         'compatibilitytool.vdf.in'
         'toolmanifest.vdf'
         'steamling-proton'
         '0001-protonfixes-don-t-download-at-every-start.patch'
-        '0002-protonfixes-show-the-wait-dialog-only-when-there-s-a-wait.patch')
+        '0002-protonfixes-show-the-wait-dialog-only-when-there-s-a-wait.patch'
+        "libvpx-${_vpx}.tar.gz::https://github.com/webmproject/libvpx/archive/refs/tags/v${_vpx}.tar.gz")
 sha512sums=('56600ade06596c9d49f399cedfa3af2201ad8f577198556264ed57bd084a4bf888d79f441d27fbc9e98bea24a33945380b713b5316e8b025e5d4c61d18a4ab84'
             'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
-            'SKIP')
+            'SKIP'
+            '8f483653a324c710fd431b87fd0d5d6f476f006bd8c8e9c6d1fa6abd105d6a40ac81c8fd5638b431c455d57ab2ee823c165e9875eb3932e6e518477422da3a7b')
 
 prepare() {
   cd "${srcdir}/${_dist}"
@@ -44,6 +51,12 @@ prepare() {
 
 build() {
   sed "s|@VER@|${_major}|" compatibilitytool.vdf.in > compatibilitytool.vdf
+
+  cd "libvpx-${_vpx}"
+  ./configure --target=arm64-linux-gcc --enable-shared --disable-static --enable-pic \
+    --enable-vp9-highbitdepth --enable-runtime-cpu-detect \
+    --disable-examples --disable-tools --disable-docs --disable-unit-tests
+  make
 }
 
 package() {
@@ -56,6 +69,11 @@ package() {
   install -Dm644 "${srcdir}/compatibilitytool.vdf" "${pkgdir}/${tooldir}/compatibilitytool.vdf"
   install -Dm644 "${srcdir}/toolmanifest.vdf"      "${pkgdir}/${tooldir}/toolmanifest.vdf"
   install -Dm755 "${srcdir}/steamling-proton"        "${pkgdir}/${tooldir}/steamling-proton"
+
+  local lib="${pkgdir}/${tooldir}/files/lib/aarch64-linux-gnu"
+  [ ! -e "${lib}/libvpx.so.9" ] || { echo "it has a libvpx of its own now: drop ours" >&2; return 1; }
+  install -Dm755 "${srcdir}/libvpx-${_vpx}/libvpx.so.9" "${lib}/libvpx.so.9"
+  install -Dm644 "${srcdir}/libvpx-${_vpx}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE.libvpx"
 
   # Tolerant of absence: upstream moves these between releases.
   local f
