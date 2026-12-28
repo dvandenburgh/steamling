@@ -6,6 +6,7 @@
 // It was a Python script; this does what it did, step for step, and starts the game in about a
 // millisecond instead of the interpreter's ~60. The environment is kept as Python's os.environ
 // kept it (changed in place, new names at the end) and handed to the game with execve.
+use crate::gamefixes;
 use crate::lowgraphics::{self, Level};
 use crate::py::{self, At};
 use crate::pylit::{self, Lit};
@@ -1203,11 +1204,53 @@ impl Launch {
         }
         // Final Fantasy VII Remake only reads Engine.ini with FFVIIHook, a mod that comes in as this
         // DLL. Wine would take its own instead.
-        let hook = install.join("End/Binaries/Win64/xinput1_3.dll");
+        if install.join("End/Binaries/Win64/xinput1_3.dll").is_file() {
+            self.override_dll("xinput1_3", "n,b")?;
+        }
+        Ok(())
+    }
+
+    /// Unless the user says something about it.
+    fn override_dll(&mut self, name: &str, how: &str) -> Result<(), String> {
         let overrides = self.env.get_or("WINEDLLOVERRIDES");
-        if hook.is_file() && !overrides.contains("xinput1_3") {
-            let sep = if overrides.is_empty() { "" } else { ";" };
-            self.env.set("WINEDLLOVERRIDES", format!("{overrides}{sep}xinput1_3=n,b"))?;
+        if overrides.contains(name) {
+            return Ok(());
+        }
+        let sep = if overrides.is_empty() { "" } else { ";" };
+        self.env.set("WINEDLLOVERRIDES", format!("{overrides}{sep}{name}={how}"))
+    }
+
+    /// Where the Windows program is in Steam's command line: after Proton and what it's to do.
+    fn windows_program(args: &[OsString]) -> Option<usize> {
+        let proton = args.iter().position(|a| {
+            let a = a.to_string_lossy();
+            a.contains('/') && matches!(name_of(&a), "proton" | "steamling-proton")
+        })?;
+        (args.len() > proton + 2).then_some(proton + 2)
+    }
+
+    /// What some games need that no Proton does for them.
+    fn apply_game_fixes(
+        &mut self,
+        args: &mut Vec<OsString>,
+        game_id: Option<&str>,
+        tool: Option<&str>,
+    ) -> Result<(), String> {
+        let off = self.env.get("STEAMLING_GAME_FIXES").is_some_and(|v| matches!(py::strip(&v), "0" | "off"));
+        let Some(at) = Self::windows_program(args).filter(|_| tool.is_some() && !off) else { return Ok(()) };
+        let program = name_of(&args[at].to_string_lossy()).to_lowercase();
+        let install = self.env.get_or("STEAM_COMPAT_INSTALL_PATH");
+        let fixes = gamefixes::of(game_id.unwrap_or(""), &program, Path::new(&install));
+        for (key, value) in fixes.env {
+            self.env.setdefault(key, value)?;
+        }
+        for (name, how) in fixes.dlls {
+            self.override_dll(name, how)?;
+        }
+        if let Some((more, unless)) = fixes.args {
+            if !args[at..].iter().any(|a| unless.iter().any(|u| a == u)) {
+                args.extend(more.iter().map(OsString::from));
+            }
         }
         Ok(())
     }
@@ -2011,7 +2054,7 @@ impl Launch {
     }
 
     /// Everything before the exec; no step may stop the game.
-    fn prepare(&mut self, args: &[OsString]) {
+    fn prepare(&mut self, args: &mut Vec<OsString>) {
         let game_id = appid(args, &self.env);
         let game_id = game_id.as_deref();
         let tool = self.proton_dir(args);
@@ -2035,9 +2078,12 @@ impl Launch {
             }
         };
         // First, so that everything after it leaves alone what the user set for the game by hand.
-        for done in
-            [self.apply_env_vars(&settings), self.apply_cpu_topology(tool), self.apply_installer(args, game_id, tool)]
-        {
+        for done in [
+            self.apply_env_vars(&settings),
+            self.apply_cpu_topology(tool),
+            self.apply_installer(args, game_id, tool),
+            self.apply_game_fixes(args, game_id, tool),
+        ] {
             if let Err(e) = done {
                 self.log(&format!("tweak skipped: {e}"));
             }
@@ -2142,8 +2188,9 @@ pub fn run(args: &[OsString]) -> i32 {
         eprintln!("steamling-game-launch: {why}; starting the game without its settings");
         spare.exec(&game);
     }));
-    launch.prepare(args);
-    launch.exec(args)
+    let mut args = args.to_vec();
+    launch.prepare(&mut args);
+    launch.exec(&args)
 }
 
 /// `steamling-upscaler-look@ID.service`: what a launch had no time for.
@@ -3212,6 +3259,45 @@ mod tests {
         assert!(!Launch::merged_settings(&tweaks, Some("6")).unwrap().contains_key("envVars"));
     }
 
+    /// What Steam starts, with one of its containers around Proton.
+    fn command(tool: &str, program: &str, more: &[&str]) -> Vec<OsString> {
+        let proton = format!("{tool}/proton");
+        let head = ["AppId=5", "--", "/slr/_v2-entry-point", "--verb=waitforexitandrun", "--", &proton];
+        head.iter().chain(&["waitforexitandrun", program]).chain(more).map(OsString::from).collect()
+    }
+
+    #[test]
+    fn games_get_their_fixes() {
+        let t = Tmp::new("fixes");
+        let tool = arm_proton(&t);
+        let run = |game: &str, program: &str, more: &[&str], env: &[(&str, &str)]| {
+            let mut l = launch(&t, env);
+            let mut args = command(&tool, program, more);
+            let before = args.len();
+            l.apply_game_fixes(&mut args, Some(game), Some(&tool)).unwrap();
+            let added: Vec<String> = args[before..].iter().map(|a| a.to_string_lossy().into_owned()).collect();
+            (l, added)
+        };
+        let (l, added) = run("292030", "/g/bin/x64_dx12/witcher3.exe", &["-x"], &[]);
+        assert_eq!(env_of(&l, "VKD3D_FEATURE_LEVEL").as_deref(), Some("12_0"));
+        assert_eq!(env_of(&l, "DOTNET_EnableWriteXorExecute").as_deref(), Some("0"));
+        assert!(added.is_empty() && !l.env.has("WINEDLLOVERRIDES"));
+        // the user's own wins, and all of it can be turned off
+        let (l, _) = run("292030", "/g/witcher3.exe", &[], &[("VKD3D_FEATURE_LEVEL", "12_1")]);
+        assert_eq!(env_of(&l, "VKD3D_FEATURE_LEVEL").as_deref(), Some("12_1"));
+        let (l, _) = run("292030", "/g/witcher3.exe", &[], &[("STEAMLING_GAME_FIXES", "0")]);
+        assert!(!l.env.has("VKD3D_FEATURE_LEVEL") && !l.env.has("DOTNET_EnableWriteXorExecute"));
+        let (l, added) = run("2868840", "/g/SlayTheSpire2.exe", &[], &[("WINEDLLOVERRIDES", "dxgi=n")]);
+        assert_eq!(added, ["--rendering-driver", "vulkan"]);
+        assert_eq!(env_of(&l, "WINEDLLOVERRIDES").as_deref(), Some("dxgi=n;tabtip.exe=d"));
+        let (_, added) = run("2868840", "/g/SlayTheSpire2.exe", &["--rendering-driver", "d3d12"], &[]);
+        assert!(added.is_empty());
+        // a Linux game
+        let mut l = launch(&t, &[]);
+        l.apply_game_fixes(&mut vec!["AppId=5".into(), "/g/game".into()], Some("292030"), None).unwrap();
+        assert!(!l.env.has("VKD3D_FEATURE_LEVEL"));
+    }
+
     #[test]
     fn the_cores_wine_tells_a_game_about() {
         const OURS: &str = "5:3,4,5,6,7";
@@ -3261,7 +3347,7 @@ mod tests {
             t.write("etc/game-tweaks.json", &json!({"games": {"5": game}}).to_string());
             let cache = t.p("cache");
             let mut l = launch(&t, &[("STEAM_COMPAT_TOOL_PATHS", tool), ("XDG_CACHE_HOME", &cache)]);
-            l.prepare(&["AppId=5".into()]);
+            l.prepare(&mut vec!["AppId=5".into()]);
             l
         };
         // an x86 Proton

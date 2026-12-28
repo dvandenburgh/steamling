@@ -43,6 +43,7 @@ mod dsu;
 mod emulaunch;
 mod evdev;
 mod fan;
+mod gamefixes;
 mod gamelaunch;
 mod lavd;
 mod lowgraphics;
