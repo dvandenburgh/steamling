@@ -1,37 +1,75 @@
-// steamlingd emulator-pads desktop|game - the controller Eden and Ryujinx are set up for. Both find a
-// controller by its id, and the handheld's buttons have another id per session: game mode gets Steam's
-// virtual pad, desktop mode InputPlumber's xb360. Both number their buttons and sticks alike, so only the
-// id has to change. Each session sets its own as it starts, for an emulator that is opened directly, and
-// the launchers look once more at what's connected (emulaunch.rs). A controller set up by hand has another
-// id and is left alone.
+// steamlingd emulator-pads desktop|game - the controller Eden, Ryujinx and Dolphin are set up for. They
+// find a controller by its id or its name, and the handheld's buttons have another per session: game mode
+// gets Steam's virtual pad, desktop mode InputPlumber's xb360. Both send the same codes for the same
+// buttons and sticks, so nothing else has to change. Each session sets its own as it starts, for an
+// emulator that is opened directly, and the launchers look once more at what's connected (emulaunch.rs).
+// A controller set up by hand has another id and is left alone.
 use crate::{cemuprofile, sys};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// One pad's id as Eden's settings spell it, and as Ryujinx's do behind the number of the pad.
+/// What one pad is called in Eden's settings, in Ryujinx's (behind the number of the pad) and in Dolphin's.
 #[derive(Debug, PartialEq)]
 struct Pad {
-    eden: &'static str,
-    ryujinx: &'static str,
+    guid: &'static str,
+    ids: [&'static str; 3],
 }
 
-const STEAM: Pad =
-    Pad { eden: "guid:03000000de280000ff11000001000000", ryujinx: "-00000003-28de-0000-ff11-000001000000\"" };
-const XB360: Pad =
-    Pad { eden: "guid:030000005e0400008e02000001000000", ryujinx: "-00000003-045e-0000-8e02-000001000000\"" };
+const STEAM: Pad = Pad {
+    guid: "03000000de280000ff11000001000000",
+    ids: [
+        "guid:03000000de280000ff11000001000000",
+        "-00000003-28de-0000-ff11-000001000000\"",
+        "evdev/0/Microsoft X-Box 360 pad 0",
+    ],
+};
+const XB360: Pad = Pad {
+    guid: "030000005e0400008e02000001000000",
+    ids: [
+        "guid:030000005e0400008e02000001000000",
+        "-00000003-045e-0000-8e02-000001000000\"",
+        "evdev/0/Microsoft X-Box 360 pad",
+    ],
+};
+
+/// The text with every `old` replaced, or None without one. A name that goes on after a space is another
+/// pad's: Steam's is the xb360's with a number behind it.
+fn renamed(text: &str, old: &str, new: &str) -> Option<String> {
+    let mut parts = text.split(old);
+    let mut out = parts.next()?.to_string();
+    let mut found = false;
+    for part in parts {
+        let whole = !part.starts_with(' ');
+        found |= whole;
+        out += if whole { new } else { old };
+        out += part;
+    }
+    found.then_some(out)
+}
 
 /// The text bound to `to` instead of the other pad, or None if nothing has to change. A file that already
 /// has both was set up for two controllers.
 fn rebound(text: &str, to: &Pad) -> Option<String> {
     let from = if *to == STEAM { &XB360 } else { &STEAM };
-    let (old, new) = [(from.eden, to.eden), (from.ryujinx, to.ryujinx)].into_iter().find(|(o, _)| text.contains(o))?;
-    (!text.contains(new)).then(|| text.replace(old, new))
+    from.ids.iter().zip(to.ids).find_map(|(old, new)| {
+        let changed = renamed(text, old, new)?;
+        renamed(text, new, "").is_none().then_some(changed)
+    })
 }
 
 /// The settings that name a controller: the emulators' own, and those kept per game or as a profile.
 fn files(config: &Path) -> Vec<PathBuf> {
-    let mut out = vec![config.join("eden/qt-config.ini"), config.join("Ryujinx/Config.json")];
-    for folder in ["eden/custom", "eden/input"] {
+    let own = ["eden/qt-config.ini", "Ryujinx/Config.json"].into_iter();
+    let dolphin = ["GCPadNew.ini", "WiimoteNew.ini", "Hotkeys.ini"].map(|f| format!("dolphin-emu/{f}"));
+    let mut out: Vec<PathBuf> = own.map(|f| config.join(f)).chain(dolphin.iter().map(|f| config.join(f))).collect();
+    let folders = [
+        "eden/custom",
+        "eden/input",
+        "dolphin-emu/Profiles/GCPad",
+        "dolphin-emu/Profiles/Wiimote",
+        "dolphin-emu/Profiles/Hotkeys",
+    ];
+    for folder in folders {
         let folder = config.join(folder);
         out.extend(sys::list(&folder).into_iter().filter(|n| n.ends_with(".ini")).map(|n| folder.join(n)));
     }
@@ -56,7 +94,7 @@ fn bind(config: &Path, to: &Pad) -> bool {
 
 /// Which of the two is there to be used. With both, what Steam started is only shown Steam's.
 fn connected(guids: &[String], from_steam: bool) -> Option<&'static Pad> {
-    let there = |pad: &Pad| guids.iter().any(|g| pad.eden.strip_prefix("guid:") == Some(g));
+    let there = |pad: &Pad| guids.iter().any(|g| g == pad.guid);
     match (there(&STEAM), there(&XB360)) {
         (true, false) => Some(&STEAM),
         (false, true) => Some(&XB360),
@@ -73,7 +111,7 @@ fn config() -> PathBuf {
 
 /// Before a start: whichever pad is there now. True unless a file couldn't be written.
 pub fn before_start() -> bool {
-    // SDL adds a checksum of the pad's name to its id, which neither emulator keeps.
+    // SDL adds a checksum of the pad's name to its id, which the emulators leave out.
     let guids: Vec<String> = cemuprofile::guids()
         .into_iter()
         .map(|mut g| {
@@ -104,29 +142,33 @@ mod tests {
     const EDEN: &str = "player_0_button_a=\"button:1,engine:sdl,guid:03000000de280000ff11000001000000,port:0\"\n\
         player_0_motionleft=\"engine:cemuhookudp,guid:0000000000000000000000007f000001,motion:0,pad:0,port:26760\"\n";
     const RYUJINX: &str = "{\"id\": \"0-00000003-28de-0000-ff11-000001000000\"}";
+    const DOLPHIN: &str = "Device = evdev/0/Microsoft X-Box 360 pad 0\n\
+        General/Toggle Pause = F10 | @(`evdev/0/Microsoft X-Box 360 pad 0:SELECT`+`evdev/0/Microsoft X-Box 360 pad 0:WEST`)\n";
 
     #[test]
     fn the_ids_change_and_nothing_else() {
-        for text in [EDEN, RYUJINX] {
+        for text in [EDEN, RYUJINX, DOLPHIN] {
             let desktop = rebound(text, &XB360).unwrap();
             assert_ne!(desktop, text);
             assert_eq!(rebound(&desktop, &XB360), None);
             assert_eq!(rebound(&desktop, &STEAM).as_deref(), Some(text));
         }
         assert!(rebound(EDEN, &XB360).unwrap().contains("guid:030000005e0400008e02000001000000,port:0"));
+        let desktop = rebound(DOLPHIN, &XB360).unwrap();
+        assert!(desktop.contains("pad\n") && desktop.contains("pad:SELECT`") && !desktop.contains("pad 0"));
     }
 
     #[test]
     fn a_setup_by_hand_stays() {
         assert_eq!(rebound("a=\"engine:sdl,guid:030000004c050000e60c000011810000,port:0\"", &XB360), None);
         // player 1 on one pad and player 2 on the other
-        let both = format!("{EDEN}player_1_button_a=\"button:1,{}\"", XB360.eden);
+        let both = format!("{EDEN}player_1_button_a=\"button:1,{}\"", XB360.ids[0]);
         assert_eq!((rebound(&both, &XB360), rebound(&both, &STEAM)), (None, None));
     }
 
     #[test]
     fn the_pad_that_is_there_is_used() {
-        let [steam, xb360] = [&STEAM, &XB360].map(|p| p.eden["guid:".len()..].to_string());
+        let [steam, xb360] = [&STEAM, &XB360].map(|p| p.guid.to_string());
         let own = "030000004c050000e60c000011810000".to_string();
         assert_eq!(connected(&[own.clone(), steam.clone()], true), Some(&STEAM));
         assert_eq!(connected(std::slice::from_ref(&xb360), false), Some(&XB360));
@@ -141,8 +183,12 @@ mod tests {
         // built as a package, the crate is on its own
         let Ok(eden) = fs::read_to_string(seeds.join("eden-qt-config.ini.in")) else { return };
         let ryujinx = fs::read_to_string(seeds.join("ryujinx-Config.json.in")).unwrap();
-        assert!(eden.contains(STEAM.eden) && ryujinx.contains(STEAM.ryujinx));
-        assert!(eden.matches("engine:sdl").count() == eden.matches(STEAM.eden).count());
+        assert!(eden.contains(STEAM.ids[0]) && ryujinx.contains(STEAM.ids[1]));
+        assert!(eden.matches("engine:sdl").count() == eden.matches(STEAM.ids[0]).count());
+        for name in ["GCPadNew", "WiimoteNew", "Hotkeys"] {
+            let ours = fs::read_to_string(seeds.join(format!("dolphin-{name}.ini.in"))).unwrap();
+            assert!(!rebound(&ours, &XB360).unwrap().contains("pad 0"), "{name}");
+        }
     }
 
     #[test]
@@ -156,13 +202,15 @@ mod tests {
         };
         put("eden/qt-config.ini", EDEN);
         put("eden/input/Mine.ini", EDEN);
+        put("dolphin-emu/Hotkeys.ini", DOLPHIN);
         put("elsewhere.json", RYUJINX);
         put("Ryujinx/games/0100/Config.json", RYUJINX);
         std::os::unix::fs::symlink(dir.join("elsewhere.json"), dir.join("Ryujinx/Config.json")).unwrap();
         assert!(bind(&dir, &XB360));
-        for file in ["eden/qt-config.ini", "eden/input/Mine.ini", "elsewhere.json", "Ryujinx/games/0100/Config.json"] {
+        let changed = ["eden/qt-config.ini", "eden/input/Mine.ini", "elsewhere.json", "Ryujinx/games/0100/Config.json"];
+        for file in changed.into_iter().chain(["dolphin-emu/Hotkeys.ini"]) {
             let text = fs::read_to_string(dir.join(file)).unwrap();
-            assert!(text.contains(XB360.eden) || text.contains(XB360.ryujinx), "{file}");
+            assert!(rebound(&text, &XB360).is_none() && rebound(&text, &STEAM).is_some(), "{file}");
         }
         assert!(fs::symlink_metadata(dir.join("Ryujinx/Config.json")).unwrap().is_symlink());
         fs::remove_dir_all(&dir).unwrap();

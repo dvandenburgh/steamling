@@ -355,7 +355,7 @@ impl Launch {
         let limit = Duration::from_secs(5);
         let pad = match emulator.name {
             "cemu" => sys::apart(limit, || cemuprofile::run() == 0),
-            "eden" | "ryujinx" => sys::apart(limit, emupads::before_start),
+            "dolphin" | "eden" | "ryujinx" => sys::apart(limit, emupads::before_start),
             _ => Ok(()),
         };
         if let Err(why) = pad {
