@@ -1,1 +1,10 @@
-#reference "../../shaders/shaders_slang/pixel-art-scaling/pixel_aa_fast.slangp"
+# pixel-art-scaling/pixel_aa_fast.slangp, but for the size of its last pass, which that one names. When
+# a preset does, RetroArch draws into an image of its own first and then copies all of the screen.
+# The size is the same without it.
+shaders = "2"
+shader0 = "../../shaders/shaders_slang/pixel-art-scaling/shaders/pixel_aa/to_lin_fast.slang"
+filter_linear0 = "false"
+scale_type0 = "source"
+srgb_framebuffer0 = "true"
+shader1 = "../../shaders/shaders_slang/pixel-art-scaling/shaders/pixel_aa/pixel_aa_fast.slang"
+filter_linear1 = "true"
