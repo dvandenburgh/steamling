@@ -343,10 +343,12 @@ fn saves(prefix: &Path) -> Done<Files> {
     }
     let mut found = Files::new();
     walk(prefix, Path::new("pfx/drive_c"), &mut found)?;
-    // Some games keep their settings in the registry. This is the user's part of it.
-    let registry = PathBuf::from("pfx/user.reg");
-    if let Some(stamp) = Stamp::read(&prefix.join(&registry)).at(prefix)? {
-        found.insert(key(&registry), (registry, stamp));
+    // Some games keep their settings in the registry. This is the user's part of it. The other one
+    // says which settings files Lower Graphics has changed.
+    for rel in ["pfx/user.reg", crate::lowgraphics::RECORD].map(PathBuf::from) {
+        if let Some(stamp) = Stamp::read(&prefix.join(&rel)).at(prefix)? {
+            found.insert(key(&rel), (rel, stamp));
+        }
     }
     Ok(found)
 }
@@ -1050,6 +1052,22 @@ mod tests {
         assert_eq!((t.there("8", "pfx/user.reg"), t.there("8", "version")), ("-".into(), "-".into()));
         t.card.prepare().unwrap();
         assert!(is_dir(&here) && t.aside().is_empty());
+    }
+
+    #[test]
+    fn what_lower_graphics_changed_stays_known_on_the_card() {
+        let t = Test::new("lowered");
+        t.prefix("7");
+        t.card.prepare().unwrap();
+        t.card.settle(true, &|| None);
+        let note = crate::lowgraphics::RECORD;
+        t.write(&t.card.here("7"), note, "pfx/drive_c/Engine.ini", 5);
+        t.card.save("7").unwrap();
+        assert_eq!(t.there("7", note), "pfx/drive_c/Engine.ini");
+        // turned off again
+        fs::remove_file(t.card.here("7").join(note)).unwrap();
+        t.card.save("7").unwrap();
+        assert_eq!(t.there("7", note), "-");
     }
 
     #[test]

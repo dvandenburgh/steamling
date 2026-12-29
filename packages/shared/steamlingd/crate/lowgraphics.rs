@@ -11,7 +11,7 @@ use crate::sys::list;
 use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Level {
@@ -91,7 +91,8 @@ const UNREAL: [(&str, &str, &str); 48] = [
 const SECTION: &str = "[SystemSettings]";
 const BEGIN: &str = "; Steamling: Governor's Lower Graphics. Written before every start, gone when it's off.";
 const END: &str = "; Steamling: end";
-/// Names the files that were changed, kept beside the game's Windows folder.
+/// Names the files that were changed, kept beside the game's Windows folder. It goes along with the
+/// saves to a microSD card (cardprefix.rs), since the files do.
 pub const RECORD: &str = "steamling-lower-graphics.txt";
 const CONFIG_FOLDERS: [&str; 3] = ["Windows", "WindowsNoEditor", "WinGDK"];
 
@@ -223,8 +224,16 @@ pub fn unreal_project(install: &Path) -> Option<PathBuf> {
     inside(install).or_else(|| list(install).into_iter().find_map(|n| inside(&install.join(n))))
 }
 
-/// Where the game keeps its Engine.ini. `user` is the user's folder on the game's C drive.
-fn config_folders(user: &Path, install: &Path, project: &Path) -> Vec<PathBuf> {
+/// A file that the note names. The game's folder may have moved since, to another drive or handheld,
+/// so only the part inside it counts, and a note from a card can't name anything else.
+fn noted(compat: &Path, line: &str) -> Option<PathBuf> {
+    let inside = Path::new(&line[line.find("pfx/drive_c/")?..]);
+    let plain = inside.components().all(|c| matches!(c, Component::Normal(_)));
+    (plain && inside.ends_with("Engine.ini")).then(|| compat.join(inside))
+}
+
+/// Where a game that was played keeps its Engine.ini. `user` is the user's folder on its C drive.
+fn played(user: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for home in ["AppData/Local", "Documents/My Games", "Documents", "Saved Games"] {
         for game in list(user.join(home)) {
@@ -234,6 +243,11 @@ fn config_folders(user: &Path, install: &Path, project: &Path) -> Vec<PathBuf> {
             }
         }
     }
+    found
+}
+
+fn config_folders(user: &Path, install: &Path, project: &Path) -> Vec<PathBuf> {
+    let mut found = played(user);
     if found.is_empty() {
         // Not played yet. Unreal Engine 5 looks in the first and 4 in the second.
         let name = |p: &Path| p.file_name().unwrap_or_default().to_owned();
@@ -252,9 +266,15 @@ fn config_folders(user: &Path, install: &Path, project: &Path) -> Vec<PathBuf> {
 /// Steam's folder for the game's Windows data. Returns what there is to say about it.
 pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result<Option<String>> {
     let record = compat.join(RECORD);
-    let before: Vec<PathBuf> = fs::read_to_string(&record).unwrap_or_default().lines().map(PathBuf::from).collect();
-    let project = level.and_then(|_| unreal_project(install));
     let user = compat.join("pfx/drive_c/users/steamuser");
+    let note = fs::read_to_string(&record).unwrap_or_default();
+    let mut before: Vec<PathBuf> = note.lines().filter_map(|line| noted(compat, line)).collect();
+    if before.is_empty() && level.is_none() {
+        // Steam's cloud, or a copy of the saves, brings the file without the note.
+        let lowered = |f: &PathBuf| fs::read(f).is_ok_and(|b| read(&b).0.split(|&b| b == b'\n').any(|l| is(l, BEGIN)));
+        before = played(&user).into_iter().map(|d| d.join("Engine.ini")).filter(lowered).collect();
+    }
+    let project = level.and_then(|_| unreal_project(install));
     let files: Vec<PathBuf> = match &project {
         // Proton makes the folder at the first start, and has to find nothing there to do that.
         Some(_) if !user.is_dir() => {
@@ -269,7 +289,7 @@ pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result
     let more: Vec<&PathBuf> = files.iter().filter(|f| !before.contains(f)).collect();
     if !more.is_empty() {
         // first, so that a file is never changed without a note of it
-        let all = before.iter().chain(more);
+        let all = before.iter().chain(more).map(|f| f.strip_prefix(compat).unwrap_or(f));
         fs::write(&record, all.map(|f| format!("{}\n", f.display())).collect::<String>())?;
     }
     for file in before.iter().filter(|f| !files.contains(f)) {
@@ -283,8 +303,10 @@ pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result
         }
     }
     let Some(level) = level.filter(|_| !files.is_empty()) else {
-        fs::remove_file(&record)?;
-        return Ok(None);
+        return match fs::remove_file(&record) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(None),
+        };
     };
     for file in &files {
         let old = match fs::read(file) {
@@ -442,6 +464,39 @@ mod tests {
         fs::write(&ini, format!("[SystemSettings]\r\n{lines}\r\n[Audio]\r\nVolume=1\r\n")).unwrap();
         g.set("Expedition 33", None);
         assert_eq!(fs::read_to_string(&ini).unwrap(), "[Audio]\r\nVolume=1\r\n");
+    }
+
+    #[test]
+    fn moved_to_another_drive_it_still_goes() {
+        let g = Game::new("moved", "Expedition 33", "Sandfall");
+        let own = "[SystemSettings]\r\nr.Mine=1\r\n";
+        let ini = g.write(INI, own);
+        g.set("Expedition 33", Some(Level::Low)).unwrap();
+        // the game wrote it anew, so only the note tells
+        let plain = fs::read_to_string(&ini).unwrap().replace(BEGIN, "").replace(END, "");
+        fs::write(&ini, plain).unwrap();
+        let there = Game(g.0.with_extension("card"));
+        fs::rename(&g.0, &there.0).unwrap();
+        there.set("Expedition 33", None);
+        let now = fs::read_to_string(there.user(INI)).unwrap();
+        assert!(now.contains("r.Mine=1") && !now.contains("r.SSR.Quality"), "{now}");
+        // the note is gone, or was never there
+        there.set("Expedition 33", Some(Level::Lowest)).unwrap();
+        fs::remove_file(there.0.join("data").join(RECORD)).unwrap();
+        assert_eq!(there.set("Expedition 33", None), None);
+        assert_eq!(fs::read_to_string(there.user(INI)).unwrap(), now);
+    }
+
+    #[test]
+    fn a_note_only_names_the_games_own_files() {
+        let compat = Path::new("/c/7");
+        let ini = "pfx/drive_c/users/steamuser/AppData/Local/G/Saved/Config/Windows/Engine.ini";
+        for line in [ini.to_string(), format!("/old/place/7/{ini}")] {
+            assert_eq!(noted(compat, &line), Some(compat.join(ini)));
+        }
+        for line in ["/etc/Engine.ini", "pfx/drive_c/../../../Engine.ini", "pfx/drive_c/users/save.dat", ""] {
+            assert_eq!(noted(compat, line), None, "{line}");
+        }
     }
 
     #[test]
