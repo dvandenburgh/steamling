@@ -2082,7 +2082,15 @@ function SdCard() {
             setBusy("");
         }
     };
-    const confirmFormat = () => card && DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), folders: !!card.folders?.here, onConfirm: runFormat }));
+    const confirmFormat = () => {
+        if (!card)
+            return;
+        // A game that has files open on the card stops the format halfway, with the card already erased.
+        const game = currentGame();
+        setStatus(game ? t("Close {name} first.", { name: game.name }) : "");
+        if (!game)
+            DFL.showModal(SP_JSX.jsx(FormatConfirmModal, { summary: cardSummary(card), folders: !!card.folders?.here, onConfirm: runFormat }));
+    };
     // Nothing to name or format without a card, or on the one Steamling is running from.
     const formattable = !!card?.present && !card.bootDisk;
     return (SP_JSX.jsxs(DFL.PanelSection, { title: t("SD CARD"), children: [formattable ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Info, { label: card.label || t("No name"), value: cardSpace(card), description: cardState(card) }), card.mountpoint && card.folders ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Windows Folders on the Handheld"), description: foldersState(card.folders), checked: card.folders.on, disabled: busy !== "", onChange: keepFolders }) })) : null, SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Erases everything on it."), disabled: busy !== "", onClick: confirmFormat, children: busy === "format" ? t("Formatting…") : t("Format SD Card") }) })] })) : (SP_JSX.jsx(Info, { label: !card

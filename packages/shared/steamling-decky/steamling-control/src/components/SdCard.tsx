@@ -5,6 +5,7 @@ import { useQamVisible } from "../hooks/useQamVisible";
 import type { CardFolders, SdcardInfo } from "../types";
 import { t } from "../i18n";
 import { Info, Problem } from "./widgets";
+import { currentGame } from "../lib/games";
 import { errorText } from "../lib/util";
 
 const cardSize = (card: SdcardInfo) => (card.sizeBytes ? `${(card.sizeBytes / 1e9).toFixed(0)} GB` : "");
@@ -150,8 +151,13 @@ export function SdCard() {
       setBusy("");
     }
   };
-  const confirmFormat = () =>
-    card && showModal(<FormatConfirmModal summary={cardSummary(card)} folders={!!card.folders?.here} onConfirm={runFormat} />);
+  const confirmFormat = () => {
+    if (!card) return;
+    // A game that has files open on the card stops the format halfway, with the card already erased.
+    const game = currentGame();
+    setStatus(game ? t("Close {name} first.", { name: game.name }) : "");
+    if (!game) showModal(<FormatConfirmModal summary={cardSummary(card)} folders={!!card.folders?.here} onConfirm={runFormat} />);
+  };
 
   // Nothing to name or format without a card, or on the one Steamling is running from.
   const formattable = !!card?.present && !card.bootDisk;
