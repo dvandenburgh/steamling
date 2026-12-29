@@ -46,3 +46,12 @@ was UI/confirmStop\default true
 # Its news of an update is a window over the game, for a file that only its owner can swap.
 was UI/check_for_updates true
 was UI/check_for_updates\default true
+# Newer Edens can give the players to controllers as these come and go, with the handheld's own buttons
+# as player 1 while no other is connected (mode 4), instead of a window over the game that asks. These
+# are only merged into the file of an Eden that knows them (eden-console.ini.in): an older one takes the
+# 4 for Nintendo's own controller screen, which needs its firmware. The list of players and presses
+# that comes with it, drawn over the game, is off.
+was LibraryApplet/controller_applet_mode 0
+was LibraryApplet/controller_applet_mode\default true
+was LibraryApplet/console_debug_overlay true
+was LibraryApplet/console_debug_overlay\default true

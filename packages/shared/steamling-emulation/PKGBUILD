@@ -31,8 +31,8 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy' 'retroarch-mGBA-mGBA.opt'
         'retroarch-mGBA.policy' 'dolphin-Hotkeys.ini.in' 'ppsspp-controls.ini.in' 'ppsspp-controls.policy'
         'retroarch-BeetleVB.opt' 'retroarch-BeetleVB.policy' 'retroarch-BeetleVB.rmp' 'vita3k-config.yml.in'
-        'vita3k-config.policy' 'xemu.toml.in' 'xemu.policy' 'rpcs3-gui.ini.in' 'dolphin-buttons.policy' '50-emulator-pads.sh')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'vita3k-config.policy' 'xemu.toml.in' 'xemu.policy' 'rpcs3-gui.ini.in' 'dolphin-buttons.policy' '50-emulator-pads.sh' 'eden-console.ini.in')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -72,6 +72,8 @@ package() {
     "${pkgdir}/usr/share/steamling-emulation/armsx2-PCSX2.ini.in"
   install -Dm644 "${srcdir}/eden-qt-config.ini.in" \
     "${pkgdir}/usr/share/steamling-emulation/eden-qt-config.ini.in"
+  install -Dm644 "${srcdir}/eden-console.ini.in" \
+    "${pkgdir}/usr/share/steamling-emulation/eden-console.ini.in"
   install -Dm644 "${srcdir}/ppsspp.ini.in" \
     "${pkgdir}/usr/share/steamling-emulation/ppsspp.ini.in"
   install -Dm644 "${srcdir}/ppsspp-controls.ini.in" \

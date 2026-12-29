@@ -379,6 +379,21 @@ impl Init {
         self.state.join("steamling/seed-baseline").join(file)
     }
 
+    /// Adds the settings for Eden's own handling of controllers, if the Eden that wrote the user's file
+    /// has it: that one also wrote down whether it names a controller that joins.
+    fn eden_console(&self, theirs: &Path) -> io::Result<()> {
+        let theirs = match fs::read(theirs) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            theirs => theirs?,
+        };
+        if theirs.split(|&b| b == b'\n').any(|l| l.starts_with(b"console_hints=")) {
+            let ours = self.work.join("new/qt-config.ini");
+            let text = fs::read_to_string(&ours)? + &fs::read_to_string(self.share.join("eden-console.ini.in"))?;
+            fs::write(ours, text)?;
+        }
+        Ok(())
+    }
+
     fn seed(&self, name: &str) {
         match name {
             "esde" => {
@@ -401,7 +416,11 @@ impl Init {
                 }
                 self.settings("ini", "PCSX2.ini", new.join("inis/PCSX2.ini"), Some("armsx2-PCSX2"));
             }
-            "eden" => self.settings("ini", "qt-config.ini", self.config("eden/qt-config.ini"), Some("eden-qt-config")),
+            "eden" => {
+                let to = self.config("eden/qt-config.ini");
+                attempt("can't read Eden's settings", self.eden_console(&to));
+                self.settings("ini", "qt-config.ini", to, Some("eden-qt-config"));
+            }
             "ryujinx" => {
                 self.settings("json", "Config.json", self.config("Ryujinx/Config.json"), Some("ryujinx-Config"))
             }
@@ -772,6 +791,38 @@ mod tests {
         assert!(d.read(SETTINGS).contains("value=\"~/Emulation/ROMs\""));
         assert_eq!(at(Some("~/Emulation/ROMs"), false), Path::new("home/Emulation/Library"));
         assert!(d.read(SETTINGS).contains("/home/Emulation/Library\" />"));
+    }
+
+    #[test]
+    fn only_an_eden_that_has_them_gets_its_controller_modes() {
+        const INI: &str = "home/.config/eden/qt-config.ini";
+        const WROTE: &str = "[LibraryApplet]\ncontroller_applet_mode\\default=true\ncontroller_applet_mode=0\n";
+        const KNOWS: &str = "console_debug_overlay\\default=true\nconsole_debug_overlay=true\n\
+            console_hints\\default=true\nconsole_hints=true\n";
+        let d = Dir::new("eden");
+        let init = d.init();
+        let login = || {
+            init.render_all().unwrap();
+            init.seed("eden");
+        };
+        let has = |line: &str| d.read(INI).lines().any(|l| l == line);
+        login();
+        assert!(has("use_vsync=1") && !d.read(INI).contains("controller_applet_mode"));
+        // an older Eden ran
+        let ours = d.read(INI);
+        d.write(INI, &format!("{ours}\n{WROTE}"));
+        login();
+        assert!(has("controller_applet_mode=0"));
+        // a newer one
+        d.write(INI, &format!("{ours}\n{WROTE}{KNOWS}"));
+        login();
+        assert!(has("controller_applet_mode=4") && has("controller_applet_mode\\default=false"));
+        assert!(has("console_debug_overlay=false") && has("console_hints=true"));
+        // picked by hand since
+        let picked = d.read(INI).replace("controller_applet_mode=4", "controller_applet_mode=0");
+        d.write(INI, &picked);
+        login();
+        assert!(has("controller_applet_mode=0") && has("console_debug_overlay=false"));
     }
 
     #[test]

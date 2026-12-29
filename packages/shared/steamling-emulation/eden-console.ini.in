@@ -1,0 +1,6 @@
+
+[LibraryApplet]
+controller_applet_mode\default=false
+controller_applet_mode=4
+console_debug_overlay\default=false
+console_debug_overlay=false
