@@ -36,7 +36,10 @@ export function useRumble(): ReactNode {
     timer.current = window.setTimeout(() => {
       pending.current = null;
       setRumble(enabled, strength)
-        .then(setRumbleState)
+        // unless the slider has moved on since
+        .then((next) => {
+          if (!pending.current) setRumbleState(next);
+        })
         .catch((err) => setError(errorText(err)));
     }, 300);
   };
