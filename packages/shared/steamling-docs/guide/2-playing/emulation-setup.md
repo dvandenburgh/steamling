@@ -21,7 +21,7 @@ Steamling doesn't include any.
 | Nintendo 3DS | Azahar |
 | GameCube / Wii | Dolphin |
 | Wii U | Cemu |
-| Nintendo Switch | Eden or Ryujinx, [your own build](#using-your-own-emulator-build) |
+| Nintendo Switch | Eden, Lichii or Ryujinx, [your own build](#using-your-own-emulator-build) |
 | Sega Master System / Genesis / Game Gear / Sega CD | RetroArch (Genesis Plus GX) |
 | Sega 32X | RetroArch (PicoDrive) |
 | Sega Saturn | RetroArch (YabaSanshiro) |
@@ -126,6 +126,7 @@ These go elsewhere:
 | **PlayStation 3** | Sony's `PS3UPDAT.PUP` | Open RPCS3 in desktop mode: **File → Install Firmware**. |
 | **PlayStation Vita** | Sony's firmware | Open Vita3K in desktop mode; its first-run setup asks for them. |
 | **Nintendo Switch** (Eden) | `prod.keys`, `title.keys`, firmware | Keys in `~/.local/share/eden/keys/`; firmware `.nca` files in `~/.local/share/eden/nand/system/Contents/registered/`. |
+| **Nintendo Switch** (Lichii) | The same as Eden | The same two folders in `~/.local/share/lichii/`, or [bring them over from Eden](#lichii-for-switch-and-switch-2). |
 | **Nintendo Switch** (Ryujinx) | `prod.keys`, `title.keys`, firmware | Keys in `~/.config/Ryujinx/system/`; firmware from Ryujinx's own menu. |
 
 A game that won't boot usually names the missing file in its error. A missing or misnamed BIOS is
@@ -213,7 +214,7 @@ The defaults are tuned on the Retroid Pocket 6.
 | **Wii U** | The handheld's motion sensor acts as the GamePad's; **Select + L2** shows the GamePad's screen instead of the TV's, and again to go back |
 | **PlayStation 2** | Setup wizard skipped, Vulkan, 2.5 times the console's resolution, controller bound. You only add `ps2-bios.bin` and games. |
 | **PlayStation 3** | Controller bound, by position: Cross bottom, Circle right, Square left, Triangle top |
-| **Nintendo Switch** (your Eden or Ryujinx) | Controller, fullscreen, vsync and resolution set for the screen. Eden builds shaders in the background and presents frames from its own thread. On the Retroid Pocket 6, both get motion from the handheld's own sensor. The buttons work in desktop mode as well. In a recent Eden build, a controller you connect becomes player 1, and the handheld's buttons take over again when it's gone. |
+| **Nintendo Switch** (your Eden, Lichii or Ryujinx) | Controller, fullscreen, vsync and resolution set for the screen. Eden and Lichii build shaders in the background and present frames from a thread of their own. On the Retroid Pocket 6, all three get motion from the handheld's own sensor. The buttons work in desktop mode as well. In a recent Eden build, a controller you connect becomes player 1, and the handheld's buttons take over again when it's gone. |
 | **ES-DE** | Reads `~/Emulation/Library` and knows where every emulator is ([details](#es-de)) |
 
 ### Buttons that work in every emulator
@@ -292,18 +293,37 @@ emulator or all of them, keeping your old file as `.bak-<date>`.
 
 ## Using your own emulator build
 
-Each standalone emulator has a folder in `~/Emulation/emulators/`: `eden`, `ryujinx`, `armsx2`,
-`rpcs3`, `vita3k`, `xemu`, `dolphin`, `cemu`, `azahar`, `ppsspp`.
+Each standalone emulator has a folder in `~/Emulation/emulators/`: `eden`, `lichii`, `ryujinx`,
+`armsx2`, `rpcs3`, `vita3k`, `xemu`, `dolphin`, `cemu`, `azahar`, `ppsspp`.
 
 - Put **one** file in it (the emulator's Linux ARM download, usually an `.AppImage`), and
   Steamling runs it instead of its own copy, from ES-DE and Steam alike, with the same settings.
 - Remove the file to go back. A folder with more than one file is ignored.
 
 > **Note:**
-> **Nintendo Switch is bring-your-own only.** Steamling ships no Switch emulator. Put an Eden or
-> Ryujinx build in its folder and it's set up on first launch. With both, choose which runs in
-> ES-DE under **Other Settings → Alternative Emulators**; Steam favorites follow. An Eden
+> **Nintendo Switch is bring-your-own only.** Steamling ships no Switch emulator. Put an Eden,
+> Lichii or Ryujinx build in its folder and it's set up on first launch. ES-DE starts Eden unless
+> you pick another under **Other Settings → Alternative Emulators**; Steam favorites follow. An Eden
 > installed by an older Steamling is moved into `~/Emulation/emulators/eden/` for you.
+
+### Lichii, for Switch and Switch 2
+
+Lichii is a newer emulator made from Eden's code, for games of both consoles. Switch 2 games go in
+the same `switch` folder as the others.
+
+1. Put your Lichii AppImage in `~/Emulation/emulators/lichii/`.
+2. **Start it once in desktop mode**, by double-clicking it. If you have Eden, it offers to bring
+   Eden's keys, firmware, saves and settings along. Pick **Copy**, then **Import**. That window
+   can't be answered with the controller in game mode, and it comes back until it is.
+3. In ES-DE, choose **Lichii** for Switch under **Other Settings → Alternative Emulators**.
+
+Copying takes as much space again as Eden's folders do. From then on the two are separate: a save
+made in one doesn't show up in the other.
+
+Lichii starts out translating every game's code, at the handheld console's 720p. Steamling sets it
+up like Eden instead: docked, at 1080p, with the game's code running directly on the handheld's
+processor. Lichii calls that **NCE** and has tried it less than its own default. If a game crashes
+or misbehaves, set the CPU **Backend** back to **Dynarmic** in that game's **Properties**.
 
 ## When a game won't start
 
