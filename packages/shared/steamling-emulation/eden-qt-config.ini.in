@@ -87,3 +87,7 @@ use_asynchronous_shaders\default=false
 use_asynchronous_shaders=true
 async_presentation\default=false
 async_presentation=true
+
+[UI]
+confirmStop\default=false
+confirmStop=2

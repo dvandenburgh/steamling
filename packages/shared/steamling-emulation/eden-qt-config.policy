@@ -32,3 +32,7 @@ was Renderer/use_asynchronous_shaders\default true
 # the same Adrenos (its Linux build leaves it off), so presenting never holds up the GPU thread.
 was Renderer/async_presentation false
 was Renderer/async_presentation\default true
+# Eden's own default asks "Are you sure you want to close Eden?" when Select+Start closes it, in a
+# window no pad can answer. A file that still has the default never had it set by hand.
+was UI/confirmStop 0
+was UI/confirmStop\default true
