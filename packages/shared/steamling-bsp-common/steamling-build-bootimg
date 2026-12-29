@@ -1,7 +1,8 @@
 #!/bin/bash
 # steamling-build-bootimg — (re)assemble the qcom-abl /flash/KERNEL from the installed kernel,
 # with steamling-mkkernel (the same recipe the build uses).
-# The ABL verifies KERNEL against /flash/KERNEL.md5, so the two are always written together.
+# KERNEL.md5 goes with it, for checking a card by hand. OpenABL doesn't look at it: it starts any KERNEL
+# that begins like a boot image, whole or not, so nothing half-written may ever have that name.
 # SRCROOT builds from another root tree (steamling-rollback passes the target snapshot, so kernel and
 # modules match); OUT_SUFFIX stages beside the live files, which rollback renames after its commit.
 set -euo pipefail
@@ -16,22 +17,36 @@ CMDLINE_FILE="${SRCROOT}/usr/lib/steamling/kernel-cmdline"
 
 [ -f "${SRCROOT}/boot/Image" ] || { echo "steamling-build-bootimg: no ${SRCROOT}/boot/Image — nothing to do"; exit 0; }
 [ -f "$MKBOOTIMG" ] && [ -f "$CMDLINE_FILE" ] || { echo "steamling-build-bootimg: mkbootimg/cmdline missing"; exit 0; }
-# In the image-build chroot /flash is not a mount; build-sd-image.sh/install.sh assemble KERNEL.
-mountpoint -q "$FLASH" || { echo "steamling-build-bootimg: $FLASH not mounted — skipping (build chroot?)"; exit 0; }
+if ! mountpoint -q "$FLASH"; then
+  # In the image-build chroot /flash is not a mount; build-sd-image.sh/install.sh assemble KERNEL.
+  # On a handheld that's running it always should be. It's mounted nofail, so one that couldn't be
+  # at the start is only noticed here, where skipping would leave the old kernel to start with the
+  # new one's system.
+  if [ ! -d /run/systemd/system ] || systemd-detect-virt --quiet --chroot; then
+    echo "steamling-build-bootimg: $FLASH not mounted — skipping (build chroot?)"; exit 0
+  fi
+  try mount "$FLASH"
+  mountpoint -q "$FLASH" || {
+    msg="the boot partition can't be mounted on $FLASH, so the handheld still starts its old kernel. Fix that, then run: sudo /usr/lib/steamling/steamling-boot-deploy"
+    logger -t steamling-build-bootimg -p user.err -- "$msg" 2>/dev/null || true
+    echo "steamling-build-bootimg: $msg" >&2
+    exit 1
+  }
+fi
 
 cmdline="$(cat "$CMDLINE_FILE")"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
 "$MKKERNEL" "${SRCROOT}/boot/Image" "${SRCROOT}/boot/dtbs" "$cmdline" "$MKBOOTIMG" "$tmp/KERNEL"
 
-# md5 content always names "KERNEL" (what the ABL verifies after the stage-rename)
+# It always names "KERNEL", which is what a staged one is called in the end.
 printf '%s  KERNEL\n' "$(md5sum "$tmp/KERNEL" | awk '{print $1}')" > "$tmp/KERNEL.md5"
 
 # Never write a boot file in place: power lost halfway through a copy over /flash/KERNEL left a
 # device that would not boot. Each file is copied to a .part name, flushed, then renamed over the
 # old one, so the name only ever points at a whole file. The .part names are not .new on purpose:
 # steamling-rollback-repair activates any KERNEL.new it finds, and a half-written one must never
-# look staged. The two renames sit back to back; only a crash between them leaves an old md5.
+# look staged.
 # What a rename or rm frees gets written to again by the next copy, so it has to be off the disk
 # first (sync -f, the whole of /flash). Else a power cut leaves the old name pointing at new data.
 put() {  # <src> <dest>
@@ -49,6 +64,8 @@ fi
 cp "$tmp/KERNEL" "$FLASH/KERNEL${OUT_SUFFIX}.part"
 cp "$tmp/KERNEL.md5" "$FLASH/KERNEL.md5${OUT_SUFFIX}.part"
 sync "$FLASH/KERNEL${OUT_SUFFIX}.part" "$FLASH/KERNEL.md5${OUT_SUFFIX}.part"
+# Out of memory with it, so the check below reads what the storage kept, not what was sent to it.
+try dd if="$FLASH/KERNEL${OUT_SUFFIX}.part" iflag=nocache count=0 status=none
 cmp -s "$tmp/KERNEL" "$FLASH/KERNEL${OUT_SUFFIX}.part" \
   || { rm -f "$FLASH"/KERNEL*.part; echo "steamling-build-bootimg: copy to $FLASH did not verify — old KERNEL left in place" >&2; exit 1; }
 mv -f "$FLASH/KERNEL${OUT_SUFFIX}.part" "$FLASH/KERNEL${OUT_SUFFIX}"
