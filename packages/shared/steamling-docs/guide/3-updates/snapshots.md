@@ -65,6 +65,20 @@ The handheld restarts and shows Steam's first-run setup, like a new handheld.
 The factory snapshot is never deleted, so it keeps old system files that updates replaced. Worth
 knowing if space is tight.
 
+## If it starts but the screen stays dark
+
+After a bad update the handheld may be running fine with nothing on the screen. The fan, the sound
+or the buttons' rumble can give it away. If you had [SSH](../2-playing/governor.md#remote-access) turned on,
+wait a minute for it to start, then roll back from a PC on the same network:
+
+```sh
+ssh -t deck@steamling 'sudo steamling-rollback'
+ssh -t deck@steamling 'sudo reboot'
+```
+
+If `steamling` isn't found, use the handheld's IP address, which your router lists. If SSH was off,
+use the steps below.
+
 ## If the handheld won't start after a kernel update
 
 Each kernel update keeps the previous kernel as `KERNEL.bak`. If the handheld won't start and you
