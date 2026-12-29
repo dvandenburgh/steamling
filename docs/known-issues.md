@@ -21,7 +21,7 @@ What doesn't work, or doesn't work well, yet. Found something that isn't listed?
 |---|---|
 | **USB file transfer runs at USB 2 speed on the RP6** | The port connects at USB 2 speed even with USB 3 cables and ports. Copying [over the network](emulation-setup.md#copying-files-over-the-network), or with the card in a reader, can be quicker. |
 | **Docking is new** | TV out and sound over a USB-C dock are built for the RP6 but tried on few docks and TVs. No picture, or sound stays on the handheld? Please report which dock or adapter. |
-| **Gyro in emulators is new** | Cemu and Azahar are set up for motion controls, and any emulator using the cemuhook/DSU protocol can read `127.0.0.1`, port `26760`. Tried in few games: if tilting goes the wrong way, please report it. Turn it off with the **Gyro** switch in [Governor's Controller tab](governor.md#controller). Axes wrong on your unit? See [Supported devices](devices.md#gyro). |
+| **Gyro in emulators is new** | Cemu, Azahar, Eden and Ryujinx are set up for motion controls, and any emulator using the cemuhook/DSU protocol can read `127.0.0.1`, port `26760`. Tried in few games: if tilting goes the wrong way, please report it. Turn it off with the **Gyro** switch in [Governor's Controller tab](governor.md#controller). Axes wrong on your unit? See [Supported devices](devices.md#gyro). |
 
 ### One Spectre protection is off
 

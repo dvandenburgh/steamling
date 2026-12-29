@@ -199,7 +199,7 @@ The defaults are tuned on the Retroid Pocket 6.
 | **Wii U** | The handheld's motion sensor acts as the GamePad's; **Select + L2** shows the GamePad's screen instead of the TV's, and again to go back |
 | **PlayStation 2** | Setup wizard skipped, Vulkan, 2.5 times the console's resolution, controller bound. You only add `ps2-bios.bin` and games. |
 | **PlayStation 3** | Controller bound, by position: Cross bottom, Circle right, Square left, Triangle top |
-| **Nintendo Switch** (your Eden or Ryujinx) | Controller, fullscreen, vsync and resolution set for the screen. Eden builds shaders in the background and presents frames from its own thread. On the Retroid Pocket 6, Eden gets motion from the handheld's own sensor. |
+| **Nintendo Switch** (your Eden or Ryujinx) | Controller, fullscreen, vsync and resolution set for the screen. Eden builds shaders in the background and presents frames from its own thread. On the Retroid Pocket 6, both get motion from the handheld's own sensor. The buttons work in desktop mode as well. In a recent Eden build, a controller you connect becomes player 1, and the handheld's buttons take over again when it's gone. |
 | **ES-DE** | Reads `~/Emulation/Library` and knows where every emulator is ([details](#es-de)) |
 
 ### Buttons that work in every emulator
