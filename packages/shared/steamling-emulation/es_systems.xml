@@ -89,7 +89,7 @@
         <name>n3ds</name>
         <fullname>Nintendo 3DS</fullname>
         <path>%ROMPATH%/n3ds</path>
-        <extension>.3ds .3DS .3dsx .3DSX .app .APP .axf .AXF .cci .CCI .cxi .CXI .elf .ELF .z3dsx .Z3DSX .zcci .ZCCI .zcxi .ZCXI</extension>
+        <extension>.3ds .3DS .3dsx .3DSX .app .APP .axf .AXF .cci .CCI .cxi .CXI .desktop .elf .ELF .z3dsx .Z3DSX .zcci .ZCCI .zcxi .ZCXI</extension>
         <command label="Azahar">/usr/lib/steamling/es-azahar -f %ROM%</command>
         <command label="Azahar (RetroArch)">/usr/lib/steamling/es-retroarch -L %CORE_RETROARCH%/azahar_libretro.so %ROM%</command>
         <command label="Citra">/usr/lib/steamling/es-retroarch -L %CORE_RETROARCH%/citra_libretro.so %ROM%</command>
@@ -102,7 +102,7 @@
         <name>ps3</name>
         <fullname>Sony PlayStation 3</fullname>
         <path>%ROMPATH%/ps3</path>
-        <extension>.ps3 .PS3 .ps3dir .PS3DIR .bin .BIN .elf .ELF .self .SELF</extension>
+        <extension>.desktop .iso .ISO .ps3 .PS3 .ps3dir .PS3DIR .bin .BIN .elf .ELF .self .SELF</extension>
         <command label="RPCS3">/usr/lib/steamling/es-rpcs3 --no-gui %ROM%</command>
         <command label="Shortcut or script">%ENABLESHORTCUTS% %EMULATOR_OS-SHELL% %ROM%</command>
         <platform>ps3</platform>
@@ -228,9 +228,10 @@
         <name>n64</name>
         <fullname>Nintendo 64</fullname>
         <path>%ROMPATH%/n64</path>
-        <extension>.bin .BIN .d64 .D64 .n64 .N64 .ndd .NDD .u1 .U1 .v64 .V64 .z64 .Z64 .7z .7Z .zip .ZIP</extension>
+        <extension>.AppImage .bin .BIN .d64 .D64 .desktop .n64 .N64 .ndd .NDD .sh .u1 .U1 .v64 .V64 .z64 .Z64 .7z .7Z .zip .ZIP</extension>
         <command label="Mupen64Plus-Next">/usr/lib/steamling/es-retroarch -L %CORE_RETROARCH%/mupen64plus_next_libretro.so %ROM%</command>
         <command label="ParaLLEl N64">/usr/lib/steamling/es-retroarch -L %CORE_RETROARCH%/parallel_n64_libretro.so %ROM%</command>
+        <command label="Native port">%STARTDIR%=%GAMEDIR% %EMULATOR_OS-SHELL% -c "%ROM%"</command>
         <command label="Shortcut or script">%ENABLESHORTCUTS% %EMULATOR_OS-SHELL% %ROM%</command>
         <platform>n64</platform>
         <theme>n64</theme>

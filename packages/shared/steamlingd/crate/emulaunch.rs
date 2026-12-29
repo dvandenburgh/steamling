@@ -109,6 +109,31 @@ fn player(system: &str, label: impl Fn() -> String) -> Option<Player> {
     })
 }
 
+/// How RPCS3 is asked for a game. ES-DE's .ps3 files hold no game but the serial of one that's
+/// installed in RPCS3 (NPUB30133), which it wants spelled out, and the shortcuts RPCS3 makes name the
+/// game at the end of their command. A folder can be named .ps3 too, and that one is the game itself.
+fn ps3_game(arg: &OsString) -> OsString {
+    let path = Path::new(arg);
+    let kind = path.extension().unwrap_or_default().to_ascii_lowercase();
+    if !(kind == "ps3" || kind == "desktop") || !fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() < 65536) {
+        return arg.clone();
+    }
+    let text = fs::read_to_string(path).unwrap_or_default();
+    let game = if kind == "ps3" {
+        let serial = text.trim();
+        let whole = !serial.is_empty() && serial.bytes().all(|b| b.is_ascii_alphanumeric());
+        whole.then(|| format!("%RPCS3_GAMEID%:{serial}"))
+    } else {
+        // Exec="<RPCS3>" --no-gui "%%RPCS3_GAMEID%%:NPUB30133", a percent sign written twice as
+        // shortcuts have it.
+        text.lines()
+            .filter_map(|l| l.strip_prefix("Exec=")?.split_once(" --no-gui "))
+            .map(|(_, game)| game.trim().trim_matches('"').replace("%%", "%"))
+            .find(|game| !game.is_empty())
+    };
+    game.map_or_else(|| arg.clone(), Into::into)
+}
+
 /// The first <label> in a gamelist, which is where ES-DE keeps a system's alternative emulator. It's
 /// written at the top, and a scraped gamelist can run to megabytes, so the rest stays unread.
 fn gamelist_label(path: &Path) -> String {
@@ -344,7 +369,11 @@ impl Launch {
             );
             return 1;
         };
-        if let Ok(log) = self.open_log(emulator.name, &exe, args) {
+        let args: Vec<OsString> = match emulator.name {
+            "rpcs3" => args.iter().map(ps3_game).collect(),
+            _ => args.to_vec(),
+        };
+        if let Ok(log) = self.open_log(emulator.name, &exe, &args) {
             // SAFETY: dup2 onto stdout and stderr of a file that stays open past both.
             unsafe {
                 libc::dup2(log.as_raw_fd(), 1);
@@ -555,6 +584,24 @@ mod tests {
             }
         }
         assert_eq!(player("nosuch", String::new), None);
+    }
+
+    #[test]
+    fn a_ps3_file_names_an_installed_game() {
+        let d = Dir::new("ps3");
+        let of = |p: &Path| ps3_game(&p.as_os_str().to_os_string()).to_string_lossy().into_owned();
+        assert_eq!(of(&d.write("Braid.ps3", "NPUB30133\r\n", 0o644)), "%RPCS3_GAMEID%:NPUB30133");
+        let other = d.write("odd.PS3", "not a serial", 0o644);
+        assert_eq!(of(&other), other.to_string_lossy());
+        let (iso, folder) = (d.write("Game.iso", "BLUS30001", 0o644), d.write("Game.ps3/PS3_GAME/x", "", 0o644));
+        let folder = folder.ancestors().nth(2).unwrap();
+        assert_eq!((of(&iso), of(folder)), (iso.to_string_lossy().into_owned(), folder.to_string_lossy().into_owned()));
+        let made =
+            "[Desktop Entry]\nName=Braid\nExec=\"/opt/RPCS3.AppImage\" --no-gui \"%%RPCS3_GAMEID%%:NPUB30133\"\n";
+        assert_eq!(of(&d.write("Braid.desktop", made, 0o644)), "%RPCS3_GAMEID%:NPUB30133");
+        let strange = d.write("Other.desktop", "[Desktop Entry]\nExec=foot\n", 0o644);
+        assert_eq!(of(&strange), strange.to_string_lossy());
+        assert_eq!(ps3_game(&"--no-gui".into()), "--no-gui");
     }
 
     #[test]

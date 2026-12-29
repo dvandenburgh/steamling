@@ -131,6 +131,17 @@ These go elsewhere:
 A game that won't boot usually names the missing file in its error. A missing or misnamed BIOS is
 the most common cause.
 
+### PlayStation 3 games
+
+Three kinds of game show up in ES-DE from `~/Emulation/ROMs/ps3/`:
+
+- **A disc image**: copy the `.iso` in.
+- **A disc folder**: add `.ps3` to the end of the folder's name, such as `My Game.ps3`.
+- **A game installed in RPCS3** (from a `.pkg`): in RPCS3, right-click the game and pick
+  **Manage Game → Create Desktop Shortcut**, then move the shortcut in from the desktop. A text
+  file works too: name it after the game, ending in `.ps3`, with only the game's serial in it, such
+  as `NPUB30133`.
+
 ## Copying files over the network
 
 Share the handheld's files on your home network and drag games onto it from another computer, with
