@@ -83,21 +83,19 @@ use the steps below.
 
 ## If the handheld won't start after a kernel update
 
-Each kernel update keeps the previous kernel as `KERNEL.bak`. If the handheld won't start and you
-can't reach a terminal, put the old kernel back from a PC:
+**Steamling on internal storage:** start Steamling from an SD card, then roll the internal copy back
+from there: **Steamling Tools → Roll back the INTERNAL install...**, or
 
-1. Turn the handheld off and put the SD card in your PC. (If Steamling is on internal storage,
-   start Steamling from an SD card instead and open the internal storage's small boot drive.)
+```sh
+sudo steamling-rollback --internal
+```
+
+**Steamling on an SD card:** each kernel update keeps the previous kernel as `KERNEL.bak`. Put it
+back from a PC:
+
+1. Turn the handheld off and put the SD card in your PC.
 2. On the small drive with the `KERNEL` file, rename `KERNEL` to `KERNEL.bad`, then `KERNEL.bak`
-   to `KERNEL`.
-3. Make a new `KERNEL.md5`. OpenABL won't start a kernel that doesn't match it. Open a terminal in
-   that folder (on Windows, Shift + right-click → **Open in Terminal**) and run:
-
-   - **Linux:** `md5sum KERNEL > KERNEL.md5`
-   - **macOS:** `printf '%s  KERNEL\n' "$(md5 -q KERNEL)" > KERNEL.md5`
-   - **Windows** (PowerShell):
-     ``"$((Get-FileHash KERNEL -Algorithm MD5).Hash.ToLower())  KERNEL`n" | Set-Content -NoNewline -Encoding ascii KERNEL.md5``
-
-4. Put the card back and start the handheld. The old kernel runs with the newer system, so Wi-Fi or
-   sound may not work, but it starts. Run `sudo steamling-rollback` to bring the rest of the
-   system back in step.
+   to `KERNEL`. (Leave `KERNEL.md5` as it is; nothing checks it at the start.)
+3. Eject the card, put it back and start the handheld. The old kernel runs with the newer system,
+   so Wi-Fi or sound may not work, but it starts. Run `sudo steamling-rollback` to bring the rest of
+   the system back in step.
