@@ -105,6 +105,7 @@ fn player(system: &str, label: impl Fn() -> String) -> Option<Player> {
         "switch" if label().contains("Ryujinx") => Alone("ryujinx", &[]),
         "switch" if label().contains("Lichii") => Alone("lichii", &["-f", "-g"]),
         "switch" => Alone("eden", &["-f", "-g"]),
+        "switch2" => Alone("lichii", &["-f", "-g"]),
         "psvita" => Alone("vita3k", &["-r"]),
         "wiiu" => Alone("cemu", &["-f", "-g"]),
         _ => return None,
@@ -589,7 +590,7 @@ mod tests {
 
     #[test]
     fn every_standalone_player_is_an_emulator_we_know() {
-        let systems = "psp gc wii ps2 ps3 xbox n3ds 3ds switch psvita wiiu";
+        let systems = "psp gc wii ps2 ps3 xbox n3ds 3ds switch switch2 psvita wiiu";
         for system in systems.split(' ') {
             match player(system, String::new) {
                 Some(Player::Alone(name, _)) => assert!(EMULATORS.iter().any(|e| e.name == name), "{name}"),
@@ -630,6 +631,7 @@ mod tests {
         assert_eq!(player("switch", || "Ryujinx (Standalone)".into()), Some(Player::Alone("ryujinx", &[])));
         let lichii = player("switch", || "Lichii (Standalone)".into());
         assert_eq!(lichii, Some(Player::Alone("lichii", &["-f", "-g"])));
+        assert_eq!(player("switch2", String::new), lichii);
         assert_eq!(player("nes", || panic!("read for nothing")), Some(Player::Core("fceumm")));
     }
 

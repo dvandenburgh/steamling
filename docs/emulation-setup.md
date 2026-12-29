@@ -26,6 +26,7 @@ Steamling doesn't include any.
 | GameCube / Wii | Dolphin |
 | Wii U | Cemu |
 | Nintendo Switch | Eden, Lichii or Ryujinx, [your own build](#using-your-own-emulator-build) |
+| Nintendo Switch 2 | Lichii, [your own build](#lichii-for-switch-and-switch-2) |
 | Sega Master System / Genesis / Game Gear / Sega CD | RetroArch (Genesis Plus GX) |
 | Sega 32X | RetroArch (PicoDrive) |
 | Sega Saturn | RetroArch (YabaSanshiro) |
@@ -243,7 +244,7 @@ A few emulators can't do all of it:
 | Wii U | No menu or save states; fast forward stays on until you press it again |
 | PlayStation 3 | Save states are in the menu; no fast forward |
 | Xbox | The menu is on **Select + Start**, tapped; save states are in there; no fast forward |
-| PlayStation Vita, Nintendo Switch | Only **Select + Start** |
+| PlayStation Vita, Nintendo Switch and Switch 2 | Only **Select + Start** |
 
 **L3 + R3** opens the menu in RetroArch and PPSSPP as well.
 
@@ -308,20 +309,22 @@ Each standalone emulator has a folder in `~/Emulation/emulators/`: `eden`, `lich
 
 > [!NOTE]
 > **Nintendo Switch is bring-your-own only.** Steamling ships no Switch emulator. Put an Eden,
-> Lichii or Ryujinx build in its folder and it's set up on first launch. ES-DE starts Eden unless
+> Lichii or Ryujinx build in its folder and it's set up on first launch. Switch games start in Eden unless
 > you pick another under **Other Settings → Alternative Emulators**; Steam favorites follow. An Eden
 > installed by an older Steamling is moved into `~/Emulation/emulators/eden/` for you.
 
 ### Lichii, for Switch and Switch 2
 
-Lichii is a newer emulator made from Eden's code, for games of both consoles. Switch 2 games go in
-the same `switch` folder as the others.
+Lichii is a newer emulator made from Eden's code, for games of both consoles. Switch 2 games have a
+folder of their own, `~/Emulation/ROMs/switch2/`, and always start in Lichii. Switch games stay in
+`switch` and start in Eden.
 
 1. Put your Lichii AppImage in `~/Emulation/emulators/lichii/`.
 2. **Start it once in desktop mode**, by double-clicking it. If you have Eden, it offers to bring
    Eden's keys, firmware, saves and settings along. Pick **Copy**, then **Import**. That window
    can't be answered with the controller in game mode, and it comes back until it is.
-3. In ES-DE, choose **Lichii** for Switch under **Other Settings → Alternative Emulators**.
+3. To play Switch games in Lichii too, choose it for Switch in ES-DE, under **Other Settings →
+   Alternative Emulators**.
 
 Copying takes as much space again as Eden's folders do. From then on the two are separate: a save
 made in one doesn't show up in the other.

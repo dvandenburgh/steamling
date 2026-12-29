@@ -13,7 +13,8 @@
   arcade systems). n64, dreamcast and saturn are here only for that pin: the bundled entries
   launch RetroArch bare, and n64's ParaLLEl-RDP needs the Vulkan context the pin gives it. switch adds
   Lichii, which ES-DE doesn't know, and three more kinds of file that Lichii opens; its emulators are
-  found by our rules in es_find_rules.xml. steamling-play mirrors these defaults for the Steam tiles.
+  found by our rules in es_find_rules.xml. switch2 isn't in ES-DE at all. Its themes have no pictures
+  for it, so they write its name instead. steamling-play mirrors these defaults for the Steam tiles.
   Our picks come first (the first command is the default), followed by every other RetroArch core
   the bundled definition offers, through the same wrapper: a replaced system would otherwise hide
   the alternatives, so a core downloaded in RetroArch's Core Downloader could never be picked.
@@ -51,6 +52,15 @@
         <command label="Ryujinx (Standalone)">%EMULATOR_RYUJINX% %ROM%</command>
         <platform>switch</platform>
         <theme>switch</theme>
+    </system>
+    <system>
+        <name>switch2</name>
+        <fullname>Nintendo Switch 2</fullname>
+        <path>%ROMPATH%/switch2</path>
+        <extension>.nca .NCA .nro .NRO .nso .NSO .nsp .NSP .nsz .NSZ .nup .NUP .xci .XCI .xcz .XCZ</extension>
+        <command label="Lichii (Standalone)">%EMULATOR_LICHII% -f -g %ROM%</command>
+        <platform>switch</platform>
+        <theme>switch2</theme>
     </system>
     <system>
         <name>psx</name>

@@ -10,6 +10,7 @@ matching subfolder and they are picked up automatically the next time ES-DE star
      ROMs/psx/     PlayStation 1 games
      ROMs/ps2/     PlayStation 2 games
      ROMs/switch/  Nintendo Switch games
+     ROMs/switch2/ Nintendo Switch 2 games
    (One subfolder per system was created for you. Empty systems stay hidden in the
    menu until you add a game.)
 
@@ -41,7 +42,8 @@ matching subfolder and they are picked up automatically the next time ES-DE star
      Lichii:   the same two folders under ~/.local/share/lichii/. Start it once in desktop mode
                first: if you have Eden, it offers to copy Eden's keys, firmware and saves.
      Ryujinx:  keys -> ~/.config/Ryujinx/system/    firmware: install it from Ryujinx's own menu
-   With more than one dropped in (or Lichii alone), pick which one runs in ES-DE: Other Settings -> Alternative Emulators.
+   Switch 2 games always run in Lichii. Switch games run in Eden; to pick another, go to
+   Other Settings -> Alternative Emulators in ES-DE.
 
 4. YOUR OWN EMULATOR BUILDS -> ~/Emulation/emulators/<name>/
    Every standalone emulator has a folder here. Put ONE file in it (an AppImage or a

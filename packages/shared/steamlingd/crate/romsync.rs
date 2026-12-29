@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 /// ES-DE's own folder names. A folder only gives you a labelled place to put games: ES-DE still
 /// shows a system once it has one.
-pub const SYSTEMS: [&str; 44] = [
+pub const SYSTEMS: [&str; 45] = [
     "nes",
     "snes",
     "n64",
@@ -61,6 +61,7 @@ pub const SYSTEMS: [&str; 44] = [
     "wii",
     "wiiu",
     "switch",
+    "switch2",
     "xbox",
 ];
 
