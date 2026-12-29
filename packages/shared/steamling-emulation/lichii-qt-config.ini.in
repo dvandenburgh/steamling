@@ -5,3 +5,7 @@ use_docked_mode=1
 [Cpu]
 cpu_backend\default=false
 cpu_backend=1
+
+[UI]
+show_low_ram_warning\default=false
+show_low_ram_warning=false

@@ -289,7 +289,16 @@ impl Init {
         copy("eden-qt-config.ini.in", "qt-config.ini", &set("use_vsync=", format!("use_vsync={vsync}")))?;
         // Lichii was made from Eden and has its settings, with other defaults for two of them.
         let eden = fs::read_to_string(to.join("qt-config.ini")).unwrap_or_default();
-        copy("lichii-qt-config.ini.in", "lichii.ini", &|own| format!("{eden}\n{own}"))?;
+        copy("lichii-qt-config.ini.in", "lichii.ini", &|own| {
+            // a section that Eden's has too goes on where that one starts, so that none is there twice
+            own.split("\n\n").fold(eden.clone(), |all, section| {
+                let (name, lines) = section.trim_end().split_once('\n').unwrap_or((section, ""));
+                match all.contains(&format!("{name}\n")) {
+                    true => all.replacen(&format!("{name}\n"), &format!("{name}\n{lines}\n"), 1),
+                    false => format!("{all}\n{name}\n{lines}\n"),
+                }
+            })
+        })?;
         let json = roms.replace('\\', "\\\\").replace('"', "\\\"");
         copy("ryujinx-Config.json.in", "Config.json", &filled("__ROMS__", json))?;
         // The largest multiple of the top screen's 240 lines that fits the panel (4 on 1080 lines).
@@ -885,6 +894,8 @@ mod tests {
             assert!(has("use_vsync=1") && d.read(INI).contains("player_0_button_a=\"button:1,engine:sdl"), "{name}");
             assert!(has("use_docked_mode=1") && has("use_docked_mode\\default=false"), "{name}");
             assert!(has("cpu_backend=1") && has("cpu_backend\\default=false"), "{name}");
+            assert!(has("show_low_ram_warning=false") && has("confirmStop=2"), "{name}");
+            assert_eq!(d.read(INI).matches("[UI]").count(), 1, "{name}");
             // picked by hand since
             d.write(INI, &d.read(INI).replace("cpu_backend=1", "cpu_backend=0"));
             login();

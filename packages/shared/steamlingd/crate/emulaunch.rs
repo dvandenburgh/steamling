@@ -406,9 +406,9 @@ impl Launch {
         }
         let mut command = Command::new(exe);
         command.args(args);
-        // Eden (and Lichii, made from it) takes SIGTERM as a click on its window's X, which stops the game and writes its
-        // settings; its SIGINT handler calls _exit() on the spot. It asks before it closes unless
-        // the seed's confirmStop says not to.
+        // Eden (and Lichii, made from it) takes SIGTERM as a click on its window's X, which stops the
+        // game and writes its settings; its SIGINT handler calls _exit() on the spot. It asks before
+        // it closes unless the seed's confirmStop says not to.
         let ask = match emulator.name {
             "armsx2" | "dolphin" | "eden" | "lichii" | "ppsspp" | "xemu" => Ask::Signal(libc::SIGTERM),
             _ => Ask::Window,

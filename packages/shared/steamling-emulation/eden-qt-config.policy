@@ -63,3 +63,6 @@ was System/use_docked_mode 0
 was System/use_docked_mode\default true
 was Cpu/cpu_backend 0
 was Cpu/cpu_backend\default true
+# With less than 16 GB of memory, it asks before every Switch 2 game whether to go on, in a window
+# that the controller can't answer, and the game never starts.
+was UI/show_low_ram_warning true
