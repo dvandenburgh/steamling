@@ -1,5 +1,6 @@
 # read by steamling-seed-merge (verbs documented there)
-never input_config
+# input_config is one value here, so a controller set up by hand (or saved by Ryujinx, which writes
+# the list anew) is the user's and stays; a list still as we shipped it follows the seed.
 never version
 never audio_volume
 never hotkeys/*
@@ -13,7 +14,9 @@ never system_region
 never system_time_zone
 never system_time_offset
 never preferred_gpu
-never multiplayer_*
+never multiplayer_lan_interface_id
+# hide_cursor and multiplayer_mode are numbers in Ryujinx's file. A word there makes it set the whole
+# file aside and start on its own defaults, so multiplayer_mode has to be free to change.
 never game_list_view_mode
 never show_names
 never grid_size
