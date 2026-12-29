@@ -189,7 +189,9 @@ class Plugin:
         return await asyncio.to_thread(read_config, path)
 
     async def apply_config(self, path, source_appid, target_appid, target_name):
-        return await asyncio.to_thread(apply_config, path, source_appid, target_appid, target_name)
+        imported = await asyncio.to_thread(apply_config, path, source_appid, target_appid, target_name)
+        await self._settings_changed()
+        return imported
 
     # Not get_config(): that re-parses the whole Steam library, and a colour slider
     # commits repeatedly while it is being dialled in.

@@ -3,7 +3,7 @@ import { ConfirmModal, TextField, showModal } from "@decky/ui";
 import { useState } from "react";
 import { applyConfig, configDir, exportConfig, readConfig } from "../backend";
 import { availableCompatTools, resolveCompatTool, setCompatTool } from "../lib/compat";
-import { ButtonPair, Note, SelectEdit } from "./widgets";
+import { ButtonPair, Note, Problem, SelectEdit } from "./widgets";
 import type { ConfigPreview } from "../types";
 import { t } from "../i18n";
 import { errorText, formatDate } from "../lib/util";
@@ -54,6 +54,7 @@ function ImportModal({ path, preview, game, onDone, closeModal }: {
   const [busy, setBusy] = useState(false);
   const from = [preview.device, preview.exported && formatDate(preview.exported)].filter(Boolean).join(", ");
   const profileOptions = profiles.map((profile) => ({ data: profile.appid, label: profile.name || profile.appid }));
+  const envVars = profiles.find((profile) => profile.appid === source)?.envVars;
   const submit = async () => {
     if (busy || !source) return;
     setBusy(true);
@@ -92,6 +93,9 @@ function ImportModal({ path, preview, game, onDone, closeModal }: {
       ) : (
         <Note>{t("Settings from: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" })}</Note>
       )}
+      {envVars ? (
+        <Problem>{t("They set environment variables, which can make a game run commands. Import them only if you trust who made the file: {vars}", { vars: envVars })}</Problem>
+      ) : null}
     </ConfirmModal>
   );
 }

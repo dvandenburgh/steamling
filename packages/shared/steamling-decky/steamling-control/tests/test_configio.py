@@ -61,6 +61,14 @@ class ConfigIoTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "wasn't exported from Governor"):
                 configio.read_config(self.dir / "x.json")
 
+    def test_a_look_at_the_file_shows_its_environment_variables(self):
+        self.tweaks["games"]["10"] = {"enabled": True, "name": "Game", "envVars": "A=1 B=2"}
+        path = configio.export_config("10", "Game")["path"]
+        self.assertEqual(configio.read_config(path)["games"][0]["envVars"], "A=1 B=2")
+        self.tweaks["games"]["10"].pop("envVars")
+        path = configio.export_config("10", "Game", allow_overwrite=True)["path"]
+        self.assertEqual(configio.read_config(path)["games"][0]["envVars"], "")
+
     def test_importing_turns_them_on(self):
         self.tweaks["games"]["10"] = {"enabled": False, "name": "Game", "gamepadType": "xb360"}
         path = configio.export_config("10", "Game")["path"]

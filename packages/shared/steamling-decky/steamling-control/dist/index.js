@@ -2877,6 +2877,7 @@ function ImportModal({ path, preview, game, onDone, closeModal }) {
     const [busy, setBusy] = SP_REACT.useState(false);
     const from = [preview.device, preview.exported && formatDate(preview.exported)].filter(Boolean).join(", ");
     const profileOptions = profiles.map((profile) => ({ data: profile.appid, label: profile.name || profile.appid }));
+    const envVars = profiles.find((profile) => profile.appid === source)?.envVars;
     const submit = async () => {
         if (busy || !source)
             return;
@@ -2904,7 +2905,7 @@ function ImportModal({ path, preview, game, onDone, closeModal }) {
         closeModal?.();
         onDone();
     };
-    return (SP_JSX.jsx(DFL.ConfirmModal, { strTitle: t("Import Settings"), strDescription: (from ? t("Exported from {from}.", { from }) + " " : "") + t("They replace the settings {name} has now.", { name: game.name || game.appid }), strOKButtonText: busy ? t("Importing…") : t("Import"), bOKDisabled: busy || !source, onCancel: () => closeModal?.(), onOK: submit, children: profiles.length > 1 ? (SP_JSX.jsx(SelectEdit, { label: t("Settings From"), value: source, options: profileOptions, onChange: (id) => setSource(String(id)) })) : (SP_JSX.jsx(Note, { children: t("Settings from: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" }) })) }));
+    return (SP_JSX.jsxs(DFL.ConfirmModal, { strTitle: t("Import Settings"), strDescription: (from ? t("Exported from {from}.", { from }) + " " : "") + t("They replace the settings {name} has now.", { name: game.name || game.appid }), strOKButtonText: busy ? t("Importing…") : t("Import"), bOKDisabled: busy || !source, onCancel: () => closeModal?.(), onOK: submit, children: [profiles.length > 1 ? (SP_JSX.jsx(SelectEdit, { label: t("Settings From"), value: source, options: profileOptions, onChange: (id) => setSource(String(id)) })) : (SP_JSX.jsx(Note, { children: t("Settings from: {name}", { name: profiles[0]?.name || profiles[0]?.appid || "" }) })), envVars ? (SP_JSX.jsx(Problem, { children: t("They set environment variables, which can make a game run commands. Import them only if you trust who made the file: {vars}", { vars: envVars }) })) : null] }));
 }
 /** A game's settings as a file. There's nothing to export until the game has its own (`own`);
  * importing turns them on. */

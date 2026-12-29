@@ -159,7 +159,8 @@ def read_config(path):
     return {
         "device": _clean_str(data.get("device", "")),
         "exported": _clean_str(data.get("exported", "")),
-        "games": [{"appid": appid, "name": entry.get("name", ""), "protonTool": tool}
+        # Shown before an import: a shell or a program can be made to run commands by its environment.
+        "games": [{"appid": appid, "name": entry.get("name", ""), "protonTool": tool, "envVars": entry.get("envVars", "")}
                   for appid, (entry, tool) in sorted(clean_games.items())],
     }
 

@@ -167,7 +167,7 @@ export interface ConfigExportResult {
 export interface ConfigPreview {
   device: string;
   exported: string;
-  games: { appid: string; name: string; protonTool: string }[];
+  games: { appid: string; name: string; protonTool: string; envVars?: string }[];
 }
 
 export interface ConfigImportResult {
