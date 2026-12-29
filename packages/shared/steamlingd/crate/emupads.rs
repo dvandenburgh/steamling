@@ -1,4 +1,4 @@
-// steamlingd emulator-pads desktop|game - the controller Eden, Ryujinx and Dolphin are set up for. They
+// steamlingd emulator-pads desktop|game - the controller Eden, Lichii, Ryujinx and Dolphin are set up for. They
 // find a controller by its id or its name, and the handheld's buttons have another per session: game mode
 // gets Steam's virtual pad, desktop mode InputPlumber's xb360. Both send the same codes for the same
 // buttons and sticks, so nothing else has to change. Each session sets its own as it starts, for an
@@ -8,7 +8,8 @@ use crate::{cemuprofile, sys};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// What one pad is called in Eden's settings, in Ryujinx's (behind the number of the pad) and in Dolphin's.
+/// What one pad is called in Eden's and Lichii's settings, in Ryujinx's (behind the number of the pad) and in
+/// Dolphin's.
 #[derive(Debug, PartialEq)]
 struct Pad {
     guid: &'static str,
@@ -59,12 +60,14 @@ fn rebound(text: &str, to: &Pad) -> Option<String> {
 
 /// The settings that name a controller: the emulators' own, and those kept per game or as a profile.
 fn files(config: &Path) -> Vec<PathBuf> {
-    let own = ["eden/qt-config.ini", "Ryujinx/Config.json"].into_iter();
+    let own = ["eden/qt-config.ini", "lichii/qt-config.ini", "Ryujinx/Config.json"].into_iter();
     let dolphin = ["GCPadNew.ini", "WiimoteNew.ini", "Hotkeys.ini"].map(|f| format!("dolphin-emu/{f}"));
     let mut out: Vec<PathBuf> = own.map(|f| config.join(f)).chain(dolphin.iter().map(|f| config.join(f))).collect();
     let folders = [
         "eden/custom",
         "eden/input",
+        "lichii/custom",
+        "lichii/input",
         "dolphin-emu/Profiles/GCPad",
         "dolphin-emu/Profiles/Wiimote",
         "dolphin-emu/Profiles/Hotkeys",
@@ -202,13 +205,17 @@ mod tests {
         };
         put("eden/qt-config.ini", EDEN);
         put("eden/input/Mine.ini", EDEN);
+        put("lichii/qt-config.ini", EDEN);
+        put("lichii/custom/0100.ini", EDEN);
         put("dolphin-emu/Hotkeys.ini", DOLPHIN);
         put("elsewhere.json", RYUJINX);
         put("Ryujinx/games/0100/Config.json", RYUJINX);
         std::os::unix::fs::symlink(dir.join("elsewhere.json"), dir.join("Ryujinx/Config.json")).unwrap();
         assert!(bind(&dir, &XB360));
         let changed = ["eden/qt-config.ini", "eden/input/Mine.ini", "elsewhere.json", "Ryujinx/games/0100/Config.json"];
-        for file in changed.into_iter().chain(["dolphin-emu/Hotkeys.ini"]) {
+        for file in
+            changed.into_iter().chain(["lichii/qt-config.ini", "lichii/custom/0100.ini", "dolphin-emu/Hotkeys.ini"])
+        {
             let text = fs::read_to_string(dir.join(file)).unwrap();
             assert!(rebound(&text, &XB360).is_none() && rebound(&text, &STEAM).is_some(), "{file}");
         }

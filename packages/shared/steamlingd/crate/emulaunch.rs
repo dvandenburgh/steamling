@@ -45,10 +45,11 @@ const fn emulator(
 }
 
 #[rustfmt::skip]
-const EMULATORS: [Emulator; 10] = [
+const EMULATORS: [Emulator; 11] = [
     emulator("armsx2", "es-armsx2", Some("/opt/steamling/emulators/armsx2/ARMSX2.AppImage"), &["armsx2", "ARMSX2"]),
     // The packaged Eden is only on handhelds from before it was dropped.
     emulator("eden", "es-eden", Some("/opt/steamling/emulators/eden/Eden.AppImage"), &["eden", "Eden"]),
+    emulator("lichii", "es-lichii", None, &["lichii"]),
     emulator("ryujinx", "es-ryujinx", None, &["Ryujinx", "Ryujinx.Ava", "ryujinx"]),
     emulator("rpcs3", "es-rpcs3", Some("/opt/steamling/emulators/rpcs3/rpcs3.AppImage"), &["rpcs3"]),
     emulator("vita3k", "es-vita3k", Some("/opt/steamling/emulators/vita3k/Vita3K.AppImage"), &["Vita3K", "vita3k"]),
@@ -102,6 +103,7 @@ fn player(system: &str, label: impl Fn() -> String) -> Option<Player> {
         "xbox" => Alone("xemu", &["-full-screen", "-dvd_path"]),
         "n3ds" | "3ds" => Alone("azahar", &["-f"]),
         "switch" if label().contains("Ryujinx") => Alone("ryujinx", &[]),
+        "switch" if label().contains("Lichii") => Alone("lichii", &["-f", "-g"]),
         "switch" => Alone("eden", &["-f", "-g"]),
         "psvita" => Alone("vita3k", &["-r"]),
         "wiiu" => Alone("cemu", &["-f", "-g"]),
@@ -384,7 +386,7 @@ impl Launch {
         let limit = Duration::from_secs(5);
         let pad = match emulator.name {
             "cemu" => sys::apart(limit, || cemuprofile::run() == 0),
-            "dolphin" | "eden" | "ryujinx" => sys::apart(limit, emupads::before_start),
+            "dolphin" | "eden" | "lichii" | "ryujinx" => sys::apart(limit, emupads::before_start),
             _ => Ok(()),
         };
         if let Err(why) = pad {
@@ -403,11 +405,11 @@ impl Launch {
         }
         let mut command = Command::new(exe);
         command.args(args);
-        // Eden takes SIGTERM as a click on its window's X, which stops the game and writes its
+        // Eden (and Lichii, made from it) takes SIGTERM as a click on its window's X, which stops the game and writes its
         // settings; its SIGINT handler calls _exit() on the spot. It asks before it closes unless
         // the seed's confirmStop says not to.
         let ask = match emulator.name {
-            "armsx2" | "dolphin" | "eden" | "ppsspp" | "xemu" => Ask::Signal(libc::SIGTERM),
+            "armsx2" | "dolphin" | "eden" | "lichii" | "ppsspp" | "xemu" => Ask::Signal(libc::SIGTERM),
             _ => Ask::Window,
         };
         become_it(command, &Board::read(), ask)
@@ -626,6 +628,8 @@ mod tests {
         assert_eq!(player("arcade", || gamelist_label(&p)), Some(Player::Core("mame2003_plus")));
         assert_eq!(player("arcade", String::new), Some(Player::Core("fbneo")));
         assert_eq!(player("switch", || "Ryujinx (Standalone)".into()), Some(Player::Alone("ryujinx", &[])));
+        let lichii = player("switch", || "Lichii (Standalone)".into());
+        assert_eq!(lichii, Some(Player::Alone("lichii", &["-f", "-g"])));
         assert_eq!(player("nes", || panic!("read for nothing")), Some(Player::Core("fceumm")));
     }
 

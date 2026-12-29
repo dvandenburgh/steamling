@@ -101,6 +101,11 @@
       <entry>/usr/lib/steamling/es-eden</entry>
     </rule>
   </emulator>
+  <emulator name="LICHII">
+    <rule type="staticpath">
+      <entry>/usr/lib/steamling/es-lichii</entry>
+    </rule>
+  </emulator>
   <emulator name="RYUJINX">
     <rule type="staticpath">
       <entry>/usr/lib/steamling/es-ryujinx</entry>

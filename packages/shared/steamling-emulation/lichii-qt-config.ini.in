@@ -1,0 +1,7 @@
+[System]
+use_docked_mode\default=false
+use_docked_mode=1
+
+[Cpu]
+cpu_backend\default=false
+cpu_backend=1

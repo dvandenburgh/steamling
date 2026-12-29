@@ -2,7 +2,7 @@
 # configs, shipped as an arch=any data/scripts package.
 pkgname=steamling-emulation
 pkgver=0.2.2
-pkgrel=9
+pkgrel=10
 pkgdesc="ES-DE + preconfigured emulators: drop ROMs into ~/Emulation and play; star -> Steam"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -10,7 +10,7 @@ license=('GPL-2.0-or-later')
 # Build with ./nodeps: the meta dep would drag ES-DE/RetroArch/Qt into the chroot. The meta dep
 # is the pre-meta catch-up cycle, see steamling-steam.
 # steamling-seed-merge, steamling-roms-init, steamling-roms-sync, steamling-play and the es-* starters are steamlingd's binary
-depends=('bash' 'steamling-base' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24' 'steamlingd>=0.2.0-17' 'squashfuse')
+depends=('bash' 'steamling-base' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24' 'steamlingd>=0.2.0-19' 'squashfuse')
 install=steamling-emulation.install
 source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'steamling-sync'
@@ -31,8 +31,8 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy' 'retroarch-mGBA-mGBA.opt'
         'retroarch-mGBA.policy' 'dolphin-Hotkeys.ini.in' 'ppsspp-controls.ini.in' 'ppsspp-controls.policy'
         'retroarch-BeetleVB.opt' 'retroarch-BeetleVB.policy' 'retroarch-BeetleVB.rmp' 'vita3k-config.yml.in'
-        'vita3k-config.policy' 'xemu.toml.in' 'xemu.policy' 'rpcs3-gui.ini.in' 'dolphin-buttons.policy' '50-emulator-pads.sh' 'eden-console.ini.in')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'vita3k-config.policy' 'xemu.toml.in' 'xemu.policy' 'rpcs3-gui.ini.in' 'dolphin-buttons.policy' '50-emulator-pads.sh' 'eden-console.ini.in' 'lichii-qt-config.ini.in')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -46,7 +46,7 @@ package() {
 
   # How ES-DE starts each emulator (es_systems.xml).
   local es
-  for es in armsx2 azahar cemu dolphin eden psp retroarch rpcs3 ryujinx vita3k xemu; do
+  for es in armsx2 azahar cemu dolphin eden lichii psp retroarch rpcs3 ryujinx vita3k xemu; do
     ln -s steamlingd "${pkgdir}/usr/lib/steamling/es-${es}"
   done
 
@@ -74,6 +74,8 @@ package() {
     "${pkgdir}/usr/share/steamling-emulation/eden-qt-config.ini.in"
   install -Dm644 "${srcdir}/eden-console.ini.in" \
     "${pkgdir}/usr/share/steamling-emulation/eden-console.ini.in"
+  install -Dm644 "${srcdir}/lichii-qt-config.ini.in" \
+    "${pkgdir}/usr/share/steamling-emulation/lichii-qt-config.ini.in"
   install -Dm644 "${srcdir}/ppsspp.ini.in" \
     "${pkgdir}/usr/share/steamling-emulation/ppsspp.ini.in"
   install -Dm644 "${srcdir}/ppsspp-controls.ini.in" \

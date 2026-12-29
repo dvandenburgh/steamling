@@ -11,7 +11,9 @@
   All commands go through the /usr/lib/steamling/es-* wrappers: the big-core pin for the
   standalones, the frame-pacing pin (es-retroarch) for the libretro cores (psx and the
   arcade systems). n64, dreamcast and saturn are here only for that pin: the bundled entries
-  launch RetroArch bare, and n64's ParaLLEl-RDP needs the Vulkan context the pin gives it. steamling-play mirrors these defaults for the Steam tiles.
+  launch RetroArch bare, and n64's ParaLLEl-RDP needs the Vulkan context the pin gives it. switch adds
+  Lichii, which ES-DE doesn't know, and three more kinds of file that Lichii opens; its emulators are
+  found by our rules in es_find_rules.xml. steamling-play mirrors these defaults for the Steam tiles.
   Our picks come first (the first command is the default), followed by every other RetroArch core
   the bundled definition offers, through the same wrapper: a replaced system would otherwise hide
   the alternatives, so a core downloaded in RetroArch's Core Downloader could never be picked.
@@ -38,6 +40,17 @@
         <command label="Shortcut or script">%ENABLESHORTCUTS% %EMULATOR_OS-SHELL% %ROM%</command>
         <platform>wii</platform>
         <theme>wii</theme>
+    </system>
+    <system>
+        <name>switch</name>
+        <fullname>Nintendo Switch</fullname>
+        <path>%ROMPATH%/switch</path>
+        <extension>.nca .NCA .nro .NRO .nso .NSO .nsp .NSP .nsz .NSZ .nup .NUP .xci .XCI .xcz .XCZ</extension>
+        <command label="Eden (Standalone)">%EMULATOR_EDEN% -f -g %ROM%</command>
+        <command label="Lichii (Standalone)">%EMULATOR_LICHII% -f -g %ROM%</command>
+        <command label="Ryujinx (Standalone)">%EMULATOR_RYUJINX% %ROM%</command>
+        <platform>switch</platform>
+        <theme>switch</theme>
     </system>
     <system>
         <name>psx</name>

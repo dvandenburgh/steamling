@@ -55,3 +55,11 @@ was LibraryApplet/controller_applet_mode 0
 was LibraryApplet/controller_applet_mode\default true
 was LibraryApplet/console_debug_overlay true
 was LibraryApplet/console_debug_overlay\default true
+# Lichii was made from Eden and reads the same settings, with two other defaults. It starts as a
+# handheld, at 720p, where Eden is docked, and it translates the game's code where Eden runs it as it
+# is on the handheld's own ARM cores (it still translates a game that can't run that way). Settings
+# imported from Eden say "default" for both, which Lichii takes for its own.
+was System/use_docked_mode 0
+was System/use_docked_mode\default true
+was Cpu/cpu_backend 0
+was Cpu/cpu_backend\default true

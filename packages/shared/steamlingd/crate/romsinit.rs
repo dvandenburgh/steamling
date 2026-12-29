@@ -17,11 +17,12 @@ use std::process::Command;
 use std::time::Duration;
 
 /// In the order they're set up in, with what --list calls them.
-const LABELS: [(&str, &str); 12] = [
+const LABELS: [(&str, &str); 13] = [
     ("esde", "ES-DE frontend"),
     ("retroarch", "RetroArch"),
     ("armsx2", "ARMSX2 (PS2)"),
     ("eden", "Eden (Switch)"),
+    ("lichii", "Lichii (Switch 1/2)"),
     ("ryujinx", "Ryujinx (Switch)"),
     ("dolphin", "Dolphin (GameCube/Wii)"),
     ("cemu", "Cemu (Wii U)"),
@@ -286,6 +287,9 @@ impl Init {
         // Mailbox vsync (1) is bouncy on 60 Hz panels, so those get FIFO (2).
         let vsync = if self.refresh >= 120 { 1 } else { 2 };
         copy("eden-qt-config.ini.in", "qt-config.ini", &set("use_vsync=", format!("use_vsync={vsync}")))?;
+        // Lichii was made from Eden and has its settings, with other defaults for two of them.
+        let eden = fs::read_to_string(to.join("qt-config.ini")).unwrap_or_default();
+        copy("lichii-qt-config.ini.in", "lichii.ini", &|own| format!("{eden}\n{own}"))?;
         let json = roms.replace('\\', "\\\\").replace('"', "\\\"");
         copy("ryujinx-Config.json.in", "Config.json", &filled("__ROMS__", json))?;
         // The largest multiple of the top screen's 240 lines that fits the panel (4 on 1080 lines).
@@ -421,6 +425,7 @@ impl Init {
                 attempt("can't read Eden's settings", self.eden_console(&to));
                 self.settings("ini", "qt-config.ini", to, Some("eden-qt-config"));
             }
+            "lichii" => self.settings("ini", "lichii.ini", self.config("lichii/qt-config.ini"), Some("eden-qt-config")),
             "ryujinx" => {
                 self.settings("json", "Config.json", self.config("Ryujinx/Config.json"), Some("ryujinx-Config"))
             }
@@ -620,6 +625,7 @@ impl Init {
             "retroarch" => &[".config/retroarch/retroarch.cfg"],
             "armsx2" => &[".config/ARMSX2/inis/PCSX2.ini"],
             "eden" => &[".config/eden/qt-config.ini"],
+            "lichii" => &[".config/lichii/qt-config.ini"],
             "ryujinx" => &[".config/Ryujinx/Config.json"],
             "dolphin" => &[
                 ".config/dolphin-emu/Dolphin.ini",
@@ -851,6 +857,39 @@ mod tests {
         d.write(INI, &picked);
         login();
         assert!(has("controller_applet_mode=0") && has("console_debug_overlay=false"));
+    }
+
+    #[test]
+    fn lichii_gets_edens_settings_and_its_own_defaults_corrected() {
+        const INI: &str = "home/.config/lichii/qt-config.ini";
+        let wrote = |docked: u8, cpu: u8| {
+            format!(
+                "[System]\nuse_docked_mode\\default=true\nuse_docked_mode={docked}\n\n\
+                 [Cpu]\ncpu_backend\\default=true\ncpu_backend={cpu}\n"
+            )
+        };
+        // nothing there, Lichii's own from before we knew it, and what it imports from Eden: the last
+        // two say that these are the defaults
+        for (name, theirs) in [("new", None), ("ran", Some(wrote(0, 0))), ("imported", Some(wrote(1, 1)))] {
+            let d = Dir::new(&format!("lichii-{name}"));
+            let init = d.init();
+            let login = || {
+                init.render_all().unwrap();
+                init.seed("lichii");
+            };
+            let has = |line: &str| d.read(INI).lines().any(|l| l == line);
+            if let Some(theirs) = theirs {
+                d.write(INI, &theirs);
+            }
+            login();
+            assert!(has("use_vsync=1") && d.read(INI).contains("player_0_button_a=\"button:1,engine:sdl"), "{name}");
+            assert!(has("use_docked_mode=1") && has("use_docked_mode\\default=false"), "{name}");
+            assert!(has("cpu_backend=1") && has("cpu_backend\\default=false"), "{name}");
+            // picked by hand since
+            d.write(INI, &d.read(INI).replace("cpu_backend=1", "cpu_backend=0"));
+            login();
+            assert!(has("cpu_backend=0") && has("use_docked_mode=1"), "{name}");
+        }
     }
 
     #[test]
