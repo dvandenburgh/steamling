@@ -11,6 +11,8 @@ export const gameLifetime = (appid: string, running: boolean) => call<[string, b
 /** The one game Steam says runs, or "" for none. */
 export const runningGame = (appid: string) => call<[string], void>("running_game", appid);
 export const saveTweaks = (data: Tweaks) => call<[Tweaks], Pick<Config, "tweaks">>("save_tweaks", data);
+/** One game's settings, without touching what else was saved since this copy was read. */
+export const saveGame = (appid: string, game: Tweaks["games"][string]) => call<[string, Tweaks["games"][string]], void>("save_game", appid, game);
 export const exportConfig = (appid: string, name: string, basename: string, allowOverwrite: boolean) =>
   call<[string, string, string, boolean], ConfigExportResult>("export_config", appid, name, basename, allowOverwrite);
 export const configDir = () => call<[], string>("config_dir");

@@ -32,6 +32,8 @@ const gameLifetime = (appid, running) => call("game_lifetime", appid, running);
 /** The one game Steam says runs, or "" for none. */
 const runningGame = (appid) => call("running_game", appid);
 const saveTweaks = (data) => call("save_tweaks", data);
+/** One game's settings, without touching what else was saved since this copy was read. */
+const saveGame = (appid, game) => call("save_game", appid, game);
 const exportConfig = (appid, name, basename, allowOverwrite) => call("export_config", appid, name, basename, allowOverwrite);
 const configDir = () => call("config_dir");
 const readConfig = (path) => call("read_config", path);
@@ -3232,7 +3234,7 @@ function GameSettingsModal({ appid, name, closeModal }) {
         setConfig(next);
         setError("");
         saving.current = saving.current
-            .then(() => saveTweaks(next.tweaks))
+            .then(() => saveGame(appid, next.tweaks.games[appid]))
             .catch((err) => setError(errorText(err)));
     };
     const patch = (fields) => update((next) => {

@@ -1,6 +1,6 @@
 import { ModalRoot, ToggleField } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
-import { getConfig, saveTweaks } from "../backend";
+import { getConfig, saveGame } from "../backend";
 import { clone } from "../lib/util";
 import type { Config } from "../types";
 import { ShareSettings } from "./ConfigSection";
@@ -39,7 +39,7 @@ export function GameSettingsModal({ appid, name, closeModal }: { appid: string; 
     setConfig(next);
     setError("");
     saving.current = saving.current
-      .then(() => saveTweaks(next.tweaks))
+      .then(() => saveGame(appid, next.tweaks.games[appid]))
       .catch((err) => setError(errorText(err)));
   };
   const patch = (fields: Record<string, any>) =>

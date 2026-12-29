@@ -1,6 +1,7 @@
 import copy
 import json
 import re
+import threading
 from pathlib import Path
 
 from .system import atomically_write
@@ -125,3 +126,16 @@ def sanitize_tweaks(data):
 
 def save_tweaks(data):
     atomically_write(TWEAKS_CONFIG, json.dumps(sanitize_tweaks(data), indent=2, sort_keys=True) + "\n", 0o644)
+
+
+_one_game = threading.Lock()
+
+
+def save_game(appid, game):
+    """One game's settings; everything else stays as it is on the disk by now."""
+    if not str(appid).isdigit() or not isinstance(game, dict):
+        raise ValueError("not a game's settings")
+    with _one_game:
+        tweaks = load_tweaks()
+        tweaks["games"][str(appid)] = game
+        save_tweaks(tweaks)

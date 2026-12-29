@@ -33,7 +33,7 @@ from steamling_control.snapshots import reboot_system, snapshot_status, start_ro
 from steamling_control.stats import system_stats
 from steamling_control.touch import sync_touch
 from steamling_control.tuning import set_tuning, tuning_status
-from steamling_control.tweaks import load_tweaks, save_tweaks
+from steamling_control.tweaks import load_tweaks, save_game, save_tweaks
 from steamling_control.updates import check_updates, start_update, update_status
 from steamling_control.upscaler import automatic_says, sync_upscaler, upscaler_status
 
@@ -167,9 +167,17 @@ class Plugin:
 
     async def save_tweaks(self, data):
         await asyncio.to_thread(save_tweaks, data)
-        # A pad switch makes steamling-gamepad-target pick a layout of its own: the last puts ours back.
-        await self._sync(sync_touch, sync_gamepad, sync_upscaler, sync_modes, sync_layout)
+        await self._settings_changed()
         return {"tweaks": await asyncio.to_thread(load_tweaks)}
+
+    async def save_game(self, appid, game):
+        await asyncio.to_thread(save_game, appid, game)
+        await self._settings_changed()
+
+    # What reaches a running game straight away. A pad switch makes steamling-gamepad-target pick a
+    # layout of its own: the last step puts ours back.
+    async def _settings_changed(self):
+        await self._sync(sync_touch, sync_gamepad, sync_upscaler, sync_modes, sync_layout)
 
     async def export_config(self, appid, name, basename, allow_overwrite):
         return await asyncio.to_thread(export_config, appid, name, basename, allow_overwrite)

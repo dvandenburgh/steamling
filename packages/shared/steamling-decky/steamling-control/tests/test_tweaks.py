@@ -29,6 +29,17 @@ class TweaksTest(TempDirCase):
     def test_missing_file_gives_the_contract_defaults(self):
         self.assertEqual(tweaks.load_tweaks(), CONTRACT["defaults"])
 
+    def test_one_game_saved_leaves_the_rest_alone(self):
+        self.tweaks.write_text(json.dumps({"global": {"fexProfile": "fast"}, "games": {"5": {"enabled": True}}}))
+        tweaks.save_game("7", {"enabled": True, "envVars": "A=1"})
+        self.assertEqual(tweaks.load_tweaks(), {
+            "global": {"disableXalia": True, "fexProfile": "fast"},
+            "games": {"5": {"enabled": True}, "7": {"enabled": True, "envVars": "A=1"}},
+        })
+        for appid, game in (("x", {}), ("7", None)):
+            with self.assertRaises(ValueError):
+                tweaks.save_game(appid, game)
+
     def test_saved_values_merge_over_defaults_and_bad_games_are_dropped(self):
         self.tweaks.write_text(json.dumps({
             "global": {"fexProfile": "fast"},
