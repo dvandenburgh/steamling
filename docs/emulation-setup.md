@@ -189,7 +189,7 @@ The defaults are tuned on the Retroid Pocket 6.
 | **Nintendo DS** | A large top screen with the bottom one beside it ([buttons](#nintendo-ds-and-3ds-buttons)) |
 | **Nintendo 64** | ParaLLEl-RDP (Vulkan) at twice the console's resolution; the buttons Nintendo's own N64 games have on the Switch ([buttons](#nintendo-64-and-virtual-boy-buttons)) |
 | **PlayStation** | 5x resolution; PGXP, so polygons don't wobble; 24-bit color, so gradients don't band |
-| **Dreamcast** | 1920x1440, three times native |
+| **Dreamcast** | 1920x1440, three times native. Every game has a memory card of its own, kept with your other saves. If you played before that, your games still share the old card, which moved there too. To change it, open the core options (**Select + X**) and look for **Per-Game VMUs** |
 | **Sega Saturn** | Twice the console's resolution |
 | **PlayStation Portable** | Resolution matched to the screen; 30 fps games paced evenly; L and R on the bumpers and the triggers |
 | **PlayStation Vita** | Full screen at twice the console's resolution |

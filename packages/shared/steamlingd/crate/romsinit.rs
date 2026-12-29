@@ -503,6 +503,7 @@ impl Init {
         if self.share.join("retroarch-config").is_dir() {
             self.whole(Path::new("retroarch-config"), config.join("config"));
         }
+        attempt("can't move the Dreamcast's memory cards to the saves", self.dreamcast_cards());
         // RetroArch rewrites a core's whole .opt the first time the core runs. Copied whole, a core
         // that was played once would count as changed and never be updated, so these merge key by key,
         // which also replaces the .steamlingnew that such a copy left.
@@ -510,6 +511,33 @@ impl Init {
             let _ = fs::remove_file(with_end(&to, ".steamlingnew"));
             self.settings("racfg", &name, to, Some(&format!("retroarch-{core}")));
         }
+    }
+
+    /// Flycast keeps the memory cards that all games share in the BIOS folder, which isn't synced and
+    /// which people replace. They go to its other saves, with a link where it looks for them.
+    fn dreamcast_cards(&self) -> io::Result<()> {
+        let emulation = self.home.join("Emulation");
+        let (bios, saves) = (emulation.join("BIOS/dc"), emulation.join("Saves/Flycast"));
+        for name in sys::list(&bios).into_iter().filter(|n| n.starts_with("vmu_save_") && n.ends_with(".bin")) {
+            let (card, to) = (bios.join(&name), saves.join(&name));
+            // a link is one that's done, and one that's in the saves already is another device's
+            if !fs::symlink_metadata(&card)?.is_file() || to.exists() {
+                continue;
+            }
+            fs::create_dir_all(&saves)?;
+            // The link comes first: a folder on a card that can't hold one keeps everything as it was.
+            let link = with_end(&card, ".link");
+            let _ = fs::remove_file(&link);
+            symlink(&to, &link)?;
+            if let Err(e) = fs::rename(&card, &to).and_then(|()| fs::rename(&link, &card)) {
+                let _ = fs::remove_file(&link);
+                if !card.exists() {
+                    fs::rename(&to, &card)?;
+                }
+                return Err(e);
+            }
+        }
+        Ok(())
     }
 
     /// RetroArch's core options we ship: the core, the file's name and where RetroArch has it.
@@ -916,6 +944,36 @@ mod tests {
         init.seed("ppsspp");
         assert_eq!(d.read(file), ours);
         assert_eq!(d.read(&format!("{file}.bak-20260102-030405")), theirs);
+    }
+
+    #[test]
+    fn dreamcast_saves_are_kept_with_the_others() {
+        let d = Dir::new("dreamcast");
+        let init = d.init();
+        init.dreamcast_cards().unwrap(); // nothing there
+        d.write("home/Emulation/BIOS/dc/dc_boot.bin", "bios");
+        d.write("home/Emulation/BIOS/dc/vmu_save_A1.bin", "played");
+        d.write("home/Emulation/BIOS/dc/vmu_save_B1.bin", "here");
+        d.write("home/Emulation/Saves/Flycast/vmu_save_B1.bin", "from another device");
+        for _ in 0..2 {
+            init.dreamcast_cards().unwrap();
+            assert_eq!(d.read("home/Emulation/Saves/Flycast/vmu_save_A1.bin"), "played");
+            assert_eq!(d.read("home/Emulation/BIOS/dc/vmu_save_A1.bin"), "played");
+            assert_eq!(d.read("home/Emulation/BIOS/dc/vmu_save_B1.bin"), "here");
+            assert_eq!(d.read("home/Emulation/BIOS/dc/dc_boot.bin"), "bios");
+        }
+        // written through the link, as Flycast does
+        d.write("home/Emulation/BIOS/dc/vmu_save_A1.bin", "played on");
+        assert_eq!(d.read("home/Emulation/Saves/Flycast/vmu_save_A1.bin"), "played on");
+        assert_eq!(fs::read_dir(d.0.join("home/Emulation/BIOS/dc")).unwrap().count(), 3);
+        // the BIOS folder may itself be a link to one somewhere else
+        let d = Dir::new("dreamcast-link");
+        d.write("card/BIOS/dc/vmu_save_A1.bin", "played");
+        fs::create_dir_all(d.0.join("home/Emulation")).unwrap();
+        symlink(d.0.join("card/BIOS"), d.0.join("home/Emulation/BIOS")).unwrap();
+        d.init().dreamcast_cards().unwrap();
+        assert_eq!(d.read("home/Emulation/BIOS/dc/vmu_save_A1.bin"), "played");
+        assert_eq!(d.read("home/Emulation/Saves/Flycast/vmu_save_A1.bin"), "played");
     }
 
     #[test]

@@ -2,3 +2,7 @@
 # the panel's 1080 lines; the Adreno 740 renders it with room to spare. The core still names its
 # options reicast_*, after the emulator it was forked from.
 reicast_internal_resolution = "1920x1440"
+# A memory card per game. The core's own is one for all of them, and its 200 blocks are full after a
+# handful of games. These are also kept with the other saves, where Save Sync finds them; the shared
+# one is in the BIOS folder (romsinit.rs brings an existing one over).
+reicast_per_content_vmus = "VMU A1"

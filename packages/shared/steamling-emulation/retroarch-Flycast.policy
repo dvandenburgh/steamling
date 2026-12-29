@@ -1,3 +1,5 @@
 # read by steamling-seed-merge (verbs documented there)
 # Flycast's own resolution, so a device that never changed it takes the seed's once.
 was reicast_internal_resolution "640x480"
+# Not so the memory cards: on a device where games were played, their saves are on the shared one, and
+# with a card per game they would seem to be gone.
