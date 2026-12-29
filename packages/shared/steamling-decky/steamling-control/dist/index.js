@@ -964,7 +964,9 @@ function GraphicsFields({ config, appid, values, patch }) {
                     const size = resolutionFor(String(next), screen, resolution, upscaled);
                     if (size)
                         pickResolution(size);
-                } }), resolution ? (SP_JSX.jsx(SelectEdit, { label: t("Game Resolution"), description: t("Steam's own setting. A smaller size runs faster. Leave it on Default with NeuralScale."), value: resolution, options: resolutionOptions(screen, resolution, t("Default")), onChange: (size) => pickResolution(String(size)) })) : null] }));
+                } }), resolution ? (SP_JSX.jsx(SelectEdit, { label: t("Game Resolution"), description: upscaled && resolution !== DEFAULT
+                    ? t("NeuralScale already fills the screen from a small picture. Set this to Default for a sharper one.")
+                    : t("Steam's own setting. A smaller size runs faster. Leave it on Default with NeuralScale."), value: resolution, options: resolutionOptions(screen, resolution, t("Default")), onChange: (size) => pickResolution(String(size)) })) : null] }));
 }
 /** The tweak controls, shared by the This Game tab and the library context-menu modal. appid ""
  * is the Default every game starts from: the Proton pick, graphics, Mesa pin and controller type are

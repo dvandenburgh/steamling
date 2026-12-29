@@ -1,7 +1,7 @@
 // Steam's per-game Game Resolution (Properties → General), read live and written straight back, so
 // the two never disagree. The game draws at that size and gamescope fills the screen with it.
 
-const DEFAULT = "Default";
+export const DEFAULT = "Default";
 
 /** Sizes worth offering for this screen: 720 lines and half the screen, in its own shape. */
 function sizes(screen: number[] | undefined): string[] {

@@ -4,7 +4,7 @@ import { availableCompatTools, registerForCompatTool, setCompatTool } from "../l
 import type { CompatTool } from "../lib/compat";
 import { useSuitsAutomatic } from "../hooks/useSuitsAutomatic";
 import { automaticUpscaler } from "../lib/neuralscale";
-import { registerForResolution, resolutionFor, resolutionOptions, setResolution } from "../lib/resolution";
+import { DEFAULT, registerForResolution, resolutionFor, resolutionOptions, setResolution } from "../lib/resolution";
 import { t } from "../i18n";
 import { SelectEdit } from "./widgets";
 import type { Config } from "../types";
@@ -200,7 +200,9 @@ function GraphicsFields({ config, appid, values, patch }: {
       {resolution ? (
         <SelectEdit
           label={t("Game Resolution")}
-          description={t("Steam's own setting. A smaller size runs faster. Leave it on Default with NeuralScale.")}
+          description={upscaled && resolution !== DEFAULT
+            ? t("NeuralScale already fills the screen from a small picture. Set this to Default for a sharper one.")
+            : t("Steam's own setting. A smaller size runs faster. Leave it on Default with NeuralScale.")}
           value={resolution}
           options={resolutionOptions(screen, resolution, t("Default"))}
           onChange={(size) => pickResolution(String(size))}
