@@ -11,7 +11,7 @@
 # Bump = pkgver; the tag pins the submodules.
 pkgname=chiaki-ng
 pkgver=1.10.1
-pkgrel=1
+pkgrel=2
 _pyprotobuf=7.37.1
 pkgdesc="PlayStation Remote Play client, for playing a PS5 or PS4 on the handheld"
 arch=('aarch64')
@@ -46,6 +46,11 @@ prepare() {
   done
   git -c protocol.file.allow=always submodule update \
     third-party/nanopb third-party/jerasure third-party/gf-complete third-party/cpp-steam-tools
+  # Its library for Steam shortcuts insists on being a file of its own, which nothing here ships, and
+  # chiaki doesn't start without it. Built in, there's nothing to ship.
+  sed -i 's/^add_library(cpp-steam-tools SHARED$/add_library(cpp-steam-tools STATIC/' \
+    third-party/cpp-steam-tools/CMakeLists.txt
+  grep -qx 'add_library(cpp-steam-tools STATIC' third-party/cpp-steam-tools/CMakeLists.txt
 }
 
 build() {
