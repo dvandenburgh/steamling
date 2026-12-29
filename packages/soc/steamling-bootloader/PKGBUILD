@@ -17,7 +17,7 @@ _ablver=1.2
 # epoch 2: back from OpenABL 1.3, which can't boot Steamling (README.provenance says why).
 epoch=2
 pkgver=${_ablver}
-pkgrel=1
+pkgrel=2
 pkgdesc="${_SOC} qcom-abl boot payload: OpenABL install kit"
 arch=('aarch64')
 # !strip: a stripped bootloader is an unbootable one.

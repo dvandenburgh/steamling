@@ -97,7 +97,7 @@ fi
 say "SoC ${SOC}, slots ${ABL_A} + ${ABL_B}"
 say "current abl_a ${SUM_A:0:7}, abl_b ${SUM_B:0:7}, shipped ${SUM_ELF:0:7} (OpenABL ${SHIPPED_VER})"
 if [ "${STATE}" = uptodate ]; then say "already up to date — nothing to do."; exit 0; fi
-if [ "${STATE}" = mixed ]; then say "WARNING: the two slots differ from each other; both will be overwritten."; fi
+if [ "${STATE}" = mixed ]; then say "WARNING: the two slots differ from each other; both will be OpenABL ${SHIPPED_VER} after this."; fi
 
 # Power loss between the two writes leaves no bootable slot; recovery is EDL.
 on_ac=0; battery=""
@@ -146,7 +146,14 @@ if mountpoint -q "$(dirname "${BACKUP_DIR}")"; then
       say "keeping existing backup ${img} (not overwritten)"
     else
       say "backing up abl_${slot} -> ${img}"
-      dd if="${!dev}" of="${img}" bs=1M conv=fsync status=none
+      # Under another name until it's whole: a backup that's there is never made again, so half of
+      # one, from a full partition or a power cut, would be all there is left of the original.
+      rm -f "${img}.part"
+      dd if="${!dev}" of="${img}.part" bs=1M conv=fsync status=none \
+        && cmp -s "${!dev}" "${img}.part" \
+        || { rm -f "${img}.part"; die "couldn't back up abl_${slot} to ${img} (boot partition full?). Nothing was flashed."; }
+      mv "${img}.part" "${img}"
+      sync
     fi
   done
   BACKED_UP=1
@@ -173,9 +180,13 @@ fi
 # Verify each slot before touching the next: one bad write must not take both.
 flash_slot() {
   local dev="$1" name="$2" sum
+  # Running this again after a failed write leaves the slot that did work alone.
+  if [ "$(slot_sum "${dev}")" = "${SUM_ELF}" ]; then say "${name} already has it"; return; fi
   say "writing ${name} (${dev}) ..."
   dd if="${ELF}" of="${dev}" bs=1M conv=fsync,notrunc status=none
   sync
+  # Read it back from the storage: what was just written is still in memory, and always matches.
+  blockdev --flushbufs "${dev}" >/dev/null || say "WARNING: checking ${name} from memory only"
   sum="$(slot_sum "${dev}")"
   [ "${sum}" = "${SUM_ELF}" ] || die "${name} verify FAILED (${sum:0:7} != ${SUM_ELF:0:7}). Do NOT power off; re-run this command."
   say "${name} verified ${sum:0:7}"

@@ -82,6 +82,40 @@ class UpdateAbl(unittest.TestCase):
         self.assertEqual(self.run_it("--yes").returncode, 0)
         self.assertEqual((self.sb.dir / "flash/openabl/abl_a.img").read_text(), "the real stock one")
 
+    def test_a_backup_that_fails_leaves_nothing_behind_and_flashes_nothing(self):
+        # The boot partition fills up halfway through abl_b.
+        self.sb.stub("dd", 'case "$*" in *abl_b.img.part*) echo half > "' + str(self.sb.dir) +
+                     '/flash/openabl/abl_b.img.part"; exit 1 ;; esac; exec /usr/bin/dd "$@"')
+        out = self.run_it("--yes")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("Nothing was flashed", out.stderr)
+        self.assertEqual((self.a.read_bytes(), self.b.read_bytes()), (self.stock, self.stock))
+        self.assertEqual(sorted(p.name for p in (self.sb.dir / "flash/openabl").iterdir()), ["abl_a.img"])
+        self.sb.stub("dd", 'exec /usr/bin/dd "$@"')
+        self.assertEqual(self.run_it("--yes").returncode, 0)
+        self.assertEqual((self.sb.dir / "flash/openabl/abl_b.img").read_bytes(), self.stock)
+
+    def test_reads_each_slot_back_from_the_storage(self):
+        self.assertEqual(self.run_it("--yes").returncode, 0)
+        flushed = [c for c in self.sb.calls("blockdev") if "--flushbufs" in c]
+        self.assertEqual(flushed, [f"blockdev --flushbufs {self.a}", f"blockdev --flushbufs {self.b}"])
+
+    def test_a_bad_write_stops_before_the_other_slot(self):
+        # The storage gives back something else than what was written.
+        self.sb.stub("blockdev", f'case "$1" in --flushbufs) printf x > "$2" ;; *) echo {SLOT} ;; esac')
+        out = self.run_it("--yes")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("abl_a verify FAILED", out.stderr)
+        self.assertEqual(self.b.read_bytes(), self.stock)
+
+    def test_a_slot_that_already_has_it_is_left_alone(self):
+        self.a.write_bytes(self.elf + self.stock[len(self.elf):])
+        out = self.run_it("--yes")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("abl_a already has it", out.stdout)
+        self.assertNotIn(f"of={self.a}", out.stdout + "".join(self.sb.calls()))
+        self.assertTrue(self.flashed(self.b))
+
     def test_a_tagged_restore_image_counts_as_up_to_date(self):
         # The recovery guide's 1.2 carries an OABLIMG1 tag in padding no signature covers.
         tagged = self.elf[:TAG_AT] + b"OABLIMG1".ljust(TAG_LEN, b"\0") + self.elf[TAG_AT + TAG_LEN:]

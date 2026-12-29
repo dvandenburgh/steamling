@@ -14,7 +14,9 @@ for slot in a b; do
     echo "abl_$slot.img is already saved here, keeping it"
     continue
   fi
-  dd if="/dev/block/by-name/abl_$slot" of="$kit/abl_$slot.img" bs=1M \
+  # Named .img only once it's whole: half a backup would be kept as the real one the next time.
+  dd if="/dev/block/by-name/abl_$slot" of="$kit/abl_$slot.part" bs=1M \
+    && mv "$kit/abl_$slot.part" "$kit/abl_$slot.img" \
     || { echo "Backing up abl_$slot FAILED. Don't run flash_abl.sh until this works."; exit 1; }
 done
 sync
