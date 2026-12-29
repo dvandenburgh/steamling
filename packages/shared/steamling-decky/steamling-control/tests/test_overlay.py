@@ -46,6 +46,13 @@ class OverlayTest(TempDirCase):
         self.assertEqual(path.read_text(), "preset=3\n")
         self.assertEqual(path.stat().st_ino, inode)
 
+    def test_a_pick_made_meanwhile_stays(self):
+        path = self.write("steamling-mangohud.conf", "no_display\n")
+        saved = self.tmp / "overlay.json"
+        overlay.set_overlay("compact", path, saved)
+        overlay.reassert_overlay(path, saved, delays=(0,), sleep=lambda s: overlay.set_overlay("full", path, saved))
+        self.assertEqual(overlay.overlay_status(path)["level"], "full")
+
     def test_reassert_without_a_pick_leaves_steam_alone(self):
         path = self.write("steamling-mangohud.conf", "preset=1\n")
         overlay.reassert_overlay(path, self.tmp / "none.json", delays=(0,), sleep=lambda s: None)

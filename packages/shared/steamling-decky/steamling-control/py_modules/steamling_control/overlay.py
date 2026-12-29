@@ -90,15 +90,16 @@ def set_overlay(level, path=None, saved=SAVED):
 
 def reassert_overlay(path=None, saved=SAVED, delays=REASSERT_AFTER_S, sleep=time.sleep):
     """Put the saved level back if Steam overwrote it; nothing if no level was ever picked here."""
-    level = saved_level(saved)
-    if level is None:
-        return
     for delay in delays:
         sleep(delay)
         target = path or _path()
         if target is None or not target.exists():
             continue
         with _lock:
+            # Each time anew: another one may have been picked since the game started.
+            level = saved_level(saved)
+            if level is None:
+                return
             try:
                 current = level_of(target.read_text(encoding="utf-8", errors="replace"))
             except OSError:
