@@ -323,10 +323,20 @@ folder of their own, `~/Emulation/ROMs/switch2/`, and always start in Lichii. Sw
 Copying takes as much space again as Eden's folders do. From then on the two are separate: a save
 made in one doesn't show up in the other.
 
+> **Warning:**
+> **Switch 2 games need a lot of memory.** Lichii asks for at least 16 GB, and says that with less,
+> games can crash or take the whole system down with them. The Retroid Pocket 6 has 12 GB at most.
+> Lichii asks about this before every Switch 2 game, in a window the controller can't answer, so
+> Steamling turns the question off. Don't report crashes on a handheld to Lichii's developers.
+
 Lichii starts out translating every game's code, at the handheld console's 720p. Steamling sets it
 up like Eden instead: docked, at 1080p, with the game's code running directly on the handheld's
 processor. Lichii calls that **NCE** and has tried it less than its own default. If a game crashes
 or misbehaves, set the CPU **Backend** back to **Dynarmic** in that game's **Properties**.
+
+A docked Switch 2 draws for a 4K TV, which is far more than a handheld's screen shows. For Switch 2
+games, set the **Console Mode** to **Handheld** in the game's **Properties**: that's 1080p, and much
+lighter to run.
 
 ## When a game won't start
 
