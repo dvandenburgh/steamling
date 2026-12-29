@@ -11,7 +11,7 @@
 // (quitcombo.rs).
 use crate::board::{self, Board};
 use crate::quitcombo::{self, Ask};
-use crate::{cemuprofile, emupads, sys};
+use crate::{cemuprofile, emupads, squash, sys};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -369,7 +369,7 @@ impl Launch {
             );
             return 1;
         };
-        let args: Vec<OsString> = match emulator.name {
+        let mut args: Vec<OsString> = match emulator.name {
             "rpcs3" => args.iter().map(ps3_game).collect(),
             _ => args.to_vec(),
         };
@@ -389,6 +389,17 @@ impl Launch {
         };
         if let Err(why) = pad {
             eprintln!("steamling: {}'s controller settings {why}", emulator.name);
+        }
+        if emulator.name == "rpcs3" {
+            for arg in args.iter_mut().filter(|a| squash::is_squash(Path::new(a))) {
+                match squash::mount(Path::new(arg), &self.runtime, child_env()) {
+                    Ok(dir) => *arg = squash::ps3_game(&dir).into(),
+                    Err(why) => {
+                        eprintln!("steamling: {}: {why}", Path::new(arg).display());
+                        return 1;
+                    }
+                }
+            }
         }
         let mut command = Command::new(exe);
         command.args(args);

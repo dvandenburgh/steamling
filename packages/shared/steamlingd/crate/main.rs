@@ -69,6 +69,7 @@ mod romsync;
 mod rt;
 mod seedmerge;
 mod sleep;
+mod squash;
 mod steamprep;
 mod steamsplash;
 mod steamsync;
@@ -118,6 +119,7 @@ fn main() -> ExitCode {
         (Some("steamling-play"), _) => return ExitCode::from(emulaunch::play(rest) as u8),
         // By its arguments too, since systemd may run the program a hook links to under its own name.
         (Some("steamling-sleep"), _) | (_, Some("pre" | "post")) => return ExitCode::from(sleep::run(rest) as u8),
+        (_, Some("squash-hold")) => return ExitCode::from(squash::hold(&raw[2..]) as u8),
         (_, Some("game-launch")) => return ExitCode::from(gamelaunch::run(&raw[2..]) as u8),
         (_, Some("steam-splash")) => return ExitCode::from(steamsplash::run(&raw[2..]) as u8),
         _ => {}

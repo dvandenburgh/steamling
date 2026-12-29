@@ -133,14 +133,23 @@ the most common cause.
 
 ### PlayStation 3 games
 
-Three kinds of game show up in ES-DE from `~/Emulation/ROMs/ps3/`:
+Four kinds of game show up in ES-DE from `~/Emulation/ROMs/ps3/`:
 
 - **A disc image**: copy the `.iso` in.
 - **A disc folder**: add `.ps3` to the end of the folder's name, such as `My Game.ps3`.
+- **A compressed game** (`.squashfs`): copy the file in as it is, with no unpacking. The game stays
+  compressed and is read as you play, which takes a little processor time.
 - **A game installed in RPCS3** (from a `.pkg`): in RPCS3, right-click the game and pick
   **Manage Game → Create Desktop Shortcut**, then move the shortcut in from the desktop. A text
   file works too: name it after the game, ending in `.ps3`, with only the game's serial in it, such
   as `NPUB30133`.
+
+To make a `.squashfs` file from a game folder on a Linux PC or in WSL (Ubuntu's package is
+`squashfs-tools`):
+
+```
+mksquashfs "My Game.ps3" "My Game.squashfs" -comp zstd
+```
 
 ## Copying files over the network
 

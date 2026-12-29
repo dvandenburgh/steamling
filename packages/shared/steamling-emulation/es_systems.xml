@@ -102,7 +102,7 @@
         <name>ps3</name>
         <fullname>Sony PlayStation 3</fullname>
         <path>%ROMPATH%/ps3</path>
-        <extension>.desktop .iso .ISO .ps3 .PS3 .ps3dir .PS3DIR .bin .BIN .elf .ELF .self .SELF</extension>
+        <extension>.desktop .iso .ISO .ps3 .PS3 .ps3dir .PS3DIR .squashfs .SQUASHFS .bin .BIN .elf .ELF .self .SELF</extension>
         <command label="RPCS3">/usr/lib/steamling/es-rpcs3 --no-gui %ROM%</command>
         <command label="Shortcut or script">%ENABLESHORTCUTS% %EMULATOR_OS-SHELL% %ROM%</command>
         <platform>ps3</platform>
