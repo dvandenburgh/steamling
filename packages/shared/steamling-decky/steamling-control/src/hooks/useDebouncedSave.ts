@@ -22,6 +22,8 @@ export function useDebouncedSave(options: DebouncedSaveOptions) {
     const entry = pending.current;
     if (!entry) return;
     pending.current = null;
+    // What is on its way counts as saved: going back to the old value meanwhile is a change again.
+    snapshot.current = entry.serialized;
     try {
       const next = await save(entry.value);
       snapshot.current = JSON.stringify((next as any)[field]);
