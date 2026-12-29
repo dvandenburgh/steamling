@@ -10,6 +10,9 @@
 # Dolphin's evdev backend numbers axes in event-code order: on that pad X Y Z RX RY RZ HAT0X
 # HAT0Y are Axis 0-7. It has no "Hat" inputs, so the d-pad is Axis 6/7. The triggers rest at
 # their minimum, and "Axis 2+" only covers the top half of travel; "Full Axis" spans all of it.
+# Dolphin counts a stick as fully tilted at the edge of the GameCube's own gate, which is 79% of the way
+# for a pad's (72% for the C-stick), and the rest of its travel does nothing. Calibration is where a
+# stick's edge really is, here just short of it all around, so that slow and full tilt both have room.
 [GCPad1]
 Device = evdev/0/Microsoft X-Box 360 pad 0
 Buttons/A = EAST
@@ -22,10 +25,12 @@ Main Stick/Up = `Axis 1-`
 Main Stick/Down = `Axis 1+`
 Main Stick/Left = `Axis 0-`
 Main Stick/Right = `Axis 0+`
+Main Stick/Calibration = 95.00
 C-Stick/Up = `Axis 4-`
 C-Stick/Down = `Axis 4+`
 C-Stick/Left = `Axis 3-`
 C-Stick/Right = `Axis 3+`
+C-Stick/Calibration = 95.00
 Triggers/L = `Full Axis 2+`
 Triggers/R = `Full Axis 5+`
 Triggers/L-Analog = `Full Axis 2+`

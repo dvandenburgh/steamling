@@ -6,6 +6,7 @@
 #   A = A, B = B or R2 (the Wii Remote's trigger), 1 = Y, 2 = X, - = Select, + = Start,
 #   Home = R3, pointer = right stick, shake = R1,
 #   Nunchuk stick = left stick, C = L1, Z = L2.
+# Calibration is where the stick's edge is (see dolphin-GCPadNew.ini.in).
 [Wiimote1]
 Source = 1
 Device = evdev/0/Microsoft X-Box 360 pad 0
@@ -34,4 +35,5 @@ Nunchuk/Stick/Up = `Axis 1-`
 Nunchuk/Stick/Down = `Axis 1+`
 Nunchuk/Stick/Left = `Axis 0-`
 Nunchuk/Stick/Right = `Axis 0+`
+Nunchuk/Stick/Calibration = 95.00
 Rumble/Motor = Strong
