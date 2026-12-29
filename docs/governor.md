@@ -141,6 +141,9 @@ Under **Share Settings**, **Export** saves a game's own settings and Proton pick
 `~/SteamlingGameConfigs/<name>.steamling.json`. **Import** reads such a file, turns **Use Per-Game
 Settings** on and replaces what the game had. The fan curve and the Default settings aren't part of it.
 
+If a file sets environment variables, the import shows them first. Some of those can make a game run
+commands, so only import them from someone you trust.
+
 ## NeuralScale
 
 ![The top of the NeuralScale tab: what it does, the Game picker reading Pick a game, and the FSR 4 Lite on the NPU line saying it's ready](images/governor-neuralscale.jpeg)
@@ -448,7 +451,8 @@ Steam's own **Add a Non-Steam Game** dialog doesn't work on Steamling. Use this 
 
 **Share My Home Folder** shares your home folder on your home network, so you can drag ROMs, BIOS
 files and firmware onto it from another computer. The first time, press **Install File Sharing**: a
-small download (Samba). The same switch is in **Steamling Tools** in desktop mode.
+small download (Samba), plus any system updates that are waiting. The same switch is in **Steamling
+Tools** in desktop mode.
 
 > [!WARNING]
 > There is no password. Anyone on your network can read and change your home folder. Turn it off
@@ -510,7 +514,8 @@ Card** does the same; this section also shows what's on the card first.
 ![USB file transfer, then the SD Card section showing a mounted 500 GB card](images/governor-sd-card.jpeg)
 
 1. Check the card it found: its name, how much is free, and whether Steam can use it.
-2. Press **Format SD Card**, change the name if you like, and type `format` to confirm.
+2. Close any game that's running, or Governor asks you to.
+3. Press **Format SD Card**, change the name if you like, and type `format` to confirm.
 
 > [!CAUTION]
 > Formatting erases everything on the card, and its games' Windows folders on the handheld. Saves that
