@@ -1,0 +1,10 @@
+[Unit]
+Description=steamling: hold both volume buttons as it starts to take back the last update
+ConditionPathIsMountPoint=/.snapshots
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/steamling/steamlingd rescue
+
+[Install]
+WantedBy=multi-user.target

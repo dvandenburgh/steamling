@@ -64,6 +64,7 @@ mod py;
 mod pylit;
 mod pyre;
 mod quitcombo;
+mod rescue;
 mod romsinit;
 mod romsync;
 mod rt;
@@ -155,6 +156,7 @@ fn main() -> ExitCode {
         ["power-log"] => powerlog::run(),
         ["dsu"] => dsu::run(),
         ["volumed"] => volumed::run(),
+        ["rescue"] => rescue::run(),
         ["perfd"] => perf::daemon::run(),
         ["perfd", "--reset-stock"] => perf::daemon::reset_stock(),
         ["powerbuttond"] => powerbutton::run(),

@@ -48,3 +48,11 @@ differs from the running one, `steamling-rollback` regenerates `/flash/KERNEL`
 **from the snapshot's own tree** (via `steamling-boot-deploy` from `steamling-bsp-common`, in
 `SRCROOT`/staging mode), staged as `*.new` before the commit and renamed after - so the kernel and its modules always match after the reboot. A crash inside
 that tiny window is healed on the next boot by `steamling-rollback-repair.service`.
+
+## Without a screen
+
+`steamling-rescue.service` runs `steamlingd rescue` for the first three minutes of every start. Both
+volume buttons held for eight seconds roll back the newest snapshot, or the one before the last one
+rolled back to, and restart. The motor says what happens: a short buzz at two seconds, a long one when it
+goes ahead, three short ones when it can't. It needs a kernel that starts and `/.snapshots` mounted;
+nothing of the session.

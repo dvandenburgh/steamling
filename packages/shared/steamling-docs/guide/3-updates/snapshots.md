@@ -22,6 +22,7 @@ Use whichever still works:
 | **Game mode** | **Governor → System → Roll Back Last Update**. Check what it will restore, confirm, then **Restart Now**. | The last update only |
 | **Desktop mode** | **Steamling Tools → Roll back the last update...**. Pick a snapshot, confirm, restart. Use this if Steam or Governor is what broke. | Any snapshot |
 | **Terminal** | `sudo steamling-rollback` (see below) | Any snapshot |
+| **Volume buttons** | [Hold both while it starts](#if-it-starts-but-the-screen-stays-dark). Works with a dark screen. | The last update, then one further back each time |
 
 Booted from the SD card with Steamling also on internal storage? **Roll back the INTERNAL
 install...** in Steamling Tools does the same for the internal copy.
@@ -68,16 +69,36 @@ knowing if space is tight.
 ## If it starts but the screen stays dark
 
 After a bad update the handheld may be running fine with nothing on the screen. The fan, the sound
-or the buttons' rumble can give it away. If you had [SSH](../2-playing/governor.md#remote-access) turned on,
-wait a minute for it to start, then roll back from a PC on the same network:
+or the buttons' rumble can give it away. The volume buttons can take the update back, with nothing
+on the screen:
+
+1. Turn the handheld on **without holding anything** (a volume button held at power-on opens the
+   bootloader's menu or Android instead). Count to 20.
+2. **Hold both volume buttons.** After 2 seconds you feel a short buzz. Let go now if you didn't
+   mean to; nothing happens.
+3. **Keep holding** for 6 more seconds, until one long buzz. Let go: it rolls back the last update
+   and restarts by itself, within a minute.
+
+| You feel | It means |
+|---|---|
+| One short buzz | Both buttons are seen. Keep holding to roll back, or let go to cancel. |
+| One long buzz | It's rolling back. Let go and wait for the restart. |
+| Three short buzzes | It couldn't roll back: there's no older snapshot, or an update is being installed. |
+
+It works for the first 3 minutes after the handheld starts. Still dark? Do it again to go one update
+further back.
+
+**With [SSH](../2-playing/governor.md#remote-access) turned on**, you can also roll back from a PC on the same
+network, a minute after the handheld started:
 
 ```sh
 ssh -t deck@steamling 'sudo steamling-rollback'
 ssh -t deck@steamling 'sudo reboot'
 ```
 
-If `steamling` isn't found, use the handheld's IP address, which your router lists. If SSH was off,
-use the steps below.
+If `steamling` isn't found, use the handheld's IP address, which your router lists.
+
+If neither works, the handheld may not be starting at all; use the steps below.
 
 ## If the handheld won't start after a kernel update
 
