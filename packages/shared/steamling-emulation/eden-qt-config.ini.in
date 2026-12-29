@@ -70,9 +70,9 @@ player_0_button_slright="engine:keyboard,code:81,toggle:0"
 player_0_button_srright\default=false
 player_0_button_srright="engine:keyboard,code:69,toggle:0"
 player_0_motionleft\default=false
-player_0_motionleft="engine:keyboard,code:55,toggle:0"
+player_0_motionleft="engine:cemuhookudp,guid:0000000000000000000000007f000001,motion:0,pad:0,port:26760"
 player_0_motionright\default=false
-player_0_motionright="engine:keyboard,code:56,toggle:0"
+player_0_motionright="engine:cemuhookudp,guid:0000000000000000000000007f000001,motion:0,pad:0,port:26760"
 
 [Renderer]
 use_vsync\default=false
