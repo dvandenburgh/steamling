@@ -39,23 +39,37 @@ from steamling_control.upscaler import automatic_says, sync_upscaler, upscaler_s
 
 
 class Plugin:
-    # Appid of the running game, reported by the frontend's app-lifetime hook; drives the
-    # touchscreen tweak. Starts None, so a (re)loaded backend turns touch back on.
+    # Appids of the games that run, as the frontend reports them, the latest last: game mode can
+    # have several open. That one's settings hold, and when it ends those of the one before it.
+    # Starts empty, so a (re)loaded backend turns touch back on.
+    _running = ()
     _running_appid = None
+    # One game's settings are all in before the next one's go in.
+    _syncing = asyncio.Lock()
+
+    # Applies settings that count while a game runs. One that fails doesn't take the others along.
+    async def _sync(self, *steps):
+        async with self._syncing:
+            for step in steps:
+                try:
+                    await asyncio.to_thread(step, self._running_appid)
+                except Exception as error:
+                    print(f"steamling-control: {step.__name__} failed: {error}")
 
     # Offload blocking work to a thread so a slow call can't stall Decky's asyncio loop.
     async def get_config(self):
         return await asyncio.to_thread(build_config)
 
     async def _main(self):
-        await asyncio.to_thread(restore_led)
         self._battery_led = asyncio.get_running_loop().create_task(self._watch_battery_led())
-        await asyncio.to_thread(restore_rumble)
         # The session starts the overlay off; put back the level picked here.
         reassert_in_background()
-        await asyncio.to_thread(calibration.recover)
-        await asyncio.to_thread(sync_touch, self._running_appid)
-        await asyncio.to_thread(sync_layout, self._running_appid)
+        for restore in (restore_led, restore_rumble, calibration.recover):
+            try:
+                await asyncio.to_thread(restore)
+            except Exception as error:
+                print(f"steamling-control: {restore.__name__} failed: {error}")
+        await self._sync(sync_touch, sync_layout)
 
     # The stick lights' battery mode: the charge moves slowly, so a look every 30 s is plenty, and
     # it only writes when the colour changes.
@@ -77,13 +91,18 @@ class Plugin:
 
     async def game_lifetime(self, appid, running):
         appid = str(appid or "")
-        if running:
-            self._running_appid = appid or None
-        elif appid == self._running_appid:
-            self._running_appid = None
-        await asyncio.to_thread(sync_touch, self._running_appid)
-        await asyncio.to_thread(sync_gamepad, self._running_appid)
-        await asyncio.to_thread(sync_layout, self._running_appid)
+        others = [other for other in self._running if other != appid]
+        await self._games_run([*others, appid] if running and appid else others)
+
+    # What Steam says runs now, or "" for nothing. The backend outlives Steam's UI, and with it the
+    # games whose end nobody reported.
+    async def running_game(self, appid):
+        await self._games_run([str(appid)] if appid else [])
+
+    async def _games_run(self, appids):
+        self._running = appids
+        self._running_appid = appids[-1] if appids else None
+        await self._sync(sync_touch, sync_gamepad, sync_layout)
         # Steam writes its own overlay level as a game starts or ends.
         reassert_in_background()
 
@@ -148,12 +167,8 @@ class Plugin:
 
     async def save_tweaks(self, data):
         await asyncio.to_thread(save_tweaks, data)
-        await asyncio.to_thread(sync_touch, self._running_appid)
-        await asyncio.to_thread(sync_gamepad, self._running_appid)
-        await asyncio.to_thread(sync_upscaler, self._running_appid)
-        await asyncio.to_thread(sync_modes, self._running_appid)
-        # A pad switch makes steamling-gamepad-target pick a layout of its own: put ours back.
-        await asyncio.to_thread(sync_layout, self._running_appid)
+        # A pad switch makes steamling-gamepad-target pick a layout of its own: the last puts ours back.
+        await self._sync(sync_touch, sync_gamepad, sync_upscaler, sync_modes, sync_layout)
         return {"tweaks": await asyncio.to_thread(load_tweaks)}
 
     async def export_config(self, appid, name, basename, allow_overwrite):

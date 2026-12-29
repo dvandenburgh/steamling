@@ -29,6 +29,8 @@ const getConfig = () => call("get_config");
 const setFanMode = (mode) => call("set_fan_mode", mode);
 const setLavdMode = (mode) => call("set_lavd_mode", mode);
 const gameLifetime = (appid, running) => call("game_lifetime", appid, running);
+/** The one game Steam says runs, or "" for none. */
+const runningGame = (appid) => call("running_game", appid);
 const saveTweaks = (data) => call("save_tweaks", data);
 const exportConfig = (appid, name, basename, allowOverwrite) => call("export_config", appid, name, basename, allowOverwrite);
 const configDir = () => call("config_dir");
@@ -1120,6 +1122,8 @@ function onGameLifetime(listener) {
     listeners.add(listener);
     return () => listeners.delete(listener);
 }
+// How long Steam gets to know what runs, after its UI came up or a game started.
+const SETTLE_MS = 5000;
 // Reports game start/stop to the backend, which owns the touchscreen tweak (touch.py). Covers
 // every Steam launch, Proton or not, since the appid comes from Steam itself. Shortcut appids
 // are unsigned above 2^31, hence the >>> 0 (see nonSteamShortcuts).
@@ -1129,9 +1133,23 @@ function registerTouchLifetime() {
     const running = currentGame();
     if (running)
         report(running.appid, true);
+    // The backend doesn't restart with Steam: a game that went down along with it never ended there.
+    let timer;
+    const look = () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => runningGame(currentGame()?.appid ?? "").catch(() => { }), SETTLE_MS);
+    };
+    look();
     try {
         const handle = window.SteamClient?.GameSessions?.RegisterForAppLifetimeNotifications?.((update) => {
-            report(String(Number(update?.unAppID) >>> 0), !!update?.bRunning);
+            const appid = Number(update?.unAppID) >>> 0;
+            if (appid) {
+                window.clearTimeout(timer);
+                report(String(appid), !!update?.bRunning);
+            }
+            else {
+                look();
+            }
             for (const listener of listeners) {
                 try {
                     listener();
@@ -1140,10 +1158,13 @@ function registerTouchLifetime() {
                 }
             }
         });
-        return () => handle?.unregister?.();
+        return () => {
+            window.clearTimeout(timer);
+            handle?.unregister?.();
+        };
     }
     catch (error) {
-        return () => { };
+        return () => window.clearTimeout(timer);
     }
 }
 
