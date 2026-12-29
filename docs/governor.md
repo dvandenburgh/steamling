@@ -67,7 +67,15 @@ apply at once.
 - [Heavy PC games](heavy-games.md) says what else to change.
 - Start the game once before you turn it on, then again to see it.
 - Set the game's own menu to Low as well.
-- **Off** puts everything back. Your own changes to the game's `Engine.ini` are kept, and win.
+- With an upscaler on, keep **Game Resolution** on **Default**. If the upscaler came after **Lower
+  Graphics**, it may still be on 720p; Governor says so there.
+- **Off** puts everything back the next time the game starts. Your own changes to the game's
+  `Engine.ini` are kept, and win.
+- Final Fantasy VII Remake and Rebirth don't read `Engine.ini` by themselves, so they miss out on the
+  first row. To get it, put `xinput1_3.dll` from the FFVIIHook mod in the game's `End/Binaries/Win64`
+  folder. Steamling loads it while Lower Graphics is on.
+- A few games send their settings to your other computers through Steam's cloud. If one looks low on
+  your PC, set this to **Off**, then start and close the game on the handheld once.
 - As a Steam launch option it's `STEAMLING_GRAPHICS=low`, `lowest` or `off`, before `%command%`.
 
 #### Games smaller than the screen
