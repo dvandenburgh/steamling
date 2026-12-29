@@ -93,7 +93,7 @@ export function FileSharing() {
         <PanelSectionRow>
           <ButtonItem
             layout="below"
-            description={t("Samba, a 7.4 MB download. It opens your home folder to other computers on your network.")}
+            description={t("Adds Samba, a 7.4 MB download, and installs any updates that are waiting. Nothing is shared until you turn it on.")}
             disabled={busy}
             onClick={() => run(installSamba)}
           >

@@ -149,7 +149,7 @@ do_share() {
   # download before the warning, or the user agrees to the trade and hits a dead end
   if ! share_installed; then
     kdialog --title "$TITLE" --warningcontinuecancel \
-      "File sharing needs Samba, which is not installed (7.4 MB download).\n\nInstall it now?" \
+      "File sharing needs Samba, which is not installed (7.4 MB download). System updates that are waiting are installed along with it.\n\nInstall it now?" \
       || return 0
     konsole_run "/usr/bin/steamling-share install"
     share_installed || { gui_err "Samba is still not installed. File sharing cannot start."; return 0; }

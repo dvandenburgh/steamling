@@ -1791,7 +1791,7 @@ function FileSharing() {
         }
     };
     const checking = readError || t("Checking…");
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [share && !share.installed ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Samba, a 7.4 MB download. It opens your home folder to other computers on your network."), disabled: busy, onClick: () => run(installSamba), children: busy ? t("Installing…") : t("Install File Sharing") }) })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Share My Home Folder"), description: !share
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [share && !share.installed ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: t("Adds Samba, a 7.4 MB download, and installs any updates that are waiting. Nothing is shared until you turn it on."), disabled: busy, onClick: () => run(installSamba), children: busy ? t("Installing…") : t("Install File Sharing") }) })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: t("Share My Home Folder"), description: !share
                         ? checking
                         : share.on
                             ? t("Open smb://steamling.local on another computer and connect as Guest.")

@@ -47,7 +47,9 @@ def install_samba():
     if not _install_lock.acquire(blocking=False):
         raise RuntimeError("An install is already running")
     try:
-        proc = _host([SHARE, "install"], timeout=600)
+        # Arch has no safe way to add a package without the updates that are waiting, so those can
+        # be a big download that comes along.
+        proc = _host([SHARE, "install"], timeout=3600)
         if proc is None or proc.returncode != 0:
             detail = ((proc.stderr if proc else "") or "").strip()[-200:]
             raise RuntimeError(f"Couldn't install file sharing: {detail or 'it took too long. Is the handheld online?'}")
