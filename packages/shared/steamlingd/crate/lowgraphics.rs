@@ -213,7 +213,7 @@ fn replace(file: &Path, content: &[u8]) -> io::Result<()> {
 }
 
 /// The project folder of an Unreal game: the one with the packed content, next to the engine's.
-pub fn unreal_project(install: &Path) -> Option<PathBuf> {
+fn unreal_project(install: &Path) -> Option<PathBuf> {
     let inside = |dir: &Path| {
         let names = list(dir);
         names
@@ -221,7 +221,12 @@ pub fn unreal_project(install: &Path) -> Option<PathBuf> {
             .any(|n| n == "Engine")
             .then(|| names.into_iter().map(|n| dir.join(n)).find(|p| p.join("Content/Paks").is_dir()))?
     };
-    inside(install).or_else(|| list(install).into_iter().find_map(|n| inside(&install.join(n))))
+    // A game added to Steam by hand starts in its program's folder, Project/Binaries/Win64.
+    let above = || {
+        let project = install.parent().filter(|d| d.ends_with("Binaries"))?.parent()?;
+        (project.join("Content/Paks").is_dir() && project.with_file_name("Engine").is_dir()).then(|| project.into())
+    };
+    inside(install).or_else(|| list(install).into_iter().find_map(|n| inside(&install.join(n)))).or_else(above)
 }
 
 /// A file that the note names. The game's folder may have moved since, to another drive or handheld,
@@ -246,14 +251,14 @@ fn played(user: &Path) -> Vec<PathBuf> {
     found
 }
 
-fn config_folders(user: &Path, install: &Path, project: &Path) -> Vec<PathBuf> {
+fn config_folders(user: &Path, project: &Path) -> Vec<PathBuf> {
     let mut found = played(user);
     if found.is_empty() {
         // Not played yet. Unreal Engine 5 looks in the first and 4 in the second.
         let name = |p: &Path| p.file_name().unwrap_or_default().to_owned();
         let saved = if name(project) == "End" {
             // Final Fantasy VII Remake and Rebirth
-            user.join("Documents/My Games").join(name(install))
+            user.join("Documents/My Games").join(name(project.parent().unwrap_or(project)))
         } else {
             user.join("AppData/Local").join(name(project))
         };
@@ -280,7 +285,7 @@ pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result
         Some(_) if !user.is_dir() => {
             return Ok(Some("the game has to start once before its graphics can be lowered".into()))
         }
-        Some(p) => config_folders(&user, install, p).into_iter().map(|d| d.join("Engine.ini")).collect(),
+        Some(p) => config_folders(&user, p).into_iter().map(|d| d.join("Engine.ini")).collect(),
         None => Vec::new(),
     };
     if before.is_empty() && files.is_empty() {
@@ -566,6 +571,14 @@ mod tests {
         g.write("AppData/Local/Proj/Saved/Config/Windows/Engine.ini", "[A]\n");
         assert_eq!(g.set("Game", Some(Level::Lowest)), None);
         assert_eq!(unreal_project(&g.0.join("nowhere")), None);
+        // one that was added to Steam by hand
+        assert_eq!(unreal_project(&g.0.join("common/Game/Proj/Binaries/Win64")), None);
+        fs::create_dir_all(g.0.join("common/Game/Engine")).unwrap();
+        fs::create_dir_all(g.0.join("common/Game/Proj/Binaries/Win64")).unwrap();
+        for start in ["Proj/Binaries/Win64", "Proj/Binaries/Win64/", ""] {
+            assert_eq!(unreal_project(&g.0.join("common/Game").join(start)), Some(g.0.join("common/Game/Proj")));
+        }
+        fs::remove_dir_all(g.0.join("common/Game/Engine")).unwrap();
         // a game one folder down
         fs::create_dir_all(g.0.join("common/Game/WindowsNoEditor/Engine")).unwrap();
         fs::create_dir_all(g.0.join("common/Game/WindowsNoEditor/Deep/Content/Paks")).unwrap();
