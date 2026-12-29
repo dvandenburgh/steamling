@@ -61,6 +61,11 @@ if command -v steamling-gamepad-target >/dev/null 2>&1; then
   PAD_TARGET=$!
 fi
 
+# Desktop mode set Eden and Ryujinx up for its own pad. Theirs is Steam's again from here.
+if [ -x /usr/lib/steamling/steamlingd ]; then
+  try /usr/lib/steamling/steamlingd emulator-pads game
+fi
+
 # Must run BEFORE gamescope: Steam reads compatibilitytools.d only at startup. Never fatal under
 # set -e: a Proton-prep hiccup must not keep game mode from starting.
 /usr/bin/steamling-proton-prep || echo "[steamling-steam] Proton prep failed (non-fatal)"

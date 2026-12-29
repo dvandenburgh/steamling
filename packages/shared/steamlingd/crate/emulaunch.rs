@@ -11,7 +11,7 @@
 // (quitcombo.rs).
 use crate::board::{self, Board};
 use crate::quitcombo::{self, Ask};
-use crate::{cemuprofile, sys};
+use crate::{cemuprofile, emupads, sys};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -351,12 +351,15 @@ impl Launch {
                 libc::dup2(log.as_raw_fd(), 2);
             }
         }
-        if emulator.name == "cemu" {
-            // The pad differs between sessions. It loads SDL to ask, so it gets a process of its own.
-            match sys::apart(Duration::from_secs(5), || cemuprofile::run() == 0) {
-                Ok(()) => {}
-                Err(why) => eprintln!("steamling: Cemu's controller profile {why}"),
-            }
+        // The pad differs between sessions. These load SDL to ask, so they get a process of their own.
+        let limit = Duration::from_secs(5);
+        let pad = match emulator.name {
+            "cemu" => sys::apart(limit, || cemuprofile::run() == 0),
+            "eden" | "ryujinx" => sys::apart(limit, emupads::before_start),
+            _ => Ok(()),
+        };
+        if let Err(why) = pad {
+            eprintln!("steamling: {}'s controller settings {why}", emulator.name);
         }
         let mut command = Command::new(exe);
         command.args(args);

@@ -10,7 +10,7 @@ license=('GPL-2.0-or-later')
 # Build with ./nodeps: the meta dep would drag ES-DE/RetroArch/Qt into the chroot. The meta dep
 # is the pre-meta catch-up cycle, see steamling-steam.
 # steamling-seed-merge, steamling-roms-init, steamling-roms-sync, steamling-play and the es-* starters are steamlingd's binary
-depends=('bash' 'steamling-base' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24' 'steamlingd>=0.2.0-2')
+depends=('bash' 'steamling-base' 'steamling-emulation-full' 'steamling-bsp-common>=0.1.0-24' 'steamlingd>=0.2.0-16')
 install=steamling-emulation.install
 source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'steamling-sync'
@@ -31,8 +31,8 @@ source=('steamling-roms-init.service' 'steamling-roms-sync.service'
         'retroarch-YabaSanshiro-YabaSanshiro.opt' 'retroarch-YabaSanshiro.policy' 'retroarch-mGBA-mGBA.opt'
         'retroarch-mGBA.policy' 'dolphin-Hotkeys.ini.in' 'ppsspp-controls.ini.in' 'ppsspp-controls.policy'
         'retroarch-BeetleVB.opt' 'retroarch-BeetleVB.policy' 'retroarch-BeetleVB.rmp' 'vita3k-config.yml.in'
-        'vita3k-config.policy' 'xemu.toml.in' 'xemu.policy' 'rpcs3-gui.ini.in' 'dolphin-buttons.policy')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'vita3k-config.policy' 'xemu.toml.in' 'xemu.policy' 'rpcs3-gui.ini.in' 'dolphin-buttons.policy' '50-emulator-pads.sh')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/lib/steamling"
@@ -49,6 +49,9 @@ package() {
   for es in armsx2 azahar cemu dolphin eden psp retroarch rpcs3 ryujinx vita3k xemu; do
     ln -s steamlingd "${pkgdir}/usr/lib/steamling/es-${es}"
   done
+
+  install -Dm755 "${srcdir}/50-emulator-pads.sh" \
+    "${pkgdir}/usr/lib/steamling/desktop.d/50-emulator-pads.sh"
 
   install -Dm644 "${srcdir}/steamling-roms-init.service" \
     "${pkgdir}/usr/lib/systemd/user/steamling-roms-init.service"

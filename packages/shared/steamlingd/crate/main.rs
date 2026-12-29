@@ -45,6 +45,7 @@ mod cemuprofile;
 mod coresplit;
 mod dsu;
 mod emulaunch;
+mod emupads;
 mod evdev;
 mod fan;
 mod gamefixes;
@@ -80,7 +81,7 @@ mod xwin;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | game-cores | emulators | wait | gamepad-target <kind>|--apply|--dock";
+const USAGE: &str = "usage: steamlingd power-log | dsu | volumed | perfd [--reset-stock] | powerbuttond | fancontrol | lavd | rt-ladder | game-cores | emulators | emulator-pads desktop|game | wait | gamepad-target <kind>|--apply|--dock";
 
 /// Names this binary answers to besides its own, and the subcommand each runs.
 const APPLETS: [(&str, &str); 15] = [
@@ -141,6 +142,7 @@ fn main() -> ExitCode {
         ["roms-init", rest @ ..] => return ExitCode::from(romsinit::run(rest) as u8),
         ["roms-sync", rest @ ..] => return ExitCode::from(romsync::run(rest) as u8),
         ["upscaler-look", rest @ ..] => return ExitCode::from(gamelaunch::look(rest) as u8),
+        ["emulator-pads", rest @ ..] => return ExitCode::from(emupads::run(rest) as u8),
         ["emulators"] => return ExitCode::from(emulaunch::list() as u8),
         ["wait", rest @ ..] => return ExitCode::from(wait::run(rest) as u8),
         ["gamepad-calibration", rest @ ..] => return ExitCode::from(padcal::run(rest) as u8),

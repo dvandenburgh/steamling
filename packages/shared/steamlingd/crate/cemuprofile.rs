@@ -16,7 +16,7 @@ const TEMPLATE: &str = "/usr/share/steamling-emulation/cemu-controller0.xml.in";
 #[derive(Clone, Copy)]
 struct Guid([u8; 16]);
 
-/// The connected pads as (Cemu's "<n>_<guid>", name), where n counts devices sharing a GUID.
+/// The connected pads as (GUID, name), as SDL lists them.
 fn joysticks() -> Vec<(String, String)> {
     const SDL_INIT_JOYSTICK: u32 = 0x200;
     // Keeps the probe off the screen inside a launcher. The process is single-threaded here.
@@ -61,10 +61,16 @@ fn joysticks() -> Vec<(String, String)> {
             })
             .collect();
         quit();
-        numbered(found)
+        found
     }
 }
 
+/// The GUIDs of the connected pads. Loads SDL, so it's for a process of its own.
+pub fn guids() -> Vec<String> {
+    joysticks().into_iter().map(|(guid, _)| guid).collect()
+}
+
+/// The pads as (Cemu's "<n>_<guid>", name), where n counts devices sharing a GUID.
 fn numbered(pads: Vec<(String, String)>) -> Vec<(String, String)> {
     let mut seen: HashMap<String, u32> = HashMap::new();
     pads.into_iter()
@@ -120,7 +126,7 @@ fn updated(profile: Option<&str>, template: Option<&str>, pads: &[(String, Strin
 }
 
 pub fn run() -> i32 {
-    let pads = joysticks();
+    let pads = numbered(joysticks());
     if pads.is_empty() {
         return 0;
     }
