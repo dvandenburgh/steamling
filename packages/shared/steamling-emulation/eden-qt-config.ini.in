@@ -91,3 +91,5 @@ async_presentation=true
 [UI]
 confirmStop\default=false
 confirmStop=2
+check_for_updates\default=false
+check_for_updates=false

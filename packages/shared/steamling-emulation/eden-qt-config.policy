@@ -43,3 +43,6 @@ was Renderer/async_presentation\default true
 # window no pad can answer. A file that still has the default never had it set by hand.
 was UI/confirmStop 0
 was UI/confirmStop\default true
+# Its news of an update is a window over the game, for a file that only its owner can swap.
+was UI/check_for_updates true
+was UI/check_for_updates\default true
