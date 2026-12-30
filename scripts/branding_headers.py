@@ -882,8 +882,8 @@ def governor():
     return field(360) + scene + at(360, 250, 0.8, head) + edge + at(360, 250, 0.8, paws)
 
 
-def emulation():
-    """Games and emulation: lying on his belly, feet kicking in the air, playing."""
+def playing():
+    """Lying on his belly, feet kicking in the air, playing on a handheld (figure space)."""
     feet_up = ink("Red", '<path d="M396,276 C392,252 400,232 412,222" fill="none" stroke="#D7262E" stroke-width="30" stroke-linecap="round"/>'
                            '<path d="M440,282 C448,262 462,250 476,246" fill="none" stroke="#D7262E" stroke-width="30" stroke-linecap="round"/>'
                            '<ellipse cx="418" cy="208" rx="36" ry="19" transform="rotate(-24 418 208)" fill="url(#redSkin)"/>'
@@ -891,17 +891,21 @@ def emulation():
     beans = ('<g fill="#FFD9A8" stroke="#C98A4E" stroke-width="1.2">'
              '<circle cx="400" cy="208" r="4.6"/><circle cx="416" cy="198" r="4.6"/><circle cx="432" cy="190" r="4.6"/>'
              '<circle cx="470" cy="236" r="4.6"/><circle cx="487" cy="231" r="4.6"/><circle cx="504" cy="228" r="4.6"/></g>')
-    dragon = (ground(330, 352, 200, 0.45) + tail("M462,306 C512,312 548,296 556,268 C560,250 552,236 542,230", puff=(544, 208))
-              + feet_up + beans
-              + ink("Red", '<ellipse cx="340" cy="306" rx="130" ry="50" fill="url(#redSkin)"/>')
-              + ink("Dark", '<path d="M330,262 C340,236 366,228 384,236 C376,246 378,256 386,260 Z" fill="url(#wingG)"/>')
-              + f'<g transform="translate(-20,34)">{head_front(look=(-2, 12), mood="excited")}</g>'
-              + paw(150, 322) + paw(306, 326, claws="left")
-              + handheld(228, 334, w=170, angle=0))
+    return (ground(330, 352, 200, 0.45) + tail("M462,306 C512,312 548,296 556,268 C560,250 552,236 542,230", puff=(544, 208))
+            + feet_up + beans
+            + ink("Red", '<ellipse cx="340" cy="306" rx="130" ry="50" fill="url(#redSkin)"/>')
+            + ink("Dark", '<path d="M330,262 C340,236 366,228 384,236 C376,246 378,256 386,260 Z" fill="url(#wingG)"/>')
+            + f'<g transform="translate(-20,34)">{head_front(look=(-2, 12), mood="excited")}</g>'
+            + paw(150, 322) + paw(306, 326, claws="left")
+            + handheld(228, 334, w=170, angle=0))
+
+
+def emulation():
+    """Games and emulation: lying on his belly, feet kicking in the air, playing."""
     scene = (ground(960, 262, 210, 0.4) + cartridge(800, 170, s=1.0, angle=-12) + cartridge(900, 190, s=0.9, angle=10, label="#5FB0E6")
              + disc(1024, 156, r=52) + cartridge(1120, 204, s=0.75, angle=-6, label="#E0A23A")
              + star(710, 80, 9) + star(960, 60, 7))
-    return field(380) + at(330, 146, 0.72, dragon) + scene
+    return field(380) + at(330, 146, 0.72, playing()) + scene
 
 
 def apps():
@@ -1087,3 +1091,49 @@ SCENES = {
     "benchmarking": benchmarking, "building": building, "about": about,
     "packages": packages, "base": base, "npu": npu, "recovery": recovery, "neuralscale": neuralscale,
 }
+
+
+# --- ES-DE's artwork in Steam ---------------------------------------------------------------------
+
+def steam_backdrop(w, h, warm, cool):
+    """field() at another size: `warm` and `cool` are the glows' (cx, cy, rx, ry)."""
+    glow = '<ellipse cx="{}" cy="{}" rx="{}" ry="{}" fill="url(#{})"/>'
+    return (f'<rect width="{w}" height="{h}" fill="url(#field)"/>' + glow.format(*warm, "spot") + glow.format(*cool, "spotBlue")
+            + f'<rect y="{h * .6:.0f}" width="{w}" height="{h * .4:.0f}" fill="url(#floor)"/>')
+
+
+def steam_finish(w, h):
+    return "".join(f'<rect width="{w}" height="{h}" fill="url(#{g})"/>' for g in ("topLight", "vignette"))
+
+
+def steam_capsule(logo):
+    """The upright tile in the library, 600x900."""
+    return (steam_backdrop(600, 900, (300, 560, 420, 380), (300, 160, 380, 260)) + logo(60, 92, 480)
+            + star(92, 330, 11) + star(512, 372, 8)
+            + ground(300, 838, 230, 0.4) + cartridge(76, 716, s=1.15, angle=-12)
+            + cartridge(206, 746, s=1.0, angle=8, label="#5FB0E6") + disc(388, 784, r=52)
+            + cartridge(470, 732, s=0.95, angle=10, label="#E0A23A")
+            + at(228, 500, 1.02, playing()) + steam_finish(600, 900))
+
+
+def steam_wide(logo):
+    """The wide tile for what was played last, 920x430."""
+    return (steam_backdrop(920, 430, (260, 250, 330, 260), (680, 190, 330, 240)) + logo(496, 74, 372)
+            + star(436, 66, 9) + star(886, 236, 7)
+            + ground(680, 372, 180, 0.4) + cartridge(520, 264, s=0.95, angle=-10)
+            + cartridge(624, 276, s=0.85, angle=8, label="#5FB0E6") + disc(748, 318, r=44)
+            + cartridge(806, 270, s=0.8, angle=10, label="#E0A23A")
+            + at(158, 214, 0.82, playing()) + steam_finish(920, 430))
+
+
+def steam_hero(_logo):
+    """The background of its page, 1920x620; Steam puts the logo over its lower left."""
+    return (steam_backdrop(1920, 620, (1290, 330, 560, 420), (560, 260, 640, 380))
+            + star(980, 120, 12) + star(1760, 210, 9) + star(700, 90, 8)
+            + ground(1690, 520, 150, 0.4) + ground(930, 540, 150, 0.35)
+            + cartridge(800, 400, s=1.25, angle=-12, label="#5FB0E6") + cartridge(930, 420, s=1.1, angle=9)
+            + disc(1650, 460, r=64) + cartridge(1730, 402, s=1.15, angle=10, label="#E0A23A")
+            + at(1160, 270, 1.3, playing()) + steam_finish(1920, 620))
+
+
+STEAM_ART = {"capsule": (steam_capsule, 600, 900), "wide": (steam_wide, 920, 430), "hero": (steam_hero, 1920, 620)}

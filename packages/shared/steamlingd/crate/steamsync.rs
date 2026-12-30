@@ -9,6 +9,7 @@ use crate::xml;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+const ES_DE_EXE: &str = "\"/usr/bin/es-de\"";
 const PLAY: &str = "/usr/bin/steamling-play";
 // Per-game CPU scheduler / fan picks reach emulators through the launcher; Steam appends what
 // follows %command% as arguments, so the ROM args ride behind it.
@@ -21,6 +22,10 @@ const HEROIC: &str = "/usr/bin/heroic";
 const STREAMERS: [(&str, &str); 2] = [("Moonlight", "/usr/bin/moonlight"), ("chiaki-ng", "/usr/bin/chiaki")];
 const GREENLIGHT: &str = "io.github.unknownskl.greenlight";
 const FLATPAK: &str = "/usr/bin/flatpak";
+const ES_DE_ICON: &str = "/opt/steamling/es-de/icon.png";
+const ES_DE_ART: &str = "/opt/steamling/es-de/steam";
+/// Steam's name for each picture of a shortcut, after its appid, and ours.
+const ART: [(&str, &str); 4] = [("p", "capsule"), ("", "wide"), ("_hero", "hero"), ("_logo", "logo")];
 const TYPE_MAP: u8 = 0x00;
 const TYPE_STR: u8 = 0x01;
 const TYPE_INT: u8 = 0x02;
@@ -128,8 +133,13 @@ pub fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\"'\"'"))
 }
 
+/// The number Steam gives a shortcut, which also names its artwork.
+fn app_id(appname: &str, exe: &str) -> u32 {
+    crate::dsu::crc32(format!("{exe}{appname}").as_bytes()) | 0x8000_0000
+}
+
 fn make_entry(home: &str, appname: &str, exe: &str, launch_options: &str) -> Vdf {
-    let appid = crate::dsu::crc32(format!("{exe}{appname}").as_bytes()) | 0x8000_0000;
+    let appid = app_id(appname, exe);
     let s = |v: &str| Vdf::Str(v.to_string());
     Vdf::Map(vec![
         ("appid".into(), Vdf::Int(appid as i32)),
@@ -295,6 +305,36 @@ fn favorites(home: &str) -> Vec<Vdf> {
         .collect()
 }
 
+/// ES-DE's own entry, with its icon.
+fn es_de(home: &str) -> Vdf {
+    let mut entry = make_entry(home, "ES-DE", ES_DE_EXE, LAUNCH);
+    if let Vdf::Map(m) = &mut entry {
+        insert(m, "icon".into(), Vdf::Str(ES_DE_ICON.into()));
+    }
+    entry
+}
+
+/// Puts the pictures in `art` where Steam looks for a shortcut's own artwork. One that is there
+/// already stays, whatever its type: the user may have picked it.
+fn artwork(cfgdir: &Path, appid: u32, art: &Path) -> std::io::Result<()> {
+    let grid = cfgdir.join("grid");
+    fs::create_dir_all(&grid)?;
+    let there = crate::sys::list(&grid);
+    for (suffix, name) in ART {
+        let stem = format!("{appid}{suffix}");
+        let ours = art.join(format!("{name}.png"));
+        if !ours.is_file() || there.iter().any(|f| f.rsplit_once('.').is_some_and(|(s, _)| s == stem)) {
+            continue;
+        }
+        // Under another name first, so Steam never finds half a picture
+        let tmp = grid.join(format!(".{stem}.steamling-tmp"));
+        fs::copy(&ours, &tmp).and_then(|_| fs::rename(&tmp, grid.join(format!("{stem}.png")))).inspect_err(|_| {
+            let _ = fs::remove_file(&tmp);
+        })?;
+    }
+    Ok(())
+}
+
 /// What Steam's file has for one of our entries, with only what makes it ours brought up to date.
 fn renewed(old: &Vdf, new: &Vdf) -> Vdf {
     const OURS: [&str; 5] = ["appid", "appname", "exe", "StartDir", "DevkitGameID"];
@@ -308,6 +348,8 @@ fn renewed(old: &Vdf, new: &Vdf) -> Vdf {
         };
         let keep = match (key.as_str(), &*there, value) {
             ("LaunchOptions", Vdf::Str(there), Vdf::Str(ours)) => there.ends_with(ours.as_str()),
+            // An icon we have now, for an entry from before we had one
+            ("icon", Vdf::Str(there), Vdf::Str(_)) => !there.is_empty(),
             _ => !OURS.contains(&key.as_str()),
         };
         if !keep {
@@ -385,8 +427,9 @@ pub fn run(_args: &[&str]) -> i32 {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/root".into());
     // What's installed decides the tiles: a removed layer's entries are pruned with it.
     let mut desired = Vec::new();
-    if Path::new("/usr/bin/es-de").exists() && Path::new(PLAY).exists() {
-        desired.push(make_entry(&home, "ES-DE", "\"/usr/bin/es-de\"", LAUNCH));
+    let with_es_de = Path::new("/usr/bin/es-de").exists() && Path::new(PLAY).exists();
+    if with_es_de {
+        desired.push(es_de(&home));
         desired.extend(favorites(&home));
     }
     if Path::new(HEROIC).exists() {
@@ -408,6 +451,11 @@ pub fn run(_args: &[&str]) -> i32 {
         }
         if let Err(e) = sync(&cfgdir, &desired) {
             eprintln!("[steamling-steam-sync] {}: {e}", cfgdir.display());
+        }
+        if with_es_de {
+            if let Err(e) = artwork(&cfgdir, app_id("ES-DE", ES_DE_EXE), Path::new(ES_DE_ART)) {
+                eprintln!("[steamling-steam-sync] {}: ES-DE's artwork: {e}", cfgdir.display());
+            }
         }
     }
     0
@@ -477,6 +525,43 @@ mod tests {
         sync(&dir, &[heroic()]).unwrap();
         assert_eq!((get(0, "appname"), get(0, "sortas")), (text("Heroic"), text("a")));
         fs::remove_dir_all(dir.parent().unwrap().parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn es_de_gets_its_artwork_and_the_users_own_stays() {
+        let dir = std::env::temp_dir().join(format!("steamlingd-artwork-{}", std::process::id()));
+        let (cfg, art) = (dir.join("config"), dir.join("art"));
+        fs::create_dir_all(cfg.join("grid")).unwrap();
+        fs::create_dir_all(&art).unwrap();
+        for (_, name) in ART {
+            fs::write(art.join(format!("{name}.png")), name).unwrap();
+        }
+        let id = app_id("ES-DE", ES_DE_EXE);
+        let grid = |f: String| cfg.join("grid").join(f);
+        // a background of the user's own, and another shortcut's tile
+        fs::write(grid(format!("{id}_hero.jpg")), "mine").unwrap();
+        fs::write(grid("42p.png".into()), "other").unwrap();
+        artwork(&cfg, id, &art).unwrap();
+        let mut files = crate::sys::list(cfg.join("grid"));
+        files.sort();
+        let mut want = vec![
+            "42p.png".to_string(),
+            format!("{id}.png"),
+            format!("{id}_hero.jpg"),
+            format!("{id}_logo.png"),
+            format!("{id}p.png"),
+        ];
+        want.sort();
+        assert_eq!(files, want);
+        assert_eq!(fs::read_to_string(grid(format!("{id}p.png"))).unwrap(), "capsule");
+        // an entry from before gets the icon, one the user picked stays
+        let icon = |e: &Vdf| e.get("icon").cloned();
+        let old = make_entry("/home/deck", "ES-DE", ES_DE_EXE, LAUNCH);
+        assert_eq!(icon(&renewed(&old, &es_de("/home/deck"))), Some(Vdf::Str(ES_DE_ICON.into())));
+        let Vdf::Map(mut m) = old else { panic!() };
+        insert(&mut m, "icon".into(), Vdf::Str("/mine.png".into()));
+        assert_eq!(icon(&renewed(&Vdf::Map(m), &es_de("/home/deck"))), Some(Vdf::Str("/mine.png".into())));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

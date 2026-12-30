@@ -4,7 +4,7 @@
 # version is the same URL with the version changed, and a new sha256.
 pkgname=es-de
 pkgver=3.5.0
-pkgrel=3
+pkgrel=4
 pkgdesc="ES-DE frontend for browsing and launching games (official aarch64 AppImage, unpacked)"
 arch=('aarch64')
 url="https://es-de.org"
@@ -19,8 +19,10 @@ options=('!strip')
 source=("ES-DE-${pkgver}.AppImage::https://packages.es-de.org/release/${pkgver}/ES-DE_aarch64.AppImage"
         'es-de-wrapper'
         'es-de.desktop'
-        'es-de-icon.png')
-sha256sums=('b6d34657842db89628d5bc42ed465b605108b45cb1d16b15332d6c9f60136a4b' 'SKIP' 'SKIP' 'SKIP')
+        'es-de-icon.png'
+        'es-de-logo.png' 'steam-capsule.png' 'steam-wide.png' 'steam-hero.png')
+sha256sums=('b6d34657842db89628d5bc42ed465b605108b45cb1d16b15332d6c9f60136a4b' 'SKIP' 'SKIP' 'SKIP'
+            'SKIP' 'SKIP' 'SKIP' 'SKIP')
 noextract=("ES-DE-${pkgver}.AppImage")
 
 # Unpacked here instead of run as an AppImage. A running AppImage reads its own files through a
@@ -49,5 +51,12 @@ package() {
   install -Dm755 "${srcdir}/es-de-wrapper" "${pkgdir}/usr/bin/es-de"
   # The AppImage hides its icon inside the squashfs, so the desktop entry needs its own copy.
   install -Dm644 "${srcdir}/es-de-icon.png" "${pkgdir}/opt/steamling/es-de/icon.png"
+  # What steamling-steam-sync gives ES-DE's tile and page in Steam (scripts/render-branding.py).
+  install -d "${pkgdir}/opt/steamling/es-de/steam"
+  install -m644 "${srcdir}/es-de-logo.png" "${pkgdir}/opt/steamling/es-de/steam/logo.png"
+  local art
+  for art in capsule wide hero; do
+    install -m644 "${srcdir}/steam-${art}.png" "${pkgdir}/opt/steamling/es-de/steam/${art}.png"
+  done
   install -Dm644 "${srcdir}/es-de.desktop" "${pkgdir}/usr/share/applications/es-de.desktop"
 }
