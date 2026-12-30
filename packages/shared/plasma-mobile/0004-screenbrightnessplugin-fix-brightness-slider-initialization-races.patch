@@ -1,0 +1,186 @@
+From 826bfa2d7cfe0983f338190574733e26588f20a3 Mon Sep 17 00:00:00 2001
+From: Comrade Freeman <mister.siroejkin@yandex.ru>
+Date: Mon Dec 28 19:54:46 2026 +0000
+Subject: [PATCH] screenbrightnessplugin: Fix brightness slider initialization races
+
+### Original commit message(s)
+
+- screenbrightnessplugin: Fix brightness slider initialization races
+
+### Reason for the change
+
+The brightness slider can remain hidden when plasmashell creates `ScreenBrightnessUtil` before Powerdevil is ready. The initial `fetchBrightness()` and `fetchMaxBrightness()` calls fail with `ServiceUnknown`, while `BrightnessItem.qml` keeps the slider hidden because `brightnessAvailable()` remains false.
+
+The existing `QDBusServiceWatcher` subscribed to:
+
+```text
+org.kde.Solid.PowerManagement.Actions.BrightnessControl
+```
+
+That is an interface name, not a service name, so `serviceRegistered` was never emitted.
+
+Powerdevil can also expose the service before the brightness action is ready, so the fetch triggered by service registration may temporarily fail with `UnknownObject`. The existing `brightnessChanged` and `brightnessMaxChanged` signals then trigger another fetch once the action becomes available.
+
+This change:
+
+- creates the watcher before the initial fetch;
+- watches the actual `org.kde.Solid.PowerManagement` service;
+- fetches brightness when the service appears and recovers through the existing brightness change signals if the action is not ready yet;
+- determines availability from a successfully retrieved `maxBrightness > 0` instead of the D-Bus service owner;
+- resets `maxBrightness` when the service disappears, restoring availability after Powerdevil restarts.
+
+There is also a Slider initialization race: brightness may arrive before `maxBrightness`, while the range is still zero. The value is then clamped to the minimum and is not restored when the range arrives.
+
+The Slider value bindings now depend on the range too:
+
+```qml
+value: screenBrightness.maxBrightness > 0 ? screenBrightness.brightness : 0
+```
+
+This is applied to both Quick Settings (`BrightnessItem.qml`) and the Initial Start brightness page (`initialstart/modules/prepare/package/contents/ui/main.qml`), including their existing delayed `Qt.binding()` setup.
+
+No startup delays, fixed timers, or polling are introduced.
+
+### Test plan
+
+Runtime-tested on a Nothing Phone (1) with an equivalent `6.8.4` backport (`plasma-mobile 6.8.4-6`, `powerdevil 6.8.4-1`, `qt6-base 6.12.1-2`).
+
+- **Cold boot and brightness control:** after reboot, the Quick Settings slider is visible, starts at the actual brightness rather than the minimum, and dragging it changes both the backlight and the Powerdevil D-Bus value. After the final rebuild and reboot, an isolated probe reported both Slider bindings at `6376` with `maxBrightness=10000` and `brightnessAvailable=true`.
+- **Late Powerdevil startup and restart:** an isolated QML probe using `ScreenBrightnessUtil` and the Quick Settings and Initial Start Slider bindings was started with Powerdevil stopped, then tested with Powerdevil started and restarted. Availability recovered from `false` to `true`, both Sliders received the actual brightness after `maxBrightness` arrived, and the sequence was correctly repeated across restart.
+- **Brightness-before-range regression:** a minimal QML test delivered `brightness = 7475` before `maxBrightness = 10000`. The old binding remained clamped to the minimum (`1`), while the new binding restored the actual value (`7475`) when the range arrived.
+
+### Bugs fixed
+
+Related bug reports:
+
+-
+
+[rebased: 6.8 sets the brightness with another call]
+---
+diff --git a/components/mobileshell/qml/actiondrawer/private/BrightnessItem.qml b/components/mobileshell/qml/actiondrawer/private/BrightnessItem.qml
+--- a/components/mobileshell/qml/actiondrawer/private/BrightnessItem.qml
++++ b/components/mobileshell/qml/actiondrawer/private/BrightnessItem.qml
+@@ -67,7 +67,7 @@
+             Layout.fillWidth: true
+             from: 1
+             to: screenBrightness.maxBrightness
+-            value: screenBrightness.brightness
++            value: screenBrightness.maxBrightness > 0 ? screenBrightness.brightness : 0
+             onMoved: screenBrightness.brightness = value;
+ 
+             onPressedChanged: {
+@@ -95,7 +95,7 @@
+                 interval: 0
+                 running: true
+                 repeat: false
+-                onTriggered: brightnessSlider.value = Qt.binding(() => screenBrightness.brightness)
++                onTriggered: brightnessSlider.value = Qt.binding(() => screenBrightness.maxBrightness > 0 ? screenBrightness.brightness : 0)
+             }
+         }
+ 
+diff --git a/components/screenbrightnessplugin/screenbrightnessutil.cpp b/components/screenbrightnessplugin/screenbrightnessutil.cpp
+--- a/components/screenbrightnessplugin/screenbrightnessutil.cpp
++++ b/components/screenbrightnessplugin/screenbrightnessutil.cpp
+@@ -24,11 +24,8 @@
+             this,
+             &ScreenBrightnessUtil::fetchMaxBrightness);
+ 
+-    fetchBrightness();
+-    fetchMaxBrightness();
+-
+-    // watch for brightness interface
+-    m_brightnessInterfaceWatcher = new QDBusServiceWatcher(QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
++    // watch for brightness service
++    m_brightnessInterfaceWatcher = new QDBusServiceWatcher(QStringLiteral("org.kde.Solid.PowerManagement"),
+                                                            QDBusConnection::sessionBus(),
+                                                            QDBusServiceWatcher::WatchForOwnerChange,
+                                                            this);
+@@ -36,12 +33,16 @@
+     connect(m_brightnessInterfaceWatcher, &QDBusServiceWatcher::serviceRegistered, this, [this]() -> void {
+         fetchBrightness();
+         fetchMaxBrightness();
+-        Q_EMIT brightnessAvailableChanged();
+     });
+ 
+     connect(m_brightnessInterfaceWatcher, &QDBusServiceWatcher::serviceUnregistered, this, [this]() -> void {
+-        Q_EMIT brightnessAvailableChanged();
++        setMaxBrightness(0);
+     });
++
++    // Powerdevil can expose the service before the brightness action is ready.
++    // Its brightnessChanged/brightnessMaxChanged signals trigger another fetch.
++    fetchBrightness();
++    fetchMaxBrightness();
+ }
+ 
+ int ScreenBrightnessUtil::brightness() const
+@@ -61,7 +62,21 @@
+ 
+ bool ScreenBrightnessUtil::brightnessAvailable() const
+ {
+-    return m_brightnessInterface->isValid();
++    return m_maxBrightness > 0;
++}
++
++void ScreenBrightnessUtil::setMaxBrightness(int maxBrightness)
++{
++    if (m_maxBrightness == maxBrightness) {
++        return;
++    }
++
++    const bool wasAvailable = brightnessAvailable();
++    m_maxBrightness = maxBrightness;
++    Q_EMIT maxBrightnessChanged();
++    if (wasAvailable != brightnessAvailable()) {
++        Q_EMIT brightnessAvailableChanged();
++    }
+ }
+ 
+ void ScreenBrightnessUtil::fetchBrightness()
+@@ -90,9 +105,8 @@
+         QDBusPendingReply<int> reply = *watcher;
+         if (reply.isError()) {
+             qWarning() << "Getting max brightness failed:" << reply.error().name() << reply.error().message();
+-        } else if (m_maxBrightness != reply.value()) {
+-            m_maxBrightness = reply.value();
+-            Q_EMIT maxBrightnessChanged();
++        } else {
++            setMaxBrightness(reply.value());
+         }
+         watcher->deleteLater();
+     });
+Only in pm/components/screenbrightnessplugin: screenbrightnessutil.cpp.orig
+diff --git a/components/screenbrightnessplugin/screenbrightnessutil.h b/components/screenbrightnessplugin/screenbrightnessutil.h
+--- a/components/screenbrightnessplugin/screenbrightnessutil.h
++++ b/components/screenbrightnessplugin/screenbrightnessutil.h
+@@ -42,6 +42,8 @@
+     void fetchMaxBrightness();
+ 
+ private:
++    void setMaxBrightness(int maxBrightness);
++
+     int m_brightness{0};
+     int m_maxBrightness{0};
+ 
+Only in pm/components/screenbrightnessplugin: screenbrightnessutil.h.orig
+diff --git a/initialstart/modules/prepare/package/contents/ui/main.qml b/initialstart/modules/prepare/package/contents/ui/main.qml
+--- a/initialstart/modules/prepare/package/contents/ui/main.qml
++++ b/initialstart/modules/prepare/package/contents/ui/main.qml
+@@ -74,7 +74,7 @@
+                                 Layout.fillWidth: true
+                                 from: 1
+                                 to: screenBrightness.maxBrightness
+-                                value: screenBrightness.brightness
++                                value: screenBrightness.maxBrightness > 0 ? screenBrightness.brightness : 0
+                                 onMoved: screenBrightness.brightness = value;
+ 
+                                 // HACK: for some reason, the slider initial value doesn't set without being done after the component completes loading
+@@ -82,7 +82,7 @@
+                                     interval: 0
+                                     running: true
+                                     repeat: false
+-                                    onTriggered: brightnessSlider.value = Qt.binding(() => screenBrightness.brightness)
++                                    onTriggered: brightnessSlider.value = Qt.binding(() => screenBrightness.maxBrightness > 0 ? screenBrightness.brightness : 0)
+                                 }
+                             }
+ 
