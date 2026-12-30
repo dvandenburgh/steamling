@@ -3,7 +3,7 @@
 # and set pkgver to <last release>.<commit date>.<short sha>, which vercmp orders by date.
 pkgname=cemu
 pkgver=2.6.20261217.2a7f632
-pkgrel=4
+pkgrel=5
 _commit=2a7f632d26fb1e3d02a07d6a8055c1bb2a391c13
 pkgdesc="Cemu — Wii U emulator (native aarch64 build with the ARM64 recompiler)"
 arch=('aarch64')
@@ -17,13 +17,16 @@ depends=('boost-libs' 'fmt' 'libzip' 'libpng' 'pugixml' 'sdl3' 'wxwidgets-gtk3>=
 makedepends=('git' 'cmake' 'clang' 'llvm' 'ninja' 'boost' 'glslang' 'glm' 'rapidjson'
              'vulkan-headers' 'glu' 'libpulse' 'wayland-protocols')
 source=("cemu::git+https://github.com/cemu-project/Cemu.git#commit=${_commit}"
-        '0001-hotkey-to-swap-the-screens.patch')
+        '0001-hotkey-to-swap-the-screens.patch'
+        '0002-erreula-answer-the-error-window-with-the-A-button.patch')
 sha256sums=('SKIP'
-            'b069df1f8251d89e24c6f41370f859e5d147542c50621b05f3df6045d7daceb2')
+            'b069df1f8251d89e24c6f41370f859e5d147542c50621b05f3df6045d7daceb2'
+            '459137ca8f931b07aae4992c0ea62ef26ecb4f202b87860dfcc541b6e6dbfe3a')
 
 prepare() {
   cd cemu
   patch -Np1 -i "${srcdir}/0001-hotkey-to-swap-the-screens.patch"
+  patch -Np1 -i "${srcdir}/0002-erreula-answer-the-error-window-with-the-A-button.patch"
   git submodule update --init --recursive
   # System fmt is linked (not header-only), there is no system cubeb, and glm's imported
   # target is unnamespaced here.
