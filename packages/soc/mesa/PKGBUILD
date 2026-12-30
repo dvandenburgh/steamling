@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.3
 _srcver=${pkgver}
-pkgrel=6
+pkgrel=7
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -111,6 +111,10 @@ options=(!lto)
 # ones do in 26.3. It lost a pixel off its right and bottom edges each time (main).
 # 0101: freedreno GL gets 0002's fix too. Without it, what a shader is handed can be garbage: GTK
 # apps drew buttons with wrong blocks and cut pieces out of text (main).
+# 0102: buffer offsets wrap at 32 bits as Direct3D 12 expects. Unreal Engine 5 counts on that to fill
+# the end of Nanite's list; the writes were dropped, and walls and floors were missing (armada).
+# 0103: a constant buffer read far past its end no longer turns the range to preload inside out (main).
+# 0104: a shader that needs more private memory than the GPU has is refused, not a crash later (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -164,7 +168,10 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0098-freedreno-Size-hull-shader-inputs-by-the-larger-patch.patch'
         '0099-tu-Enable-SSBO-emulation-for-Assassins-Creed-Syndicate.patch'
         '0100-freedreno-fix-blitter-saving-of-scissor-state.patch'
-        '0101-freedreno-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch')
+        '0101-freedreno-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
+        '0102-nir-keep-the-32-bit-wrap-of-shifted-offsets.patch'
+        '0103-ir3-analyze_ubo_ranges-fix-range-end-overflow.patch'
+        '0104-ir3-Reject-shaders-that-exceed-pvtmem-size.patch')
 sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -218,7 +225,10 @@ sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             '15f985bec2e62c44ad4ca90caf96b8ab6ac163e883df29719d53e5ff6cc525b0'
             'ada90bdfe27ffe4766f62f16523e6bc9ddde74002237cf5eafc08a62d88e8c20'
             '7aaad639a15b7186a2eb55ff1084c5108d83c18a791a1625546778c9e46c0b4b'
-            '76f28989495ad1b91a70e27a13a20ccea40fe50172f0076dd312ec06b68eab04')
+            '76f28989495ad1b91a70e27a13a20ccea40fe50172f0076dd312ec06b68eab04'
+            '634b15bb8ef27a2a16b2c341e3f642d3341bb834560ab7a5895dab21ce58fe99'
+            '8c26382ecf6da11094e7df01592fd8dfb73dbe1b433dd093ca474ffe46fe004d'
+            'fe2b4ce3ae847c78e558e373e7581ba26cf138dd2998c0f58720575f1c1eb189')
 
 prepare() {
   cd "mesa-${_srcver}"

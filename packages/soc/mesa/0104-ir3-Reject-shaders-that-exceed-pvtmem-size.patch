@@ -1,0 +1,59 @@
+From d0af0d6e04b1970d788cfec4517b6e1db2cf99ad Mon Sep 17 00:00:00 2001
+From: Rob Clark <rob.clark@oss.qualcomm.com>
+Date: Sun Dec 27 06:42:53 2026 -0800
+Subject: [PATCH] ir3: Reject shaders that exceed pvtmem size
+
+If a shader needs more per-thread pvtmem than the hw supports, we should
+reject it rather than crashing later.
+
+Cc: mesa-stable
+Closes: https://gitlab.freedesktop.org/mesa/mesa/-/work_items/17483
+Signed-off-by: Rob Clark <rob.clark@oss.qualcomm.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47806>
+
+[rebased: the line before the new one has another comment in 26.3]
+---
+diff --git a/src/freedreno/ir3/ir3_compiler.c b/src/freedreno/ir3/ir3_compiler.c
+--- a/src/freedreno/ir3/ir3_compiler.c
++++ b/src/freedreno/ir3/ir3_compiler.c
+@@ -344,6 +344,10 @@
+ 
+    /* This is just a guess for a4xx. */
+    compiler->pvtmem_per_fiber_align = compiler->gen >= 4 ? 512 : 128;
++   /* Max MEMSIZEPERITEM is 128 on a6xx+.. likely the same on earlier
++    * gens, the only different is the units it is in (128 vs 512)
++    */
++   compiler->max_pvtmem_size = 128 * compiler->pvtmem_per_fiber_align;
+    /* TODO: implement private memory on earlier gen's */
+    compiler->has_pvtmem = compiler->gen >= 5;
+ 
+diff --git a/src/freedreno/ir3/ir3_compiler.h b/src/freedreno/ir3/ir3_compiler.h
+--- a/src/freedreno/ir3/ir3_compiler.h
++++ b/src/freedreno/ir3/ir3_compiler.h
+@@ -170,6 +170,9 @@
+    /* The byte increment of MEMSIZEPERITEM, the private memory per-fiber allocation. */
+    uint32_t pvtmem_per_fiber_align;
+ 
++   /* The maximum pvtmem size: */
++   uint32_t max_pvtmem_size;
++
+    /* Whether clip+cull distances are supported */
+    bool has_clip_cull;
+ 
+Only in mz/src/freedreno/ir3: ir3_compiler.h.orig
+diff --git a/src/freedreno/ir3/ir3_compiler_nir.c b/src/freedreno/ir3/ir3_compiler_nir.c
+--- a/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -6274,6 +6274,11 @@
+    }
+ 
+    so->pvtmem_size = align(so->pvtmem_size, compiler->pvtmem_per_fiber_align);
++   if (so->pvtmem_size > compiler->max_pvtmem_size) {
++      ret = -ENOMEM;
++      mesa_loge("pvtmem_size exceeds max");
++      goto out;
++   }
+ 
+    /* Note that max_bary counts inputs that are not bary.f'd for FS: */
+    if (so->type == MESA_SHADER_FRAGMENT)
+Only in mz/src/freedreno/ir3: ir3_compiler_nir.c.orig

@@ -1,0 +1,40 @@
+From 3b9f4532754ad88f503366a751c3b43d6891dbd1 Mon Sep 17 00:00:00 2001
+From: Job Noorman <jnoorman@igalia.com>
+Date: Tue Dec 29 13:41:09 2026 +0100
+Subject: [PATCH] ir3/analyze_ubo_ranges: fix range end overflow
+
+The calculation of the range's end in get_ubo_load_range can overflow
+which results in `end < start` for such ranges. It is implicitly assumed
+in multiple places that `start <= end` so make sure the calculation of
+`end` doesn't overflow. This usually cannot happen since the maximum UBO
+size is much smaller than that but can be triggered with large
+out-of-bounds constant offsets.
+
+Signed-off-by: Job Noorman <jnoorman@igalia.com>
+Fixes: 893425a607a ("freedreno/ir3: Push UBOs to constant file")
+Closes: https://gitlab.freedesktop.org/mesa/mesa/-/work_items/17530
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47852>
+---
+diff --git a/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c b/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c
+index 4e336677d6d..63fd5484220 100644
+--- a/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c
++++ b/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c
+@@ -31,8 +31,17 @@ get_ubo_load_range(nir_shader *nir, nir_intrinsic_instr *instr,
+    if (size == ~0)
+       return false;
+ 
++   /* It is implicitly assumed in multiple places that `start <= end` so make
++    * sure the calculation of `end` doesn't overflow. This usually cannot happen
++    * since the maximum UBO size is much smaller than that but can be triggered
++    * with large out-of-bounds constant offsets.
++    */
++   uint64_t end = align64((uint64_t)offset + (uint64_t)size, alignment * 16);
++   if (end > UINT32_MAX)
++      return false;
++
+    r->start = ROUND_DOWN_TO(offset, alignment * 16);
+-   r->end = align(offset + size, alignment * 16);
++   r->end = (uint32_t)end;
+ 
+    return true;
+ }
