@@ -2,7 +2,7 @@
 # gamescope launcher, and the ARM-Proton compat-tool plumbing.
 pkgname=steamling-steam
 pkgver=0.2.2
-pkgrel=10
+pkgrel=11
 pkgdesc="Native ARM64 Steam Big Picture (gamescope) for the RP6 — installer + launcher"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -35,10 +35,16 @@ source=('steamling-steam-install' 'steamling-steam' 'steamling-steam-splash.sh' 
         'steamling-oobe-marker' 'steamling-oobe-marker.service'
         'steamling-steam-overlay.conf'
         'steamling-gamemode.target' 'gamescope-portals.conf' 'kde.portal'
-        'gamescope-session.service' 'steamling-upscaler-look@.service')
+        'gamescope-session.service' 'steamling-upscaler-look@.service'
+        'tile-heroic-capsule.png' 'tile-heroic-wide.png' 'tile-heroic-hero.png' 'tile-heroic-logo.png' 'tile-heroic-icon.png'
+        'tile-moonlight-capsule.png' 'tile-moonlight-wide.png' 'tile-moonlight-hero.png' 'tile-moonlight-logo.png' 'tile-moonlight-icon.png'
+        'tile-chiaki-ng-capsule.png' 'tile-chiaki-ng-wide.png' 'tile-chiaki-ng-hero.png' 'tile-chiaki-ng-logo.png' 'tile-chiaki-ng-icon.png'
+        'tile-greenlight-capsule.png' 'tile-greenlight-wide.png' 'tile-greenlight-hero.png' 'tile-greenlight-logo.png' 'tile-greenlight-icon.png')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP'
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/steamling-steam-install" "${pkgdir}/usr/bin/steamling-steam-install"
@@ -49,6 +55,13 @@ package() {
   ln -sf steamlingd "${pkgdir}/usr/lib/steamling/steamling-x-window-size"
   # lives here, not in steamling-emulation: it must still run (and prune) after the layer is removed
   ln -sf ../lib/steamling/steamlingd "${pkgdir}/usr/bin/steamling-steam-sync"
+  # Its pictures for the apps it adds (scripts/render-steam-tiles.py). ES-DE brings its own.
+  local app part
+  for app in heroic moonlight chiaki-ng greenlight; do
+    for part in capsule wide hero logo icon; do
+      install -Dm644 "${srcdir}/tile-${app}-${part}.png" "${pkgdir}/usr/share/steamling/steam-tiles/${app}/${part}.png"
+    done
+  done
   install -Dm755 "${srcdir}/steam"                 "${pkgdir}/usr/bin/steam"
   install -Dm644 "${srcdir}/steam.desktop"         "${pkgdir}/usr/share/applications/steam.desktop"
   # The native ARM client is not a system package, so nothing else provides the themed `steam`

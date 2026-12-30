@@ -19,11 +19,14 @@ const TAG: &str = "Steamling";
 const HEROIC: &str = "/usr/bin/heroic";
 // Streaming apps get a tile once installed. Greenlight is a Flatpak (system-wide or --user, as
 // the cloud gaming guide has it), so it is looked for in both places.
-const STREAMERS: [(&str, &str); 2] = [("Moonlight", "/usr/bin/moonlight"), ("chiaki-ng", "/usr/bin/chiaki")];
+const STREAMERS: [(&str, &str, &str); 2] =
+    [("Moonlight", "/usr/bin/moonlight", "moonlight"), ("chiaki-ng", "/usr/bin/chiaki", "chiaki-ng")];
 const GREENLIGHT: &str = "io.github.unknownskl.greenlight";
 const FLATPAK: &str = "/usr/bin/flatpak";
 const ES_DE_ICON: &str = "/opt/steamling/es-de/icon.png";
 const ES_DE_ART: &str = "/opt/steamling/es-de/steam";
+/// The other apps' pictures (steamling-steam), a folder each, with its icon.
+const TILES: &str = "/usr/share/steamling/steam-tiles";
 /// Steam's name for each picture of a shortcut, after its appid, and ours.
 const ART: [(&str, &str); 4] = [("p", "capsule"), ("", "wide"), ("_hero", "hero"), ("_logo", "logo")];
 const TYPE_MAP: u8 = 0x00;
@@ -305,13 +308,31 @@ fn favorites(home: &str) -> Vec<Vdf> {
         .collect()
 }
 
-/// ES-DE's own entry, with its icon.
-fn es_de(home: &str) -> Vdf {
-    let mut entry = make_entry(home, "ES-DE", ES_DE_EXE, LAUNCH);
-    if let Vdf::Map(m) = &mut entry {
-        insert(m, "icon".into(), Vdf::Str(ES_DE_ICON.into()));
+/// An app's tile, and the folder of its pictures.
+struct Tile {
+    entry: Vdf,
+    appid: u32,
+    art: PathBuf,
+}
+
+impl Tile {
+    fn new(home: &str, name: &str, exe: &str, options: &str, icon: &Path, art: PathBuf) -> Tile {
+        let mut entry = make_entry(home, name, exe, options);
+        if let (Vdf::Map(m), true) = (&mut entry, icon.is_file()) {
+            insert(m, "icon".into(), Vdf::Str(icon.to_string_lossy().into_owned()));
+        }
+        Tile { entry, appid: app_id(name, exe), art }
     }
-    entry
+
+    fn es_de(home: &str) -> Tile {
+        Tile::new(home, "ES-DE", ES_DE_EXE, LAUNCH, Path::new(ES_DE_ICON), ES_DE_ART.into())
+    }
+
+    /// One of the other apps, with its pictures in `folder` of TILES.
+    fn app(home: &str, name: &str, exe: &str, options: &str, folder: &str) -> Tile {
+        let art = Path::new(TILES).join(folder);
+        Tile::new(home, name, &format!("\"{exe}\""), options, &art.join("icon.png"), art)
+    }
 }
 
 /// Puts the pictures in `art` where Steam looks for a shortcut's own artwork. One that is there
@@ -426,23 +447,27 @@ fn flatpak_installed(home: &str, app: &str) -> bool {
 pub fn run(_args: &[&str]) -> i32 {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/root".into());
     // What's installed decides the tiles: a removed layer's entries are pruned with it.
-    let mut desired = Vec::new();
-    let with_es_de = Path::new("/usr/bin/es-de").exists() && Path::new(PLAY).exists();
-    if with_es_de {
-        desired.push(es_de(&home));
-        desired.extend(favorites(&home));
+    let mut tiles = Vec::new();
+    let mut games = Vec::new();
+    if Path::new("/usr/bin/es-de").exists() && Path::new(PLAY).exists() {
+        tiles.push(Tile::es_de(&home));
+        games = favorites(&home);
     }
+    // ES-DE's entry comes first, then its favorites, then the other apps
+    let first = tiles.len();
     if Path::new(HEROIC).exists() {
-        desired.push(make_entry(&home, "Heroic Games Launcher", &format!("\"{HEROIC}\""), ""));
+        tiles.push(Tile::app(&home, "Heroic Games Launcher", HEROIC, "", "heroic"));
     }
-    for (name, exe) in STREAMERS {
+    for (name, exe, folder) in STREAMERS {
         if Path::new(exe).exists() {
-            desired.push(make_entry(&home, name, &format!("\"{exe}\""), ""));
+            tiles.push(Tile::app(&home, name, exe, "", folder));
         }
     }
     if Path::new(FLATPAK).exists() && flatpak_installed(&home, GREENLIGHT) {
-        desired.push(make_entry(&home, "Greenlight", &format!("\"{FLATPAK}\""), &format!("run {GREENLIGHT}")));
+        tiles.push(Tile::app(&home, "Greenlight", FLATPAK, &format!("run {GREENLIGHT}"), "greenlight"));
     }
+    let entries = |t: &[Tile]| t.iter().map(|t| t.entry.clone()).collect::<Vec<_>>();
+    let desired = [entries(&tiles[..first]), games, entries(&tiles[first..])].concat();
     let userdata = format!("{home}/.local/share/Steam/userdata");
     for account in crate::sys::list(&userdata) {
         let cfgdir = Path::new(&userdata).join(&account).join("config");
@@ -452,9 +477,9 @@ pub fn run(_args: &[&str]) -> i32 {
         if let Err(e) = sync(&cfgdir, &desired) {
             eprintln!("[steamling-steam-sync] {}: {e}", cfgdir.display());
         }
-        if with_es_de {
-            if let Err(e) = artwork(&cfgdir, app_id("ES-DE", ES_DE_EXE), Path::new(ES_DE_ART)) {
-                eprintln!("[steamling-steam-sync] {}: ES-DE's artwork: {e}", cfgdir.display());
+        for tile in &tiles {
+            if let Err(e) = artwork(&cfgdir, tile.appid, &tile.art) {
+                eprintln!("[steamling-steam-sync] {}: {}: {e}", cfgdir.display(), tile.art.display());
             }
         }
     }
@@ -528,7 +553,7 @@ mod tests {
     }
 
     #[test]
-    fn es_de_gets_its_artwork_and_the_users_own_stays() {
+    fn a_tile_gets_its_artwork_and_the_users_own_stays() {
         let dir = std::env::temp_dir().join(format!("steamlingd-artwork-{}", std::process::id()));
         let (cfg, art) = (dir.join("config"), dir.join("art"));
         fs::create_dir_all(cfg.join("grid")).unwrap();
@@ -557,10 +582,16 @@ mod tests {
         // an entry from before gets the icon, one the user picked stays
         let icon = |e: &Vdf| e.get("icon").cloned();
         let old = make_entry("/home/deck", "ES-DE", ES_DE_EXE, LAUNCH);
-        assert_eq!(icon(&renewed(&old, &es_de("/home/deck"))), Some(Vdf::Str(ES_DE_ICON.into())));
+        let ours = art.join("logo.png");
+        let tile = Tile::new("/home/deck", "ES-DE", ES_DE_EXE, LAUNCH, &ours, art.clone());
+        assert_eq!(tile.appid, id);
+        assert_eq!(icon(&renewed(&old, &tile.entry)), Some(Vdf::Str(ours.to_string_lossy().into_owned())));
+        // no icon to give, so none is named
+        let bare = Tile::new("/home/deck", "ES-DE", ES_DE_EXE, LAUNCH, &art.join("none.png"), art.clone());
+        assert_eq!(icon(&bare.entry), Some(Vdf::Str(String::new())));
         let Vdf::Map(mut m) = old else { panic!() };
         insert(&mut m, "icon".into(), Vdf::Str("/mine.png".into()));
-        assert_eq!(icon(&renewed(&Vdf::Map(m), &es_de("/home/deck"))), Some(Vdf::Str("/mine.png".into())));
+        assert_eq!(icon(&renewed(&Vdf::Map(m), &tile.entry)), Some(Vdf::Str("/mine.png".into())));
         fs::remove_dir_all(dir).unwrap();
     }
 
