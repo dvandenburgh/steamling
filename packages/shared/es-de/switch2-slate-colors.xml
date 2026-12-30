@@ -1,0 +1,16 @@
+<theme>
+    <view name="system, gamelist">
+        <image name="band1">
+            <color>E60012</color>
+        </image>
+        <image name="band2">
+            <color>FF6B4A</color>
+        </image>
+        <image name="band3">
+            <color>58B8E0</color>
+        </image>
+        <image name="band4">
+            <color>1D1D1F</color>
+        </image>
+    </view>
+</theme>

@@ -1,0 +1,8 @@
+The Nintendo Switch 2 pictures added to ES-DE's own themes
+
+The logo is art/logos/switch2.svg of the Carbon theme, https://github.com/fabricecaruso/es-theme-carbon,
+recoloured and cropped. Carbon is licensed CC BY-NC-SA, and so are these pictures: name the
+source, share them alike, and don't sell them. The year under the logo is set in the lettering of
+ES-DE's Linear theme, which has the MIT license.
+
+Nintendo Switch and its logo are trademarks of Nintendo, which has nothing to do with this package.

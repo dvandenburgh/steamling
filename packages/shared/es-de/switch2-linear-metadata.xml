@@ -1,0 +1,19 @@
+<theme>
+    <variables>
+        <systemName>Nintendo Switch 2</systemName>
+        <systemDescription>The Nintendo Switch 2 is Nintendo's follow-up to the Switch, released worldwide on June 5, 2025. It keeps the idea of one console for the TV and for the road, with a larger 1080p screen, controllers that hold on with magnets and can be used as a mouse, and a dock that puts out up to 4K. It plays most games made for the first Switch as well as its own.</systemDescription>
+        <systemManufacturer>Nintendo</systemManufacturer>
+        <systemReleaseYear>2025</systemReleaseYear>
+        <systemReleaseDate>2025-06-05</systemReleaseDate>
+        <systemReleaseDateFormated>June 5, 2025</systemReleaseDateFormated>
+        <systemHardwareType>Console</systemHardwareType>
+        <systemCoverSize>105-170</systemCoverSize>
+        <systemCoverSizeType>portrait</systemCoverSizeType>
+        <systemColor>e60012</systemColor>
+        <systemColorPalette1>E60012</systemColorPalette1>
+        <systemColorPalette2>FF6B4A</systemColorPalette2>
+        <systemColorPalette3>58B8E0</systemColorPalette3>
+        <systemColorPalette4>1D1D1F</systemColorPalette4>
+        <systemCartSize>5-7</systemCartSize>
+    </variables>
+</theme>

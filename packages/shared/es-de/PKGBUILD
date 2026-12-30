@@ -4,7 +4,7 @@
 # version is the same URL with the version changed, and a new sha256.
 pkgname=es-de
 pkgver=3.5.0
-pkgrel=4
+pkgrel=5
 pkgdesc="ES-DE frontend for browsing and launching games (official aarch64 AppImage, unpacked)"
 arch=('aarch64')
 url="https://es-de.org"
@@ -20,9 +20,13 @@ source=("ES-DE-${pkgver}.AppImage::https://packages.es-de.org/release/${pkgver}/
         'es-de-wrapper'
         'es-de.desktop'
         'es-de-icon.png'
-        'es-de-logo.png' 'steam-capsule.png' 'steam-wide.png' 'steam-hero.png')
+        'es-de-logo.png' 'steam-capsule.png' 'steam-wide.png' 'steam-hero.png'
+        'switch2-linear-art.webp' 'switch2-linear-logo.svg' 'switch2-linear-metadata.xml' 'switch2-linear-label.xml'
+        'switch2-modern-art.webp' 'switch2-modern-legacy.webp'
+        'switch2-slate-logo.svg' 'switch2-slate-colors.xml' 'switch2-slate-info.xml' 'switch2-credits.txt')
 sha256sums=('b6d34657842db89628d5bc42ed465b605108b45cb1d16b15332d6c9f60136a4b' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP'
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 noextract=("ES-DE-${pkgver}.AppImage")
 
 # Unpacked here instead of run as an AppImage. A running AppImage reads its own files through a
@@ -45,9 +49,33 @@ build() {
   [ -x app/usr/bin/es-de ] || { echo "es-de: the unpacked image has no usr/bin/es-de" >&2; return 1; }
 }
 
+# ES-DE's own themes know every system but the Switch 2, and write its name where the others have a
+# picture. A theme that has files for it by now keeps them.
+switch2_art() {
+  local themes to from
+  themes=$(find "${pkgdir}/opt/steamling/es-de/app" -type d -name linear-es-de -path '*/themes/*' -printf '%h' -quit)
+  [ -n "${themes}" ] || { echo "es-de: no themes in the unpacked image" >&2; return 1; }
+  while read -r from to; do
+    [ -d "${themes}/${to%%/*}" ] || { echo "es-de: no theme ${to%%/*} in the unpacked image" >&2; return 1; }
+    [ -e "${themes}/${to}" ] || install -Dm644 "${srcdir}/switch2-${from}" "${themes}/${to}"
+  done <<'END'
+linear-art.webp linear-es-de/system/systemart/switch2.webp
+linear-logo.svg linear-es-de/system/logos/switch2.svg
+linear-metadata.xml linear-es-de/system/metadata/switch2.xml
+linear-label.xml linear-es-de/system/metadata-custom/switch2.xml
+modern-art.webp modern-es-de/art/switch2.webp
+modern-legacy.webp modern-es-de/art_legacy/switch2.webp
+slate-logo.svg slate-es-de/switch2/images/logo.svg
+slate-colors.xml slate-es-de/switch2/colors.xml
+slate-info.xml slate-es-de/switch2/systeminfo.xml
+END
+  install -Dm644 "${srcdir}/switch2-credits.txt" "${pkgdir}/usr/share/licenses/es-de/switch2-credits.txt"
+}
+
 package() {
   install -d "${pkgdir}/opt/steamling/es-de"
   cp -a "${srcdir}/app" "${pkgdir}/opt/steamling/es-de/app"
+  switch2_art
   install -Dm755 "${srcdir}/es-de-wrapper" "${pkgdir}/usr/bin/es-de"
   # The AppImage hides its icon inside the squashfs, so the desktop entry needs its own copy.
   install -Dm644 "${srcdir}/es-de-icon.png" "${pkgdir}/opt/steamling/es-de/icon.png"

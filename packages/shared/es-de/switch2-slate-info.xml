@@ -1,0 +1,25 @@
+<theme>
+    <view name="system">
+        <text name="info1">
+            <text>Manufacturer:  Nintendo</text>
+        </text>
+        <text name="info2">
+            <text>Released:  2025</text>
+        </text>
+        <text name="info3">
+            <text>CPU:  ARM 8 Cortex-A78C cores</text>
+        </text>
+        <text name="info4">
+            <text>RAM:  12 GB LPDDR5X</text>
+        </text>
+        <text name="info5">
+            <text>Graphics:  1536 Ampere-based CUDA cores</text>
+        </text>
+        <text name="info6">
+            <text>Screen:  7.9-inch, 1920×1080 LCD, up to 120 Hz</text>
+        </text>
+        <text name="info7">
+            <text>Docked:  up to 3840×2160 at 60 Hz</text>
+        </text>
+    </view>
+</theme>
