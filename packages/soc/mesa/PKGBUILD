@@ -6,7 +6,7 @@ pkgname=(mesa vulkan-freedreno)
 epoch=2
 pkgver=26.3.3
 _srcver=${pkgver}
-pkgrel=7
+pkgrel=8
 pkgdesc="Mesa trimmed for Qualcomm handhelds: freedreno GL + turnip Vulkan, SoC-tuned (${pkgver})"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -115,6 +115,9 @@ options=(!lto)
 # the end of Nanite's list; the writes were dropped, and walls and floors were missing (armada).
 # 0103: a constant buffer read far past its end no longer turns the range to preload inside out (main).
 # 0104: a shader that needs more private memory than the GPU has is refused, not a crash later (main).
+# 0105: a read from a small constant buffer counts its base, so the right part is loaded ahead (main).
+# 0106: the pass that tidies up jumps no longer starts over for each block it removes, which took a
+# third of the time to compile shaders with thousands of blocks (main).
 source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0001-tu-Synchronize-access-between-no-rast-order-and-rast.patch'
         '0002-tu-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
@@ -171,7 +174,9 @@ source=("https://archive.mesa3d.org/mesa-${_srcver}.tar.xz"
         '0101-freedreno-Add-numnonposvar-alignment-quirk-for-a7xx-gen1-gen2.patch'
         '0102-nir-keep-the-32-bit-wrap-of-shifted-offsets.patch'
         '0103-ir3-analyze_ubo_ranges-fix-range-end-overflow.patch'
-        '0104-ir3-Reject-shaders-that-exceed-pvtmem-size.patch')
+        '0104-ir3-Reject-shaders-that-exceed-pvtmem-size.patch'
+        '0105-ir3-analyze_ubo_ranges-take-global-BASE-into-account.patch'
+        '0106-ir3-legalize-defer-block-removal-in-opt_jump.patch')
 sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             'b302a6716d00d24cb33aaef758cc95a5b78bfc348cd4d103a66b673ae9125e42'
             '59aacd0c04f838834121822887e9c2218ba7d56012c8433696632d72fb619903'
@@ -228,7 +233,9 @@ sha256sums=('36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025'
             '76f28989495ad1b91a70e27a13a20ccea40fe50172f0076dd312ec06b68eab04'
             '634b15bb8ef27a2a16b2c341e3f642d3341bb834560ab7a5895dab21ce58fe99'
             '8c26382ecf6da11094e7df01592fd8dfb73dbe1b433dd093ca474ffe46fe004d'
-            'fe2b4ce3ae847c78e558e373e7581ba26cf138dd2998c0f58720575f1c1eb189')
+            'fe2b4ce3ae847c78e558e373e7581ba26cf138dd2998c0f58720575f1c1eb189'
+            '78d864c233dc0a49f42079ab0b0850546862679d560ef5e6bbf7881c4ec26197'
+            '305b91b66ea82f5ac049e1900d133e0a444bf2263e78cbb9593f17ea0d65e45b')
 
 prepare() {
   cd "mesa-${_srcver}"

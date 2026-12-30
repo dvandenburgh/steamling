@@ -1,0 +1,35 @@
+From 11acc2d99cef114895f1bdf1727a84bfa4de043d Mon Sep 17 00:00:00 2001
+From: Job Noorman <jnoorman@igalia.com>
+Date: Tue, 29 Dec 2026 15:06:19 +0100
+Subject: [PATCH] ir3/analyze_ubo_ranges: take global BASE into account
+
+When calculating the range of a UBO access in get_ubo_load_range, we
+don't take the BASE into account. @load_ubo doesn't have BASE but
+@load_global_offset does. This potentially results in uniform global
+loads (usually resulting from inline UBOs) being incorrectly lowered to
+ldg.k.
+
+Note that CTS doesn't seem to trigger this because it only tests inline
+UBOs with constant offsets up to 12B. Since ranges get aligned to 16B,
+this never causes issues.
+
+Signed-off-by: Job Noorman <jnoorman@igalia.com>
+Fixes: 6d6efc332ad ("ir3: enable opt_offsets for load/store_global_offset")
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47856>
+---
+ src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c b/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c
+index 63fd5484220..8157455527a 100644
+--- a/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c
++++ b/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c
+@@ -22,6 +22,8 @@ get_ubo_load_range(nir_shader *nir, nir_intrinsic_instr *instr,
+     */
+    if (nir_src_is_const(instr->src[1])) {
+       offset = nir_src_as_uint(instr->src[1]);
++      if (nir_intrinsic_has_base(instr))
++         offset += nir_intrinsic_base(instr);
+       if (nir_intrinsic_has_offset_shift(instr))
+          offset <<= nir_intrinsic_offset_shift(instr);
+       size = nir_intrinsic_dest_components(instr) * 4;
