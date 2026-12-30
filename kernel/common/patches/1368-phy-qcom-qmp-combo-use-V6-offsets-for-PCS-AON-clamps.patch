@@ -1,0 +1,57 @@
+From 478797c9284d2ad85a2fd1f61ba021932099b36e Mon Sep 17 00:00:00 2001
+From: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>
+Date: Mon, 2 Nov 2026 14:59:34 +0100
+Subject: [PATCH] phy: qcom: qmp-combo: Use V6 offsets for PCS-AON clamps
+
+These V6 combo PHYs were configured with the V3 resource-offset table,
+which omits their PCS-AON window. Autonomous-mode suspend therefore
+cannot reach the HPG-required clamp register.
+
+Select the existing V6 offsets for SAR2130P, SM8475, SM8550, and
+SM8650.
+
+Signed-off-by: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>
+Reviewed-by: Abel Vesa <abel.vesa@oss.qualcomm.com>
+Reviewed-by: Manivannan Sadhasivam <manivannan.sadhasivam@oss.qualcomm.com>
+Link: https://patch.msgid.link/20261102-topic-qmp_aon_clamp-v1-3-141c2cb6cdf6@oss.qualcomm.com
+Signed-off-by: Vinod Koul <vkoul@kernel.org>
+---
+diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+@@ -2779,7 +2779,7 @@
+ };
+ 
+ static const struct qmp_phy_cfg sar2130p_usb3dpphy_cfg = {
+-	.offsets		= &qmp_combo_offsets_v3,
++	.offsets		= &qmp_combo_offsets_v6,
+ 
+ 	.serdes_tbl		= sar2130p_usb3_serdes_tbl,
+ 	.serdes_tbl_num		= ARRAY_SIZE(sar2130p_usb3_serdes_tbl),
+@@ -3210,7 +3210,7 @@
+ };
+ 
+ static const struct qmp_phy_cfg sm8475_usb3dpphy_cfg = {
+-	.offsets		= &qmp_combo_offsets_v3,
++	.offsets		= &qmp_combo_offsets_v6,
+ 
+ 	.serdes_tbl		= sar2130p_usb3_serdes_tbl,
+ 	.serdes_tbl_num		= ARRAY_SIZE(sar2130p_usb3_serdes_tbl),
+@@ -3255,7 +3255,7 @@
+ };
+ 
+ static const struct qmp_phy_cfg sm8550_usb3dpphy_cfg = {
+-	.offsets		= &qmp_combo_offsets_v3,
++	.offsets		= &qmp_combo_offsets_v6,
+ 
+ 	.serdes_tbl		= sm8550_usb3_serdes_tbl,
+ 	.serdes_tbl_num		= ARRAY_SIZE(sm8550_usb3_serdes_tbl),
+@@ -3300,7 +3300,7 @@
+ };
+ 
+ static const struct qmp_phy_cfg sm8650_usb3dpphy_cfg = {
+-	.offsets		= &qmp_combo_offsets_v3,
++	.offsets		= &qmp_combo_offsets_v6,
+ 
+ 	.serdes_tbl		= sm8550_usb3_serdes_tbl,
+ 	.serdes_tbl_num		= ARRAY_SIZE(sm8550_usb3_serdes_tbl),
