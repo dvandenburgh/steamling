@@ -1,4 +1,8 @@
 <theme>
+    <!-- The theme looks for a consolegame.svg, and this one is a photo. -->
+    <variables>
+        <systemConsoleImage>./switch2/images/consolegame.webp</systemConsoleImage>
+    </variables>
     <view name="system">
         <text name="info1">
             <text>Manufacturer:  Nintendo</text>

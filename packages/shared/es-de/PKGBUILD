@@ -4,7 +4,7 @@
 # version is the same URL with the version changed, and a new sha256.
 pkgname=es-de
 pkgver=3.5.0
-pkgrel=5
+pkgrel=6
 pkgdesc="ES-DE frontend for browsing and launching games (official aarch64 AppImage, unpacked)"
 arch=('aarch64')
 url="https://es-de.org"
@@ -23,10 +23,11 @@ source=("ES-DE-${pkgver}.AppImage::https://packages.es-de.org/release/${pkgver}/
         'es-de-logo.png' 'steam-capsule.png' 'steam-wide.png' 'steam-hero.png'
         'switch2-linear-art.webp' 'switch2-linear-logo.svg' 'switch2-linear-metadata.xml' 'switch2-linear-label.xml'
         'switch2-modern-art.webp' 'switch2-modern-legacy.webp'
-        'switch2-slate-logo.svg' 'switch2-slate-colors.xml' 'switch2-slate-info.xml' 'switch2-credits.txt')
+        'switch2-slate-logo.svg' 'switch2-slate-console.webp' 'switch2-slate-colors.xml' 'switch2-slate-info.xml'
+        'switch2-credits.txt')
 sha256sums=('b6d34657842db89628d5bc42ed465b605108b45cb1d16b15332d6c9f60136a4b' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 noextract=("ES-DE-${pkgver}.AppImage")
 
 # Unpacked here instead of run as an AppImage. A running AppImage reads its own files through a
@@ -66,6 +67,7 @@ linear-label.xml linear-es-de/system/metadata-custom/switch2.xml
 modern-art.webp modern-es-de/art/switch2.webp
 modern-legacy.webp modern-es-de/art_legacy/switch2.webp
 slate-logo.svg slate-es-de/switch2/images/logo.svg
+slate-console.webp slate-es-de/switch2/images/consolegame.webp
 slate-colors.xml slate-es-de/switch2/colors.xml
 slate-info.xml slate-es-de/switch2/systeminfo.xml
 END
