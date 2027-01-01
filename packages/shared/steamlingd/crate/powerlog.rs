@@ -55,14 +55,21 @@ fn cpu_times(buf: &mut String) -> HashMap<i32, (String, u64)> {
         if !ok {
             continue;
         }
-        // comm can hold spaces and parentheses: it runs from the first '(' to the last ')'.
-        let (Some(open), Some(close)) = (buf.find('('), buf.rfind(')')) else { continue };
-        let fields: Vec<&str> = buf[close + 1..].split_whitespace().collect();
-        let (Some(u), Some(s)) = (fields.get(11), fields.get(12)) else { continue };
-        let (Ok(u), Ok(s)) = (u.parse::<u64>(), s.parse::<u64>()) else { continue };
-        out.insert(pid, (buf[open + 1..close].to_string(), u + s));
+        if let Some((name, ticks)) = process_time(buf) {
+            out.insert(pid, (name.to_string(), ticks));
+        }
     }
     out
+}
+
+/// Stop after utime and stime. The command name can itself contain spaces and parentheses.
+fn process_time(stat: &str) -> Option<(&str, u64)> {
+    let (_, rest) = stat.split_once('(')?;
+    let (name, times) = rest.rsplit_once(')')?;
+    let mut fields = times.split_ascii_whitespace();
+    let user = fields.nth(11)?.parse::<u64>().ok()?;
+    let system = fields.next()?.parse::<u64>().ok()?;
+    Some((name, user.checked_add(system)?))
 }
 
 fn prune() {
@@ -82,24 +89,22 @@ pub fn top(
     hz: f64,
     elapsed: f64,
 ) -> (String, i64) {
-    let (mut top, mut top_ticks) = ("-".to_string(), 0u64);
+    let (mut top, mut top_ticks, mut winner) = ("-", 0u64, i32::MAX);
     // Ties go to the lowest pid, so the pick doesn't depend on the map's order.
-    let mut pids: Vec<&i32> = cur.keys().collect();
-    pids.sort();
-    for pid in pids {
-        let (comm, ticks) = &cur[pid];
+    for (pid, (comm, ticks)) in cur {
         if *pid == me {
             continue;
         }
         let Some((_, before)) = prev.get(pid) else { continue };
         let d = ticks.saturating_sub(*before);
-        if d > top_ticks {
-            top = comm.clone();
+        if d > top_ticks || (d != 0 && d == top_ticks && *pid < winner) {
+            top = comm;
             top_ticks = d;
+            winner = *pid;
         }
     }
     let pct = (100.0 * top_ticks as f64 / hz / elapsed.max(1.0)).round_ties_even() as i64;
-    (top, pct)
+    (top.to_string(), pct)
 }
 
 pub fn run() -> Result<()> {
@@ -196,6 +201,17 @@ pub fn run() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_only_the_two_cpu_times_and_breaks_ties_by_pid() {
+        let line = "12 (game (main)) S 1 2 3 4 5 6 7 8 9 10 11 12 999";
+        assert_eq!(process_time(line), Some(("game (main)", 23)));
+        assert_eq!(process_time("12 (game) S 1"), None);
+        let prev = [(9, ("a".into(), 1)), (2, ("b".into(), 3))].into();
+        let cur = [(9, ("a".into(), 11)), (2, ("b".into(), 13))].into();
+        assert_eq!(top(&prev, &cur, 1, 100.0, 1.0), ("b".into(), 10));
+        assert_eq!(top(&cur, &cur, 1, 100.0, 1.0), ("-".into(), 0));
+    }
 
     #[test]
     fn top_skips_itself_and_new_pids() {

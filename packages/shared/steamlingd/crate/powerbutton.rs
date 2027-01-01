@@ -79,6 +79,7 @@ fn power_keys() -> Vec<Dev> {
         .filter(|name| evdev::may_have_any_key(name, &[KEY_POWER]))
         .filter_map(|name| Dev::open(&format!("/dev/input/{name}")))
         .filter(|dev| dev.has_any_key(&[KEY_POWER]))
+        .inspect(|dev| dev.only_keys(&[KEY_POWER]))
         .collect()
 }
 

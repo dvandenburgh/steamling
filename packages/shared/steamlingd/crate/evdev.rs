@@ -28,8 +28,43 @@ pub fn bit(bits: &[u8], code: u16) -> bool {
     bits.get(code as usize / 8).is_some_and(|b| b >> (code % 8) & 1 == 1)
 }
 
+// evdev's bits_from_user rejects a partial long, even for the event types where
+// the only bit we need fits in a byte. An ignored type mask lets every stick motion through.
+fn key_masks(codes: &[u16]) -> ([u8; size_of::<libc::c_ulong>()], [u8; KEY_BYTES]) {
+    let types: libc::c_ulong = 1 << EV_KEY;
+    let mut keys = [0u8; KEY_BYTES];
+    for &code in codes {
+        keys[code as usize / 8] |= 1 << (code % 8);
+    }
+    (types.to_ne_bytes(), keys)
+}
+
 pub struct Dev {
     pub fd: OwnedFd,
+}
+
+/// Listen before scanning. A new event node may only be readable after udev sets its permissions.
+pub fn new_devices() -> Option<OwnedFd> {
+    watch(c"/dev/input")
+}
+
+fn watch(dir: &std::ffi::CStr) -> Option<OwnedFd> {
+    // SAFETY: takes flags only and returns a fresh descriptor or -1.
+    let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
+    if fd < 0 {
+        return None;
+    }
+    // SAFETY: just opened and owned here.
+    let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+    let events = libc::IN_CREATE | libc::IN_MOVED_TO | libc::IN_ATTRIB;
+    // SAFETY: dir is terminated and valid for the call.
+    (unsafe { libc::inotify_add_watch(fd.as_raw_fd(), dir.as_ptr(), events) } >= 0).then_some(fd)
+}
+
+pub fn drain_changes(fd: &OwnedFd) {
+    let mut buf = [0u8; 4096];
+    // SAFETY: reads at most the size of the buffer, until the nonblocking queue is empty.
+    while unsafe { libc::read(fd.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) } > 0 {}
 }
 
 impl Dev {
@@ -56,10 +91,8 @@ impl Dev {
     /// Has the kernel pass on only these keys, so nothing else wakes the reader. What's down can still
     /// be asked for every key.
     pub fn only_keys(&self, codes: &[u16]) {
-        let mut keys = [0u8; KEY_BYTES];
-        codes.iter().for_each(|&c| keys[c as usize / 8] |= 1 << (c % 8));
-        // the first says which types of event there are at all
-        for (kind, bits) in [(0, &[1u8 << EV_KEY][..]), (EV_KEY as u32, &keys[..])] {
+        let (types, keys) = key_masks(codes);
+        for (kind, bits) in [(0, &types[..]), (EV_KEY as u32, &keys[..])] {
             let mask = Mask { kind, len: bits.len() as u32, bits: bits.as_ptr() as u64 };
             // SAFETY: the mask and the bits it points at outlive the call.
             unsafe { libc::ioctl(self.fd.as_raw_fd(), EVIOCSMASK as _, &mask) };
@@ -106,6 +139,43 @@ pub fn key_events(buf: &[u8]) -> impl Iterator<Item = (u16, i32)> + '_ {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn both_masks_use_whole_kernel_words_and_only_the_requested_keys() {
+        for codes in [&[114, 115][..], &[116], &[0x13a, 0x13b]] {
+            let (types, keys) = key_masks(codes);
+            for mask in [&types[..], &keys[..]] {
+                assert_eq!(mask.len() % size_of::<libc::c_ulong>(), 0);
+            }
+            assert_eq!(libc::c_ulong::from_ne_bytes(types), 1 << EV_KEY);
+            for code in 0..=KEY_MAX as u16 {
+                assert_eq!(bit(&keys, code), codes.contains(&code));
+            }
+        }
+    }
+
+    #[test]
+    fn input_watch_wakes_on_arrival_and_permission_changes() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("steamling-input-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let name = std::ffi::CString::new(dir.as_os_str().as_encoded_bytes()).unwrap();
+        let fd = watch(&name).unwrap();
+        let ready = || {
+            let mut p = libc::pollfd { fd: fd.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+            // SAFETY: one valid pollfd.
+            unsafe { libc::poll(&mut p, 1, 0) == 1 }
+        };
+        let node = dir.join("event0");
+        fs::write(&node, "").unwrap();
+        assert!(ready());
+        drain_changes(&fd);
+        assert!(!ready());
+        fs::set_permissions(&node, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(ready());
+        fs::remove_dir_all(dir).unwrap();
+        assert!(watch(&name).is_none());
+    }
 
     #[test]
     fn ioctl_numbers() {

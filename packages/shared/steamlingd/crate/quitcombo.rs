@@ -8,7 +8,7 @@
 use crate::evdev::{self, Dev};
 use crate::sys;
 use std::fs;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsRawFd, RawFd};
 use std::time::Duration;
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
@@ -156,23 +156,8 @@ fn find_pads(pads: &mut Vec<Pad>) {
     }
 }
 
-/// Told of every device that comes. It can't be opened until udev has set who may, which is a change
-/// of its attributes.
-fn new_devices() -> Option<OwnedFd> {
-    // SAFETY: a new descriptor, or -1.
-    unsafe {
-        let fd = libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC);
-        if fd < 0 {
-            return None;
-        }
-        let fd = OwnedFd::from_raw_fd(fd);
-        libc::inotify_add_watch(fd.as_raw_fd(), c"/dev/input".as_ptr(), libc::IN_CREATE | libc::IN_ATTRIB);
-        Some(fd)
-    }
-}
-
 fn run(emulator: libc::pid_t, gone: RawFd, ask: Ask) {
-    let devices = new_devices();
+    let devices = evdev::new_devices();
     let mut pads = Vec::new();
     find_pads(&mut pads);
     loop {
@@ -190,9 +175,9 @@ fn run(emulator: libc::pid_t, gone: RawFd, ask: Ask) {
         let mut happened = fds[2..].iter().map(|f| f.revents != 0);
         pads.retain_mut(|p| !happened.next().unwrap_or(false) || p.read());
         if fds[1].revents != 0 {
-            let mut buf = [0u8; 4096];
-            // SAFETY: reads into a buffer of the length given. What it says doesn't matter.
-            while unsafe { libc::read(fds[1].fd, buf.as_mut_ptr().cast(), buf.len()) } > 0 {}
+            if let Some(fd) = &devices {
+                evdev::drain_changes(fd);
+            }
             find_pads(&mut pads);
         }
         for pad in &mut pads {
@@ -328,6 +313,7 @@ fn top_window(conn: &RustConnection, of: Window, depth: u32, wanted: &impl Fn(Wi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::fd::{FromRawFd, OwnedFd};
     use std::process::{Child, Command};
     use x11rb::protocol::xproto::{CreateWindowAux, PropMode, WindowClass};
     use x11rb::protocol::Event;

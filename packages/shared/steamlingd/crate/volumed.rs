@@ -37,7 +37,8 @@ const SINK: &str = "@DEFAULT_AUDIO_SINK@";
 const STEP: &str = "5%";
 const REPEAT_DELAY: Duration = Duration::from_millis(350); // hold this long before auto-repeat (keyboard-like)
 const REPEAT_INTERVAL: Duration = Duration::from_millis(120); // then step this often while held (~40%/s at 5%)
-const RESCAN: Duration = Duration::from_secs(5); // re-enumerate devices that (dis)appeared
+const RESCAN: Duration = Duration::from_secs(60); // insurance against missed device changes
+const RETRY: Duration = Duration::from_secs(5);
 const WPCTL_TIMEOUT: Duration = Duration::from_secs(2); // never let a stuck wpctl block the key loop
 
 const VOLUME_KEYS: [u16; 2] = [KEY_VOLUMEUP, KEY_VOLUMEDOWN];
@@ -54,6 +55,7 @@ fn scan(devs: &mut HashMap<String, Dev>) {
         }
         if let Some(dev) = Dev::open(&path) {
             if dev.has_any_key(&VOLUME_KEYS) {
+                dev.only_keys(&VOLUME_KEYS);
                 devs.insert(path, dev);
             }
         }
@@ -127,22 +129,38 @@ struct Held {
     path: String,
 }
 
+/// Sleep until the next repeat or rescan, whichever comes first.
+fn poll_ms(now: Duration, scan: Duration, held: &HashMap<u16, Held>) -> i32 {
+    let deadline = held.values().map(|h| h.next).fold(scan, Duration::min);
+    deadline.saturating_sub(now).as_micros().div_ceil(1000) as i32
+}
+
+#[test]
+fn repeat_deadlines_wake_the_rocker_before_the_next_scan() {
+    let mut held = HashMap::new();
+    assert_eq!(poll_ms(Duration::ZERO, RESCAN, &held), 60_000);
+    held.insert(KEY_VOLUMEUP, Held { delta: String::new(), next: REPEAT_DELAY, path: String::new() });
+    assert_eq!(poll_ms(Duration::ZERO, RESCAN, &held), 350);
+    assert_eq!(poll_ms(REPEAT_DELAY, RESCAN, &held), 0);
+    assert_eq!(poll_ms(Duration::ZERO, REPEAT_INTERVAL, &held), 120);
+}
+
 pub fn run() -> Result<()> {
     let wp = Wpctl::new();
     let mut devs: HashMap<String, Dev> = HashMap::new();
     let mut held: HashMap<u16, Held> = HashMap::new();
-    let mut last_scan: Option<Duration> = None;
+    let mut changes = None;
+    let mut next_scan = Duration::ZERO;
     let mut buf = [0u8; evdev::EVENT_SIZE * 64];
 
     loop {
         let now = sys::monotonic();
-        if last_scan.is_none_or(|t| now - t >= RESCAN) {
+        if now >= next_scan {
+            if changes.is_none() || !next_scan.is_zero() {
+                changes = evdev::new_devices();
+            }
             scan(&mut devs);
-            last_scan = Some(now);
-        }
-        if devs.is_empty() {
-            std::thread::sleep(Duration::from_secs(1)); // nothing to watch yet: wait, never exit
-            continue;
+            next_scan = now + if changes.is_none() || devs.is_empty() { RETRY } else { RESCAN };
         }
 
         let paths: Vec<String> = devs.keys().cloned().collect();
@@ -150,14 +168,22 @@ pub fn run() -> Result<()> {
             .iter()
             .map(|p| libc::pollfd { fd: devs[p].fd.as_raw_fd(), events: libc::POLLIN, revents: 0 })
             .collect();
-        // Poll fast while a key is held (to drive the repeat), idle otherwise.
-        let timeout = if held.is_empty() { RESCAN.as_millis() as i32 } else { 50 };
+        if let Some(fd) = &changes {
+            fds.push(libc::pollfd { fd: fd.as_raw_fd(), events: libc::POLLIN, revents: 0 });
+        }
+        let timeout = poll_ms(sys::monotonic(), next_scan, &held);
         // SAFETY: fds is a valid array of pollfd for its length.
         let n = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as _, timeout) };
         if n < 0 {
             continue; // EINTR
         }
 
+        if let Some(fd) = &changes {
+            if fds[paths.len()].revents != 0 {
+                evdev::drain_changes(fd);
+                next_scan = Duration::ZERO;
+            }
+        }
         for (pfd, path) in fds.iter().zip(&paths) {
             if pfd.revents == 0 {
                 continue;
@@ -203,6 +229,7 @@ pub fn run() -> Result<()> {
                 // The device went away (InputPlumber tore down its virtual keyboard, say): drop
                 // the dead fd now so poll() stops returning it at once.
                 devs.remove(path);
+                next_scan = next_scan.min(sys::monotonic() + RETRY);
             }
         }
 

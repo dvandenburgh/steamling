@@ -31,12 +31,25 @@ const DECK_VID: u32 = 0x28DE;
 const DECK_PID: u32 = 0x1205;
 
 pub(crate) fn crc32(data: &[u8]) -> u32 {
-    let mut crc = 0xFFFF_FFFFu32;
-    for &b in data {
-        crc ^= b as u32;
-        for _ in 0..8 {
-            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+    // Work out the eight shifts for each possible byte once at compile time.
+    const TABLE: [u32; 256] = {
+        let mut table = [0; 256];
+        let mut i = 0;
+        while i < table.len() {
+            let mut v = i as u32;
+            let mut bits = 8;
+            while bits > 0 {
+                v = if v & 1 != 0 { (v >> 1) ^ 0xEDB8_8320 } else { v >> 1 };
+                bits -= 1;
+            }
+            table[i] = v;
+            i += 1;
         }
+        table
+    };
+    let mut crc = u32::MAX;
+    for &b in data {
+        crc = (crc >> 8) ^ TABLE[(crc as u8 ^ b) as usize];
     }
     !crc
 }
@@ -69,9 +82,14 @@ pub fn packet(server_id: u32, msg_type: u32, payload: &[u8]) -> Vec<u8> {
     p.extend_from_slice(&0u32.to_le_bytes()); // CRC, over the packet with this field zero
     p.extend_from_slice(&server_id.to_le_bytes());
     p.extend_from_slice(&body);
-    let crc = crc32(&p);
-    p[8..12].copy_from_slice(&crc.to_le_bytes());
+    checksum(&mut p);
     p
+}
+
+fn checksum(p: &mut [u8]) {
+    p[8..12].fill(0);
+    let crc = crc32(p);
+    p[8..12].copy_from_slice(&crc.to_le_bytes());
 }
 
 /// slot, state (2 = connected), model (2 = full gyro), connection (1 = USB), MAC, battery
@@ -85,19 +103,23 @@ pub fn slot_header(slot: u8, connected: bool) -> Vec<u8> {
 
 /// Buttons, sticks (centred), analog buttons and both touches are left neutral: emulators use
 /// the pad they already have for those, and this server only for motion.
-pub fn data_payload(number: u32, ts_us: u64, accel: [f32; 3], gyro: [f32; 3]) -> Vec<u8> {
-    let mut p = slot_header(0, true);
-    p.push(1);
-    p.extend_from_slice(&number.to_le_bytes());
-    p.extend_from_slice(&[0; 4]);
-    p.extend_from_slice(&[128; 4]);
-    p.extend_from_slice(&[0; 12]);
-    p.extend_from_slice(&[0; 12]);
-    p.extend_from_slice(&ts_us.to_le_bytes());
-    for v in accel.iter().chain(gyro.iter()) {
-        p.extend_from_slice(&v.to_le_bytes());
+fn motion_packet(server_id: u32) -> Vec<u8> {
+    let mut payload = [0; 80];
+    payload[..11].copy_from_slice(&slot_header(0, true));
+    payload[11] = 1;
+    payload[20..24].fill(128);
+    packet(server_id, MSG_DATA, &payload)
+}
+
+/// The header, slot and controls stay the same for the life of the server.
+fn update_motion(packet: &mut [u8], number: u32, ts_us: u64, accel: [f32; 3], gyro: [f32; 3]) {
+    let payload = &mut packet[20..];
+    payload[12..16].copy_from_slice(&number.to_le_bytes());
+    payload[48..56].copy_from_slice(&ts_us.to_le_bytes());
+    for (dst, v) in payload[56..].chunks_exact_mut(4).zip(accel.iter().chain(&gyro)) {
+        dst.copy_from_slice(&v.to_le_bytes());
     }
-    p
+    checksum(packet);
 }
 
 /// (accel xyz in g, gyro pitch/yaw/roll in deg/s) in DSU's axes, from a Deck report.
@@ -134,6 +156,7 @@ pub fn run() -> Result<()> {
     let mut next_scan = Duration::ZERO;
     let mut msg = [0u8; 1024];
     let mut report = [0u8; 64];
+    let mut data = motion_packet(server_id);
 
     loop {
         let now = sys::monotonic();
@@ -146,10 +169,11 @@ pub fn run() -> Result<()> {
             hid = None;
         }
 
-        let mut fds = vec![libc::pollfd { fd: sock.as_raw_fd(), events: libc::POLLIN, revents: 0 }];
-        if let Some(h) = &hid {
-            fds.push(libc::pollfd { fd: h.as_raw_fd(), events: libc::POLLIN, revents: 0 });
-        }
+        // poll ignores a negative descriptor while the sensor is closed.
+        let mut fds = [
+            libc::pollfd { fd: sock.as_raw_fd(), events: libc::POLLIN, revents: 0 },
+            libc::pollfd { fd: hid.as_ref().map_or(-1, AsRawFd::as_raw_fd), events: libc::POLLIN, revents: 0 },
+        ];
         let timeout = if clients.is_empty() { -1 } else { 1000 };
         // SAFETY: fds is a valid array of pollfd for its length.
         let n = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as _, timeout) };
@@ -167,7 +191,7 @@ pub fn run() -> Result<()> {
                     } else if kind == MSG_INFO && len >= 24 {
                         let count = i32::from_le_bytes(m[20..24].try_into().unwrap()).clamp(0, 4) as usize;
                         for &slot in m[24..].iter().take(count) {
-                            let connected = slot == 0 && find_deck_hidraw().is_some();
+                            let connected = slot == 0 && (hid.is_some() || find_deck_hidraw().is_some());
                             let mut payload = slot_header(slot, connected);
                             payload.push(0);
                             let _ = sock.send_to(&packet(server_id, MSG_INFO, &payload), addr);
@@ -179,8 +203,8 @@ pub fn run() -> Result<()> {
             }
         }
 
-        if fds.len() > 1 && fds[1].revents != 0 {
-            let fd = hid.as_ref().map(|h| h.as_raw_fd()).unwrap_or(-1);
+        if fds[1].revents != 0 {
+            let fd = fds[1].fd;
             // SAFETY: reads into a buffer of the length given.
             let r = unsafe { libc::read(fd, report.as_mut_ptr().cast(), report.len()) };
             if r < 0 && std::io::Error::last_os_error().kind() != std::io::ErrorKind::WouldBlock {
@@ -197,7 +221,7 @@ pub fn run() -> Result<()> {
                 let (accel, gyro) = motion_from_report(&report[..r]);
                 number = number.wrapping_add(1);
                 let ts_us = sys::monotonic().as_micros() as u64;
-                let data = packet(server_id, MSG_DATA, &data_payload(number, ts_us, accel, gyro));
+                update_motion(&mut data, number, ts_us, accel, gyro);
                 clients.retain(|addr, _| sock.send_to(&data, addr).is_ok());
             }
         }
@@ -217,13 +241,35 @@ mod tests {
     fn sizes_match_the_protocol() {
         assert_eq!(slot_header(0, true).len(), 11);
         // 11 slot + 1 connected + 4 number + 4 buttons + 4 sticks + 12 analog + 12 touch + 8 ts + 24 motion
-        assert_eq!(data_payload(1, 2, [0.0; 3], [0.0; 3]).len(), 80);
+        assert_eq!(motion_packet(7).len(), 20 + 80);
         let p = packet(7, MSG_VERSION, &PROTOCOL.to_le_bytes());
         assert_eq!(&p[..4], b"DSUS");
         assert_eq!(u16::from_le_bytes([p[6], p[7]]) as usize, p.len() - 16);
         let mut z = p.clone();
         z[8..12].copy_from_slice(&[0; 4]);
         assert_eq!(u32::from_le_bytes(p[8..12].try_into().unwrap()), crc32(&z));
+    }
+
+    #[test]
+    fn reusing_a_motion_packet_matches_a_fresh_one() {
+        let mut data = motion_packet(7);
+        for n in [u32::MAX, 0, 42] {
+            let ts = u64::from(n) << 24;
+            let accel = [n as f32, -0.5, 0.25];
+            let gyro = [5.0, -6.0, 7.0];
+            update_motion(&mut data, n, ts, accel, gyro);
+            let mut body = slot_header(0, true);
+            body.push(1);
+            body.extend(n.to_le_bytes());
+            body.extend([0; 4]);
+            body.extend([128; 4]);
+            body.extend([0; 24]);
+            body.extend(ts.to_le_bytes());
+            for v in accel.into_iter().chain(gyro) {
+                body.extend(v.to_le_bytes());
+            }
+            assert_eq!(data, packet(7, MSG_DATA, &body));
+        }
     }
 
     #[test]
