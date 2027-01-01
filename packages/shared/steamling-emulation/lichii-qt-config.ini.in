@@ -1,6 +1,6 @@
 [System]
 use_docked_mode\default=false
-use_docked_mode=1
+use_docked_mode=0
 
 [Cpu]
 cpu_backend\default=false

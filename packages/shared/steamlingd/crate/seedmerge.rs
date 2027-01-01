@@ -806,6 +806,7 @@ struct Policy {
     never_glob: Vec<String>,
     never_re: Vec<Regex>,
     was: Vec<(String, Vec<String>)>,
+    qt_defaults: Vec<String>,
     unset: Vec<String>,
 }
 
@@ -827,6 +828,7 @@ impl Policy {
                     None => p.never_glob.push(arg.to_string()),
                 },
                 "unset" => p.unset.push(arg.to_string()),
+                "qt-default" => p.qt_defaults.push(arg.to_string()),
                 "was" => {
                     let (key, val) = arg.split_once(' ').unwrap_or((arg, ""));
                     let val = trim(val).to_string();
@@ -873,12 +875,25 @@ fn class_b(
             return Ok(());
         }
     };
-    let mut base_data = read(&base_path);
-    if base_data.is_none() {
-        base_data = fallback.and_then(read);
-    }
+    let base_data = read(&base_path);
+    let save_baseline = base_data.as_ref() != Some(&seed_data);
+    let first = base_data.is_none();
+    let base_data = base_data.or_else(|| fallback.and_then(read));
     let base = base_data.and_then(|d| Doc::parse(fmt, &d).ok());
     let policy = Policy::load(policy_path)?;
+    // With Qt's \default=true the value beside it is ignored, and can even be another
+    // emulator's default after an import. Read the pair before changing either line.
+    let mut defaults = Vec::new();
+    for key in &policy.qt_defaults {
+        let flag = format!("{key}\\default");
+        // Once seeded, picking the emulator's own default by hand writes true too.
+        // Only move the pair again when we're changing our old, untouched value.
+        let old = base.as_ref().and_then(|b| b.get(key));
+        let moving = old.is_some() && target.get(key) == old && seed.get(key) != old;
+        if (first || old.is_none() || moving) && matches!(target.get(&flag), Some(Val::One(v)) if v == "true") {
+            defaults.extend([key.clone(), flag]);
+        }
+    }
     let (mut added, mut updated, mut kept) = (0, 0, 0);
     for key in seed.order() {
         let sv = seed.get(&key).unwrap();
@@ -913,7 +928,7 @@ fn class_b(
                 .map(|(_, v)| v.iter().map(|s| Val::One(s.clone())).collect())
                 .unwrap_or_default(),
         };
-        if olds.iter().any(|o| same(&tv, o)) {
+        if olds.iter().any(|o| same(&tv, o)) || defaults.contains(&key) {
             target.set(&key, &sv);
             updated += 1;
             c.log(dst, &format!("set {key}"));
@@ -927,7 +942,9 @@ fn class_b(
     if added > 0 || updated > 0 {
         io(c.write(dst, &target.serialize()?, Some(dst)))?;
     }
-    io(c.write(&base_path, &seed_data, None))?;
+    if save_baseline {
+        io(c.write(&base_path, &seed_data, None))?;
+    }
     c.log(dst, &format!("{added} added, {updated} updated, {kept} kept"));
     Ok(())
 }
@@ -1025,6 +1042,26 @@ pub fn run(args: &[&str]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_docked_lichii_seed_moves_to_handheld_once() {
+        let d = Home::new("handheld");
+        let c = d.ctx(false, true);
+        let pol = d.put("pol", "qt-default System/use_docked_mode\n");
+        let config =
+            |mode: u8, default: bool| format!("[System]\nuse_docked_mode={mode}\nuse_docked_mode\\default={default}\n");
+        let seed = d.put("seed", &config(1, false));
+        let dst = d.put("dst", &config(1, false));
+        let run = || class_b(&c, "ini", &seed, &dst, Some(&pol), "merge", None).unwrap();
+        run();
+        d.put("dst", &config(1, true));
+        d.put("seed", &config(0, false));
+        run();
+        assert_eq!(d.get("dst").unwrap(), config(0, false));
+        d.put("dst", &config(1, true));
+        run();
+        assert_eq!(d.get("dst").unwrap(), config(1, true));
+    }
 
     #[test]
     fn key_lines_like_the_regex() {

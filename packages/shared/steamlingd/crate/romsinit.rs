@@ -11,6 +11,7 @@ use crate::board::Board;
 use crate::{emulaunch, romsync, seedmerge, steamsync, sys, xml};
 use std::fs;
 use std::io;
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{symlink, DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -120,14 +121,13 @@ impl Init {
             lines: 0,
             hdr_nits: None,
             nintendo: false,
-            emulators: emulaunch::found(),
+            emulators: Vec::new(),
             roms: PathBuf::new(),
             work,
             now: sys::local_time(sys::unix_now() as i64).replace(['-', ':'], "").replace(' ', "-"),
             home,
         };
         init.read_board(&board);
-        init.find_roms(running("es-de"));
         Ok(init)
     }
 
@@ -254,13 +254,8 @@ impl Init {
     }
 
     /// Fills in the files from `from`, as far as they're there, and puts them in `to`.
-    fn render(&self, from: &Path, to: &Path) -> io::Result<()> {
+    fn render(&self, from: &Path, to: &Path, switch_only: bool) -> io::Result<()> {
         fs::create_dir_all(to)?;
-        let ram = fs::read_to_string("/proc/meminfo").ok();
-        let ram = ram.as_deref().and_then(|m| m.lines().find_map(|l| l.strip_prefix("MemTotal:")));
-        let ram: u64 = ram.and_then(|l| l.split_whitespace().next()?.parse().ok()).unwrap_or(0);
-        fs::write(to.join("es_settings.xml"), self.es_settings(ram / 1024))?;
-
         let copy = |name: &str, as_: &str, change: &dyn Fn(String) -> String| -> io::Result<()> {
             match fs::read_to_string(from.join(name)) {
                 Ok(text) => fs::write(to.join(as_), change(text)),
@@ -272,22 +267,11 @@ impl Init {
         let set = |start: &'static str, line: String| move |t: String| set_line(&t, start, &line);
         let same = |t: String| t;
 
-        let nits = self.hdr_nits.as_deref();
-        copy("retroarch.cfg", "retroarch.cfg", &|t| {
-            let t = set_line(&t, "video_refresh_rate = ", &format!("video_refresh_rate = \"{}.000000\"", self.refresh));
-            let interval = (self.refresh / 60).max(1);
-            let t = set_line(&t, "video_swap_interval = ", &format!("video_swap_interval = \"{interval}\""));
-            let t = set_line(&t, "video_hdr_enable = ", &format!("video_hdr_enable = \"{}\"", nits.is_some()));
-            let nits = nits.unwrap_or("1000");
-            set_line(&t, "video_hdr_max_nits = ", &format!("video_hdr_max_nits = \"{nits}.000000\""))
-        })?;
         let (home, roms) = (self.home.display().to_string(), self.roms.display().to_string());
-        copy("armsx2-PCSX2.ini.in", "PCSX2.ini", &filled("__HOME__", home.clone()))?;
-        copy("xemu.toml.in", "xemu.toml", &filled("__HOME__", home))?;
         // Mailbox vsync (1) is bouncy on 60 Hz panels, so those get FIFO (2).
         let vsync = if self.refresh >= 120 { 1 } else { 2 };
         copy("eden-qt-config.ini.in", "qt-config.ini", &set("use_vsync=", format!("use_vsync={vsync}")))?;
-        // Lichii was made from Eden and has its settings, with other defaults for two of them.
+        // Lichii was made from Eden and has its settings, with a few defaults of its own.
         let eden = fs::read_to_string(to.join("qt-config.ini")).unwrap_or_default();
         copy("lichii-qt-config.ini.in", "lichii.ini", &|own| {
             // a section that Eden's has too goes on where that one starts, so that none is there twice
@@ -301,6 +285,26 @@ impl Init {
         })?;
         let json = roms.replace('\\', "\\\\").replace('"', "\\\"");
         copy("ryujinx-Config.json.in", "Config.json", &filled("__ROMS__", json))?;
+        if switch_only {
+            return Ok(());
+        }
+
+        let ram = fs::read_to_string("/proc/meminfo").ok();
+        let ram = ram.as_deref().and_then(|m| m.lines().find_map(|l| l.strip_prefix("MemTotal:")));
+        let ram: u64 = ram.and_then(|l| l.split_whitespace().next()?.parse().ok()).unwrap_or(0);
+        fs::write(to.join("es_settings.xml"), self.es_settings(ram / 1024))?;
+
+        let nits = self.hdr_nits.as_deref();
+        copy("retroarch.cfg", "retroarch.cfg", &|t| {
+            let t = set_line(&t, "video_refresh_rate = ", &format!("video_refresh_rate = \"{}.000000\"", self.refresh));
+            let interval = (self.refresh / 60).max(1);
+            let t = set_line(&t, "video_swap_interval = ", &format!("video_swap_interval = \"{interval}\""));
+            let t = set_line(&t, "video_hdr_enable = ", &format!("video_hdr_enable = \"{}\"", nits.is_some()));
+            let nits = nits.unwrap_or("1000");
+            set_line(&t, "video_hdr_max_nits = ", &format!("video_hdr_max_nits = \"{nits}.000000\""))
+        })?;
+        copy("armsx2-PCSX2.ini.in", "PCSX2.ini", &filled("__HOME__", home.clone()))?;
+        copy("xemu.toml.in", "xemu.toml", &filled("__HOME__", home))?;
         // The largest multiple of the top screen's 240 lines that fits the panel (4 on 1080 lines).
         let azahar = format!("resolution_factor={}", (self.lines / 240).max(1));
         copy("azahar-qt-config.ini.in", "azahar-qt-config.ini", &set("resolution_factor=", azahar))?;
@@ -331,17 +335,29 @@ impl Init {
     /// Both versions of the shipped files: the ones from before stand in as the baseline where the
     /// user has none of their own.
     fn render_all(&self) -> io::Result<()> {
-        self.render(&self.share, &self.work.join("new"))?;
+        self.render_settings(false)
+    }
+
+    fn render_settings(&self, switch_only: bool) -> io::Result<()> {
+        self.render(&self.share, &self.work.join("new"), switch_only)?;
         if self.prev.is_dir() {
-            self.render(&self.prev, &self.work.join("prev"))?;
+            self.render(&self.prev, &self.work.join("prev"), switch_only)?;
         }
+        Ok(())
+    }
+
+    fn start_switch(&mut self, name: &str) -> io::Result<()> {
+        self.find_roms(true);
+        self.render_settings(true)?;
+        self.seed(name);
         Ok(())
     }
 
     // ---- merging
 
     fn merge(&self, options: &[&str], baseline: &Path, from: &Path, to: &Path) {
-        if to.parent().is_none_or(|dir| fs::create_dir_all(dir).is_err()) {
+        let Some(parent) = to.parent() else { return };
+        if fs::create_dir_all(parent).is_err() {
             return;
         }
         let (baseline, exists) = (baseline.to_string_lossy(), baseline.exists());
@@ -351,7 +367,15 @@ impl Init {
             args.extend(["--baseline", &*baseline]);
         }
         args.extend([&*from, &*to]);
-        self.part(&format!("merging {to}"), || seedmerge::run(&args) == 0);
+        self.part(&format!("merging {to}"), || {
+            // A launch can overlap login. Lock the directory as the merge replaces the file.
+            let Ok(dir) = fs::File::open(parent) else { return false };
+            // SAFETY: dir stays open through the merge. The child has the usual time limit.
+            if unsafe { libc::flock(dir.as_raw_fd(), libc::LOCK_EX) } != 0 {
+                return false;
+            }
+            seedmerge::run(&args) == 0
+        });
     }
 
     /// Runs one of the parts that work on files the user or an emulator wrote, in a process of its own.
@@ -711,14 +735,21 @@ fn with_end(path: &Path, end: &str) -> PathBuf {
     name.into()
 }
 
+/// An AppImage can arrive after login. Have its settings in place before binding today's pad.
+pub fn before_start(name: &str) {
+    attempt("can't set up the emulator", Init::new().and_then(|mut init| init.start_switch(name)));
+}
+
 pub fn run(args: &[&str]) -> i32 {
-    let init = match Init::new() {
+    let mut init = match Init::new() {
         Ok(init) => init,
         Err(e) => {
             say(format_args!("no room for the settings on their way: {e}"));
             return 0;
         }
     };
+    init.emulators = emulaunch::found();
+    init.find_roms(running("es-de"));
     let present = init.present();
     match args {
         ["--list", ..] => {
@@ -874,7 +905,8 @@ mod tests {
         let wrote = |docked: u8, cpu: u8| {
             format!(
                 "[System]\nuse_docked_mode\\default=true\nuse_docked_mode={docked}\n\n\
-                 [Cpu]\ncpu_backend\\default=true\ncpu_backend={cpu}\n"
+                 [Cpu]\ncpu_backend\\default=true\ncpu_backend={cpu}\n\n\
+                 [UI]\nshow_low_ram_warning\\default=true\nshow_low_ram_warning=true\n"
             )
         };
         // nothing there, Lichii's own from before we knew it, and what it imports from Eden: the last
@@ -892,15 +924,52 @@ mod tests {
             }
             login();
             assert!(has("use_vsync=1") && d.read(INI).contains("player_0_button_a=\"button:1,engine:sdl"), "{name}");
-            assert!(has("use_docked_mode=1") && has("use_docked_mode\\default=false"), "{name}");
+            assert!(has("use_docked_mode=0") && has("use_docked_mode\\default=false"), "{name}");
             assert!(has("cpu_backend=1") && has("cpu_backend\\default=false"), "{name}");
             assert!(has("show_low_ram_warning=false") && has("confirmStop=2"), "{name}");
+            assert!(has("show_low_ram_warning\\default=false"), "{name}");
             assert_eq!(d.read(INI).matches("[UI]").count(), 1, "{name}");
             // picked by hand since
-            d.write(INI, &d.read(INI).replace("cpu_backend=1", "cpu_backend=0"));
+            let picked =
+                d.read(INI).replace("cpu_backend=1", "cpu_backend=0").replace("use_docked_mode=0", "use_docked_mode=1");
+            d.write(INI, &picked);
             login();
             assert!(has("cpu_backend=0") && has("use_docked_mode=1"), "{name}");
         }
+    }
+
+    #[test]
+    fn dropping_in_a_switch_build_after_login_sets_up_just_that_one() {
+        for (name, path) in
+            [("eden", "eden/qt-config.ini"), ("lichii", "lichii/qt-config.ini"), ("ryujinx", "Ryujinx/Config.json")]
+        {
+            let d = Dir::new(&format!("first-{name}"));
+            let mut init = d.init();
+            init.refresh = 60;
+            init.start_switch(name).unwrap();
+            let file = format!("home/.config/{path}");
+            let first = d.read(&file);
+            assert!(!first.is_empty(), "{name}");
+            assert_eq!(fs::read_dir(d.0.join("home/.config")).unwrap().count(), 1);
+            assert!(!init.esde_settings().exists());
+            assert!(!init.work.join("new/retroarch.cfg").exists());
+            if name != "ryujinx" {
+                assert!(first.contains("use_vsync=2"));
+            }
+            init.start_switch(name).unwrap();
+            assert_eq!(first, d.read(&file));
+        }
+    }
+
+    #[test]
+    fn lichii_keeps_an_explicit_mode_and_cpu_on_import() {
+        let d = Dir::new("lichii-import");
+        let mut init = d.init();
+        const INI: &str = "home/.config/lichii/qt-config.ini";
+        d.write(INI, "[System]\nuse_docked_mode=1\nuse_docked_mode\\default=false\n[Cpu]\ncpu_backend=0\ncpu_backend\\default=false\n");
+        init.start_switch("lichii").unwrap();
+        let settings = d.read(INI);
+        assert!(settings.contains("use_docked_mode=1") && settings.contains("cpu_backend=0"));
     }
 
     #[test]

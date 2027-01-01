@@ -330,19 +330,19 @@ Copying takes as much space again as Eden's folders do. From then on the two are
 made in one doesn't show up in the other.
 
 > [!WARNING]
-> **Switch 2 games need a lot of memory.** Lichii asks for at least 16 GB, and says that with less,
-> games can crash or take the whole system down with them. The Retroid Pocket 6 has 12 GB at most.
-> Lichii asks about this before every Switch 2 game, in a window the controller can't answer, so
-> Steamling turns the question off. Don't report crashes on a handheld to Lichii's developers.
+> **Switch 2 games need a lot of memory.** Lichii recommends at least 16 GB. The Retroid Pocket 6
+> has 12 GB at most. A game that starts can still run out of memory later and take the handheld
+> down with it. Close other games first and save often. Steamling turns off the question Lichii
+> asks before each game because the controller can't answer it.
 
-Lichii starts out translating every game's code, at the handheld console's 720p. Steamling sets it
-up like Eden instead: docked, at 1080p, with the game's code running directly on the handheld's
-processor. Lichii calls that **NCE** and has tried it less than its own default. If a game crashes
-or misbehaves, set the CPU **Backend** back to **Dynarmic** in that game's **Properties**.
+Steamling starts Lichii in **Handheld** mode. A Switch 2 already has a 1080p screen in this mode,
+so games can use smaller graphics buffers than they would for a 4K TV. This setting also applies
+to original Switch games in Lichii, at up to 720p. For 1080p, set **Console Mode** to **Docked**
+in that game's **Properties** or play it in Eden.
 
-A docked Switch 2 draws for a 4K TV, which is far more than a handheld's screen shows. For Switch 2
-games, set the **Console Mode** to **Handheld** in the game's **Properties**: that's 1080p, and much
-lighter to run.
+Steamling sets Lichii to run the game's code directly on the handheld's processor. Lichii calls
+that **NCE**. If a game crashes or misbehaves, try **Dynarmic** under **CPU → Backend** in the
+game's **Properties**.
 
 ## When a game won't start
 

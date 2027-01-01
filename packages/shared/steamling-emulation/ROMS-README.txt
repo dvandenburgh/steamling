@@ -44,6 +44,9 @@ matching subfolder and they are picked up automatically the next time ES-DE star
      Ryujinx:  keys -> ~/.config/Ryujinx/system/    firmware: install it from Ryujinx's own menu
    Switch 2 games always run in Lichii. Switch games run in Eden; to pick another, go to
    Other Settings -> Alternative Emulators in ES-DE.
+   Lichii starts in Handheld mode for both consoles. Pick Docked in a game's Properties
+   for an original Switch game at 1080p. Switch 2 games can run out of memory even after
+   starting. Lichii recommends 16 GB. Close other games first and save often.
 
 4. YOUR OWN EMULATOR BUILDS -> ~/Emulation/emulators/<name>/
    Every standalone emulator has a folder here. Put ONE file in it (an AppImage or a

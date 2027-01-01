@@ -11,7 +11,7 @@
 // (quitcombo.rs).
 use crate::board::{self, Board};
 use crate::quitcombo::{self, Ask};
-use crate::{cemuprofile, emupads, squash, sys};
+use crate::{cemuprofile, emupads, romsinit, squash, sys};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -226,7 +226,7 @@ impl Launch {
     /// the launch before it is kept as <name>.log.old. It starts with the locale, display and driver
     /// settings, since those differ between ES-DE, a Steam shortcut and the desktop.
     fn open_log(&self, name: &str, exe: &Path, args: &[OsString]) -> std::io::Result<File> {
-        const WORTH_KNOWING: [&str; 11] = [
+        const WORTH_KNOWING: [&str; 12] = [
             "LANG",
             "LC_",
             "DISPLAY=",
@@ -238,6 +238,7 @@ impl Launch {
             "TU_",
             "QT_",
             "SDL_",
+            "MALLOC_ARENA_MAX=",
         ];
         let dir = self.state.join("steamling/emulators");
         fs::create_dir_all(&dir)?;
@@ -250,7 +251,7 @@ impl Launch {
             text += &format!(" {}", a.to_string_lossy());
         }
         text += "\n";
-        let mut env: Vec<String> = child_env()
+        let mut env: Vec<String> = child_env(name)
             .into_iter()
             .map(|(k, v)| format!("{}={}\n", k.to_string_lossy(), v.to_string_lossy()))
             .filter(|l| WORTH_KNOWING.iter().any(|k| l.starts_with(k)))
@@ -360,7 +361,7 @@ impl Launch {
         }
         let mut command = Command::new("retroarch");
         command.args(["-f", "--appendconfig"]).arg(&pacing).args(args);
-        become_it(command, &board, Ask::Signal(libc::SIGTERM))
+        become_it("retroarch", command, &board, Ask::Signal(libc::SIGTERM))
     }
 
     fn emulator(&self, emulator: &Emulator, args: &[OsString]) -> i32 {
@@ -383,6 +384,9 @@ impl Launch {
                 libc::dup2(log.as_raw_fd(), 2);
             }
         }
+        if matches!(emulator.name, "eden" | "lichii" | "ryujinx") {
+            romsinit::before_start(emulator.name);
+        }
         // The pad differs between sessions. These load SDL to ask, so they get a process of their own.
         let limit = Duration::from_secs(5);
         let pad = match emulator.name {
@@ -395,7 +399,7 @@ impl Launch {
         }
         if emulator.name == "rpcs3" {
             for arg in args.iter_mut().filter(|a| squash::is_squash(Path::new(a))) {
-                match squash::mount(Path::new(arg), &self.runtime, child_env()) {
+                match squash::mount(Path::new(arg), &self.runtime, child_env("rpcs3")) {
                     Ok(dir) => *arg = squash::ps3_game(&dir).into(),
                     Err(why) => {
                         eprintln!("steamling: {}: {why}", Path::new(arg).display());
@@ -413,7 +417,7 @@ impl Launch {
             "armsx2" | "dolphin" | "eden" | "lichii" | "ppsspp" | "xemu" => Ask::Signal(libc::SIGTERM),
             _ => Ask::Window,
         };
-        become_it(command, &Board::read(), ask)
+        become_it(emulator.name, command, &Board::read(), ask)
     }
 }
 
@@ -423,11 +427,31 @@ impl Launch {
 /// the overlay's hooks. The arm64 client also asks for the Steam Frame's Vulkan layers in everything
 /// it starts, and points Turnip at a file of debug flags: features for the Frame's displays that
 /// every Vulkan call would pass through. Any other layer asked for stays.
-fn child_env() -> Vec<(OsString, OsString)> {
-    clean_env(std::env::vars_os().collect(), |name| {
+fn child_env(name: &str) -> Vec<(OsString, OsString)> {
+    let mut env = clean_env(std::env::vars_os().collect(), |name| {
         let path = std::env::var_os("PATH").unwrap_or_default();
         std::env::split_paths(&path).any(|d| executable(&d.join(name)))
-    })
+    });
+    switch_env(name, &mut env);
+    env
+}
+
+fn switch_env(name: &str, env: &mut Vec<(OsString, OsString)>) {
+    // The SDL pad bound in both Qt configs is Steam's virtual controller in game mode.
+    let pad = "SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD";
+    if matches!(name, "eden" | "lichii") && !env.iter().any(|(k, _)| k == pad) {
+        env.push((pad.into(), "1".into()));
+    }
+    // Keep glibc from holding on to a separate heap for every short-lived shader worker.
+    if name == "lichii"
+        && !env.iter().any(|(k, v)| {
+            k == "MALLOC_ARENA_MAX"
+                || (k == "GLIBC_TUNABLES"
+                    && v.to_string_lossy().split(':').any(|s| s.starts_with("glibc.malloc.arena_max=")))
+        })
+    {
+        env.push(("MALLOC_ARENA_MAX".into(), "4".into()));
+    }
 }
 
 fn clean_env(env: Vec<(OsString, OsString)>, on_path: impl Fn(&str) -> bool) -> Vec<(OsString, OsString)> {
@@ -461,10 +485,10 @@ fn clean_env(env: Vec<(OsString, OsString)>, on_path: impl Fn(&str) -> bool) -> 
 /// Moves onto the game cores and becomes the command; returns only if that failed. Heavy emulators
 /// need the cores: scx_lavd parks the critical thread on a little one otherwise, and the sound
 /// crackles. Unlike the pin for Steam's games, a board without the key gets the guess.
-fn become_it(mut command: Command, board: &Board, ask: Ask) -> i32 {
+fn become_it(name: &str, mut command: Command, board: &Board, ask: Ask) -> i32 {
     quitcombo::watch(ask);
     board::pin(&board.big_cores());
-    command.env_clear().envs(child_env());
+    command.env_clear().envs(child_env(name));
     let e = sys::exec(&mut command);
     eprintln!("steamling: can't start {}: {e}", command.get_program().to_string_lossy());
     if e.kind() == std::io::ErrorKind::NotFound {
@@ -671,6 +695,24 @@ mod tests {
         );
         assert_eq!(got, env(&[("HOME", "/h"), ("VK_INSTANCE_LAYERS", "VK_LAYER_mine")]));
         assert_eq!(clean_env(env(&[("VK_INSTANCE_LAYERS", "VK_LAYER_VALVE_rpo")]), |_| true), env(&[]));
+    }
+
+    #[test]
+    fn switch_builds_get_the_pad_and_lichii_shares_heaps_unless_asked_otherwise() {
+        let pad = "SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD";
+        let mut env = Vec::new();
+        switch_env("dolphin", &mut env);
+        assert!(env.is_empty());
+        switch_env("eden", &mut env);
+        assert_eq!(env, [(pad.into(), "1".into())]);
+        switch_env("lichii", &mut env);
+        assert_eq!(env[1], ("MALLOC_ARENA_MAX".into(), "4".into()));
+        for (key, value) in [("MALLOC_ARENA_MAX", "2"), ("GLIBC_TUNABLES", "a=b:glibc.malloc.arena_max=6")] {
+            let mut env = vec![(pad.into(), "0".into()), (key.into(), value.into())];
+            let original = env.clone();
+            switch_env("lichii", &mut env);
+            assert_eq!(env, original);
+        }
     }
 
     #[test]
