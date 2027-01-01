@@ -60,6 +60,22 @@ ghr_mirror() {
   done
 }
 
+# A clobber can delete an asset and then fail before putting it back. Retry the same signed
+# files here, while the stage is still in hand and before removing any old packages.
+ghr_upload() {
+  local tag="$1" delay
+  shift
+  [ "$#" -gt 0 ] || return 0
+  for delay in 0 1 3; do
+    if [ "${delay}" -gt 0 ]; then
+      warn "upload to ${tag} failed, retrying in ${delay}s"
+      sleep "${delay}"
+    fi
+    gh release upload "${tag}" --repo "${GHR_REPO}" --clobber "$@" >/dev/null && return 0
+  done
+  die "upload to ${tag} failed; retry the publish from the same stage"
+}
+
 # Publish directory $2 as release $1: packages and signatures first (only what's new), then the
 # db, files and key every time (their names never change), then remove whatever the release
 # holds that the directory doesn't, so old versions don't pile up.
@@ -72,7 +88,7 @@ ghr_publish() {
   fi
   declare -A have=() keep=()
   while read -r n s; do [ -n "${n}" ] && have["${n}"]="${s}"; done < <(ghr_assets "${tag}")
-  local todo=() meta=()
+  local todo=() meta=() db=()
   for f in "${dir}"/*; do
     [ -f "${f}" ] || continue
     n="$(basename "${f}")"
@@ -82,6 +98,8 @@ ghr_publish() {
         [ "$(stat -Lc %s "${f}")" -le "${GHR_FILE_LIMIT}" ] || die "${n} is over GitHub's 2 GiB a file"
         keep["${n}"]=1
         [ "${have[${n}]:-}" = "$(stat -Lc %s "${f}")" ] || todo+=("${f}") ;;
+      # Leave the pair pacman reads in place until all the other uploads have succeeded.
+      *.db|*.db.sig) keep["${n}"]=1; db+=("${f}") ;;
       *) keep["${n}"]=1; meta+=("${f}") ;;
     esac
   done
@@ -89,12 +107,11 @@ ghr_publish() {
   if [ "${#todo[@]}" -gt 0 ]; then
     log "uploading ${#todo[@]} file(s) to ${GHR_REPO} release ${tag}"
     for ((i = 0; i < ${#todo[@]}; i += 50)); do
-      gh release upload "${tag}" --repo "${GHR_REPO}" --clobber "${todo[@]:i:50}" >/dev/null \
-        || die "upload to ${tag} failed; run the same command again to carry on"
+      ghr_upload "${tag}" "${todo[@]:i:50}"
     done
   fi
-  [ "${#meta[@]}" -eq 0 ] || gh release upload "${tag}" --repo "${GHR_REPO}" --clobber "${meta[@]}" >/dev/null \
-    || die "upload to ${tag} failed; run the same command again to carry on"
+  ghr_upload "${tag}" "${meta[@]}"
+  ghr_upload "${tag}" "${db[@]}"
   for n in "${!have[@]}"; do
     [ -n "${keep[${n}]:-}" ] && continue
     log "removing ${n} from ${tag} (no longer published)"

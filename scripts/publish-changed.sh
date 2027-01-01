@@ -21,8 +21,8 @@ S="${STEAMLING_ROOT}/scripts"
 unset STEAMLING_PUBLISH_FROM
 shopt -s nullglob
 
-# "name version" for every package in a live db. Returns 1 when the tree has never been published
-# (the db is a 404), 2 when the db couldn't be read for any other reason (the network, GitHub).
+# A missing database can also mean an interrupted replacement on an existing release.
+# Return 1 for a 404 and 2 for any other error.
 live_versions() {  # $1 = release/folder (sm8550, shared), $2 = repo name
   local db err code rc=0
   db="$(mktemp)"; err="$(mktemp)"
@@ -89,20 +89,26 @@ changed_bridges() {
 # Stage and publish one tree. $1 = soc or shared. Returns 1 when staging (the checks) failed, with
 # nothing uploaded; a failed upload stops the script.
 publish_tree() {
-  local dir seg repo lines names=()
+  local dir seg repo lines names=() stage retry
   if [ "$1" = shared ]; then
     export STEAMLING_REPO_SCOPE=shared
     dir="${LOCALREPO_SHARED_DIR}" seg=shared repo=steamling-shared
+    stage="${BUILD_DIR}/stage/shared" retry="make publish-shared"
   else
     unset STEAMLING_REPO_SCOPE
     dir="${LOCALREPO_DIR}" seg="${SOC}" repo=steamling
+    stage="${STAGE_DIR}" retry="make publish DEVICE=${DEVICE}"
   fi
   if [ ! -d "${dir}" ]; then warn "no ${dir}: nothing built for [${repo}]"; return 0; fi
   local rc=0
   lines="$(live_versions "${seg}" "${repo}")" || rc=$?
   case "${rc}" in
     0) ;;
-    1) die "${seg} has never been published: do its first publish by hand (docs/building/publishing.md, \"The first publish\")" ;;
+    1)
+      if grep -Fxq "repo=${seg}" "${stage}/.staged-ok" 2>/dev/null; then
+        die "${repo}.db is missing but ${seg} has a checked stage. To finish an interrupted upload, run '${retry}' without staging again"
+      fi
+      die "${repo}.db returned HTTP 404 and no checked stage was found. Check the release before attempting a first publish (docs/building/publishing.md)" ;;
     *) die "couldn't read the live [${repo}] database for ${seg} (see above); nothing was published. Check the connection and run 'make publish-changed' again" ;;
   esac
   mapfile -t names < <(changed_in "${dir}" "${lines}")
@@ -113,7 +119,7 @@ publish_tree() {
   fi
   log "[${repo}] ${seg}: publishing ${names[*]}"
   "${S}/stage-repo.sh" "${names[@]}" || return 1
-  "${S}/publish-repo.sh" || die "publishing ${seg} failed; 'make publish-changed' runs it again"
+  "${S}/publish-repo.sh" || die "publishing ${seg} failed; run '${retry}' to finish the checked stage"
   published=$((published + ${#names[@]}))
 }
 
