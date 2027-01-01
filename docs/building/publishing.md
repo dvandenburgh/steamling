@@ -110,6 +110,10 @@ make publish
 | `make stage-shared`, `make publish-shared` | The same for shared packages |
 | `DROP="name"` | Removes a package from the repo (`--publish` never does) |
 
+To hand a package back to `[steamling-base]`, use `DROP="name"` once the first repo still
+serving that name on each affected device has a strictly newer version. This lets existing
+devices pick up the replacement on their next `pacman -Syu`.
+
 > [!IMPORTANT]
 > A published file must never change. Bump `pkgrel` for every rebuild, or `make stage` refuses.
 

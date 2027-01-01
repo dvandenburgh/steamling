@@ -4,7 +4,7 @@
 #   resolve  every depends= of every staged package is satisfiable
 #   reach    every staged name is in a layer/device meta's closure (NEW names FAIL);
 #            a hard dep in that closure nothing provides FAILs too
-#   rename   every DROP='d name is replaces='d by something still published
+#   rename   every DROP='d name has a replacement or an upgrade path in repo order
 #   version  a swapped package is strictly newer than the live one
 #   shadow   a per-SoC copy of a shared name is not older than [steamling-shared]
 #   order    no device can still hold a version a staged conflicts= range excludes
@@ -341,6 +341,7 @@ for n in "${!staged[@]}"; do
 done
 
 # --- delta checks (scope-independent) ----------------------------------------
+if [ "${STEAMLING_REPO_SCOPE}" = "shared" ]; then stage_socs=("${LIVE_SOCS[@]}"); else stage_socs=("${SOC}"); fi
 if [ -f "${MARKER}" ]; then
   log "checking the delta vs live"
   for n in "${!added[@]}"; do
@@ -361,11 +362,22 @@ if [ -f "${MARKER}" ]; then
         case "${confl["${k}"]:-}" in *"${n}"*) has_conflict=1 ;; esac
       done <<< "${repl["${k}"]}"
     done
-    if [ -z "${who}" ]; then
-      FAIL "${n}: dropped from live but nothing published has replaces=${n} — installed devices keep the orphan forever"
-    else
+    if [ -n "${who}" ]; then
       note "rename" "${n} -> ${who%@*} (replaces=)"
       [ "${has_conflict}" -eq 1 ] || WARN "${who%@*}: replaces=${n} without conflicts=${n} — pacman may refuse the swap on file collisions"
+    elif [ -n "${ver["${n}@base"]+x}" ]; then
+      # Pacman uses the first repo with this name, even when the base has a newer copy.
+      for s in "${stage_socs[@]}"; do
+        UNIVERSE="$(universe_for "${s}")"
+        first_copy "${n}"
+        if vercheck "${ver["${FC}"]}" '>' "${dropped["${n}"]}"; then
+          note "hand-back" "${s}: ${n} -> ${FC#*@} ${ver["${FC}"]}"
+        else
+          FAIL "${s}: ${n} ${ver["${FC}"]} in ${FC#*@} is not newer than dropped ${dropped["${n}"]} — devices keep the dropped copy"
+        fi
+      done
+    else
+      FAIL "${n}: dropped from live but nothing published has replaces=${n} — installed devices keep the orphan forever"
     fi
   done
 fi
@@ -376,12 +388,11 @@ fi
 # range. A <name>-<soc> package its own live tree no longer serves stays on its devices; any
 # other absent name is one we never ship. Unversioned entries are mutual exclusion, not order.
 log "publish order (versioned conflicts=)"
-if [ "${STEAMLING_REPO_SCOPE}" = "shared" ]; then order_socs=("${LIVE_SOCS[@]}"); else order_socs=("${SOC}"); fi
 for n in "${!staged[@]}"; do
   while IFS= read -r spec; do
     x="${spec%%[<>=]*}"; r="${spec#"${x}"}"; op="${r%%[!<>=]*}"; want="${r#"${op}"}"
     [ -n "${op}" ] || continue
-    for s in "${order_socs[@]}"; do
+    for s in "${stage_socs[@]}"; do
       UNIVERSE="$(universe_for "${s}")"
       if first_copy "${x}"; then
         if vercheck "${ver["${FC}"]}" "${op}" "${want}"; then
