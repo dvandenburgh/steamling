@@ -4,7 +4,7 @@
 # version is the same URL with the version changed, and a new sha256.
 pkgname=es-de
 pkgver=3.5.0
-pkgrel=6
+pkgrel=7
 pkgdesc="ES-DE frontend for browsing and launching games (official aarch64 AppImage, unpacked)"
 arch=('aarch64')
 url="https://es-de.org"
@@ -53,9 +53,19 @@ build() {
 # ES-DE's own themes know every system but the Switch 2, and write its name where the others have a
 # picture. A theme that has files for it by now keeps them.
 switch2_art() {
-  local themes to from
+  local themes to from slate
   themes=$(find "${pkgdir}/opt/steamling/es-de/app" -type d -name linear-es-de -path '*/themes/*' -printf '%h' -quit)
   [ -n "${themes}" ] || { echo "es-de: no themes in the unpacked image" >&2; return 1; }
+  # Slate normally uses SVGs. Give the system's own info the last word on the image
+  # extension, whichever order the theme reader visits its variables and includes in.
+  slate="${themes}/slate-es-de"
+  if [ ! -e "${slate}/switch2/systeminfo.xml" ]; then
+    grep -Fq '<include>./${system.theme}/systeminfo.xml</include>' "${slate}/theme.xml" || return 1
+    sed -i '0,/<\/variables>/ {
+      /<include>.*\/systeminfo.xml<\/include>/ { h; d; }
+      /<\/variables>/G
+    }' "${slate}/theme.xml"
+  fi
   while read -r from to; do
     [ -d "${themes}/${to%%/*}" ] || { echo "es-de: no theme ${to%%/*} in the unpacked image" >&2; return 1; }
     [ -e "${themes}/${to}" ] || install -Dm644 "${srcdir}/switch2-${from}" "${themes}/${to}"

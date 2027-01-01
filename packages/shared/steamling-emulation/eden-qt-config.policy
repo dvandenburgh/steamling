@@ -59,7 +59,6 @@ was LibraryApplet/console_debug_overlay\default true
 # flag is true, set both lines together. A handheld Switch 2 already draws for a 1080p screen.
 qt-default System/use_docked_mode
 qt-default Cpu/cpu_backend
-# With less than 16 GB of memory, it asks before every Switch 2 game whether to go on, in a window
-# that the controller can't answer, and the game never starts.
+# The controller can't answer Lichii's question before the game starts.
 qt-default UI/show_low_ram_warning
 was UI/show_low_ram_warning true
