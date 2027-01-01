@@ -31,6 +31,8 @@ was Controls/player_0_motionleft "engine:keyboard,code:55,toggle:0"
 was Controls/player_0_motionleft\default true
 was Controls/player_0_motionright "engine:keyboard,code:56,toggle:0"
 was Controls/player_0_motionright\default true
+# A build that defaults to Mailbox can write true beside it on exit. Move both lines to FIFO.
+qt-default Renderer/use_vsync
 # Eden's own default for asynchronous shaders: a file that still has it was never changed by hand,
 # so the seed's background shader building reaches installs from before it was added.
 was Renderer/use_asynchronous_shaders false

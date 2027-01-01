@@ -268,9 +268,8 @@ impl Init {
         let same = |t: String| t;
 
         let (home, roms) = (self.home.display().to_string(), self.roms.display().to_string());
-        // Mailbox vsync (1) is bouncy on 60 Hz panels, so those get FIFO (2).
-        let vsync = if self.refresh >= 120 { 1 } else { 2 };
-        copy("eden-qt-config.ini.in", "qt-config.ini", &set("use_vsync=", format!("use_vsync={vsync}")))?;
+        // FIFO on both panels. Mailbox can replace a frame before the screen shows it.
+        copy("eden-qt-config.ini.in", "qt-config.ini", &same)?;
         // Lichii was made from Eden and has its settings, with a few defaults of its own.
         let eden = fs::read_to_string(to.join("qt-config.ini")).unwrap_or_default();
         copy("lichii-qt-config.ini.in", "lichii.ini", &|own| {
@@ -881,7 +880,7 @@ mod tests {
         };
         let has = |line: &str| d.read(INI).lines().any(|l| l == line);
         login();
-        assert!(has("use_vsync=1") && !d.read(INI).contains("controller_applet_mode"));
+        assert!(has("use_vsync=2") && !d.read(INI).contains("controller_applet_mode"));
         // an older Eden ran
         let ours = d.read(INI);
         d.write(INI, &format!("{ours}\n{WROTE}"));
@@ -923,7 +922,7 @@ mod tests {
                 d.write(INI, &theirs);
             }
             login();
-            assert!(has("use_vsync=1") && d.read(INI).contains("player_0_button_a=\"button:1,engine:sdl"), "{name}");
+            assert!(has("use_vsync=2") && d.read(INI).contains("player_0_button_a=\"button:1,engine:sdl"), "{name}");
             assert!(has("use_docked_mode=0") && has("use_docked_mode\\default=false"), "{name}");
             assert!(has("cpu_backend=1") && has("cpu_backend\\default=false"), "{name}");
             assert!(has("show_low_ram_warning=false") && has("confirmStop=2"), "{name}");
@@ -935,6 +934,25 @@ mod tests {
             d.write(INI, &picked);
             login();
             assert!(has("cpu_backend=0") && has("use_docked_mode=1"), "{name}");
+        }
+    }
+
+    #[test]
+    fn switch_builds_move_from_mailbox_to_fifo_once() {
+        for name in ["eden", "lichii"] {
+            let d = Dir::new(&format!("fifo-{name}"));
+            let mut init = d.init();
+            let path = format!("home/.config/{name}/qt-config.ini");
+            let old = "[Renderer]\nuse_vsync\\default=false\nuse_vsync=1\n";
+            d.write("prev/eden-qt-config.ini.in", old);
+            d.write("prev/lichii-qt-config.ini.in", "[System]\nuse_docked_mode=1\n");
+            d.write(&path, &old.replace("default=false", "default=true"));
+            init.start_switch(name).unwrap();
+            assert!(d.read(&path).contains("\nuse_vsync=2\n"));
+            assert!(d.read(&path).contains("use_vsync\\default=false"));
+            d.write(&path, &d.read(&path).replace("use_vsync=2", "use_vsync=1"));
+            init.start_switch(name).unwrap();
+            assert!(d.read(&path).contains("\nuse_vsync=1\n"));
         }
     }
 
@@ -986,7 +1004,7 @@ mod tests {
         }
         assert!(d.read("work/new/settings.xml").contains("<Entry>/games/Me &amp; &quot;You&quot;/wiiu</Entry>"));
         assert!(d.read("work/new/Config.json").contains("\"/games/Me & \\\"You\\\"/switch\""));
-        assert!(d.read("work/new/qt-config.ini").contains("\nuse_vsync=1\n"));
+        assert!(d.read("work/new/qt-config.ini").contains("\nuse_vsync=2\n"));
         assert!(d.read("work/new/azahar-qt-config.ini").contains("\nresolution_factor=4\n"));
         assert!(d.read("work/new/ppsspp.ini").contains("\nInternalResolution = 4\n"));
         assert!(d.read("work/new/vita3k-config.yml").contains("\nresolution-multiplier: 2\n"));

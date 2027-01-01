@@ -76,7 +76,7 @@ player_0_motionright="engine:cemuhookudp,guid:0000000000000000000000007f000001,m
 
 [Renderer]
 use_vsync\default=false
-use_vsync=1
+use_vsync=2
 resolution_setup\default=false
 resolution_setup=3
 accelerate_astc\default=false
