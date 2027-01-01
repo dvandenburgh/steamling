@@ -1,7 +1,7 @@
 // steamling-roms-sync: one games list from two places. Games live in ~/Emulation/ROMs on the
 // handheld and in Emulation/ROMs on any microSD card; ES-DE reads ~/Emulation/Library, which this
 // fills with links to both, one folder per system. Run at login (steamling-roms-init), when a card is
-// mounted or removed (sdcard-mount.sh), and each time ES-DE starts (es-de-wrapper).
+// mounted or removed (sdcard-mount.sh), and each time ES-DE starts (emulaunch).
 //
 // It creates the per-system folders on the handheld and on every mounted card, so a card is ready to
 // fill as soon as it is in. In Library it only ever adds and removes links, never real files: anything

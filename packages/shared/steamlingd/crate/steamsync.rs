@@ -253,7 +253,7 @@ fn favorites(home: &str) -> Vec<Vdf> {
         if !data.windows(9).any(|w| w == b"<favorite") {
             continue;
         }
-        let root = match xml::parse(&String::from_utf8_lossy(&data)) {
+        let root = match xml::gamelist(&String::from_utf8_lossy(&data)) {
             Ok(r) => r,
             Err(e) => {
                 eprintln!("[steamling-steam-sync] {}: bad XML ({e}) — skipped", gl.display());
@@ -507,6 +507,36 @@ mod tests {
         assert_eq!(stem("/r/x/.hidden"), ".hidden");
         assert_eq!(stem("/r/x/a.b.c"), "a.b");
         assert_eq!(normpath("/a//b/./c/../d"), "/a/b/d");
+    }
+
+    #[test]
+    fn switch_favorites_with_the_same_name_and_an_alternative_emulator() {
+        let home = std::env::temp_dir().join(format!("steamling-favorites-{}", std::process::id()));
+        let choice = "<alternativeEmulator><label>Lichii (Standalone)</label></alternativeEmulator>";
+        let games = "<gameList><game><path>./One &amp; Two.nup</path><favorite>true</favorite>\
+                     <name>One &amp; Two</name></game></gameList>";
+        for (system, header) in [("switch", choice), ("switch2", "")] {
+            let dir = home.join("ES-DE/gamelists").join(system);
+            let roms = home.join("ROMs").join(system);
+            fs::create_dir_all(&dir).unwrap();
+            fs::create_dir_all(&roms).unwrap();
+            fs::write(roms.join("One & Two.nup"), "").unwrap();
+            fs::write(dir.join("gamelist.xml"), format!("<?xml version=\"1.0\"?>\n{header}\n{games}")).unwrap();
+        }
+        let entries = favorites(home.to_str().unwrap());
+        assert_eq!(entries.len(), 2);
+        for (entry, system) in entries.iter().zip(["switch", "switch2"]) {
+            assert_eq!(entry.get("appname"), Some(&Vdf::Str(format!("One & Two ({system})"))));
+            let path = format!("{}/ROMs/{system}/One & Two.nup", home.display());
+            assert_eq!(
+                entry.get("LaunchOptions"),
+                Some(&Vdf::Str(format!("{LAUNCH} {system} {}", shell_quote(&path))))
+            );
+        }
+        assert!(xml::parse(&format!("{choice}{games}")).is_err());
+        assert!(xml::gamelist(choice).is_err());
+        assert!(xml::gamelist(&format!("{games}{games}")).is_err());
+        fs::remove_dir_all(home).unwrap();
     }
 
     #[test]

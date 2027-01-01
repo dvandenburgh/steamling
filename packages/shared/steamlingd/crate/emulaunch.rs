@@ -11,7 +11,7 @@
 // (quitcombo.rs).
 use crate::board::{self, Board};
 use crate::quitcombo::{self, Ask};
-use crate::{cemuprofile, emupads, romsinit, squash, sys};
+use crate::{cemuprofile, emupads, romsinit, romsync, squash, sys};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -539,8 +539,28 @@ pub fn play(args: &[OsString]) -> i32 {
     }
 }
 
-/// es-<emulator>, or None when `name` isn't one of ours.
+fn frontend(args: &[OsString], gamescope: bool) -> Command {
+    let mut command = Command::new("/opt/steamling/es-de/app/usr/bin/es-de");
+    // In desktop mode ES-DE can wake without keyboard focus. SDL2 drops the pad then.
+    if !gamescope {
+        command.env("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+    }
+    command.args(args);
+    command
+}
+
+/// ES-DE and es-<emulator>, or None when the command isn't one of ours.
 pub fn wrapper(name: &str, args: &[OsString]) -> Option<i32> {
+    if name == "es-de" {
+        // Pick up cards inserted since login if the emulation layer is installed.
+        if executable(Path::new("/usr/bin/steamling-roms-sync")) {
+            romsync::run(&[]);
+        }
+        let gamescope = std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_some_and(|s| !s.is_empty());
+        let error = sys::exec(&mut frontend(args, gamescope));
+        eprintln!("steamling: can't start ES-DE: {error}");
+        return Some(if error.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 });
+    }
     if name == "es-retroarch" {
         return Some(Launch::new().retroarch(args));
     }
@@ -640,6 +660,18 @@ mod tests {
         let strange = d.write("Other.desktop", "[Desktop Entry]\nExec=foot\n", 0o644);
         assert_eq!(of(&strange), strange.to_string_lossy());
         assert_eq!(ps3_game(&"--no-gui".into()), "--no-gui");
+    }
+
+    #[test]
+    fn es_de_keeps_its_arguments_and_only_desktop_needs_the_pad_hint() {
+        let args = [OsString::from("--home"), OsString::from("/games/My ES-DE")];
+        let desktop = frontend(&args, false);
+        assert_eq!(desktop.get_args().collect::<Vec<_>>(), args);
+        assert_eq!(
+            desktop.get_envs().next(),
+            Some((OsStr::new("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"), Some(OsStr::new("1"))))
+        );
+        assert_eq!(frontend(&args, true).get_envs().count(), 0);
     }
 
     #[test]

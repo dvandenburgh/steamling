@@ -129,6 +129,15 @@ impl Parser<'_> {
         Ok(name)
     }
 
+    fn between_elements(&mut self) -> Result<(), String> {
+        loop {
+            self.skip_ws();
+            if !self.skip_misc()? {
+                return Ok(());
+            }
+        }
+    }
+
     /// Skips a comment, processing instruction or doctype at pos; false if none is there.
     fn skip_misc(&mut self) -> Result<bool, String> {
         for (open, close) in [("<!--", "-->"), ("<?", "?>")] {
@@ -253,6 +262,15 @@ fn flush(el: &mut Element, buf: &mut String) {
 
 /// ET.fromstring: the root element; line ends normalized to \n first, as the parser does.
 pub fn parse(data: &str) -> Result<Element, String> {
+    document(data, None)
+}
+
+/// ES-DE can put a separate emulator choice before the game list.
+pub fn gamelist(data: &str) -> Result<Element, String> {
+    document(data, Some("alternativeEmulator"))
+}
+
+fn document(data: &str, header: Option<&str>) -> Result<Element, String> {
     let norm = data.replace("\r\n", "\n").replace('\r', "\n");
     let mut p = Parser { s: norm.trim_start_matches('\u{feff}'), pos: 0 };
     // expat refuses a character XML doesn't allow anywhere in the document
@@ -260,22 +278,22 @@ pub fn parse(data: &str) -> Result<Element, String> {
         p.pos = at;
         return p.err("not well-formed (invalid token)");
     }
-    loop {
-        p.skip_ws();
-        if !p.skip_misc()? {
-            break;
-        }
-    }
+    p.between_elements()?;
     if !p.rest().starts_with('<') {
         return if p.rest().is_empty() { p.err("no element found") } else { p.err("syntax error") };
     }
-    let root = p.element()?;
-    loop {
-        p.skip_ws();
-        if !p.skip_misc()? {
-            break;
+    let mut root = p.element()?;
+    if header == Some(root.tag.as_str()) {
+        p.between_elements()?;
+        if !p.rest().starts_with('<') {
+            return p.err("expected gameList after alternativeEmulator");
+        }
+        root = p.element()?;
+        if root.tag != "gameList" {
+            return p.err("expected gameList after alternativeEmulator");
         }
     }
+    p.between_elements()?;
     if !p.rest().is_empty() {
         return p.err("junk after document element");
     }
