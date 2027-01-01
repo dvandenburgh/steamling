@@ -55,13 +55,17 @@ Emulation is an optional add-on. The handheld needs to be online while it instal
 1. Switch to desktop mode (**Steam** → **Power** → **Switch to Desktop**).
 2. Open **Steamling Tools** and pick **Install the emulation layer (ES-DE + emulators)**.
 
-It's ready when it finishes; no restart needed. ES-DE appears in your Steam library under the
-**Non-Steam** tab.
+When the installation finishes, return to game mode. Open **Library → Non-Steam** and select
+**ES-DE Frontend**. You don't need to restart the handheld.
 
-![The Non-Steam tab in the Steam library with ES-DE (and Heroic Games Launcher) on it](images/emulation-steam-library.jpeg)
+![Steam's Non-Steam tab with ES-DE on the far left alongside Heroic, Moonlight and two game favorites](images/emulation-steam-library.jpeg)
 
-The same entry removes it. Your games, BIOS files, saves and settings stay, so installing again
-picks up where you left off.
+Select **Play** to open ES-DE and browse the games on the handheld and microSD card.
+
+![The ES-DE Frontend page in Steam with the green Play button on the left](images/emulation-steam-play.jpeg)
+
+To remove the emulation layer, use the same entry in **Steamling Tools**. Your games, BIOS files,
+saves and settings stay, so installing again picks up where you left off.
 
 | Other ways | How |
 |---|---|
