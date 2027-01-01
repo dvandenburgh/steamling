@@ -59,7 +59,8 @@ copy_abl_kit() {
   local mnt="$1" kit="${ROOTFS_DIR}/usr/share/steamling/bootloader/openabl"
   [ -f "${kit}/abl_signed-${SOC^^}.elf" ] \
     || die "${kit#${ROOTFS_DIR}}/abl_signed-${SOC^^}.elf missing from the rootfs — is steamling-bootloader-${SOC} built and installed? (make packages + make build)"
-  rsync -a "${kit}" "${mnt}/"
+  # The kit contains regular files. FAT supplies ownership and permissions from its mount options.
+  rsync -rt "${kit}" "${mnt}/"
 }
 
 # What belongs to one machine only, and was made on this one. The keyring's secret key above all:
