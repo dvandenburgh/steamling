@@ -1,5 +1,5 @@
-# fontconfig's scriptlet (fc-cache -rs) recreates what steamling-fontcache-prune deletes.
-# 99- sorts before stock fontconfig.hook: safe, that one runs -s, which does not recreate the links.
+# Cache rewrites recreate the compatibility links. The zz- prefix puts this hook after
+# fontconfig.hook, and the matching path triggers catch changes to fonts and configuration.
 [Trigger]
 Operation = Install
 Operation = Upgrade
@@ -11,7 +11,10 @@ Operation = Install
 Operation = Upgrade
 Operation = Remove
 Type = Path
+Target = etc/fonts/conf.d/*
 Target = usr/share/fonts/*
+Target = usr/share/fontconfig/conf.avail/*
+Target = usr/share/fontconfig/conf.default/*
 
 [Action]
 Description = steamling: pruning stale-version fontconfig cache links...

@@ -4,7 +4,7 @@ _drop_stale_flathub_wants() {
   rm -f /etc/systemd/system/multi-user.target.wants/steamling-flathub.service
 }
 
-# The hook only fires when fontconfig is next touched; prune here so this upgrade repairs the device.
+# Prune on installation or upgrade even if the transaction did not touch any fonts.
 _prune_fontcache() {
   /usr/bin/steamling-fontcache-prune 2>/dev/null || true
 }

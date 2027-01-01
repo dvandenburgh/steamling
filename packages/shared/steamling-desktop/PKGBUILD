@@ -2,7 +2,7 @@
 # provider. Build with ./nodeps: the flavour dep would drag a whole DE into the chroot.
 pkgname=steamling-desktop
 pkgver=0.2.2
-pkgrel=2
+pkgrel=3
 pkgdesc="steamling desktop session launcher, Flathub seeding, flatpak fixes and Waydroid helpers"
 arch=('any')
 url="https://github.com/Steamling/steamling"
@@ -19,7 +19,7 @@ install='steamling-desktop.install'
 source=('steamling-desktop' 'steamling-desktop-select' 'return-to-gamemode.desktop'
         'steamling-flathub-setup' 'steamling-flathub.service' 'steamling-flathub-dispatcher'
         'steamling-x11.conf'
-        'steamling-fontcache-prune' '99-steamling-fontcache.hook'
+        'steamling-fontcache-prune' 'zz-steamling-fontcache.hook'
         'steamling-waydroid-tuning' 'steamling-waydroid-tuning.service'
         'steamling-waydroid-apk-install' 'waydroid-apk-install.desktop'
         'steamling-gamemode-notice' 'steamling-gamemode-notice.desktop')
@@ -44,8 +44,8 @@ package() {
   # No xorg-server in the base to create /tmp/.X11-unix for XWayland.
   install -Dm644 "${srcdir}/steamling-x11.conf"         "${pkgdir}/usr/lib/tmpfiles.d/steamling-x11.conf"
   install -Dm755 "${srcdir}/steamling-fontcache-prune" "${pkgdir}/usr/bin/steamling-fontcache-prune"
-  install -Dm644 "${srcdir}/99-steamling-fontcache.hook" \
-    "${pkgdir}/usr/share/libalpm/hooks/99-steamling-fontcache.hook"
+  install -Dm644 "${srcdir}/zz-steamling-fontcache.hook" \
+    "${pkgdir}/usr/share/libalpm/hooks/zz-steamling-fontcache.hook"
   # Waydroid (steamling-desktop-full): Android-side tuning re-asserted on every container start,
   # and the Open With handler for .apk files.
   install -Dm755 "${srcdir}/steamling-waydroid-tuning" "${pkgdir}/usr/lib/steamling/steamling-waydroid-tuning"
