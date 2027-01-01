@@ -74,6 +74,7 @@ fn running(name: &str) -> bool {
 
 struct Init {
     home: PathBuf,
+    switch_config: PathBuf,
     state: PathBuf,
     /// The files the package ships, and the ones the package before it did.
     share: PathBuf,
@@ -112,6 +113,7 @@ impl Init {
         fs::DirBuilder::new().mode(0o700).create(&work)?;
         let board = Board::read();
         let mut init = Init {
+            switch_config: crate::emupads::switch_config(&home),
             state: dir("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state")),
             share: "/usr/share/steamling-emulation".into(),
             prev: "/var/lib/steamling/seed-prev".into(),
@@ -453,11 +455,16 @@ impl Init {
                 self.settings("ini", "PCSX2.ini", new.join("inis/PCSX2.ini"), Some("armsx2-PCSX2"));
             }
             "eden" => {
-                let to = self.config("eden/qt-config.ini");
+                let to = self.switch_config.join("eden/qt-config.ini");
                 attempt("can't read Eden's settings", self.eden_console(&to));
                 self.settings("ini", "qt-config.ini", to, Some("eden-qt-config"));
             }
-            "lichii" => self.settings("ini", "lichii.ini", self.config("lichii/qt-config.ini"), Some("eden-qt-config")),
+            "lichii" => self.settings(
+                "ini",
+                "lichii.ini",
+                self.switch_config.join("lichii/qt-config.ini"),
+                Some("eden-qt-config"),
+            ),
             "ryujinx" => {
                 self.settings("json", "Config.json", self.config("Ryujinx/Config.json"), Some("ryujinx-Config"))
             }
@@ -656,8 +663,7 @@ impl Init {
             ],
             "retroarch" => &[".config/retroarch/retroarch.cfg"],
             "armsx2" => &[".config/ARMSX2/inis/PCSX2.ini"],
-            "eden" => &[".config/eden/qt-config.ini"],
-            "lichii" => &[".config/lichii/qt-config.ini"],
+            "eden" | "lichii" => return self.reset_file(&self.switch_config.join(name).join("qt-config.ini")),
             "ryujinx" => &[".config/Ryujinx/Config.json"],
             "dolphin" => &[
                 ".config/dolphin-emu/Dolphin.ini",
@@ -815,6 +821,7 @@ mod tests {
         fn init(&self) -> Init {
             Init {
                 home: self.0.join("home"),
+                switch_config: self.0.join("home/.config"),
                 state: self.0.join("home/.local/state"),
                 share: concat!(env!("CARGO_MANIFEST_DIR"), "/../steamling-emulation").into(),
                 prev: self.0.join("prev"),
@@ -896,6 +903,23 @@ mod tests {
         d.write(INI, &picked);
         login();
         assert!(has("controller_applet_mode=0") && has("console_debug_overlay=false"));
+    }
+
+    #[test]
+    fn switch_launch_and_reset_use_the_same_config_folder() {
+        let d = Dir::new("switch-xdg");
+        let mut init = d.init();
+        init.switch_config = d.0.join("other");
+        for name in ["eden", "lichii"] {
+            let original = format!("home/.config/{name}/qt-config.ini");
+            d.write(&original, "leave alone");
+            init.start_switch(name).unwrap();
+            let file = init.switch_config.join(name).join("qt-config.ini");
+            assert!(fs::read_to_string(&file).unwrap().contains("use_vsync=2"));
+            init.reset(name);
+            assert!(!file.exists() && with_end(&file, &format!(".bak-{}", init.now)).is_file());
+            assert_eq!(d.read(&original), "leave alone");
+        }
     }
 
     #[test]

@@ -387,11 +387,7 @@ impl Launch {
         let mut env = child_env(emulator.name);
         let args = if emulator.name == "lichii" && args.first().is_some_and(|s| s == "--steamling-switch2") {
             if board.get("STEAMLING_DEVICE") == Some("rp6") {
-                let config = std::env::var_os("XDG_CONFIG_HOME")
-                    .map(PathBuf::from)
-                    .filter(|p| p.is_absolute())
-                    .unwrap_or_else(|| self.home.join(".config"));
-                switch2_env(&mut env, &exe, &config);
+                switch2_env(&mut env, &exe, &emupads::switch_config(&self.home));
             }
             &args[1..]
         } else {

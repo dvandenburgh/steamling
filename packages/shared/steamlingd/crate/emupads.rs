@@ -59,31 +59,28 @@ fn rebound(text: &str, to: &Pad) -> Option<String> {
 }
 
 /// The settings that name a controller: the emulators' own, and those kept per game or as a profile.
-fn files(config: &Path) -> Vec<PathBuf> {
-    let own = ["eden/qt-config.ini", "lichii/qt-config.ini", "Ryujinx/Config.json"].into_iter();
-    let dolphin = ["GCPadNew.ini", "WiimoteNew.ini", "Hotkeys.ini"].map(|f| format!("dolphin-emu/{f}"));
-    let mut out: Vec<PathBuf> = own.map(|f| config.join(f)).chain(dolphin.iter().map(|f| config.join(f))).collect();
-    let folders = [
-        "eden/custom",
-        "eden/input",
-        "lichii/custom",
-        "lichii/input",
-        "dolphin-emu/Profiles/GCPad",
-        "dolphin-emu/Profiles/Wiimote",
-        "dolphin-emu/Profiles/Hotkeys",
-    ];
-    for folder in folders {
-        let folder = config.join(folder);
+fn files(config: &Path, qt: &Path) -> Vec<PathBuf> {
+    let mut out = vec![config.join("Ryujinx/Config.json")];
+    let mut profiles = |folder: PathBuf| {
         out.extend(sys::list(&folder).into_iter().filter(|n| n.ends_with(".ini")).map(|n| folder.join(n)));
+    };
+    for name in ["eden", "lichii"] {
+        profiles(qt.join(name).join("custom"));
+        profiles(qt.join(name).join("input"));
     }
+    for name in ["GCPad", "Wiimote", "Hotkeys"] {
+        profiles(config.join("dolphin-emu/Profiles").join(name));
+    }
+    out.extend(["eden", "lichii"].map(|name| qt.join(name).join("qt-config.ini")));
+    out.extend(["GCPadNew.ini", "WiimoteNew.ini", "Hotkeys.ini"].map(|f| config.join("dolphin-emu").join(f)));
     let games = config.join("Ryujinx/games");
     out.extend(sys::list(&games).into_iter().map(|n| games.join(n).join("Config.json")));
     out
 }
 
-fn bind(config: &Path, to: &Pad) -> bool {
+fn bind(config: &Path, qt: &Path, to: &Pad) -> bool {
     let mut fine = true;
-    for file in files(config) {
+    for file in files(config, qt) {
         // the file itself, where a link points somewhere else
         let Ok(file) = fs::canonicalize(file) else { continue };
         let Some(text) = fs::read_to_string(&file).ok().and_then(|t| rebound(&t, to)) else { continue };
@@ -107,9 +104,18 @@ fn connected(guids: &[String], from_steam: bool) -> Option<&'static Pad> {
     }
 }
 
-fn config() -> PathBuf {
+/// Eden and Lichii keep the pad profiles beside the settings the launcher seeds.
+pub fn switch_config(home: &Path) -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home.join(".config"))
+}
+
+fn bind_session(pad: &Pad) -> bool {
     let home = std::env::var("HOME").ok().filter(|h| !h.is_empty()).unwrap_or_else(crate::py::passwd_home);
-    Path::new(&home).join(".config")
+    let home = Path::new(&home);
+    bind(&home.join(".config"), &switch_config(home), pad)
 }
 
 /// Before a start: whichever pad is there now. True unless a file couldn't be written.
@@ -123,7 +129,7 @@ pub fn before_start() -> bool {
         })
         .collect();
     let from_steam = std::env::var_os("SteamGameId").is_some() || std::env::var_os("SteamAppId").is_some();
-    connected(&guids, from_steam).is_none_or(|pad| bind(&config(), pad))
+    connected(&guids, from_steam).is_none_or(bind_session)
 }
 
 pub fn run(args: &[&str]) -> i32 {
@@ -135,7 +141,7 @@ pub fn run(args: &[&str]) -> i32 {
             return 2;
         }
     };
-    i32::from(!bind(&config(), pad))
+    i32::from(!bind_session(pad))
 }
 
 #[cfg(test)]
@@ -211,7 +217,7 @@ mod tests {
         put("elsewhere.json", RYUJINX);
         put("Ryujinx/games/0100/Config.json", RYUJINX);
         std::os::unix::fs::symlink(dir.join("elsewhere.json"), dir.join("Ryujinx/Config.json")).unwrap();
-        assert!(bind(&dir, &XB360));
+        assert!(bind(&dir, &dir, &XB360));
         let changed = ["eden/qt-config.ini", "eden/input/Mine.ini", "elsewhere.json", "Ryujinx/games/0100/Config.json"];
         for file in
             changed.into_iter().chain(["lichii/qt-config.ini", "lichii/custom/0100.ini", "dolphin-emu/Hotkeys.ini"])
@@ -220,6 +226,12 @@ mod tests {
             assert!(rebound(&text, &XB360).is_none() && rebound(&text, &STEAM).is_some(), "{file}");
         }
         assert!(fs::symlink_metadata(dir.join("Ryujinx/Config.json")).unwrap().is_symlink());
+        put("xdg/lichii/input/TV.ini", EDEN);
+        put("xdg/eden/qt-config.ini", EDEN);
+        assert!(bind(&dir, &dir.join("xdg"), &XB360));
+        for file in ["xdg/lichii/input/TV.ini", "xdg/eden/qt-config.ini"] {
+            assert!(rebound(&fs::read_to_string(dir.join(file)).unwrap(), &STEAM).is_some());
+        }
         fs::remove_dir_all(&dir).unwrap();
     }
 }
