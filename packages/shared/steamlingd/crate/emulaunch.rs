@@ -105,7 +105,7 @@ fn player(system: &str, label: impl Fn() -> String) -> Option<Player> {
         "switch" if label().contains("Ryujinx") => Alone("ryujinx", &[]),
         "switch" if label().contains("Lichii") => Alone("lichii", &["-f", "-g"]),
         "switch" => Alone("eden", &["-f", "-g"]),
-        "switch2" => Alone("lichii", &["-f", "-g"]),
+        "switch2" => Alone("lichii", &["--steamling-switch2", "-f", "-g"]),
         "psvita" => Alone("vita3k", &["-r"]),
         "wiiu" => Alone("cemu", &["-f", "-g"]),
         _ => return None,
@@ -202,6 +202,7 @@ impl Launch {
         let mut dropped: Vec<PathBuf> = sys::list(&dir)
             .into_iter()
             .filter(|n| !n.starts_with('.'))
+            .filter(|n| emulator.name != "lichii" || n != "nx2_switches.txt")
             .map(|n| dir.join(n))
             .filter(|p| p.is_file())
             .collect();
@@ -225,8 +226,16 @@ impl Launch {
     /// both throw it away. Each launch goes to ~/.local/state/steamling/emulators/<name>.log, and
     /// the launch before it is kept as <name>.log.old. It starts with the locale, display and driver
     /// settings, since those differ between ES-DE, a Steam shortcut and the desktop.
-    fn open_log(&self, name: &str, exe: &Path, args: &[OsString]) -> std::io::Result<File> {
-        const WORTH_KNOWING: [&str; 12] = [
+    fn open_log(
+        &self,
+        name: &str,
+        exe: &Path,
+        args: &[OsString],
+        environment: &[(OsString, OsString)],
+    ) -> std::io::Result<File> {
+        const WORTH_KNOWING: [&str; 14] = [
+            "EDEN_NX2_FLUSH_DRAWS=",
+            "EDEN_NX2_IDLE_SPIN_US=",
             "LANG",
             "LC_",
             "DISPLAY=",
@@ -251,8 +260,8 @@ impl Launch {
             text += &format!(" {}", a.to_string_lossy());
         }
         text += "\n";
-        let mut env: Vec<String> = child_env(name)
-            .into_iter()
+        let mut env: Vec<String> = environment
+            .iter()
             .map(|(k, v)| format!("{}={}\n", k.to_string_lossy(), v.to_string_lossy()))
             .filter(|l| WORTH_KNOWING.iter().any(|k| l.starts_with(k)))
             .collect();
@@ -361,7 +370,8 @@ impl Launch {
         }
         let mut command = Command::new("retroarch");
         command.args(["-f", "--appendconfig"]).arg(&pacing).args(args);
-        become_it("retroarch", command, &board, Ask::Signal(libc::SIGTERM))
+        command.env_clear().envs(child_env("retroarch"));
+        become_it(command, &board, Ask::Signal(libc::SIGTERM))
     }
 
     fn emulator(&self, emulator: &Emulator, args: &[OsString]) -> i32 {
@@ -373,11 +383,25 @@ impl Launch {
             );
             return 1;
         };
+        let board = Board::read();
+        let mut env = child_env(emulator.name);
+        let args = if emulator.name == "lichii" && args.first().is_some_and(|s| s == "--steamling-switch2") {
+            if board.get("STEAMLING_DEVICE") == Some("rp6") {
+                let config = std::env::var_os("XDG_CONFIG_HOME")
+                    .map(PathBuf::from)
+                    .filter(|p| p.is_absolute())
+                    .unwrap_or_else(|| self.home.join(".config"));
+                switch2_env(&mut env, &exe, &config);
+            }
+            &args[1..]
+        } else {
+            args
+        };
         let mut args: Vec<OsString> = match emulator.name {
             "rpcs3" => args.iter().map(ps3_game).collect(),
             _ => args.to_vec(),
         };
-        if let Ok(log) = self.open_log(emulator.name, &exe, &args) {
+        if let Ok(log) = self.open_log(emulator.name, &exe, &args, &env) {
             // SAFETY: dup2 onto stdout and stderr of a file that stays open past both.
             unsafe {
                 libc::dup2(log.as_raw_fd(), 1);
@@ -409,7 +433,7 @@ impl Launch {
             }
         }
         let mut command = Command::new(exe);
-        command.args(args);
+        command.args(args).env_clear().envs(env);
         // Eden (and Lichii, made from it) takes SIGTERM as a click on its window's X, which stops the
         // game and writes its settings; its SIGINT handler calls _exit() on the spot. It asks before
         // it closes unless the seed's confirmStop says not to.
@@ -417,7 +441,7 @@ impl Launch {
             "armsx2" | "dolphin" | "eden" | "lichii" | "ppsspp" | "xemu" => Ask::Signal(libc::SIGTERM),
             _ => Ask::Window,
         };
-        become_it(emulator.name, command, &Board::read(), ask)
+        become_it(command, &board, ask)
     }
 }
 
@@ -454,6 +478,22 @@ fn switch_env(name: &str, env: &mut Vec<(OsString, OsString)>) {
     }
 }
 
+// Lichii takes the environment over both switches files. Leave a setting it will find
+// in either file alone, including the one beside an AppImage reached through a link.
+fn switch2_env(env: &mut Vec<(OsString, OsString)>, exe: &Path, config: &Path) {
+    let app = exe.canonicalize().unwrap_or_else(|_| exe.to_owned());
+    let files = [config.join("lichii/nx2_switches.txt"), app.with_file_name("nx2_switches.txt")]
+        .map(|p| fs::read_to_string(p).unwrap_or_default());
+    // Give Turnip larger batches on the tiled Adreno. Let idle guest cores sleep while
+    // the GPU threads and shader workers share the RP6's five fast cores.
+    for (key, value) in [("EDEN_NX2_FLUSH_DRAWS", "512"), ("EDEN_NX2_IDLE_SPIN_US", "0")] {
+        let in_file = |s: &String| s.lines().any(|l| l.split_once('=').is_some_and(|(k, _)| k.trim() == key));
+        if !env.iter().any(|(k, _)| k == key) && !files.iter().any(in_file) {
+            env.push((key.into(), value.into()));
+        }
+    }
+}
+
 fn clean_env(env: Vec<(OsString, OsString)>, on_path: impl Fn(&str) -> bool) -> Vec<(OsString, OsString)> {
     const STEAMS: [&str; 3] = ["LD_PRELOAD", "LD_LIBRARY_PATH", "TU_DEBUG_FILE"];
     const FRAME_LAYERS: [&[u8]; 3] = [b"VK_LAYER_VALVE_rpo", b"VK_LAYER_VALVE_fdm_injection", b""];
@@ -485,10 +525,9 @@ fn clean_env(env: Vec<(OsString, OsString)>, on_path: impl Fn(&str) -> bool) -> 
 /// Moves onto the game cores and becomes the command; returns only if that failed. Heavy emulators
 /// need the cores: scx_lavd parks the critical thread on a little one otherwise, and the sound
 /// crackles. Unlike the pin for Steam's games, a board without the key gets the guess.
-fn become_it(name: &str, mut command: Command, board: &Board, ask: Ask) -> i32 {
+fn become_it(mut command: Command, board: &Board, ask: Ask) -> i32 {
     quitcombo::watch(ask);
     board::pin(&board.big_cores());
-    command.env_clear().envs(child_env(name));
     let e = sys::exec(&mut command);
     eprintln!("steamling: can't start {}: {e}", command.get_program().to_string_lossy());
     if e.kind() == std::io::ErrorKind::NotFound {
@@ -687,7 +726,7 @@ mod tests {
         assert_eq!(player("switch", || "Ryujinx (Standalone)".into()), Some(Player::Alone("ryujinx", &[])));
         let lichii = player("switch", || "Lichii (Standalone)".into());
         assert_eq!(lichii, Some(Player::Alone("lichii", &["-f", "-g"])));
-        assert_eq!(player("switch2", String::new), lichii);
+        assert_eq!(player("switch2", String::new), Some(Player::Alone("lichii", &["--steamling-switch2", "-f", "-g"])));
         assert_eq!(player("nes", || panic!("read for nothing")), Some(Player::Core("fceumm")));
     }
 
@@ -727,6 +766,33 @@ mod tests {
         );
         assert_eq!(got, env(&[("HOME", "/h"), ("VK_INSTANCE_LAYERS", "VK_LAYER_mine")]));
         assert_eq!(clean_env(env(&[("VK_INSTANCE_LAYERS", "VK_LAYER_VALVE_rpo")]), |_| true), env(&[]));
+    }
+
+    #[test]
+    fn switch2_uses_the_handheld_defaults_only_for_unset_switches() {
+        let d = Dir::new("nx2");
+        let l = d.launch();
+        let config = l.home.join(".config");
+        let app = d.write("home/Emulation/emulators/lichii/Lichii.AppImage", "", 0o755);
+        let draws = "EDEN_NX2_FLUSH_DRAWS";
+        let idle = "EDEN_NX2_IDLE_SPIN_US";
+        let mut env = vec![];
+        switch2_env(&mut env, &app, &config);
+        assert_eq!(env, [(draws.into(), "512".into()), (idle.into(), "0".into())]);
+
+        d.write("home/Emulation/emulators/lichii/nx2_switches.txt", "  EDEN_NX2_FLUSH_DRAWS = 256\n", 0o644);
+        assert_eq!(l.find(named("lichii")).as_ref(), Some(&app));
+        d.write("home/.config/lichii/nx2_switches.txt", "#EDEN_NX2_IDLE_SPIN_US=50\n", 0o644);
+        env.clear();
+        switch2_env(&mut env, &app, &config);
+        assert_eq!(env, [(idle.into(), "0".into())]);
+        env[0].1 = "75".into();
+        switch2_env(&mut env, &app, &config);
+        assert_eq!(env, [(idle.into(), "75".into())]);
+        d.write("home/.config/lichii/nx2_switches.txt", "EDEN_NX2_IDLE_SPIN_US=100\r\n", 0o644);
+        env.clear();
+        switch2_env(&mut env, &app, &config);
+        assert!(env.is_empty());
     }
 
     #[test]
@@ -800,7 +866,7 @@ mod tests {
         let d = Dir::new("log");
         let l = d.launch();
         for rom in ["one.iso", "two.iso"] {
-            let mut f = l.open_log("xemu", Path::new("/opt/xemu"), &["-dvd_path".into(), rom.into()]).unwrap();
+            let mut f = l.open_log("xemu", Path::new("/opt/xemu"), &["-dvd_path".into(), rom.into()], &[]).unwrap();
             writeln!(f, "it said {rom}").unwrap();
         }
         let read = |n: &str| fs::read_to_string(d.0.join("state/steamling/emulators").join(n)).unwrap();

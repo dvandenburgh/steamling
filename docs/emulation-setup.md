@@ -309,7 +309,8 @@ Each standalone emulator has a folder in `~/Emulation/emulators/`: `eden`, `lich
 
 - Put **one** file in it (the emulator's Linux ARM download, usually an `.AppImage`), and
   Steamling runs it instead of its own copy, from ES-DE and Steam alike, with the same settings.
-- Remove the file to go back. A folder with more than one file is ignored.
+- Remove the file to go back. A folder with more than one file is ignored. Lichii's
+  `nx2_switches.txt` doesn't count toward that limit.
 
 > [!NOTE]
 > **Nintendo Switch is bring-your-own only.** Steamling ships no Switch emulator. Put an Eden,
@@ -345,6 +346,19 @@ in that game's **Properties** or play it in Eden.
 Steamling sets Lichii to run the game's code directly on the handheld's processor. Lichii calls
 that **NCE**. If a game crashes or misbehaves, try **Dynarmic** under **CPU → Backend** in the
 game's **Properties**.
+
+On the Retroid Pocket 6, Switch 2 games launched from ES-DE or Steam favorites give the Adreno
+larger batches of draws and let idle emulated cores sleep. Original Switch games keep Lichii's
+own settings. If a game stutters, you can compare one change at a time by adding either line
+below to `~/.config/lichii/nx2_switches.txt` and restarting the game.
+
+```ini
+EDEN_NX2_FLUSH_DRAWS=128
+EDEN_NX2_IDLE_SPIN_US=100
+```
+
+Remove the lines to use Steamling's defaults again (512 draws and 0 microseconds of polling).
+Settings beside the AppImage and in the launch environment also take precedence over these defaults.
 
 ## When a game won't start
 

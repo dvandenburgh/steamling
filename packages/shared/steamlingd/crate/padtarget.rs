@@ -220,12 +220,29 @@ fn is_joystick(node: &Path) -> bool {
 }
 
 /// Any display other than the built-in panel (DSI, or eDP on a few boards) lit up.
-fn external_display() -> bool {
-    sys::list("/sys/class/drm")
+fn external_display(drm: &Path) -> bool {
+    sys::list(drm)
         .into_iter()
         .filter(|n| n.starts_with("card") && n.contains('-'))
         .filter(|n| !n.contains("-DSI-") && !n.contains("-eDP-") && !n.contains("-Writeback-"))
-        .any(|n| sys::read_or(Path::new("/sys/class/drm").join(n).join("status"), "") == "connected")
+        .any(|n| sys::read_or(drm.join(n).join("status"), "") == "connected")
+}
+
+// A TV can be connected with no controller, or with the built-in pad kept.
+// A directory watch sees both edges without waking the emulator on a timer.
+fn display_state(dir: &Path, connected: bool) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let flag = dir.join("external");
+    if connected {
+        if !flag.exists() {
+            fs::write(flag, "connected\n")?;
+        }
+    } else if let Err(e) = fs::remove_file(flag) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            return Err(e);
+        }
+    }
+    Ok(())
 }
 
 /// Which profile this call should leave loaded, None for none to change. A replay keeps
@@ -259,8 +276,8 @@ fn remembered() -> String {
     fs::read_to_string(STATE).map(|s| s.trim_end_matches('\n').to_string()).unwrap_or_default()
 }
 
-async fn dock(bus: &Bus) -> i32 {
-    let want = !exists(KEEP_BUILTIN) && external_display() && bus.external_pad().await;
+async fn dock(bus: &Bus, external: bool) -> i32 {
+    let want = !exists(KEEP_BUILTIN) && external && bus.external_pad().await;
     // An empty list: the last try found no pad to take away.
     let taken = fs::read_to_string(DOCKED).unwrap_or_default();
     if want && taken.trim().is_empty() {
@@ -346,6 +363,10 @@ pub fn run(args: &[&str]) -> i32 {
         return usage();
     }
     sys::give_up_after(LIMIT, "steamling-gamepad-target");
+    let external = external_display(Path::new("/sys/class/drm"));
+    if let Err(e) = display_state(Path::new("/run/steamling/display"), external) {
+        say(&format!("can't record the display: {e}"));
+    }
     zbus::block_on(async {
         // Without InputPlumber on the bus there is nothing to switch, as when busctl failed.
         let Ok(conn) = Connection::system().await else {
@@ -356,7 +377,7 @@ pub fn run(args: &[&str]) -> i32 {
         };
         let bus = Bus { conn };
         match first {
-            "--dock" => dock(&bus).await,
+            "--dock" => dock(&bus, external).await,
             "--apply" => apply(&bus, true, remembered()).await,
             kind => {
                 remember(kind);
@@ -374,6 +395,30 @@ fn remember(kind: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tv_does_not_need_a_second_controller() {
+        let root = std::env::temp_dir().join(format!("steamling-display-{}", std::process::id()));
+        let state = root.join("display");
+        let update = || display_state(&state, external_display(&root)).unwrap();
+        let flag = state.join("external");
+        for port in ["card0-DSI-1", "card0-eDP-1", "card0-Writeback-1", "card0-DP-1"] {
+            let dir = root.join(port);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("status"), if port == "card0-DP-1" { "disconnected\n" } else { "connected\n" }).unwrap();
+        }
+        update();
+        assert!(!flag.exists());
+        let dp = root.join("card0-DP-1/status");
+        fs::write(&dp, "connected\n").unwrap();
+        update();
+        update();
+        assert!(flag.exists());
+        fs::write(dp, "disconnected\n").unwrap();
+        update();
+        assert!(!flag.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn pad_kinds() {

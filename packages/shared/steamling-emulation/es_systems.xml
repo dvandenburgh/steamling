@@ -58,7 +58,7 @@
         <fullname>Nintendo Switch 2</fullname>
         <path>%ROMPATH%/switch2</path>
         <extension>.nca .NCA .nro .NRO .nso .NSO .nsp .NSP .nsz .NSZ .nup .NUP .nx .NX .xci .XCI .xcz .XCZ</extension>
-        <command label="Lichii (Standalone)">%EMULATOR_LICHII% -f -g %ROM%</command>
+        <command label="Lichii (Standalone)">%EMULATOR_LICHII% --steamling-switch2 -f -g %ROM%</command>
         <platform>switch</platform>
         <theme>switch2</theme>
     </system>
