@@ -1,9 +1,9 @@
-# steamling-turnip-arm — pinned aarch64 Turnip builds, one per upstream series, that the per-game
+# steamling-turnip-arm — fallback and development aarch64 Turnip builds that the per-game
 # "Mesa Version" tweak selects by pointing VK_DRIVER_FILES at them (ARM Proton path).
 # Counterpart of steamling-turnip-x86; same per-SoC tuning contract as packages/soc/mesa.
 pkgname=steamling-turnip-arm
 pkgver=20261221
-pkgrel=3
+pkgrel=4
 pkgdesc="Pinned aarch64 Turnip builds for per-game Mesa selection (SoC-tuned)"
 arch=('aarch64')
 url="https://www.mesa3d.org/"
@@ -29,19 +29,11 @@ declare -gA _commits=(
 # The series mesa itself ships comes from its vk-arm payload; pinning mesa's pkgver here = file conflict.
 # Older vulkan-freedreno builds own a payload dir this package now ships, hence the conflict.
 conflicts=('vulkan-freedreno<2:26.3.0')
-_versions=('25.2.8' '25.3.6' '26.0.8' '26.1.8' '26.2.8' '27.0.0devel')
+_versions=('26.2.8' '27.0.0devel')
 source=('0001-c11-threads-fix-build-on-c23.patch'
-        'https://archive.mesa3d.org/mesa-25.2.8.tar.xz'
-        'https://archive.mesa3d.org/mesa-25.3.6.tar.xz'
-        'https://archive.mesa3d.org/mesa-26.0.8.tar.xz'
-        'https://archive.mesa3d.org/mesa-26.1.8.tar.xz'
         'https://archive.mesa3d.org/mesa-26.2.8.tar.xz'
         "https://gitlab.freedesktop.org/mesa/mesa/-/archive/${_commits[27.0.0devel]}/mesa-${_commits[27.0.0devel]}.tar.gz")
 sha256sums=('SKIP'
-            '097842f3e49d996868b38688db87b006f7d4541e93ce86d2f341d8b3e7be7c93'
-            '59217efeac3b64e7ced958324b9db7494f1e0741aeb22d780276514cc1b8f206'
-            'caf1c0061a68e88dfa74967a7e780c0e85d65b6c4e334cd69095a5dc54ad78bc'
-            'b320f65874fd9653ac6c0bd1616605387344e1247411a50c797b5f3fb9dc0b55'
             '58878dbad3a4bf7ec29639f5db8e2905631a52169729282a2f2614adf3cecbcf'
             'SKIP')
 
