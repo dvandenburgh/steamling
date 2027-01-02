@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from alpm import meets  # noqa: E402
+from alpm import meets, vercmp  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
@@ -18,7 +18,9 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 # each. A split PKGBUILD's package_*() functions may set their own arrays; declare -f prints each
 # array assignment on one line, so those lines are evaluated per package.
 DUMP = r'''
-cd "$(dirname "$1")" && source "$1" >/dev/null 2>&1 || exit 1
+cd "$(dirname "$1")" || exit 1
+startdir="$PWD"
+source "$1" >/dev/null 2>&1 || exit 1
 printf 'V %s:%s-%s\n' "${epoch:-0}" "${pkgver}" "${pkgrel}"
 emit() {
   local x
@@ -44,6 +46,7 @@ CONSTRAINT = re.compile(r"^([A-Za-z0-9@._+-]+?)(>=|<=|=|<|>)(\S+)$")
 pkgs = []  # (pkgbuild, names, version, deps, conflicts)
 offers = {}  # name -> [(version, pkgbuild)]; pkgname and versioned provides= only, as pacman
 errors = []
+recipes = {}
 
 
 def kernel_envs():
@@ -84,6 +87,7 @@ for pb, extra in runs:
             ver = val
         elif key == "N":
             names.append(val)
+            recipes[val] = ver
             offers.setdefault(val, []).append((ver, rel))
         elif key == "P":
             m = re.match(r"^([^=<>]+)=(\S+)$", val)
@@ -112,6 +116,19 @@ for rel, names, deps, conflicts in pkgs:
         for v, src in offers.get(name, []):
             if meets(v, op, want):
                 errors.append(f"{rel}: conflicts with {c}, the tree builds {name} {v.removeprefix('0:')} ({src})")
+
+# An incremental build can legitimately leave the cached image behind the tree.
+# Compare real package names only, never a versioned provides= from another package.
+if len(sys.argv) == 2:
+    local = os.path.join(sys.argv[1], "var/lib/pacman/local")
+    for desc in sorted(glob.glob(os.path.join(local, "*/desc"))):
+        parts = os.path.basename(os.path.dirname(desc)).rsplit("-", 2)
+        if len(parts) != 3 or parts[0] not in recipes:
+            continue
+        name, version, release = parts
+        installed = f"{version}-{release}"
+        if vercmp(installed, recipes[name]) < 0:
+            print(f"cached rootfs: {name} {installed}, tree {recipes[name].removeprefix('0:')}")
 
 for e in errors:
     print(e)

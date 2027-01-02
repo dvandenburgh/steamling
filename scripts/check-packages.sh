@@ -94,8 +94,13 @@ rm -rf "${_t}"
 # --- versions between our own packages -------------------------------------
 # Renumbering a package (a pkgrel bump, a fork's .1) can strand a sibling's versioned depends= or
 # pull it into a conflicts= range; pacman only says so at the rootfs step.
-if out="$(python3 "${STEAMLING_ROOT}/scripts/check-pkg-versions.py" 2>&1)"; then note "package versions" "ok"
-else note "package versions" "BROKEN"; printf '%s\n' "${out}" | sed 's/^/    /'; fail=1; fi
+if out="$(python3 "${STEAMLING_ROOT}/scripts/check-pkg-versions.py" "${ROOTFS_DIR}" 2>&1)"; then
+  note "package versions" "ok"
+else
+  note "package versions" "BROKEN"
+  fail=1
+fi
+if [ -n "${out}" ]; then printf '%s\n' "${out}" | sed 's/^/    /'; fi
 
 # steamling-turnip-x86 ships only the icd.json catalog; the drivers it names live in fex-rootfs's
 # image. A version in one list and not the other is offered with no driver behind it.
