@@ -4,7 +4,7 @@ ConditionPathExists=/sys/block/zram0/recompress
 
 [Service]
 Type=oneshot
-ExecStart=/usr/lib/steamling/steamling-zram-recompress
+ExecStart=/usr/lib/steamling/steamlingd zram-recompress
 # Only spare CPU and I/O: the work runs in this process's context.
 Nice=19
 CPUSchedulingPolicy=idle

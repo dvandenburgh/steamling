@@ -3,14 +3,14 @@
 # live in devices/<name>/packages/steamling-bsp-<name>, which depends on this package.
 pkgname=steamling-bsp-common
 pkgver=0.2.2
-pkgrel=16
+pkgrel=17
 pkgdesc="steamling shared board support: what happens around sleep, power-key policy, session udev rules, wheel sudo, fan/scheduler daemons, ABL updater, power profiles daemon, realtime priority ladder, zram swap and memory sysctls, deck session limits, kernel /flash deploy, volume rocker daemon, journal cap, iwd Wi-Fi backend, panel refresh calibration, controller MCU mode quirks, sensor core gyro, per-session power log"
 arch=('any')
 url="https://github.com/Steamling/steamling"
 license=('GPL-2.0-or-later' 'MIT')   # MIT: steamling-audio-group.lua, from WirePlumber
 # steamling-core rides along so a plain -Syu delivers the mandatory layer to devices that
 # predate it: a new package name only reaches installed devices via a dep edge.
-depends=('bash' 'sudo' 'steamling-core' 'steamlingd>=0.2.0-13' 'steamling-base' 'diffutils' 'wireplumber' 'python' 'cpio' 'zram-generator')
+depends=('bash' 'sudo' 'steamling-core' 'steamlingd>=0.2.0-34' 'steamling-base' 'diffutils' 'wireplumber' 'python' 'cpio' 'zram-generator')
 # Older kernels own the /flash deploy files: the versioned conflict makes pacman upgrade the
 # kernel in the same transaction instead of failing on file conflicts.
 conflicts=('linux-steamling-sm8550<7.2.10-3')
@@ -36,7 +36,7 @@ source=('20-steamling-powerkey.conf'
         '60-steamling-gaming.conf' 'zram-generator.conf' 'steamling-mglru.conf' 'steamling-thp.conf'
         '50-steamling-malloc.conf'
         'steamling-cpuidle.conf'
-        'steamling-zram-recompress' 'steamling-zram-recompress.service' 'steamling-zram-recompress.timer'
+        'steamling-zram-recompress.service' 'steamling-zram-recompress.timer'
         '60-steamling-deck.conf'
         'steamling-cmdline-sync' '91-steamling-cmdline.hook' 'cores.sh'
         'steamling-boot-deploy' 'steamling-build-bootimg' 'steamling-mkkernel' '90-linux-steamling.hook'
@@ -54,7 +54,7 @@ source=('20-steamling-powerkey.conf'
         'steamling-power-log.service' 'steamling-power-report'
         'steamling-dsu.service'
         'steamling-audio-group.lua' '60-steamling-audio-group.conf')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # gamescope panel profiles, the RP6's and the Nova's: each matches on Steamling's board names
@@ -177,7 +177,6 @@ package() {
   # A drop-in: /etc/tunables.conf itself is glibc's, and a second owner would stop its upgrade.
   install -Dm644 "${srcdir}/50-steamling-malloc.conf" "${pkgdir}/etc/tunables.conf.d/50-steamling-malloc.conf"
   install -Dm644 "${srcdir}/steamling-cpuidle.conf" "${pkgdir}/usr/lib/tmpfiles.d/steamling-cpuidle.conf"
-  install -Dm755 "${srcdir}/steamling-zram-recompress" "${pkgdir}/usr/lib/steamling/steamling-zram-recompress"
   install -Dm644 "${srcdir}/steamling-zram-recompress.service" \
     "${pkgdir}/usr/lib/systemd/system/steamling-zram-recompress.service"
   install -Dm644 "${srcdir}/steamling-zram-recompress.timer" \

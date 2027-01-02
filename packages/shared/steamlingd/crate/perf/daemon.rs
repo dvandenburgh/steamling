@@ -99,14 +99,24 @@ impl Hardware {
     // request: a read-back that happens to match the new value while thermal holds the clock
     // down would leave the old, higher request in force once it lets go.
     fn set_cpu_max(&mut self, caps: &BTreeMap<String, i64>) -> std::io::Result<()> {
+        self.set_cpu_max_in(Path::new(CPUFREQ), caps)
+    }
+
+    fn set_cpu_max_in(&mut self, root: &Path, caps: &BTreeMap<String, i64>) -> std::io::Result<()> {
         // Each write makes cpufreq re-evaluate the policy, so only write a cap that changed.
+        let mut result = Ok(());
         for (policy, khz) in caps {
             if self.cpu_req.get(policy) != Some(khz) {
-                write(format!("{CPUFREQ}/{policy}/scaling_max_freq"), khz)?;
-                self.cpu_req.insert(policy.clone(), *khz);
+                // An offline cluster must not stop the others returning to stock.
+                match write(root.join(policy).join("scaling_max_freq"), khz) {
+                    Ok(()) => {
+                        self.cpu_req.insert(policy.clone(), *khz);
+                    }
+                    Err(e) => result = result.and(Err(e)),
+                }
             }
         }
-        Ok(())
+        result
     }
 
     fn set_gpu_range(&mut self, lo: i64, hi: i64) -> std::io::Result<()> {
@@ -150,12 +160,12 @@ impl Hardware {
 
     fn reset_stock(&mut self) -> std::io::Result<()> {
         let caps: BTreeMap<String, i64> = self.policies.iter().map(|(p, f)| (p.clone(), *f.last().unwrap())).collect();
-        self.set_cpu_max(&caps)?;
+        let cpu = self.set_cpu_max(&caps);
         if self.gpu.is_some() {
             let (lo, hi) = (self.gpu_freqs[0], *self.gpu_freqs.last().unwrap());
-            self.set_gpu_range(lo, hi)?;
+            return cpu.and(self.set_gpu_range(lo, hi));
         }
-        Ok(())
+        cpu
     }
 }
 
@@ -493,8 +503,12 @@ impl Perf {
                 self.running_profile()
             ));
             if let Err(e) = self.apply() {
-                // so that the next event tries again
+                // Undo any clusters and GPU limits that did change. Otherwise
+                // unplugging before the retry can leave charger clocks on battery.
                 self.external_power = !now;
+                if let Err(why) = self.apply() {
+                    log(&format!("restoring clocks after a power change: {why}"));
+                }
                 return Err(e);
             }
         }
@@ -838,6 +852,32 @@ mod tests {
     use std::collections::{BTreeMap, HashMap};
     use std::fs;
     use std::path::PathBuf;
+
+    #[test]
+    fn a_missing_cpu_policy_does_not_strand_the_other_clusters() {
+        let root = std::env::temp_dir().join(format!("steamlingd-clusters-{}", std::process::id()));
+        fs::create_dir_all(root.join("policy3")).unwrap();
+        let mut hw = Hardware {
+            policies: BTreeMap::new(),
+            gpu: None,
+            gpu_freqs: vec![],
+            cpu_req: HashMap::new(),
+            gpu_req: (None, None),
+            soc: String::new(),
+        };
+        let caps = BTreeMap::from([("policy0".into(), 100), ("policy3".into(), 200)]);
+        assert!(hw.set_cpu_max_in(&root, &caps).is_err());
+        assert_eq!(hw.cpu_req.get("policy0"), None);
+        let big = root.join("policy3/scaling_max_freq");
+        assert_eq!(fs::read_to_string(&big).unwrap(), "200");
+        // A thermal cap changes the readback. Retry just the missing write.
+        fs::write(&big, "175").unwrap();
+        fs::create_dir(root.join("policy0")).unwrap();
+        hw.set_cpu_max_in(&root, &caps).unwrap();
+        assert_eq!(fs::read_to_string(root.join("policy0/scaling_max_freq")).unwrap(), "100");
+        assert_eq!(fs::read_to_string(&big).unwrap(), "175");
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn half_a_clock_change_is_not_forgotten() {

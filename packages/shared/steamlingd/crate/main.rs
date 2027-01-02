@@ -9,6 +9,7 @@
 //   steamlingd fancontrol      the fan curve
 //   steamlingd lavd            keeps scx_lavd running in the picked power mode
 //   steamlingd rt-ladder       realtime priorities for the GPU, display and audio kernel threads
+//   steamlingd zram-recompress pack cold swap pages on the small cores
 // and two that only answer a question:
 //   steamlingd game-cores      the cores games run on, for steamling-steam-env
 //   steamlingd emulators       each emulator and where it is
@@ -81,6 +82,7 @@ mod volumed;
 mod wait;
 mod xml;
 mod xwin;
+mod zram;
 
 use std::process::ExitCode;
 
@@ -155,6 +157,7 @@ fn main() -> ExitCode {
         ["storage", rest @ ..] => return ExitCode::from(storage::run(rest) as u8),
         ["plymouth-handoff", rest @ ..] => return ExitCode::from(handoff::run(rest) as u8),
         ["rt-ladder"] => rt::run(),
+        ["zram-recompress"] => zram::run(),
         ["power-log"] => powerlog::run(),
         ["dsu"] => dsu::run(),
         ["volumed"] => volumed::run(),
