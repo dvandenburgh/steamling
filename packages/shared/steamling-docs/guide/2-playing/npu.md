@@ -74,15 +74,19 @@ adsp  libQnnHtp.so  libQnnHtpPrepare.so  libQnnHtpV73Stub.so  libQnnSystem.so
 libQnnHtpV73Skel.so
 ```
 
-`libQnnHtpV73Skel.so` in `adsp` is the part that runs on the NPU; without it, Governor hides the
-NPU choice. Type `exit` to leave SSH. If you turned SSH on just for this, turn it off again in
-Governor.
+`libQnnHtpV73Skel.so` in `adsp` is the part that runs on the NPU. Governor hides the NPU choice
+if any of the five files is missing or empty. Type `exit` to leave SSH. If you turned SSH on
+just for this, turn it off again in Governor.
 
 ## 5. Pick it in Governor
 
 Reopen the Quick Access Menu and go to Governor's **NeuralScale** tab. The **FSR 4 Lite (NPU)** line
 at the bottom says **Ready**. Pick a game, turn on **Use Per-Game Settings**, choose **FSR 4 Lite
 (NPU)** as its **Upscaler** and start the game.
+
+You can also start with a GPU upscaler and switch to the NPU in Governor while playing.
+Install the runtime before launching the game. If you installed it while playing, restart
+the game once. NeuralScale launch options take priority over Governor's live controls.
 
 - **It needs an ARM Proton:** Proton-CachyOS, Proton-GE, Armada Proton or Valve's Proton ARM64, not
   Proton Experimental. With another Proton, FSR 4 Lite runs on the GPU.

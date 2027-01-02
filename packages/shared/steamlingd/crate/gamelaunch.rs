@@ -52,6 +52,7 @@ pub struct Sys {
     // fex-rootfs writes this only when the x86 layer made it into its image.
     ns_layer_x86: String,
     ns_cdsprpc: String,
+    ns_cdsp_node: String,
     ns_dsp_base: String,
     ns_status: String,
     model: String,
@@ -76,6 +77,7 @@ impl Sys {
             ns_layer_arm: "/usr/share/vulkan/explicit_layer.d/VkLayer_steamling_neuralscale.aarch64.json".into(),
             ns_layer_x86: "/usr/share/fex-emu/neuralscale-x86".into(),
             ns_cdsprpc: "/usr/lib/libcdsprpc.so.1".into(),
+            ns_cdsp_node: "/dev/fastrpc-cdsp".into(),
             ns_dsp_base: "/usr/share/hexagon-dsp".into(),
             // shared with the container games run in, as Steam itself needs it
             ns_status: "/dev/shm/steamling-neuralscale".into(),

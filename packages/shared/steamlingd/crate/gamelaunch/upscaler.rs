@@ -21,6 +21,9 @@ const NS_PREFIX_DLLS: [&str; 2] = ["nvngx.dll", "_nvngx.dll"];
 const NS_PREFIX_MARKER: &str = ".steamling-neuralscale";
 
 const NS_GLIBC_LIBS: [&str; 6] = ["libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so", "ld-linux"];
+// The five files in docs/npu.md. Leave the rest of a Qualcomm SDK out of the game's cache.
+const NS_QNN: [&str; 5] =
+    ["libQnnHtp.so", "libQnnSystem.so", "libQnnHtpPrepare.so", "libQnnHtpV73Stub.so", "adsp/libQnnHtpV73Skel.so"];
 
 // The NPU's power profiles, besides the layer's own way of finding one, and the color fixes.
 const NS_POWER: [&str; 2] = ["turbo", "burst"];
@@ -274,8 +277,7 @@ impl Launch {
     /// The QNN runtime runs to ~100 MB, so a file already copied is left alone.
     fn ns_copy(src: &str, dst: &str) -> io::Result<()> {
         if let (Ok(a), Ok(b)) = (fs::metadata(src), fs::metadata(dst)) {
-            let secs = |m: &fs::Metadata| (m.mtime() as f64 + m.mtime_nsec() as f64 * 1e-9).trunc();
-            if a.len() == b.len() && secs(&a) == secs(&b) {
+            if a.len() == b.len() && a.mtime() == b.mtime() && a.mtime_nsec() == b.mtime_nsec() {
                 return Ok(());
             }
         }
@@ -487,7 +489,7 @@ impl Launch {
         Ok(None)
     }
 
-    fn ns_stage_npu(&mut self, target: &str) -> Result<(), String> {
+    fn ns_stage_npu(&mut self, target: &str, requested: bool) -> Result<(), String> {
         // Everything the NPU path needs inside the game's container, which has none of it: the
         // QNN runtime you supply (libraries in ~/.local/share/neuralscale/qnn, skels in its
         // adsp/), the host's libcdsprpc with the libraries it links, and this model's cDSP
@@ -496,12 +498,13 @@ impl Launch {
         // (Governor checks the same files before it offers the NPU).
         let qnn = py::pjoin(&self.home(), ".local/share/neuralscale/qnn");
         let cdsprpc = self.sys.ns_cdsprpc.clone();
-        if !is_file(&cdsprpc)
-            || !is_file(&py::join(&qnn, "libQnnHtp.so"))
-            || !is_file(&py::join(&qnn, "adsp/libQnnHtpV73Skel.so"))
-        {
-            self.log("upscaler: the NPU needs fastrpc, and a QNN runtime with its adsp/libQnnHtpV73Skel.so in ~/.local/share/neuralscale/qnn");
+        if !requested && !Path::new(&self.sys.ns_cdsp_node).exists() {
             return Ok(());
+        }
+        for path in NS_QNN.map(|name| py::join(&qnn, name)).iter().chain([&cdsprpc]) {
+            if !fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() > 0) {
+                return if requested { Err(format!("{path} is missing or empty")) } else { Ok(()) };
+            }
         }
         let err = |e: io::Error| e.to_string();
         // Refreshed in place rather than wiped every launch: a game already running loads from
@@ -511,11 +514,8 @@ impl Launch {
         for dir in [&skels, &host] {
             py::mkdir(dir, 0o777, true, true).map_err(err)?;
         }
-        for src in glob(&qnn, ".so") {
-            Self::ns_copy(&src, &py::join(&npu, name_of(&src))).map_err(err)?;
-        }
-        for src in glob(&py::join(&qnn, "adsp"), ".so") {
-            Self::ns_copy(&src, &py::join(&skels, name_of(&src))).map_err(err)?;
+        for file in NS_QNN {
+            Self::ns_copy(&py::join(&qnn, file), &py::join(&npu, file)).map_err(err)?;
         }
         Self::ns_copy(&cdsprpc, &py::join(&host, name_of(&cdsprpc))).map_err(err)?;
         // the runtime's stub looks for it beside itself, under this name
@@ -885,18 +885,15 @@ impl Launch {
         let err = |e: io::Error| e.to_string();
         py::mkdir(&base, 0o777, true, true).map_err(err)?;
         let target = self.ns_stage_assets(&base)?;
-        if backend.ends_with("_npu") {
-            if is_arm(tool) {
-                // A failed copy (a full disk, ldd missing) must cost only the NPU: the layer runs
-                // the same upscaler on the GPU when it finds no NPU runtime, so the rest of the
-                // setup still goes on.
-                if let Err(e) = self.ns_stage_npu(&target) {
-                    self.log(&format!("upscaler: couldn't set up the NPU, so FSR 4 Lite runs on the GPU instead: {e}"));
-                }
-            } else {
-                // An x86 Proton runs the layer under FEX, which can't reach the DSP.
-                self.log("upscaler: the NPU needs an ARM Proton, so FSR 4 Lite runs on the GPU instead");
+        // Governor can switch a running game to the NPU, but it can't change the game's
+        // ADSP_LIBRARY_PATH after launch. The layer only starts the NPU when selected.
+        let npu = backend.ends_with("_npu");
+        if is_arm(tool) && (npu || !from_launch_options) && !self.env.has("NEURALSCALE_DIR") {
+            if let Err(e) = self.ns_stage_npu(&target, npu) {
+                self.log(&format!("upscaler: couldn't prepare the NPU: {e}"));
             }
+        } else if npu && !is_arm(tool) {
+            self.log("upscaler: the NPU needs an ARM Proton, so FSR 4 Lite runs on the GPU instead");
         }
         let status = self.ns_status_dir(&base).map_err(err)?;
         let ctrl = py::join(&base, "ctrl");
@@ -964,6 +961,22 @@ mod tests {
     use super::*;
     use crate::gamelaunch::testkit::*;
     use std::cell::Cell;
+
+    #[test]
+    fn a_same_size_runtime_update_in_the_same_second_is_copied_once() {
+        use std::time::{Duration, UNIX_EPOCH};
+        let t = Tmp::new("ns-update");
+        let src = t.write("lib.so", "new");
+        let dst = t.write("copy.so", "old");
+        for (path, ms) in [(&src, 800), (&dst, 100)] {
+            fs::File::open(path).unwrap().set_modified(UNIX_EPOCH + Duration::from_millis(ms)).unwrap();
+        }
+        Launch::ns_copy(&src, &dst).unwrap();
+        assert_eq!(fs::read_to_string(&dst).unwrap(), "new");
+        let first = fs::File::open(&dst).unwrap();
+        Launch::ns_copy(&src, &dst).unwrap();
+        assert_eq!(first.metadata().unwrap().ino(), fs::metadata(&dst).unwrap().ino());
+    }
 
     #[test]
     fn a_new_library_leaves_the_one_a_game_has_open() {
@@ -1431,15 +1444,19 @@ mod tests {
         let x = ns();
         let mut l = x.launch(&[]);
         let target = x.t.p("staged");
-        // nothing without the part that runs on the NPU
+        // A partial install doesn't get copied.
         x.t.write("home/.local/share/neuralscale/qnn/libQnnHtp.so", "htp");
         fs::create_dir_all(x.t.p("lib")).unwrap();
         fs::copy("/proc/self/exe", x.t.p("lib/libcdsprpc.so.1")).unwrap();
-        l.ns_stage_npu(&target).unwrap();
+        assert!(l.ns_stage_npu(&target, true).unwrap_err().contains("libQnnSystem.so"));
         assert!(!Path::new(&target).exists() && env_of(&l, "ADSP_LIBRARY_PATH").is_none());
-        x.t.write("home/.local/share/neuralscale/qnn/adsp/libQnnHtpV73Skel.so", "skel");
-        l.ns_stage_npu(&target).unwrap();
-        for file in ["libQnnHtp.so", "libcdsprpc.so", "adsp/libQnnHtpV73Skel.so", "host/libcdsprpc.so.1"] {
+        for name in NS_QNN {
+            x.t.write(&format!("home/.local/share/neuralscale/qnn/{name}"), "runtime");
+        }
+        x.t.write("home/.local/share/neuralscale/qnn/libUnrelated.so", "unused");
+        l.ns_stage_npu(&target, true).unwrap();
+        assert!(!is_file(&format!("{target}/npu/libUnrelated.so")));
+        for file in NS_QNN.into_iter().chain(["libcdsprpc.so", "host/libcdsprpc.so.1"]) {
             assert!(is_file(&format!("{target}/npu/{file}")), "{file}");
         }
         // what the library links comes along, but the C library has to be the container's own
@@ -1449,6 +1466,34 @@ mod tests {
             .collect();
         assert!(!host.iter().any(|n| NS_GLIBC_LIBS.iter().any(|g| n.starts_with(g))), "{host:?}");
         assert_eq!(env_of(&l, "ADSP_LIBRARY_PATH").unwrap(), format!("{target}/npu/adsp"));
+    }
+
+    #[test]
+    fn governor_can_switch_from_the_gpu_to_the_npu_without_a_restart() {
+        let x = ns();
+        x.t.mkdir("lib");
+        fs::copy("/proc/self/exe", x.t.p("lib/libcdsprpc.so.1")).unwrap();
+        for name in NS_QNN {
+            x.t.write(&format!("home/.local/share/neuralscale/qnn/{name}"), "runtime");
+        }
+        let gpu = json!({"upscaler": "fsr3"});
+        let run = |env: &[(&str, &str)]| x.run(gpu.clone(), env);
+        assert!(env_of(&run(&[]), "ADSP_LIBRARY_PATH").is_none());
+        x.t.write("dev/fastrpc-cdsp", "");
+        x.t.write("model", "Retroid Pocket 6\0");
+        x.t.write(
+            "hexagon-dsp/conf.d/rp6.yaml",
+            "machines:\n  Retroid Pocket 6:\n    DSP_LIBRARY_PATH: sm8550/ayn/dsp\n",
+        );
+        x.t.write("hexagon-dsp/sm8550/ayn/dsp/cdsp/libc++.so.1", "dsp");
+        assert!(env_of(&run(&[("NEURALSCALE", "fsr3")]), "ADSP_LIBRARY_PATH").is_none());
+        let l = run(&[]);
+        assert_eq!(env_of(&l, "NEURALSCALE").as_deref(), Some("fsr3"));
+        let paths = env_of(&l, "ADSP_LIBRARY_PATH").unwrap();
+        let (skels, dsp) = paths.split_once(';').unwrap();
+        assert!(is_file(&format!("{skels}/libQnnHtpV73Skel.so")));
+        assert!(is_file(&format!("{dsp}/libc++.so.1")));
+        assert_eq!(env_of(&run(&[("ADSP_LIBRARY_PATH", "mine")]), "ADSP_LIBRARY_PATH").as_deref(), Some("mine"));
     }
 
     // What Governor's upscaler.py writes into the control file mid-game has to match.

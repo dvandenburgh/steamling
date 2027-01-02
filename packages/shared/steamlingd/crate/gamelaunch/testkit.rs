@@ -48,6 +48,7 @@ pub(super) fn sys(t: &Tmp) -> Sys {
         ns_layer_arm: t.p("layer.json"),
         ns_layer_x86: t.p("neuralscale-x86"),
         ns_cdsprpc: t.p("lib/libcdsprpc.so.1"),
+        ns_cdsp_node: t.p("dev/fastrpc-cdsp"),
         ns_dsp_base: t.p("hexagon-dsp"),
         ns_status: t.p("shm/neuralscale"),
         model: t.p("model"),
