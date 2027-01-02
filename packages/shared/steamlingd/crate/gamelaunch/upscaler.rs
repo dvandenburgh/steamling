@@ -5,8 +5,6 @@ use super::*;
 
 // NeuralScale (the neuralscale package): per-game "upscaler" backend for the Vulkan layer. The
 // ids are the layer's own backend names; the "_npu" one needs a QNN runtime the user supplies.
-// Governor's upscaler.py reads NS_BACKENDS, NS_AUTO_BACKENDS and NS_FROM_LAUNCH_OPTIONS from
-// this file in its tests, so keep each on one line.
 const NS_LAYER: &str = "VK_LAYER_STEAMLING_neuralscale";
 
 const NS_BACKENDS: [&str; 6] = ["auto", "fsr4_1_lite_gpu", "fsr3", "sgsr2", "steamling", "fsr4_1_lite_npu"];
@@ -828,6 +826,61 @@ impl Launch {
         Ok(())
     }
 
+    fn ns_pick(settings: &Map<String, Value>) -> (String, bool) {
+        // An explicit Off also wins over Automatic.
+        let automatic = !settings.contains_key("upscaler");
+        let key = if automatic { "upscalerAuto" } else { "upscaler" };
+        let mut pick = text_of(settings, key);
+        if let Some((_, new)) = NS_RETIRED.iter().find(|(old, _)| pick == *old) {
+            pick = (*new).into();
+        }
+        let allowed: &[&str] = if automatic { &NS_AUTO_BACKENDS } else { &NS_BACKENDS };
+        if allowed.contains(&pick.as_str()) {
+            (pick, automatic)
+        } else {
+            (String::new(), false)
+        }
+    }
+
+    fn ns_sync(&self, id: &str) -> Result<(), String> {
+        let base = self.ns_cache_dir();
+        let file = Path::new(&base).join("ctrl").join(format!("{id}.txt"));
+        let old = match fs::read_to_string(&file) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            other => other.map_err(|e| e.to_string())?,
+        };
+        if old.lines().any(|line| line == NS_FROM_LAUNCH_OPTIONS.trim_end()) {
+            return Ok(());
+        }
+        let defaults = self
+            .load_fex_contract()
+            .map(|c| c["defaults"].clone())
+            .unwrap_or_else(|_| json!({"global": {}, "games": {}}));
+        let settings = Self::merged_settings(&self.load_tweaks(&defaults)?, Some(id))?;
+        let (mut backend, automatic) = Self::ns_pick(&settings);
+        if automatic {
+            // A live change must never search the game folder or count as another trial.
+            let known = Self::ns_known(&base);
+            let suits = known.get(id).is_some_and(|e| match e["dlss"].as_bool() {
+                Some(true) => true,
+                Some(false) => e["others"].as_array().is_some_and(|a| !a.is_empty()),
+                None => false,
+            });
+            let failed = fs::read_to_string(Path::new(&base).join("trial").join(id))
+                .ok()
+                .and_then(|s| s.lines().next()?.parse::<u32>().ok())
+                .is_some_and(|tries| tries > NS_TRIALS);
+            if !suits || failed {
+                backend.clear();
+            }
+        }
+        let text = ns_ctrl_text(&backend, &text_of(&settings, "upscalerSharpness"));
+        if old != text {
+            crate::sys::atomic_write(&file, &text).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+
     fn ns_launch_options(&mut self, settings: &Map<String, Value>) -> (Map<String, Value>, bool) {
         // NEURALSCALE=off turns the upscaler off for a game Governor has it on for.
         let mut picked: Map<String, Value> = Map::new();
@@ -849,12 +902,6 @@ impl Launch {
         let from = !picked.is_empty();
         let mut merged = settings.clone();
         merged.extend(picked);
-        for key in ["upscaler", "upscalerAuto"] {
-            let Some(pick) = merged.get_mut(key) else { continue };
-            if let Some((_, new)) = NS_RETIRED.iter().find(|(old, _)| *pick == *old) {
-                *pick = (*new).into();
-            }
-        }
         (merged, from)
     }
 
@@ -868,13 +915,9 @@ impl Launch {
         // to the layer, which runs the upscaler that was picked. For DLSS the layer also reports an
         // RTX card, since games only offer it on one.
         let (settings, from_launch_options) = self.ns_launch_options(settings);
-        let mut backend = text_of(&settings, "upscaler");
-        // A pick of the game's own, Off included, or one in its launch options, wins over Automatic.
-        let auto = text_of(&settings, "upscalerAuto");
-        let automatic = !settings.contains_key("upscaler") && NS_AUTO_BACKENDS.contains(&auto.as_str());
-        let installed = (automatic || NS_BACKENDS.contains(&backend.as_str()))
-            && self.ns_layer_available(tool)
-            && is_file(&py::pjoin(&self.sys.ns_data, "VERSION"));
+        let (mut backend, automatic) = Self::ns_pick(&settings);
+        let installed =
+            !backend.is_empty() && self.ns_layer_available(tool) && is_file(&py::pjoin(&self.sys.ns_data, "VERSION"));
         let mut found = Upscalers::default();
         if installed {
             let base = self.ns_cache_dir();
@@ -886,19 +929,20 @@ impl Launch {
                 found.others.clear();
             }
         }
-        if automatic && found.for_automatic() {
-            let base = self.ns_cache_dir();
-            if self.ns_trial(&base, game_id.unwrap_or("global"), tool)? {
-                backend = auto.clone();
+        if automatic {
+            if !found.for_automatic() {
+                backend.clear();
+            } else if self.ns_trial(&self.ns_cache_dir(), game_id.unwrap_or("global"), tool)? {
                 let has = if found.dlss { "DLSS" } else { "FSR or XeSS" };
-                self.log(&format!("upscaler: {auto} on by itself, since the game ships {has}"));
+                self.log(&format!("upscaler: {backend} on by itself, since the game ships {has}"));
             } else {
+                backend.clear();
                 self.log(
                     "upscaler: the game didn't get going with it, so Automatic leaves it alone until something changes",
                 );
             }
         }
-        let known = NS_BACKENDS.contains(&backend.as_str());
+        let known = !backend.is_empty();
         let on = known && installed;
         if known && !on {
             if tool.is_none() {
@@ -974,6 +1018,20 @@ impl Launch {
     }
 }
 
+pub fn sync_upscaler(args: &[&str]) -> i32 {
+    let [id] = args else { return 2 };
+    if id.is_empty() || !id.bytes().all(|c| c.is_ascii_digit()) {
+        return 2;
+    }
+    match Launch::new(Env::from_process(), Sys::real()).ns_sync(id) {
+        Ok(()) => 0,
+        Err(why) => {
+            eprintln!("upscaler-sync: {why}");
+            1
+        }
+    }
+}
+
 /// `steamling-upscaler-look@ID.service`: what a launch had no time for.
 pub fn look(args: &[&str]) -> i32 {
     let [id] = args else {
@@ -994,6 +1052,44 @@ mod tests {
     use super::*;
     use crate::gamelaunch::testkit::*;
     use std::cell::Cell;
+
+    #[test]
+    fn live_control_respects_the_launcher_and_does_not_start_a_layer() {
+        let t = Tmp::new("ns-live");
+        let l = launch(&t, &[("XDG_CACHE_HOME", &t.0)]);
+        let ctrl = "steamling-neuralscale/ctrl/5.txt";
+        let sync = |game: Value| {
+            t.write("etc/game-tweaks.json", &json!({"global":{"upscalerAuto":"fsr3"}, "games":{"5":game}}).to_string());
+            l.ns_sync("5").unwrap();
+            fs::read_to_string(t.p(ctrl)).ok()
+        };
+        let manual = json!({"enabled":true,"upscaler":"ssr","upscalerSharpness":"40"});
+        assert!(sync(manual.clone()).is_none());
+        let locked = "enabled=1\nbackend=sgsr2\nsharpness=0.55\nsource=launch-options\n";
+        t.write(ctrl, locked);
+        assert_eq!(sync(manual.clone()).unwrap(), locked);
+        t.write(ctrl, "");
+        assert_eq!(sync(manual.clone()).unwrap(), "enabled=1\nbackend=steamling\nsharpness=0.40\n");
+        let inode = fs::metadata(t.p(ctrl)).unwrap().ino();
+        sync(manual);
+        assert_eq!(fs::metadata(t.p(ctrl)).unwrap().ino(), inode);
+        let off = "enabled=0\nsharpness=0.55\n";
+        assert_eq!(sync(json!({})).unwrap(), off);
+        for entry in [json!({"dlss":true}), json!({"dlss":false,"others":["libxess.dll"]})] {
+            t.write("steamling-neuralscale/dlss.json", &json!({"5":entry}).to_string());
+            assert_eq!(
+                sync(json!({"enabled":false,"upscaler":""})).unwrap(),
+                "enabled=1\nbackend=fsr3\nsharpness=0.55\n"
+            );
+            assert_eq!(sync(json!({"enabled":true,"upscaler":""})).unwrap(), off);
+            assert_eq!(sync(json!({"enabled":true,"upscaler":"dlss"})).unwrap(), off);
+            assert_eq!(sync(json!({"enabled":true,"upscalerAuto":"fsr4_1_lite_npu"})).unwrap(), off);
+        }
+        let trial = t.write("steamling-neuralscale/trial/5", "3\nold\n");
+        assert_eq!(sync(json!({})).unwrap(), off);
+        assert_eq!(fs::read_to_string(trial).unwrap(), "3\nold\n");
+        assert_eq!(sync_upscaler(&["../5"]), 2);
+    }
 
     #[test]
     fn a_same_size_runtime_update_in_the_same_second_is_copied_once() {

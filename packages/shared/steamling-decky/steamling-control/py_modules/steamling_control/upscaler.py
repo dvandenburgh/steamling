@@ -1,26 +1,14 @@
 import json
 import os
-import shutil
+import subprocess
 import time
 from pathlib import Path
 
-from .tweaks import load_tweaks
+from .system import _clean_env
 
-# NeuralScale's live control. steamling-game-launch writes ctrl/<appid>.txt when it starts a game
-# with the upscaler layer, and the layer re-reads it ten times a second, so a pick saved here
-# reaches the running game straight away. The layer writes status/<appid>.txt while it works.
 BASE = Path("/home/deck/.cache/steamling-neuralscale")
-BACKENDS = ("auto", "fsr4_1_lite_gpu", "fsr3", "sgsr2", "steamling", "fsr4_1_lite_npu")
-# Automatic (upscalerAuto, for every game): the upscaler a game gets by itself when it ships DLSS,
-# FSR or XeSS and has no pick of its own. steamling-game-launch finds out at launch and notes the
-# answer in dlss.json, which this reads.
-AUTO_BACKENDS = ("fsr4_1_lite_gpu", "fsr3", "sgsr2", "steamling")
-# How often a game may fail to get going before Automatic leaves it alone, as in the launcher.
 TRIALS = 2
-# The status file is rewritten at least four times a second while the game upscales.
 LIVE_SECONDS = 3
-# steamling-game-launch ends the control file with this when the game's Steam launch options
-# picked the upscaler; those win over Governor's settings, so it leaves that file alone.
 FROM_LAUNCH_OPTIONS = "source=launch-options"
 
 
@@ -50,53 +38,17 @@ def automatic_says(appid, base=BASE):
     return "gave-up" if gave_up(appid, base) else suits_automatic(appid, base)
 
 
-def upscaler_for(tweaks, appid, base=BASE):
-    # Same merge as steamling-game-launch: per-game values only count while the game is enabled,
-    # and Automatic only fills in for a game with no Upscaler pick of its own.
-    settings = dict(tweaks.get("global") or {})
-    game = (tweaks.get("games") or {}).get(str(appid))
-    if isinstance(game, dict) and game.get("enabled") is True:
-        settings.update(game)
-    if "upscaler" in settings:
-        backend = str(settings.get("upscaler") or "")
-    else:
-        auto = str(settings.get("upscalerAuto") or "")
-        backend = auto if auto in AUTO_BACKENDS and suits_automatic(appid, base) else ""
-    sharpness = str(settings.get("upscalerSharpness") or "")
-    return (backend if backend in BACKENDS else ""), sharpness
-
-
-def ctrl_text(backend, sharpness):
-    # The same lines steamling-game-launch writes.
-    value = int(sharpness) / 100 if sharpness.isdigit() and int(sharpness) <= 100 else 0.55
-    if not backend:
-        return f"enabled=0\nsharpness={value:.2f}\n"
-    return f"enabled=1\nbackend={backend}\nsharpness={value:.2f}\n"
-
-
-def sync_upscaler(running_appid, tweaks=None, base=BASE):
-    # Only for a game the launcher started with the layer: without it there is nobody to read
-    # the file, and the pick waits for the next launch.
-    if not running_appid:
-        return None
-    ctrl = base / "ctrl" / f"{running_appid}.txt"
-    if not ctrl.is_file():
-        return None
-    text = ctrl_text(*upscaler_for(tweaks if tweaks is not None else load_tweaks(), running_appid, base))
-    try:
-        current = ctrl.read_text()
-        if current == text or FROM_LAUNCH_OPTIONS in current.splitlines():
-            return current
-        tmp = ctrl.with_name(f".{ctrl.name}.governor")
-        tmp.write_text(text)
-        try:
-            shutil.chown(tmp, "deck", "deck")
-        except (LookupError, OSError):
-            pass
-        os.replace(tmp, ctrl)
-    except OSError:
-        return None
-    return text
+def sync_upscaler(running_appid, base=BASE):
+    # Only on a settings save, and only when the launcher left a live control file.
+    appid = str(running_appid)
+    if not appid.isascii() or not appid.isdigit() or not (base / "ctrl" / f"{appid}.txt").is_file():
+        return
+    env = _clean_env()
+    env["XDG_CACHE_HOME"] = str(base.parent)
+    # Decky runs as root. The launcher and the cache belong to deck.
+    identity = dict(user="deck", group="deck", extra_groups=[]) if os.geteuid() == 0 else {}
+    subprocess.run(["/usr/lib/steamling/steamlingd", "upscaler-sync", appid],
+                   check=True, timeout=5, env=env, **identity)
 
 
 def upscaler_status(appid, base=BASE, now=None):

@@ -373,8 +373,8 @@ mod prefix;
 mod testkit;
 mod upscaler;
 
-pub use upscaler::look;
 use upscaler::{find_upscalers, Upscalers};
+pub use upscaler::{look, sync_upscaler};
 
 impl Launch {
     fn new(env: Env, sys: Sys) -> Launch {

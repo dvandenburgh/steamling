@@ -13,6 +13,7 @@
 //   steamlingd game-cores      the cores games run on, for steamling-steam-env
 //   steamlingd emulators       each emulator and where it is
 //   steamlingd upscaler-look   which upscalers a game has, when its launch had no time to find out
+//   steamlingd upscaler-sync   apply a Governor pick to a running game
 // one for scripts to sleep in:
 //   steamlingd wait            until a file is there or a process has ended
 // and, under the names of the scripts they replaced (symlinks to this binary):
@@ -145,6 +146,7 @@ fn main() -> ExitCode {
         ["roms-init", rest @ ..] => return ExitCode::from(romsinit::run(rest) as u8),
         ["roms-sync", rest @ ..] => return ExitCode::from(romsync::run(rest) as u8),
         ["upscaler-look", rest @ ..] => return ExitCode::from(gamelaunch::look(rest) as u8),
+        ["upscaler-sync", rest @ ..] => return ExitCode::from(gamelaunch::sync_upscaler(rest) as u8),
         ["emulator-pads", rest @ ..] => return ExitCode::from(emupads::run(rest) as u8),
         ["emulators"] => return ExitCode::from(emulaunch::list() as u8),
         ["wait", rest @ ..] => return ExitCode::from(wait::run(rest) as u8),
