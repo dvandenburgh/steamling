@@ -31,7 +31,7 @@ impl Level {
 
 /// Name, Low, Lowest; "" leaves it to the game. Not the render scale: that's Steam's Game
 /// Resolution's job or the upscaler's, and set here it would break the game's own upscaling.
-const UNREAL: [(&str, &str, &str); 48] = [
+const UNREAL: [(&str, &str, &str); 46] = [
     // Shadows: smaller, closer, and none for small things.
     ("r.Shadow.MaxResolution", "1024", "512"),
     ("r.Shadow.MaxCSMResolution", "1024", "512"),
@@ -72,13 +72,12 @@ const UNREAL: [(&str, &str, &str); 48] = [
     ("r.SSS.Scale", "", "0"),
     ("r.TSR.History.ScreenPercentage", "100", "100"),
     // How much there is to draw, which also costs the CPU.
-    ("r.ViewDistanceScale", "0.7", "0.4"),
+    // Leave view distance and detail mode to the game. Either can hide whole objects.
     ("r.StaticMeshLODDistanceScale", "1.5", "2.5"),
     ("r.SkeletalMeshLODBias", "1", "2"),
     ("r.Nanite.MaxPixelsPerEdge", "2", "4"),
     ("foliage.DensityScale", "0.5", "0.2"),
     ("grass.DensityScale", "0.5", "0.2"),
-    ("r.DetailMode", "1", "0"),
     ("r.EmitterSpawnRateScale", "0.5", "0.25"),
     ("r.ParticleLightQuality", "0", "0"),
     ("fx.Niagara.QualityLevel", "1", "0"),
@@ -114,15 +113,21 @@ enum Stored {
 
 const UTF8_MARK: &[u8] = b"\xef\xbb\xbf";
 
-fn read(bytes: &[u8]) -> (Vec<u8>, Stored) {
+fn read(bytes: &[u8]) -> io::Result<(Vec<u8>, Stored)> {
     if let Some(rest) = bytes.strip_prefix(b"\xff\xfe") {
-        let units: Vec<u16> = rest.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-        return (String::from_utf16_lossy(&units).into_bytes(), Stored::Utf16);
+        let (units, tail) = rest.as_chunks::<2>();
+        if !tail.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "truncated UTF-16"));
+        }
+        let text: String = char::decode_utf16(units.iter().copied().map(u16::from_le_bytes))
+            .collect::<Result<_, _>>()
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        return Ok((text.into_bytes(), Stored::Utf16));
     }
-    match bytes.strip_prefix(UTF8_MARK) {
+    Ok(match bytes.strip_prefix(UTF8_MARK) {
         Some(rest) => (rest.to_vec(), Stored::Utf8Mark),
         None => (bytes.to_vec(), Stored::Plain),
-    }
+    })
 }
 
 fn stored(text: &[u8], how: Stored) -> Vec<u8> {
@@ -130,7 +135,7 @@ fn stored(text: &[u8], how: Stored) -> Vec<u8> {
         Stored::Plain => text.to_vec(),
         Stored::Utf8Mark => [UTF8_MARK, text].concat(),
         Stored::Utf16 => {
-            let text = String::from_utf8_lossy(text).into_owned();
+            let text = String::from_utf8_lossy(text);
             [0xfeff].into_iter().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect()
         }
     }
@@ -145,7 +150,9 @@ fn ours(line: &[u8]) -> bool {
     let line = line.trim_ascii();
     let Some(at) = line.iter().position(|&b| b == b'=') else { return false };
     let (name, value) = (line[..at].trim_ascii(), line[at + 1..].trim_ascii());
-    UNREAL.iter().any(|(n, low, lowest)| {
+    // Also remove earlier presets when Unreal has rewritten the file without comments.
+    let retired = [("r.ViewDistanceScale", "0.7", "0.4"), ("r.DetailMode", "1", "0")];
+    UNREAL.iter().chain(&retired).any(|(n, low, lowest)| {
         name.eq_ignore_ascii_case(n.as_bytes())
             && !value.is_empty()
             && [low, lowest].iter().any(|v| v.as_bytes() == value)
@@ -163,7 +170,11 @@ fn without(text: &[u8], known: bool) -> Vec<u8> {
             Some(n) => from + n + 1,
             None => from + 1 + lines[from + 1..].iter().take_while(|l| is(l, SECTION) || ours(l)).count(),
         };
-        return [&lines[..from], &lines[to..]].concat().concat();
+        let mut kept = Vec::with_capacity(text.len());
+        for line in lines[..from].iter().chain(&lines[to..]) {
+            kept.extend_from_slice(line);
+        }
+        return kept;
     }
     if !known {
         return text.to_vec();
@@ -197,7 +208,13 @@ fn with(text: &[u8], known: bool, level: Level) -> Vec<u8> {
         out.push_str(&format!("{name}={value}\r\n"));
     }
     out.push_str(&format!("{END}\r\n"));
-    [out.as_bytes(), &without(text, known)].concat()
+    let mut out = out.into_bytes();
+    if !known && !text.split(|&b| b == b'\n').any(|line| is(line, BEGIN)) {
+        out.extend_from_slice(text);
+    } else {
+        out.extend(without(text, known));
+    }
+    out
 }
 
 /// Writes the file whole or not at all, with the permissions it had.
@@ -215,11 +232,10 @@ fn replace(file: &Path, content: &[u8]) -> io::Result<()> {
 /// The project folder of an Unreal game: the one with the packed content, next to the engine's.
 fn unreal_project(install: &Path) -> Option<PathBuf> {
     let inside = |dir: &Path| {
-        let names = list(dir);
-        names
-            .iter()
-            .any(|n| n == "Engine")
-            .then(|| names.into_iter().map(|n| dir.join(n)).find(|p| p.join("Content/Paks").is_dir()))?
+        if !dir.join("Engine").is_dir() {
+            return None;
+        }
+        list(dir).into_iter().filter(|n| n != "Engine").map(|n| dir.join(n)).find(|p| p.join("Content/Paks").is_dir())
     };
     // A game added to Steam by hand starts in its program's folder, Project/Binaries/Win64.
     let above = || {
@@ -238,11 +254,13 @@ fn noted(compat: &Path, line: &str) -> Option<PathBuf> {
 }
 
 /// Where a game that was played keeps its Engine.ini. `user` is the user's folder on its C drive.
-fn played(user: &Path) -> Vec<PathBuf> {
+fn played(user: &Path, project: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for home in ["AppData/Local", "Documents/My Games", "Documents", "Saved Games"] {
         for game in list(user.join(home)) {
-            if !["UnrealEngine", "Unreal Engine", "CrashReportClient", "EpicGamesLauncher"].contains(&game.as_str()) {
+            // Documents can be shared across prefixes. Never take another game's
+            // Saved/Config as evidence that this game has already run.
+            if belongs(&game, project) {
                 let config = user.join(home).join(game).join("Saved/Config");
                 found.extend(CONFIG_FOLDERS.iter().map(|f| config.join(f)).filter(|p| p.is_dir()));
             }
@@ -251,8 +269,16 @@ fn played(user: &Path) -> Vec<PathBuf> {
     found
 }
 
+fn belongs(game: &str, project: &Path) -> bool {
+    [Some(project), project.parent()]
+        .into_iter()
+        .flatten()
+        .filter_map(|p| p.file_name()?.to_str())
+        .any(|name| game.eq_ignore_ascii_case(name))
+}
+
 fn config_folders(user: &Path, project: &Path) -> Vec<PathBuf> {
-    let mut found = played(user);
+    let mut found = played(user, project);
     if found.is_empty() {
         // Not played yet. Unreal Engine 5 looks in the first and 4 in the second.
         let name = |p: &Path| p.file_name().unwrap_or_default().to_owned();
@@ -272,34 +298,47 @@ fn config_folders(user: &Path, project: &Path) -> Vec<PathBuf> {
 pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result<Option<String>> {
     let record = compat.join(RECORD);
     let user = compat.join("pfx/drive_c/users/steamuser");
-    let note = fs::read_to_string(&record).unwrap_or_default();
-    let mut before: Vec<PathBuf> = note.lines().filter_map(|line| noted(compat, line)).collect();
+    if !install.is_absolute() {
+        return Ok(None);
+    }
+    let Some(project) = unreal_project(install) else { return Ok(None) };
+    // Proton must create the prefix itself on the first launch.
+    if !user.is_dir() {
+        return Ok(level.map(|_| "the game has to start once before its graphics can be lowered".into()));
+    }
+    let note = match fs::read_to_string(&record) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        other => other?,
+    };
+    // In a shared prefix, keep the other projects' records for their own launches.
+    let (mut before, others): (Vec<PathBuf>, Vec<PathBuf>) =
+        note.lines().filter_map(|line| noted(compat, line)).partition(|file| {
+            file.ancestors().nth(4).and_then(|p| p.file_name()?.to_str()).is_some_and(|name| belongs(name, &project))
+        });
     if before.is_empty() && level.is_none() {
         // Steam's cloud, or a copy of the saves, brings the file without the note.
-        let lowered = |f: &PathBuf| fs::read(f).is_ok_and(|b| read(&b).0.split(|&b| b == b'\n').any(|l| is(l, BEGIN)));
-        before = played(&user).into_iter().map(|d| d.join("Engine.ini")).filter(lowered).collect();
+        let lowered = |f: &PathBuf| {
+            fs::read(f).and_then(|b| read(&b)).is_ok_and(|(text, _)| text.split(|&b| b == b'\n').any(|l| is(l, BEGIN)))
+        };
+        before = played(&user, &project).into_iter().map(|d| d.join("Engine.ini")).filter(lowered).collect();
     }
-    let project = level.and_then(|_| unreal_project(install));
-    let files: Vec<PathBuf> = match &project {
-        // Proton makes the folder at the first start, and has to find nothing there to do that.
-        Some(_) if !user.is_dir() => {
-            return Ok(Some("the game has to start once before its graphics can be lowered".into()))
-        }
-        Some(p) => config_folders(&user, p).into_iter().map(|d| d.join("Engine.ini")).collect(),
+    let files: Vec<PathBuf> = match level {
+        Some(_) => config_folders(&user, &project).into_iter().map(|d| d.join("Engine.ini")).collect(),
         None => Vec::new(),
     };
     if before.is_empty() && files.is_empty() {
         return Ok(None);
     }
-    let more: Vec<&PathBuf> = files.iter().filter(|f| !before.contains(f)).collect();
-    if !more.is_empty() {
-        // first, so that a file is never changed without a note of it
-        let all = before.iter().chain(more).map(|f| f.strip_prefix(compat).unwrap_or(f));
-        fs::write(&record, all.map(|f| format!("{}\n", f.display())).collect::<String>())?;
-    }
+    let remember = |ours: &[PathBuf]| {
+        let all = others.iter().chain(ours).map(|f| f.strip_prefix(compat).unwrap_or(f));
+        replace(&record, all.map(|f| format!("{}\n", f.display())).collect::<String>().as_bytes())
+    };
     for file in before.iter().filter(|f| !files.contains(f)) {
-        let Ok(old) = fs::read(file) else { continue };
-        let (text, how) = read(&old);
+        let old = match fs::read(file) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            other => other?,
+        };
+        let (text, how) = read(&old)?;
         let new = without(&text, true);
         if new.trim_ascii().is_empty() {
             fs::remove_file(file)?;
@@ -308,6 +347,10 @@ pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result
         }
     }
     let Some(level) = level.filter(|_| !files.is_empty()) else {
+        if !others.is_empty() {
+            remember(&[])?;
+            return Ok(None);
+        }
         return match fs::remove_file(&record) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
             _ => Ok(None),
@@ -319,8 +362,14 @@ pub fn unreal(compat: &Path, install: &Path, level: Option<Level>) -> io::Result
             // one that's there and can't be read has the game's settings in it
             old => old?,
         };
-        let (text, how) = read(&old);
+        let (text, how) = read(&old)?;
         let new = stored(&with(&text, before.contains(file), level), how);
+        // An unreadable file was never ours. Record it only after decoding succeeds,
+        // before the first write, so a later launch can still undo our settings.
+        if !before.contains(file) {
+            before.push(file.clone());
+            remember(&before)?;
+        }
         if new != old {
             fs::create_dir_all(file.parent().unwrap_or(Path::new("/")))?;
             replace(file, &new)?;
@@ -529,7 +578,7 @@ mod tests {
             |s: &str| [0xfeffu16].into_iter().chain(s.encode_utf16()).flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
         let ini = g.write("AppData/Local/Proj/Saved/Config/WindowsNoEditor/Engine.ini", wide("[A]\r\nName=ﾌﾞ\r\n"));
         g.set("Game", Some(Level::Low)).unwrap();
-        let (text, _) = read(&fs::read(&ini).unwrap());
+        let (text, _) = read(&fs::read(&ini).unwrap()).unwrap();
         assert!(String::from_utf8(text).unwrap().starts_with(BEGIN));
         g.set("Game", None);
         assert_eq!(fs::read(&ini).unwrap(), wide("[A]\r\nName=ﾌﾞ\r\n"));
@@ -553,6 +602,39 @@ mod tests {
         fs::remove_dir_all(g.0.join("data/pfx")).unwrap();
         assert!(g.set("Game", Some(Level::Low)).unwrap().contains("start once"));
         assert!(!g.0.join("data/pfx").exists() && !g.0.join("data").join(RECORD).exists());
+    }
+
+    #[test]
+    fn shared_prefix_and_engine_paks_do_not_pick_another_game() {
+        let g = Game::new("shared", "Expedition 33", "Sandfall");
+        fs::create_dir_all(g.0.join("common/Expedition 33/Engine/Content/Paks")).unwrap();
+        let other =
+            g.write("Documents/My Games/Other/Saved/Config/Windows/Engine.ini", "[SystemSettings]\nr.SSR.Quality=0\n");
+        let record = g.0.join("data").join(RECORD);
+        fs::write(&record, format!("{}\n", other.display())).unwrap();
+        g.set("Expedition 33", Some(Level::Lowest)).unwrap();
+        let text = fs::read_to_string(g.user(INI)).unwrap();
+        assert!(!text.contains("r.ViewDistanceScale") && !text.contains("r.DetailMode"));
+        g.set("Expedition 33", None);
+        assert!(fs::read_to_string(record).unwrap().contains("Other/Saved"));
+        assert_eq!(fs::read_to_string(other).unwrap(), "[SystemSettings]\nr.SSR.Quality=0\n");
+    }
+
+    #[test]
+    fn malformed_utf16_is_left_alone_and_cleanup_can_retry() {
+        let g = Game::new("broken", "Expedition 33", "Sandfall");
+        let ini = g.write(INI, "[Audio]\n");
+        g.set("Expedition 33", Some(Level::Low)).unwrap();
+        let saved = fs::read(&ini).unwrap();
+        for bytes in [b"\xff\xfeX".as_slice(), b"\xff\xfe\x00\xd8"] {
+            fs::write(&ini, bytes).unwrap();
+            assert!(unreal(&g.0.join("data"), &g.0.join("common/Expedition 33"), None).is_err());
+            assert_eq!(fs::read(&ini).unwrap(), bytes);
+            assert!(g.0.join("data").join(RECORD).is_file());
+        }
+        fs::write(&ini, saved).unwrap();
+        g.set("Expedition 33", None);
+        assert_eq!(fs::read_to_string(ini).unwrap(), "[Audio]\n");
     }
 
     #[test]

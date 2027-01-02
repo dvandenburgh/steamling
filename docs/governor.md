@@ -46,7 +46,7 @@ apply at once.
 | Tweak | Choices | What it does |
 |---|---|---|
 | **Proton Version** *(per game)* | Installed Proton versions | The compatibility tool the game runs with. Same as **Properties → Compatibility**. Steamling comes with Proton-CachyOS, Proton-GE and Armada Proton, and Steam can download Valve's own. If a game won't start with one, try another. |
-| **Lower Graphics** *(per game)* | **Off** (default), **Low**, **Lowest** | For games too heavy for the handheld, much like a console port turns things down. See [below](#lower-graphics). |
+| **Lower Graphics** *(per game)* | **Automatic** (default), **Off**, **Low**, **Lowest** | See [below](#lower-graphics) for the games that get lighter settings automatically. |
 | **Game Resolution** *(per game)* | **Default**, **1280x720**, **960x540** | The size the game draws at; the screen is [filled either way](#games-smaller-than-the-screen). Same as **Properties → Game Resolution**. **Lower Graphics** moves it to 720p and back for you. Leave it on **Default** with NeuralScale. |
 | **FEX Preset** | **Default**, **Fast**, **Compatible** | How FEX translates PC code. **Fast** trades accuracy for frame rate. **Compatible** is more careful: try it when a game crashes, won't start, or has odd physics or sound. **Default** follows Proton, including Valve's per-game FEX settings. |
 | **Mesa Version** *(per game)* | Installed Turnip builds | Runs the game on another GPU driver build, when more than one is installed. |
@@ -58,14 +58,19 @@ apply at once.
 
 #### Lower Graphics
 
+**Automatic** uses the **Low** settings in `Engine.ini` for Final Fantasy VII Remake,
+Final Fantasy VII Rebirth, Expedition 33 and Black Myth Wukong on Steam. It leaves
+resolution, video memory and upscaling alone. Other games keep their own settings.
+Choose **Off** for a game to opt out, or **Low** or **Lowest** for the full changes below.
+
 | The game | What it does |
 |---|---|
-| Made with **Unreal Engine** | The most: smaller and fewer shadows, simpler lighting and fog, less foliage, a shorter view distance and smaller textures, below what the game's own menu offers. **Lowest** also turns off Lumen, Unreal Engine 5's costly lighting, which can leave some places darker or flatter. |
+| Made with **Unreal Engine** | Smaller and fewer shadows, simpler lighting and fog, less foliage and smaller textures. The game controls view distance and detail mode. **Lowest** also turns off Lumen, which can leave some places darker or flatter. |
 | With an upscaler that [NeuralScale](#neuralscale) runs | Draws a smaller picture than the game's menu offers: at most 58% of the width and height with **Low**, 42% with **Lowest**, whatever quality level the game is set to. |
 | Any Windows game | Coarser textures and simpler texture filtering, no ray tracing, and less tessellation. The game sees 4 GB of video memory, so that it leaves some for itself. **Lowest** also turns off anti-aliasing in DirectX 10 and 11 games. Use the game's own menu for the rest. |
 
 - [Heavy PC games](heavy-games.md) says what else to change.
-- Start the game once before you turn it on, then again to see it.
+- If Proton needs to create the game's Windows folders, the settings take effect on the next launch.
 - Set the game's own menu to Low as well.
 - With an upscaler on, keep **Game Resolution** on **Default**. If the upscaler came after **Lower
   Graphics**, it may still be on 720p; Governor says so there.
@@ -73,7 +78,7 @@ apply at once.
   `Engine.ini` are kept, and win.
 - Final Fantasy VII Remake and Rebirth don't read `Engine.ini` by themselves, so they miss out on the
   first row. To get it, put `xinput1_3.dll` from the FFVIIHook mod in the game's `End/Binaries/Win64`
-  folder. Steamling loads it while Lower Graphics is on.
+  folder. Steamling loads your copy with **Automatic**, **Low** or **Lowest**.
 - A few games send their settings to your other computers through Steam's cloud. If one looks low on
   your PC, set this to **Off**, then start and close the game on the handheld once.
 - As a Steam launch option it's `STEAMLING_GRAPHICS=low`, `lowest` or `off`, before `%command%`.

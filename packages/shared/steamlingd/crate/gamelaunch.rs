@@ -748,20 +748,41 @@ impl Launch {
 
     /// Governor's Lower Graphics, or the launch option STEAMLING_GRAPHICS=low, lowest or off. Runs
     /// after apply_env_vars, so what the user set for DXVK and vkd3d-proton is known and wins.
-    fn apply_low_graphics(&mut self, settings: &Map<String, Value>, tool: Option<&str>) -> Result<(), String> {
+    fn apply_low_graphics(
+        &mut self,
+        settings: &Map<String, Value>,
+        tool: Option<&str>,
+        game_id: Option<&str>,
+    ) -> Result<(), String> {
         if tool.is_none() {
             return Ok(());
         }
         let level = self.graphics_level(settings);
+        // Only the Engine.ini part of Low is automatic. Leave the user's resolution,
+        // Vulkan layer, VRAM and Direct3D choices alone. An empty pick means Off.
+        const HEAVY_UNREAL: &[&str] = &[
+            "1462040", // Final Fantasy VII Remake
+            "2909400", // Final Fantasy VII Rebirth
+            "1903340", // Expedition 33
+            "2358720", // Black Myth: Wukong
+        ];
+        let automatic = game_id.is_some_and(|id| HEAVY_UNREAL.contains(&id))
+            && !self.env.has("STEAMLING_GRAPHICS")
+            && settings.get("lowerGraphics").is_none_or(|v| v.as_str() == Some("auto"));
+        let engine = level.or(automatic.then_some(Level::Low));
         let (compat, install) =
             (self.env.get_or("STEAM_COMPAT_DATA_PATH"), self.env.get_or("STEAM_COMPAT_INSTALL_PATH"));
         let (compat, install) = (Path::new(&compat), Path::new(&install));
-        if compat.is_absolute() && (level.is_none() || install.is_absolute()) {
-            match lowgraphics::unreal(compat, install, level) {
+        if compat.is_absolute() && install.is_absolute() {
+            match lowgraphics::unreal(compat, install, engine) {
                 Ok(Some(said)) => self.log(&format!("graphics: {said}")),
                 Ok(None) => {}
                 Err(e) => self.log(&format!("graphics: the game's Engine.ini can't be changed: {e}")),
             }
+        }
+        // FFVIIHook lets the game read Engine.ini. Only use a copy the player installed.
+        if engine.is_some() && install.is_absolute() && install.join("End/Binaries/Win64/xinput1_3.dll").is_file() {
+            self.override_dll("xinput1_3", "n,b")?;
         }
         let Some(level) = level else { return Ok(()) };
         // The last one of a kind counts, so the user's own go after these.
@@ -772,11 +793,6 @@ impl Launch {
         let own = self.env.get_or("VKD3D_CONFIG");
         if !own.contains("dxr") {
             self.env.set("VKD3D_CONFIG", if own.is_empty() { "nodxr".into() } else { format!("{own},nodxr") })?;
-        }
-        // Final Fantasy VII Remake only reads Engine.ini with FFVIIHook, a mod that comes in as this
-        // DLL. Wine would take its own instead.
-        if install.join("End/Binaries/Win64/xinput1_3.dll").is_file() {
-            self.override_dll("xinput1_3", "n,b")?;
         }
         Ok(())
     }
@@ -907,11 +923,11 @@ impl Launch {
         let steps: [Step; 13] = [
             &|l| l.apply_audio_latency(&settings),
             &|l| l.apply_mesa_version(&settings, tool),
-            &|l| l.apply_low_graphics(&settings, tool),
+            &|l| if installing { Ok(()) } else { l.apply_low_graphics(&settings, tool, game_id) },
             &|l| l.apply_proton_extras(&settings),
             &|l| l.apply_game_modes(&settings, game_id),
             &|l| if installing { Ok(()) } else { l.apply_upscaler(&settings, game_id, tool) },
-            &|l| l.apply_low_graphics_layer(&settings, tool),
+            &|l| if installing { Ok(()) } else { l.apply_low_graphics_layer(&settings, tool) },
             &|l| l.relocate_steam_caches(game_id),
             &|l| l.apply_x86_code_cache(tool),
             &|l| l.mend_foreign_builtin_links(tool),
@@ -1289,6 +1305,32 @@ mod tests {
     }
 
     #[test]
+    fn automatic_graphics_only_changes_the_selected_games_ini() {
+        let t = Tmp::new("auto-graphics");
+        let proton = arm_proton(&t);
+        let data = t.mkdir("data");
+        let install = t.mkdir("common/Game");
+        t.mkdir("common/Game/Engine");
+        t.mkdir("common/Game/Sandfall/Content/Paks");
+        t.mkdir("data/pfx/drive_c/users/steamuser");
+        let ini = t.p("data/pfx/drive_c/users/steamuser/AppData/Local/Sandfall/Saved/Config/Windows/Engine.ini");
+        let run = |id, pick, extra: &[(&str, &str)]| {
+            let paths = [("STEAM_COMPAT_DATA_PATH", data.as_str()), ("STEAM_COMPAT_INSTALL_PATH", install.as_str())];
+            let mut l = launch(&t, &[&paths, extra].concat());
+            l.apply_low_graphics(&settings(pick), Some(&proton), Some(id)).unwrap();
+            assert!(env_of(&l, "DXVK_CONFIG").is_none() && env_of(&l, "VKD3D_CONFIG").is_none());
+            is_file(&ini)
+        };
+        assert!(!run("999", json!({}), &[]));
+        for id in ["1462040", "2909400", "1903340", "2358720"] {
+            assert!(run(id, json!({}), &[]));
+            assert!(!run(id, json!({"lowerGraphics": ""}), &[]));
+            assert!(run(id, json!({"lowerGraphics": "auto"}), &[]));
+            assert!(!run(id, json!({}), &[("STEAMLING_GRAPHICS", "off")]));
+        }
+    }
+
+    #[test]
     fn lower_graphics() {
         let t = Tmp::new("graphics");
         let proton = arm_proton(&t);
@@ -1301,7 +1343,7 @@ mod tests {
         let run = |pick: &str, env: &[(&str, &str)]| {
             let paths = [("STEAM_COMPAT_DATA_PATH", data.as_str()), ("STEAM_COMPAT_INSTALL_PATH", install.as_str())];
             let mut l = launch(&t, &[&paths, env].concat());
-            l.apply_low_graphics(&settings(json!({"lowerGraphics": pick})), Some(&proton)).unwrap();
+            l.apply_low_graphics(&settings(json!({"lowerGraphics": pick})), Some(&proton), Some("1462040")).unwrap();
             l
         };
         let l = run("low", &[]);
@@ -1328,7 +1370,7 @@ mod tests {
         assert!(env_of(&run("", &[("STEAMLING_GRAPHICS", "Lowest")]), "DXVK_CONFIG").unwrap().contains("Anisotropy"));
         // not a Windows game
         let mut l = launch(&t, &[]);
-        l.apply_low_graphics(&settings(json!({"lowerGraphics": "low"})), None).unwrap();
+        l.apply_low_graphics(&settings(json!({"lowerGraphics": "low"})), None, None).unwrap();
         assert!(env_of(&l, "DXVK_CONFIG").is_none());
     }
 

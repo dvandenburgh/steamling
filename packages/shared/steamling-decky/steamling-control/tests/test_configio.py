@@ -55,6 +55,12 @@ class ConfigIoTest(unittest.TestCase):
             self.assertEqual(self.tweaks["games"]["20"].get("upscaler"), expected)
             self.assertNotIn("envVars", self.tweaks["games"]["20"])
 
+    def test_graphics_off_survives_sharing(self):
+        self.tweaks["games"]["10"] = {"enabled": True, "lowerGraphics": ""}
+        path = configio.export_config("10", "Game")["path"]
+        configio.apply_config(path, "10", "20", "Other")
+        self.assertEqual(self.tweaks["games"]["20"]["lowerGraphics"], "")
+
     def test_a_file_of_something_else_is_named_as_such(self):
         for text in ("not json", "[]", '{"games": {}}'):
             (self.dir / "x.json").write_text(text)

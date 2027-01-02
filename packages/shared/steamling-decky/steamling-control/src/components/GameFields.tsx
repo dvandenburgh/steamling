@@ -20,6 +20,7 @@ export const audioLatencyOptions = [
 
 /** steamling-game-launch turns the game's graphics down below what its menu offers. */
 export const graphicsOptions = [
+  { data: "auto", label: t("Automatic") },
   { data: "", label: t("Off") },
   { data: "low", label: t("Low") },
   { data: "lowest", label: t("Lowest") },
@@ -178,7 +179,7 @@ function GraphicsFields({ config, appid, values, patch }: {
     showResolution(size);
     setResolution(appid, size);
   };
-  const stored = String(values.lowerGraphics ?? "");
+  const stored = String(values.lowerGraphics ?? "auto");
   const level = graphicsOptions.some((option) => option.data === stored) ? stored : "";
   // Automatic only counts for a game it's known to upscale
   const automatic = values.upscaler === undefined && Boolean(automaticUpscaler(config.tweaks.global));
@@ -188,12 +189,15 @@ function GraphicsFields({ config, appid, values, patch }: {
     <>
       <SelectEdit
         label={t("Lower Graphics")}
-        description={t("For games that are too heavy. Goes below the game's own Low, most of all in Unreal Engine games.")}
+        description={level === "auto"
+          ? t("Automatic applies only the Engine.ini settings from Low in selected heavy Unreal games.")
+          : t("For games that are too heavy. Goes below the game's own Low, most of all in Unreal Engine games.")}
         value={level}
         options={graphicsOptions}
         onChange={(next) => {
           patch({ lowerGraphics: next });
-          const size = resolutionFor(String(next), screen, resolution, upscaled);
+          if ((next === "auto" || !next) && (level === "auto" || !level)) return;
+          const size = resolutionFor(next === "auto" ? "" : String(next), screen, resolution, upscaled);
           if (size) pickResolution(size);
         }}
       />

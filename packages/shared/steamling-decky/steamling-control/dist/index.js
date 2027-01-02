@@ -873,6 +873,7 @@ const audioLatencyOptions = [
 ];
 /** steamling-game-launch turns the game's graphics down below what its menu offers. */
 const graphicsOptions = [
+    { data: "auto", label: t("Automatic") },
     { data: "", label: t("Off") },
     { data: "low", label: t("Low") },
     { data: "lowest", label: t("Lowest") },
@@ -959,15 +960,19 @@ function GraphicsFields({ config, appid, values, patch }) {
         showResolution(size);
         setResolution(appid, size);
     };
-    const stored = String(values.lowerGraphics ?? "");
+    const stored = String(values.lowerGraphics ?? "auto");
     const level = graphicsOptions.some((option) => option.data === stored) ? stored : "";
     // Automatic only counts for a game it's known to upscale
     const automatic = values.upscaler === undefined && Boolean(automaticUpscaler(config.tweaks.global));
     const suits = useSuitsAutomatic(appid, automatic);
     const upscaled = automatic ? suits === true : Boolean(values.upscaler);
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Lower Graphics"), description: t("For games that are too heavy. Goes below the game's own Low, most of all in Unreal Engine games."), value: level, options: graphicsOptions, onChange: (next) => {
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(SelectEdit, { label: t("Lower Graphics"), description: level === "auto"
+                    ? t("Automatic applies only the Engine.ini settings from Low in selected heavy Unreal games.")
+                    : t("For games that are too heavy. Goes below the game's own Low, most of all in Unreal Engine games."), value: level, options: graphicsOptions, onChange: (next) => {
                     patch({ lowerGraphics: next });
-                    const size = resolutionFor(String(next), screen, resolution, upscaled);
+                    if ((next === "auto" || !next) && (level === "auto" || !level))
+                        return;
+                    const size = resolutionFor(next === "auto" ? "" : String(next), screen, resolution, upscaled);
                     if (size)
                         pickResolution(size);
                 } }), resolution ? (SP_JSX.jsx(SelectEdit, { label: t("Game Resolution"), description: upscaled && resolution !== DEFAULT

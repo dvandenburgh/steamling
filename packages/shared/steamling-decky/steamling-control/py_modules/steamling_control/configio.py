@@ -18,8 +18,8 @@ MAX_FIELD_LEN = 4096
 
 GAME_KEYS = ("fexProfile", "audioLatency", "mesaVersion", "envVars", "lavdMode", "gamepadType",
              "lowerGraphics", "upscaler", "upscalerSharpness", "upscalerPower", "upscalerColor", "upscalerVramMb")
-# Picks where "" is a choice of its own: no upscaler, where a missing one means Automatic.
-EMPTY_COUNTS = ("upscaler",)
+# An empty pick means Off. A missing pick means Automatic.
+EMPTY_COUNTS = ("upscaler", "lowerGraphics")
 # Booleans travel as-is: the string filter below would drop an explicit False.
 GAME_BOOL_KEYS = ("disableXalia", "touchDisabled", "upscalerAutoExposure", "upscalerNoDisplayMv",
                   "upscalerRdr2")
