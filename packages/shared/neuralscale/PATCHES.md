@@ -1,9 +1,13 @@
 # neuralscale
 
-Built from [Steamling/neuralscale](https://github.com/Steamling/neuralscale), which is our own code,
-so there are no patches. It started as michaelisomer-cyber's Winlator-NeuralScale. The FSR and SGSR 2
+Built from [Steamling/neuralscale](https://github.com/Steamling/neuralscale).
+It started as michaelisomer-cyber's Winlator-NeuralScale. The FSR and SGSR 2
 shaders and the network still come from there. The Steamling Upscaler is our own, and the Vulkan layer
 and the DLL were written again in Rust, for Linux. Nothing is taken from Winlator any more.
+
+`0001-neuralscale-frame.patch` keeps Vulkan descriptor writes on the stack, leaves a ready
+upscaler in place and gives the exposure image a single reader and writer. Build and
+validate `measure.spv` from the patched shader before packaging the assets.
 
 Left out on purpose:
 

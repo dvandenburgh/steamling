@@ -1,0 +1,185 @@
+diff --git a/layer/shaders/measure.comp b/layer/shaders/measure.comp
+index 060586a..c51d6b6 100755
+--- a/layer/shaders/measure.comp
++++ b/layer/shaders/measure.comp
+@@ -28,10 +28,13 @@ const float MIDDLE = 0.5;
+ void keep(float now, float before) { imageStore(Exposure, ivec2(0), vec4(now, before > 0.0 ? before : now, 0.0, 0.0)); }
+
+ void main() {
+-    float before = l.start_over != 0u ? 0.0 : imageLoad(Exposure, ivec2(0)).r;
++    // Only the invocation that replaces Exposure may read its previous value.
++    float before = 0.0;
++    if (gl_LocalInvocationIndex == 0u && l.start_over == 0u) before = imageLoad(Exposure, ivec2(0)).r;
+     if (l.given != 0u) {
++        if (gl_LocalInvocationIndex != 0u) return;
+         float now = texelFetch(Given, ivec2(0), 0).r;
+-        if (gl_LocalInvocationIndex == 0u) keep(now > 1e-4 && now < 1e4 ? now : 1.0, before);
++        keep(now > 1e-4 && now < 1e4 ? now : 1.0, before);
+         return;
+     }
+     // 32 x 32 pixels, spread evenly over the picture, 16 for each of us
+diff --git a/layer/src/fsr4_lite.rs b/layer/src/fsr4_lite.rs
+index 19a90f2..b2c7f7c 100755
+--- a/layer/src/fsr4_lite.rs
++++ b/layer/src/fsr4_lite.rs
+@@ -1,7 +1,7 @@
+ //! FSR 4.1.2 Lite: AMD's 1080p network cut down to three blocks, in 8-bit integers.
+
+ use crate::fsr4::{Images, Network, Shot};
+-use crate::gpu::{self, bind, binding, bytes, descriptor_sets, Bind, Buffer, Commands, DescriptorPool, Gpu, Has, Layout, Old, Pass, Sampler, Timer, Use, SAMPLED, SAMPLER, SLOTS, STORAGE, STORAGE_BUFFER, UNIFORM};
++use crate::gpu::{self, bind_iter, binding, bytes, descriptor_sets, Bind, Buffer, Commands, DescriptorPool, Gpu, Has, Layout, Old, Pass, Sampler, Timer, Use, SAMPLED, SAMPLER, SLOTS, STORAGE, STORAGE_BUFFER, UNIFORM};
+ use crate::inputs::Reason;
+ use crate::say;
+ use ash::vk;
+@@ -269,6 +269,6 @@ impl Lite {
+             };
+             Some((self.set(slot, step), *number, what))
+         });
+-        bind(&self.gpu, &writes.collect::<Vec<_>>());
++        bind_iter::<32>(&self.gpu, writes);
+     }
+ }
+diff --git a/layer/src/gpu.rs b/layer/src/gpu.rs
+index 4bd6fb8..8f2ecdc 100755
+--- a/layer/src/gpu.rs
++++ b/layer/src/gpu.rs
+@@ -434,30 +434,46 @@ pub enum Bind {
+ }
+
+ /// Fills in descriptors: a set, a binding, and what goes there.
+-pub fn bind(gpu: &Gpu, writes: &[(vk::DescriptorSet, u32, Bind)]) {
++pub fn bind<const N: usize>(gpu: &Gpu, writes: &[(vk::DescriptorSet, u32, Bind); N]) {
++    bind_iter::<N>(gpu, writes.iter().copied());
++}
++
++/// Keep the backing storage still until Vulkan has consumed every pointer. Fixed passes
++/// need exactly N slots. Variable passes can spill into another update without allocating.
++pub fn bind_iter<const N: usize>(gpu: &Gpu, writes: impl Iterator<Item = (vk::DescriptorSet, u32, Bind)>) {
++    const { assert!(N > 0) };
+     let (readable, general) = (vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL, vk::ImageLayout::GENERAL);
+     let image = |sampler, image_view, image_layout| vk::DescriptorImageInfo { sampler, image_view, image_layout };
+     let none = vk::Sampler::null();
+-    let what: Vec<_> = writes
+-        .iter()
+-        .map(|(.., b)| match *b {
+-            Bind::Uniform(part) => (UNIFORM, [part], [Default::default()]),
+-            Bind::Buffer(part) => (STORAGE_BUFFER, [part], [Default::default()]),
+-            Bind::Texture(sampler, view) => (TEXTURE, [Default::default()], [image(sampler, view, readable)]),
+-            Bind::Sampled(view) => (SAMPLED, [Default::default()], [image(none, view, readable)]),
+-            Bind::SampledGeneral(view) => (SAMPLED, [Default::default()], [image(none, view, general)]),
+-            Bind::Storage(view) => (STORAGE, [Default::default()], [image(none, view, general)]),
+-        })
+-        .collect();
+-    let writes: Vec<_> = writes
+-        .iter()
+-        .zip(&what)
+-        .map(|((set, binding, _), (kind, buffer, image))| {
+-            let w = vk::WriteDescriptorSet::default().dst_set(*set).dst_binding(*binding).descriptor_type(*kind);
+-            if matches!(*kind, UNIFORM | STORAGE_BUFFER) { w.buffer_info(buffer) } else { w.image_info(image) }
+-        })
+-        .collect();
+-    unsafe { gpu.dev.update_descriptor_sets(&writes, &[]) }
++    let mut writes = writes.peekable();
++    while writes.peek().is_some() {
++        let mut buffers = [vk::DescriptorBufferInfo::default(); N];
++        let mut images = [vk::DescriptorImageInfo::default(); N];
++        let mut batch = [vk::WriteDescriptorSet::default(); N];
++        let mut count = 0;
++        for ((buffer, image_info), dst) in buffers.iter_mut().zip(&mut images).zip(&mut batch) {
++            let Some((set, binding, b)) = writes.next() else { break };
++            let (kind, buf, img) = match b {
++                Bind::Uniform(part) => (UNIFORM, part, Default::default()),
++                Bind::Buffer(part) => (STORAGE_BUFFER, part, Default::default()),
++                Bind::Texture(sampler, view) => (TEXTURE, Default::default(), image(sampler, view, readable)),
++                Bind::Sampled(view) => (SAMPLED, Default::default(), image(none, view, readable)),
++                Bind::SampledGeneral(view) => (SAMPLED, Default::default(), image(none, view, general)),
++                Bind::Storage(view) => (STORAGE, Default::default(), image(none, view, general)),
++            };
++            let w = vk::WriteDescriptorSet::default().dst_set(set).dst_binding(binding).descriptor_type(kind);
++            *dst = if matches!(kind, UNIFORM | STORAGE_BUFFER) {
++                *buffer = buf;
++                w.buffer_info(std::slice::from_ref(buffer))
++            } else {
++                *image_info = img;
++                w.image_info(std::slice::from_ref(image_info))
++            };
++            count += 1;
++        }
++        unsafe { gpu.dev.update_descriptor_sets(&batch[..count], &[]) }
++        if count < N { break }
++    }
+ }
+
+ /// Views of the game's images, made once and kept.
+diff --git a/layer/src/steamling.rs b/layer/src/steamling.rs
+index 8b2ecff..2b73f77 100755
+--- a/layer/src/steamling.rs
++++ b/layer/src/steamling.rs
+@@ -7,7 +7,7 @@
+ //! (the past and this frame's pixels become the new picture) and `finish` (sharpen, and turn it
+ //! back into the game's colors).
+
+-use crate::gpu::{bind, bytes, descriptor_sets, Bind, Commands, DescriptorPool, Drawing, Gpu, Image, Old, Rect, Timer, Use, Views, SLOTS, TEXTURE};
++use crate::gpu::{bind_iter, bytes, descriptor_sets, Bind, Commands, DescriptorPool, Drawing, Gpu, Image, Old, Rect, Timer, Use, Views, SLOTS, TEXTURE};
+ use crate::inputs::{room, Done, Inputs, Job, Meter, Params, Reason, Samplers, Steady, Targets};
+ use crate::say;
+ use crate::upscaler::Engine;
+@@ -196,7 +196,7 @@ impl Engine for Steamling {
+         ];
+         // the bindings a shader doesn't have need something too
+         let all = |(set, given): &(vk::DescriptorSet, &[Bind])| std::array::from_fn::<_, TEXTURES, _>(|i| (*set, i as u32, given.get(i).copied().unwrap_or(exact(empty))));
+-        bind(&self.gpu, &textures.iter().flat_map(all).collect::<Vec<_>>());
++        bind_iter::<{ 3 * TEXTURES }>(&self.gpu, textures.iter().flat_map(all));
+         inputs.take(&cmd);
+
+         let sharpness = if job.sharpness.is_finite() { job.sharpness.clamp(0.0, 1.0) } else { 0.0 };
+diff --git a/layer/src/upscaler.rs b/layer/src/upscaler.rs
+index 8da6646..9b8e49d 100755
+--- a/layer/src/upscaler.rs
++++ b/layer/src/upscaler.rs
+@@ -88,21 +88,19 @@ impl<E: Engine> AnySlot for Slot<E> {
+     }
+
+     fn settled(&mut self, patience: Duration) -> bool {
+-        self.state = match std::mem::take(&mut self.state) {
+-            State::Starting(thread) => {
+-                let since = Instant::now();
+-                while !thread.is_finished() && since.elapsed() < patience {
+-                    std::thread::sleep(Duration::from_millis(1));
+-                }
+-                if !thread.is_finished() {
+-                    self.state = State::Starting(thread);
+-                    return false;
+-                }
+-                State::Settled(thread.join().unwrap_or(Err("setup_crashed".into())))
++        // Once ready, leave the engine and its frame resources in place.
++        let State::Starting(thread) = &self.state else { return matches!(self.state, State::Settled(_)) };
++        if !thread.is_finished() {
++            if patience.is_zero() { return false }
++            let since = Instant::now();
++            while !thread.is_finished() {
++                if since.elapsed() >= patience { return false }
++                std::thread::sleep(Duration::from_millis(1));
+             }
+-            other => other,
+-        };
+-        matches!(self.state, State::Settled(_))
++        }
++        let State::Starting(thread) = std::mem::take(&mut self.state) else { unreachable!() };
++        self.state = State::Settled(thread.join().unwrap_or_else(|_| Err("setup_crashed".into())));
++        true
+     }
+
+     fn reset(&mut self) {
+@@ -130,7 +128,10 @@ impl<E: Engine> Slot<E> {
+             return None;
+         }
+         match std::mem::take(&mut self.state) {
+-            State::Settled(engine) => engine.ok(),
++            State::Settled(engine) => {
++                self.last = None;
++                engine.ok()
++            }
+             _ => None,
+         }
+     }

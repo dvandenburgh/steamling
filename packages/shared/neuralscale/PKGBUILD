@@ -18,7 +18,7 @@
 # fails until the two match.
 pkgname=neuralscale
 pkgver=20261228
-pkgrel=4
+pkgrel=5
 _commit=5f158c1b87e5259262a2c5fc3825b5770b5fa40d
 _rustver=1.99.0
 pkgdesc="Upscaling for Proton games with DLSS, FSR or XeSS: FSR 4 Lite, FSR 3, SGSR 2 and the Steamling Upscaler"
@@ -27,7 +27,7 @@ url="https://github.com/Steamling/neuralscale"
 license=('GPL-3.0-or-later' 'MIT' 'BSD-3-Clause')
 depends=('glibc')
 optdepends=('fastrpc: FSR 4 Lite on the NPU, with a Qualcomm QNN runtime you supply')
-makedepends=('git' 'clang' 'lld' 'sbsigntools' 'openssl' 'python')
+makedepends=('git' 'clang' 'lld' 'sbsigntools' 'openssl' 'python' 'glslang' 'spirv-tools')
 # !strip: the host's strip can't read the x86 ELF or the Windows DLL, and would fail on them.
 options=('!strip' '!debug' '!lto')
 
@@ -38,6 +38,7 @@ _arch='https://archive.archlinux.org/packages'
 _mingw=20260505
 
 source=("neuralscale::git+https://github.com/Steamling/neuralscale.git#commit=${_commit}"
+        '0001-neuralscale-frame.patch'
         "https://static.rust-lang.org/dist/rust-${_rustver}-aarch64-unknown-linux-gnu.tar.xz"
         "https://static.rust-lang.org/dist/rust-std-${_rustver}-x86_64-unknown-linux-gnu.tar.xz"
         "https://static.rust-lang.org/dist/rust-std-${_rustver}-x86_64-pc-windows-gnullvm.tar.xz"
@@ -51,6 +52,7 @@ noextract=("x86sysroot-glibc-${_glibc}.pkg.tar.zst"
            "x86sysroot-gcc-libs-${_gcc}.pkg.tar.zst"
            "x86sysroot-linux-api-headers-${_apihdr}.pkg.tar.zst")
 sha256sums=('SKIP'
+            '39bc1cbbcd1cc5e83d4ee5915319c74355021e1ce25b325cdc3447da2ef5ae59'
             '5a30ce742be0835d9b23fc862db5cbbbc71464e1c9b1fca22917e10e4ba32a92'
             '3e58dff2d0b72196b5ea4e90536e174d400de88564a52694686b81e091169933'
             'dcf636d91ef0639dd31a67169c7d7e27e1f013632490e1af97753b31728e85c0'
@@ -67,6 +69,9 @@ _toolchain() {
 }
 
 prepare() {
+  git -C neuralscale apply "${srcdir}/0001-neuralscale-frame.patch"
+  (cd neuralscale && glslangValidator -V --target-env vulkan1.1 -o assets/measure.spv layer/shaders/measure.comp &&
+    spirv-val --target-env vulkan1.1 assets/measure.spv)
   local part
   "${srcdir}/rust-${_rustver}-aarch64-unknown-linux-gnu/install.sh" \
     --prefix="${srcdir}/rust" --disable-ldconfig \
