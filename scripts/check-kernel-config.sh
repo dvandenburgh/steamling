@@ -25,6 +25,7 @@ for file in "$kernel/common/config-assert" "$kernel/$soc/config-assert"; do
   done
 done
 require_config OVERLAY_FS '[ym]' "Steam's FEX guest mount"
+require_config ZRAM '[ym]' "compressed swap"
 if [ "$soc" = sm8550 ]; then
   # Built in, the DSPs can probe before the root with their firmware is mounted.
   require_config QCOM_Q6V5_PAS m "load the DSPs after mounting root"
