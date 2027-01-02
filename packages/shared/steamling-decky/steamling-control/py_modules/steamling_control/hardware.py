@@ -46,8 +46,13 @@ def has_npu_upscaler(data=NEURALSCALE, fastrpc=CDSPRPC, runtime=QNN_RUNTIME, nod
     # which only the owner can supply: the libraries, and in adsp/ the v73 skel that runs on the
     # SM8550's compute DSP. Without any of them the layer never reaches the NPU and runs the same
     # upscaler on the GPU.
-    skel = runtime.parent / "adsp" / "libQnnHtpV73Skel.so"
-    return data.exists() and fastrpc.exists() and node.exists() and runtime.exists() and skel.exists()
+    qnn = runtime.parent
+    files = (data, fastrpc, runtime, qnn / "libQnnSystem.so", qnn / "libQnnHtpPrepare.so",
+             qnn / "libQnnHtpV73Stub.so", qnn / "adsp" / "libQnnHtpV73Skel.so")
+    try:
+        return node.exists() and all(path.is_file() and path.stat().st_size for path in files)
+    except OSError:
+        return False
 
 
 def memory_mb(meminfo=MEMINFO):

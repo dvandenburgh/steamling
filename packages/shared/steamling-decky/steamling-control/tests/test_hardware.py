@@ -36,8 +36,8 @@ class HardwareTest(TempDirCase):
         data, fastrpc, runtime = self.tmp / "VERSION", self.tmp / "libcdsprpc.so.1", self.tmp / "libQnnHtp.so"
         node = self.tmp / "fastrpc-cdsp"
         skel = self.tmp / "adsp" / "libQnnHtpV73Skel.so"
-        fastrpc.write_text("")
-        runtime.write_text("")
+        fastrpc.write_text("rpc")
+        runtime.write_text("htp")
         node.write_text("")
         self.assertFalse(hardware.has_upscaler(data))
         self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
@@ -45,8 +45,14 @@ class HardwareTest(TempDirCase):
         self.assertTrue(hardware.has_upscaler(data))
         self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
         skel.parent.mkdir()
-        skel.write_text("")
+        skel.write_text("skel")
+        for library in ("libQnnHtpV73Stub.so", "libQnnHtpPrepare.so", "libQnnSystem.so"):
+            self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
+            (self.tmp / library).write_text("library")
         self.assertTrue(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
+        skel.write_text("")
+        self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
+        skel.write_text("skel")
         node.unlink()
         self.assertFalse(hardware.has_npu_upscaler(data, fastrpc, runtime, node))
         node.write_text("")
