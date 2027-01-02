@@ -12,6 +12,7 @@ TWEAKS_CONFIG = Path("/etc/steamling/game-tweaks.json")
 FEX_PROFILES_CONFIG = Path("/usr/share/steamling/fex-profiles.json")
 TURNIP_DIRS = {"arm": Path("/usr/share/steamling/vk-arm"), "x86": Path("/usr/share/steamling/vk-x86")}
 CONTAINER_VK_LIST = Path("/usr/share/fex-emu/vk-x86-container.list")
+MOUNTED_VK = Path("/usr/share/guestos/fex-mesa/usr/share/steamling/vk-x86")
 # Upscaler names that settings may still have, and what they get, as steamling-game-launch's
 # NS_RETIRED has it.
 RETIRED_UPSCALERS = (("fsr4_1_full_gpu", "fsr4_1_lite_gpu"), ("ssr", "steamling"))
@@ -32,8 +33,11 @@ def mesa_versions():
         except OSError:
             continue
         for v in versions:
-            if arch == "x86" and v not in embedded:
-                continue
+            if arch == "x86":
+                guest = MOUNTED_VK / v
+                if (v not in embedded or not (guest / "icd.json").is_file()
+                        or not (guest / "libvulkan_freedreno.so").is_file()):
+                    continue
             m = re.match(r"([0-9]+)\.([0-9]+)", v)
             if not m:
                 continue

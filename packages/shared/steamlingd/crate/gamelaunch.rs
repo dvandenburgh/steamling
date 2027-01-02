@@ -46,11 +46,13 @@ pub struct Sys {
     // resolve x86 graphics against, so pinning a version the image lacks leaves the game with no
     // Vulkan.
     container_vk_list: String,
+    fex_guest: String,
     game_mode: String,
     ns_data: String,
     ns_layer_arm: String,
     // fex-rootfs writes this only when the x86 layer made it into its image.
     ns_layer_x86: String,
+    ns_x86_lib: String,
     ns_cdsprpc: String,
     ns_cdsp_node: String,
     ns_dsp_base: String,
@@ -72,10 +74,12 @@ impl Sys {
             turnip_arm: "/usr/share/steamling/vk-arm".into(),
             turnip_x86: "/usr/share/steamling/vk-x86".into(),
             container_vk_list: "/usr/share/fex-emu/vk-x86-container.list".into(),
+            fex_guest: "/usr/share/guestos/fex-mesa".into(),
             game_mode: "/run/steamling/game-mode".into(),
             ns_data: "/usr/share/neuralscale".into(),
             ns_layer_arm: "/usr/share/vulkan/explicit_layer.d/VkLayer_steamling_neuralscale.aarch64.json".into(),
             ns_layer_x86: "/usr/share/fex-emu/neuralscale-x86".into(),
+            ns_x86_lib: "/usr/lib/neuralscale/x86_64".into(),
             ns_cdsprpc: "/usr/lib/libcdsprpc.so.1".into(),
             ns_cdsp_node: "/dev/fastrpc-cdsp".into(),
             ns_dsp_base: "/usr/share/hexagon-dsp".into(),
@@ -618,12 +622,18 @@ impl Launch {
             _ => Some(n),
         });
         let picked = picked.unwrap().clone();
-        // The x86 drivers live only in the FEX image (the host catalog holds just their
-        // icd.json), in and out of the container alike, so its list is what can load.
+        // The package list can be newer than the image Steam still has mounted.
         if flavor == "x86" {
             let embedded = fs::read_to_string(&self.sys.container_vk_list).unwrap_or_default();
             if !embedded.split(crate::pyre::is_space).any(|n| n == picked) {
                 self.log(&format!("mesa {picked} is not embedded in the FEX rootfs image, using default driver"));
+                return Ok(());
+            }
+            let dir = Path::new(&self.sys.fex_guest).join("usr/share/steamling/vk-x86").join(&picked);
+            if !dir.join("icd.json").is_file() || !dir.join("libvulkan_freedreno.so").is_file() {
+                self.log(&format!(
+                    "mesa {picked} missing from the mounted FEX image, using default driver until reboot"
+                ));
                 return Ok(());
             }
         }
@@ -1320,6 +1330,25 @@ mod tests {
         let mut l = launch(&t, &[]);
         l.apply_low_graphics(&settings(json!({"lowerGraphics": "low"})), None).unwrap();
         assert!(env_of(&l, "DXVK_CONFIG").is_none());
+    }
+
+    #[test]
+    fn an_x86_pin_needs_both_the_package_and_the_mounted_driver() {
+        let t = Tmp::new("x86-mesa");
+        let host = t.write("share/vk-x86/26.3.1/icd.json", "{}");
+        let pick = || {
+            let mut l = launch(&t, &[]);
+            l.apply_mesa_version(&settings(json!({"mesaVersion": "26.3"})), Some("/x86")).unwrap();
+            env_of(&l, "VK_DRIVER_FILES")
+        };
+        t.write("share/vk-x86-container.list", "26.3.1\n");
+        assert_eq!(pick(), None);
+        t.write("guest/usr/share/steamling/vk-x86/26.3.1/icd.json", "{}");
+        assert_eq!(pick(), None);
+        t.write("guest/usr/share/steamling/vk-x86/26.3.1/libvulkan_freedreno.so", "driver");
+        assert_eq!(pick(), Some(host));
+        t.write("share/vk-x86-container.list", "26.2.4\n");
+        assert_eq!(pick(), None);
     }
 
     #[test]

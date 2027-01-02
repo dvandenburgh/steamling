@@ -16,12 +16,12 @@ _nsver=20261228-4
 # invisible to it. vk-x86-container.list ships to the host as steamling-game-launch's SLR pin gate.
 _vkvers=('26.2.4-1' "${_mesaver}")
 pkgver=${_rootfsdate//-/}          # 20260108
-pkgrel=33
+pkgrel=34
 pkgdesc="x86_64 ArchLinux RootFS for FEX (x86 game userland + native Turnip GPU passthrough)"
 arch=('aarch64')
 url="https://rootfs.fex-emu.gg/"
 license=('custom')                 # a full Arch x86 userland — mixed upstream licensing
-depends=('fex-emu' 'squashfuse' 'vulkan-freedreno')
+depends=('fex-emu' 'squashfuse')
 makedepends=('squashfs-tools' "neuralscale=${_nsver}")
 options=('!strip' '!debug')
 
@@ -140,7 +140,9 @@ package() {
   if _fits_rootfs "${nsdir}/${nslayer}"; then
     install -Dm0755 "${nsdir}/${nslayer}" "${srcdir}/rootfs/usr/lib/${nslayer}"
     install -Dm0644 "${nsdir}/${nsjson}" "${srcdir}/rootfs/usr/share/vulkan/explicit_layer.d/${nsjson}"
-    # steamling-game-launch only names the layer for an x86 game when this says it is there.
+    # An upgrade replaces the package while Steam can still have its old image mounted.
+    # Keep the layer's version with the library as well as on the host.
+    install -Dm0644 /usr/share/neuralscale/VERSION "${srcdir}/rootfs/usr/share/steamling/neuralscale-x86"
     install -Dm0644 /usr/share/neuralscale/VERSION "${pkgdir}/usr/share/fex-emu/neuralscale-x86"
   else
     warning "NeuralScale's x86 layer can't load in this image, so x86 games get no upscaler"
@@ -178,12 +180,6 @@ package() {
   # fex-emu's Config.json points RootFS here, and its package() creates the folder.
   install -Dm0644 "${srcdir}/ArchLinux-repacked.sqsh" \
     "${pkgdir}/usr/share/fex-emu/RootFS/ArchLinux.sqsh"
-
-  # Nothing reads this any more: FEX's Vulkan thunk is off (fex-emu's Config.json ThunksDB) and
-  # never looked here for Turnip. It goes, with the vulkan-freedreno depend it came with, the next
-  # time the image is rebuilt for a real change; dropping it alone isn't worth a 1 GB download.
-  install -d "${pkgdir}/usr/share/fex-emu"
-  ln -s /usr/lib/libvulkan_freedreno.so "${pkgdir}/usr/share/fex-emu/libvulkan_freedreno.so"
 
   printf '%s\n' "${embedded[@]}" > "${srcdir}/vk-x86-container.list"
   install -Dm644 "${srcdir}/vk-x86-container.list" "${pkgdir}/usr/share/fex-emu/vk-x86-container.list"

@@ -26,6 +26,19 @@ class TweaksTest(TempDirCase):
             p.start()
             self.addCleanup(p.stop)
 
+    def test_x86_mesa_needs_the_driver_in_the_running_guest(self):
+        dirs = {arch: self.tmp / arch for arch in ("arm", "x86")}
+        self.write("arm/26.3.3/icd.json", "{}")
+        self.write("x86/26.3.1/icd.json", "{}")
+        versions = self.write("installed", "26.3.1\n")
+        with mock.patch.multiple(tweaks, TURNIP_DIRS=dirs, CONTAINER_VK_LIST=versions, MOUNTED_VK=self.tmp / "guest"):
+            self.write("guest/26.3.1/icd.json", "{}")
+            self.assertEqual(tweaks.mesa_versions()[0]["label"], "26.3 (ARM only)")
+            self.write("guest/26.3.1/libvulkan_freedreno.so", "driver")
+            self.assertEqual(tweaks.mesa_versions()[0]["label"], "26.3")
+            versions.write_text("26.2.4\n")
+            self.assertEqual(tweaks.mesa_versions()[0]["label"], "26.3 (ARM only)")
+
     def test_missing_file_gives_the_contract_defaults(self):
         self.assertEqual(tweaks.load_tweaks(), CONTRACT["defaults"])
 

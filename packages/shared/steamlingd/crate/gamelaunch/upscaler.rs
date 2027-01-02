@@ -237,6 +237,37 @@ fn yaml_dsp_path(line: &str) -> Option<&str> {
 }
 
 impl Launch {
+    fn ns_layer_available(&self, tool: Option<&str>) -> bool {
+        if tool.is_none() {
+            return false;
+        }
+        if is_arm(tool) {
+            return is_file(&self.sys.ns_layer_arm);
+        }
+        const LIB: &str = "libVkLayer_steamling_neuralscale_x86_64.so";
+        let guest = Path::new(&self.sys.fex_guest);
+        let lib = guest.join("usr/lib").join(LIB);
+        let manifest = guest.join("usr/share/vulkan/explicit_layer.d/VkLayer_steamling_neuralscale.x86_64.json");
+        let Ok(version) = fs::read(Path::new(&self.sys.ns_data).join("VERSION")) else { return false };
+        if version.is_empty()
+            || !manifest.is_file()
+            || !lib.is_file()
+            || !fs::read(&self.sys.ns_layer_x86).is_ok_and(|v| v == version)
+        {
+            return false;
+        }
+        match fs::read(guest.join("usr/share/steamling/neuralscale-x86")) {
+            Ok(mounted) => mounted == version,
+            // Images through 20260108-33 have no marker. Compare the actual libraries
+            // until the first reboot into a marked image.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                let Ok(host) = fs::read(Path::new(&self.sys.ns_x86_lib).join(LIB)) else { return false };
+                !host.is_empty() && fs::read(lib).is_ok_and(|mounted| mounted == host)
+            }
+            Err(_) => false,
+        }
+    }
+
     /// The part of Lower Graphics that NeuralScale does, for a game with an upscaler or without. It
     /// runs after apply_upscaler, which would take the "off" here for the user's.
     pub(super) fn apply_low_graphics_layer(
@@ -244,8 +275,7 @@ impl Launch {
         settings: &Map<String, Value>,
         tool: Option<&str>,
     ) -> Result<(), String> {
-        let layer = if is_arm(tool) { &self.sys.ns_layer_arm } else { &self.sys.ns_layer_x86 };
-        let Some(level) = self.graphics_level(settings).filter(|_| tool.is_some() && is_file(layer)) else {
+        let Some(level) = self.graphics_level(settings).filter(|_| self.ns_layer_available(tool)) else {
             return Ok(());
         };
         let (textures, render) = lowgraphics::neuralscale(level);
@@ -839,13 +869,14 @@ impl Launch {
         // RTX card, since games only offer it on one.
         let (settings, from_launch_options) = self.ns_launch_options(settings);
         let mut backend = text_of(&settings, "upscaler");
-        let layer = if is_arm(tool) { &self.sys.ns_layer_arm } else { &self.sys.ns_layer_x86 };
-        let installed = tool.is_some() && is_file(layer) && is_file(&py::pjoin(&self.sys.ns_data, "VERSION"));
         // A pick of the game's own, Off included, or one in its launch options, wins over Automatic.
         let auto = text_of(&settings, "upscalerAuto");
         let automatic = !settings.contains_key("upscaler") && NS_AUTO_BACKENDS.contains(&auto.as_str());
+        let installed = (automatic || NS_BACKENDS.contains(&backend.as_str()))
+            && self.ns_layer_available(tool)
+            && is_file(&py::pjoin(&self.sys.ns_data, "VERSION"));
         let mut found = Upscalers::default();
-        if installed && (automatic || NS_BACKENDS.contains(&backend.as_str())) {
+        if installed {
             let base = self.ns_cache_dir();
             found = self.ns_upscalers(game_id, &base)?.unwrap_or_default();
             if !found.others.is_empty() && !Self::proton_takes_our_dlls(tool) {
@@ -872,6 +903,8 @@ impl Launch {
         if known && !on {
             if tool.is_none() {
                 self.log("upscaler: only games that run through Proton can use it");
+            } else if !is_arm(tool) && is_file(&self.sys.ns_layer_x86) {
+                self.log("upscaler: the mounted FEX layer is missing or out of date, restart after updating");
             } else {
                 self.log("upscaler: NeuralScale isn't installed for this Proton, so the game runs without it");
             }
@@ -1202,6 +1235,33 @@ mod tests {
             !drive_of(&x.game).is_empty() && drive_of(&x.game) == drive_of("/tmp") && drive_of("/nowhere").is_empty()
         );
         assert_eq!(find_upscalers("/nowhere", Instant::now() + Duration::from_secs(5)), None);
+    }
+
+    #[test]
+    fn x86_neuralscale_follows_the_mounted_image_across_an_upgrade() {
+        let x = ns();
+        let active = || {
+            let mut l = x.launch(&[]);
+            let s = settings(json!({"upscaler": "fsr3", "lowerGraphics": "low"}));
+            l.apply_upscaler(&s, Some("1091500"), Some("/x86")).unwrap();
+            l.apply_low_graphics_layer(&s, Some("/x86")).unwrap();
+            (env_of(&l, "NEURALSCALE"), env_of(&l, "NEURALSCALE_TEXTURES"))
+        };
+        let on = (Some("fsr3".to_string()), Some("low".to_string()));
+        x.t.write("neuralscale-x86", "20261207-1\n");
+        assert_eq!(active(), (None, None));
+        x.t.write("guest/usr/share/vulkan/explicit_layer.d/VkLayer_steamling_neuralscale.x86_64.json", "{}");
+        x.t.write("guest/usr/lib/libVkLayer_steamling_neuralscale_x86_64.so", "old");
+        x.t.write("x86-layer/libVkLayer_steamling_neuralscale_x86_64.so", "new");
+        assert_eq!(active(), (None, None));
+        x.t.write("guest/usr/lib/libVkLayer_steamling_neuralscale_x86_64.so", "new");
+        assert_eq!(active(), on);
+        x.t.write("guest/usr/share/steamling/neuralscale-x86", "20261207-0\n");
+        assert_eq!(active(), (None, None));
+        x.t.write("guest/usr/share/steamling/neuralscale-x86", "20261207-1\n");
+        assert_eq!(active(), on);
+        x.t.write("neuralscale/VERSION", "20261207-2\n");
+        assert_eq!(active(), (None, None));
     }
 
     #[test]
