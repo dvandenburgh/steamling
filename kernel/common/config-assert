@@ -27,6 +27,11 @@ RCU_BOOST
 NTSYNC
 BINFMT_MISC
 FUSE_FS
+# The Steam guest mount needs a loop device, a tmpfs upper layer and OverlayFS
+# (which may be a module). Wine uses userfaultfd for write tracking.
+BLK_DEV_LOOP
+TMPFS
+USERFAULTFD
 SQUASHFS
 SQUASHFS_ZSTD
 SQUASHFS_DECOMP_MULTI_PERCPU

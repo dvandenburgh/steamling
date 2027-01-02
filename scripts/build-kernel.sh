@@ -92,7 +92,7 @@ inputs_hash() {
     # kernel.conf also carries the package's release and legacy names, which only repackage the
     # same kernel (build-packages.sh): a bump there must not recompile it.
     cd "${STEAMLING_ROOT}" && grep -vE '^: "\$\{KERNEL_(PKGREL|LEGACY_NAMES):=' "kernel/${SOC}/kernel.conf"
-    find "${KERNEL_DIR#"${STEAMLING_ROOT}"/}" kernel/common scripts/build-kernel.sh -type f ! -path "kernel/${SOC}/kernel.conf" -print0 \
+    find "${KERNEL_DIR#"${STEAMLING_ROOT}"/}" kernel/common scripts/build-kernel.sh scripts/check-kernel-config.sh -type f ! -path "kernel/${SOC}/kernel.conf" -print0 \
       | sort -z | xargs -0 sha256sum
   } | sha256sum | cut -d' ' -f1
 }
@@ -295,7 +295,7 @@ configure() {
 
   # Deltas and assertions every SoC shares (kernel/common), then the tree's own, which live beside
   # its kernel.conf where make sync leaves them alone.
-  local delta assert
+  local delta
   for delta in "${STEAMLING_ROOT}/kernel/common/config-delta" "${KERNEL_DIR}/config-delta"; do
     [ -f "${delta}" ] || continue
     local -a dargs=() words
@@ -329,13 +329,8 @@ configure() {
   grep -q "^CONFIG_BTRFS_FS=y" "${KOBJ}/.config" \
     || die "kernel config: CONFIG_BTRFS_FS did not resolve to =y (btrfs root would be unmountable — no initramfs)"
 
-  for assert in "${STEAMLING_ROOT}/kernel/common/config-assert" "${KERNEL_DIR}/config-assert"; do
-    [ -f "${assert}" ] || continue
-    for sym in $(sed 's/#.*//' "${assert}"); do
-      grep -q "^CONFIG_${sym}=y" "${KOBJ}/.config" \
-        || die "kernel config: CONFIG_${sym} did not resolve to =y (listed in ${assert#"${STEAMLING_ROOT}/"})"
-    done
-  done
+  bash "${STEAMLING_ROOT}/scripts/check-kernel-config.sh" "${SOC}" "${KOBJ}/.config" \
+    || die "kernel config: missing device or compatibility support"
 }
 
 build_kernel() {

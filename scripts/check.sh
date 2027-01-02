@@ -257,6 +257,14 @@ else
 fi
 
 # --- built artifacts (only checked if they exist) --------------------------
+if [ -f "${KERNEL_BUILD_DIR}/linux-obj/.config" ]; then
+  if bash "${STEAMLING_ROOT}/scripts/check-kernel-config.sh" "${SOC}" "${KERNEL_BUILD_DIR}/linux-obj/.config"; then
+    note "resolved kernel config" "ok"
+  else
+    note "resolved kernel config" "FAILED"
+    fail=1
+  fi
+fi
 if [ -d "${KERNEL_BUILD_DIR}/out" ]; then
   note "kernel build" "$(cat "${KERNEL_BUILD_DIR}/out/kernelrelease" 2>/dev/null || echo present)"
 else
